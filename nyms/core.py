@@ -355,7 +355,10 @@ def _name_part_index(records) -> dict[str, dict[str, set[str]]]:
             continue
         if len(sur) < 2 or len(orig) < 2:
             continue
-        for word, original, where in ((sur[0], orig[0], "first"), (sur[-1], orig[-1], "last")):
+        for word, original, where in (
+            (sur[0], orig[0], "first"),
+            (sur[-1], orig[-1], "last"),
+        ):
             index.setdefault(word, {}).setdefault(original, set()).add(where)
     return index
 
@@ -370,7 +373,9 @@ def _resolve_part(candidates: dict[str, set[str]], *, titled: bool) -> str | Non
         return next(iter(candidates))
     if titled:
         lasts = [o for o, where in candidates.items() if where == {"last"}]
-        if len(lasts) == 1 and all("first" in w or "last" in w for w in candidates.values()):
+        if len(lasts) == 1 and all(
+            "first" in w or "last" in w for w in candidates.values()
+        ):
             return lasts[0]
     return None
 
