@@ -103,6 +103,8 @@ class Reidentified:
     text: str
     restored: int
     unmatched: list[str]
+    #: name parts a model kept alone ("Mr Zodiac") that fit more than one person: left as is
+    ambiguous: list[str] = field(default_factory=list)
 
 
 class Pseudonymiser:
@@ -231,12 +233,23 @@ class Pseudonymiser:
             return Reidentified(text, 0, _leftover_tokens(text))
         by_canon = {canon(r.surrogate): r.original for r in records}
         exact = {r.surrogate: r.original for r in records}
-        pattern = _tolerant_pattern([r.surrogate for r in records])
+        parts = _name_part_index(records)
+        pattern = _tolerant_pattern([r.surrogate for r in records], parts=parts)
         count = 0
+        ambiguous: set[str] = set()
 
         def sub(m: re.Match) -> str:
             nonlocal count
             hit = m.group(0)
+            if m.lastgroup in ("titled", "alone"):
+                titled = m.lastgroup == "titled"
+                part = m.group("part" if titled else "apart")
+                original = _resolve_part(parts[part], titled=titled)
+                if original is None:
+                    ambiguous.add(hit)
+                    return hit
+                count += 1
+                return (m.group("title") if titled else "") + original
             original = (
                 exact.get(hit) if not hit.startswith("[") else by_canon.get(canon(hit))
             )
@@ -252,7 +265,9 @@ class Pseudonymiser:
             return original
 
         restored = pattern.sub(sub, text)
-        return Reidentified(restored, count, _leftover_tokens(restored))
+        return Reidentified(
+            restored, count, _leftover_tokens(restored), sorted(ambiguous)
+        )
 
     def check(self, text: str) -> list[str]:
         """Originals from the mapping that occur in *text*: what would leak if it were sent."""
@@ -318,7 +333,51 @@ def _looks_bracketed(s: str) -> bool:
     return bool(_BRACKETED_RE.match(s.strip()))
 
 
-def _tolerant_pattern(surrogates: list[str]) -> re.Pattern:
+#: titles after which a model may keep one part of a person's name ("Mr Zodiac")
+NAME_TITLES = ("Mr", "Mrs", "Ms", "Miss", "Mx", "Dr", "Prof", "hr", "fru", "Hr", "Fru")
+
+
+def _name_part_index(records) -> dict[str, dict[str, set[str]]]:
+    """For each word of a multi-word PERSON surrogate: ``{original part: {"first"/"last"}}``.
+
+    Only unbracketed surrogates of persons whose original also has two or more words are
+    indexed: the first surrogate word stands for the first name, the last for the last name.
+
+    >>> from nyms.mapping import Record
+    >>> rec = Record("Zodiac Quill", "Rasmus Jensen", "PERSON", "rasmus jensen")
+    >>> _name_part_index([rec])
+    {'Zodiac': {'Rasmus': {'first'}}, 'Quill': {'Jensen': {'last'}}}
+    """
+    index: dict[str, dict[str, set[str]]] = {}
+    for r in records:
+        sur, orig = r.surrogate.split(), r.original.split()
+        if r.entity_type != "PERSON" or r.surrogate.startswith("["):
+            continue
+        if len(sur) < 2 or len(orig) < 2:
+            continue
+        for word, original, where in ((sur[0], orig[0], "first"), (sur[-1], orig[-1], "last")):
+            index.setdefault(word, {}).setdefault(original, set()).add(where)
+    return index
+
+
+def _resolve_part(candidates: dict[str, set[str]], *, titled: bool) -> str | None:
+    """The original a kept name part stands for, or ``None`` when it is ambiguous.
+
+    One candidate: that one. A surrogate word that is both the first and the last word of
+    the same surrogate ("Zodiac Zodiac") means the surname after a title.
+    """
+    if len(candidates) == 1:
+        return next(iter(candidates))
+    if titled:
+        lasts = [o for o, where in candidates.items() if where == {"last"}]
+        if len(lasts) == 1 and all("first" in w or "last" in w for w in candidates.values()):
+            return lasts[0]
+    return None
+
+
+def _tolerant_pattern(
+    surrogates: list[str], *, parts: dict | None = None
+) -> re.Pattern:
     """One alternation over every surrogate, longest first.
 
     Bracketed surrogates (``[PERSON_1]``) match loosely: brackets optional, separators loose,
@@ -326,16 +385,30 @@ def _tolerant_pattern(surrogates: list[str]) -> re.Pattern:
     the bracket is missing so ``PERSON_1`` never matches inside ``PERSON_11``. Unbracketed
     surrogates (``Alder Brook``, a user alias) match exactly, case included, at word
     boundaries, so ordinary prose that happens to contain the words is left alone.
+
+    With ``parts`` (see :func:`_name_part_index`), a single word of a person surrogate also
+    matches, after a title (``Mr Zodiac``, group ``titled``) or alone (group ``alone``),
+    exact case, once no full surrogate fits there.
     """
     alts = []
     for s in sorted(surrogates, key=len, reverse=True):
         if s.startswith("[") and s.endswith("]"):
-            parts = [re.escape(p) for p in canon(s).split("_")]
-            body = r"[\s_\-]*".join(parts)
-            alts.append(rf"\[\s*(?i:{body})\s*\]|(?i:{body})(?![\w])")
+            pieces = [re.escape(p) for p in canon(s).split("_")]
+            loose = r"[\s_\-]*".join(pieces)
+            alts.append(rf"\[\s*(?i:{loose})\s*\]|(?i:{loose})(?![\w])")
         else:
             alts.append(r"\s+".join(re.escape(p) for p in s.split()) + r"(?![\w])")
-    return re.compile(r"(?<![\w])(?:" + "|".join(alts) + r")")
+    body = "|".join(alts)
+    if parts:
+        words = "|".join(re.escape(w) for w in sorted(parts, key=len, reverse=True))
+        titles = "|".join(re.escape(t) for t in NAME_TITLES)
+        full = rf"(?!(?:{body}))"  # "Mr Zodiac Zodiac": the full name wins, not "Mr Zodiac"
+        body = (
+            rf"(?:{body})"
+            rf"|(?P<titled>(?P<title>(?:{titles})\.?\s+){full}(?P<part>{words})(?![\w]))"
+            rf"|(?P<alone>(?P<apart>{words})(?![\w]))"
+        )
+    return re.compile(r"(?<![\w])(?:" + body + r")")
 
 
 def _leftover_tokens(text: str) -> list[str]:

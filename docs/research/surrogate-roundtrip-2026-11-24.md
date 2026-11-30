@@ -31,3 +31,7 @@
 - **No `PERSON_1` / `PERSON_11` confusion** was possible here (at most six of a type per document); the longest-first, word-bounded matcher covers it by construction.
 
 **Verdict.** Keep `[PERSON_1]` (`Counter`) as the default: on these fixtures it is never corrupted beyond what the matcher restores and keeps more items through a summary than `keyed-words`. `keyed-names` reads best but needs part-name restoration before it can be trusted on English letters (#11). The sample is small (two short documents, two models), so these are directions, not rates; the script reruns on any fixture set and model list (`--models`), including another provider's.
+
+## Follow-up (nyms#11): name parts after a title
+
+`reidentify` now also restores one part of a person surrogate that a model kept after a title ("Mr Zodiac") or alone, exact case, only when that part fits one original; an ambiguous part is left and listed in `Reidentified.ambiguous`. Replaying the 24 recorded `keyed-names` outputs of this measurement (no new model calls): name parts left after `reidentify` went from 6 to 0 (new column "name parts left (after restore)" in `misc/eval/roundtrip.py`).
