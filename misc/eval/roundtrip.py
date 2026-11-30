@@ -9,6 +9,7 @@ was given:
   (case, spacing, a dropped bracket, a genitive);
 - **mangled**: leftover fragments of name-shaped surrogates ("Mr Brook"; a run of name
   words counts once), which the matcher cannot restore;
+- **parts left**: the same fragments still in the text after ``reidentify`` (lost for good);
 - **invented**: bracketed tokens in the output that were never issued (cannot be restored);
 - **restored**: what :meth:`nyms.Pseudonymiser.reidentify` put back.
 
@@ -101,6 +102,8 @@ def _measure(p, issued, output):
     stripped = pattern.sub(" ", output)
     mangled = len(_name_fragments(issued).findall(stripped))
     back = p.reidentify(output)
+    # surrogate words still in the restored text: name parts nothing could restore (nyms#11)
+    parts_left = len(_name_fragments(issued).findall(back.text))
     invented = [
         t
         for t in _leftover_tokens(output)
@@ -112,6 +115,7 @@ def _measure(p, issued, output):
         kept=kept,
         altered=max(0, tolerant - kept),
         mangled=mangled,
+        parts_left=parts_left,
         invented=len(invented),
         restored=back.restored,
         unrestored_tokens=len(back.unmatched),
@@ -169,21 +173,22 @@ def summarise(rows):
                 "kept",
                 "altered",
                 "mangled",
+                "parts_left",
                 "invented",
                 "restored",
                 "unrestored_tokens",
             ):
                 a[k] += r[k]
     lines = [
-        "| form | task | runs | surrogates given | present after | kept exact | altered (restorable) | name fragments left (lost) | invented | restored |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| form | task | runs | surrogates given | present after | kept exact | altered (restorable) | name fragments left (before restore) | name parts left (after restore) | invented | restored |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for (form, task), a in sorted(
         agg.items(), key=lambda kv: (kv[0][0], kv[0][1] != "all", kv[0][1])
     ):
         lines.append(
             f"| {form} | {task} | {a['runs']} | {a['issued']} | {a['present']} ({100 * a['present'] / a['issued']:.0f}%) | "
-            f"{a['kept']} | {a['altered']} | {a['mangled']} | {a['invented']} | {a['restored']} |"
+            f"{a['kept']} | {a['altered']} | {a['mangled']} | {a['parts_left']} | {a['invented']} | {a['restored']} |"
         )
     return "\n".join(lines)
 

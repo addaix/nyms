@@ -46,3 +46,10 @@ def test_full_names_are_not_mangled(rt, en_names):
     m = rt._measure(p, issued, " and ".join(names))
     assert m["mangled"] == 0
     assert m["kept"] == len(names)
+
+
+def test_a_name_part_after_a_title_is_restored_not_left(rt, en_names):
+    p, issued, names = en_names
+    (repeated,) = [s for s in names if len(set(s.split())) == 1]
+    m = rt._measure(p, issued, f"Dear Mr {repeated.split()[0]}, thanks.")
+    assert m["mangled"] == 1 and m["parts_left"] == 0

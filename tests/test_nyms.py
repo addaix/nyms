@@ -353,3 +353,37 @@ def test_tools_do_not_guess_paths(tmp_path):
     assert tools.detect(path=str(f))[0]["text"] == "Hans Jensen"
     with pytest.raises(ValueError):
         tools.detect("x", path=str(f))
+
+
+def _keyed_project(*names):
+    p = Pseudonymiser(store={}, strategy=KeyedWords(b"k" * 32), names=list(names))
+    r = p.pseudonymise(" och ".join(names) + " ringede.")
+    surrogates = [sur for span, sur in r.replacements if span.entity_type == "PERSON"]
+    return p, surrogates
+
+
+def test_reidentify_restores_a_name_part_the_model_kept_after_a_title():
+    p, (sur,) = _keyed_project("Rasmus Jensen")
+    given, family = sur.split()
+    back = p.reidentify(f"Dear Mr {family}, and Ms {given}: hello {family}.")
+    assert back.text == "Dear Mr Jensen, and Ms Rasmus: hello Jensen."
+    assert back.ambiguous == []
+    assert p.reidentify(f"Dear Mr {family}").restored == 1
+
+
+def test_reidentify_leaves_and_reports_an_ambiguous_name_part():
+    fixed = {"Rasmus Jensen": "Zodiac Quill", "Hans Berg": "Zodiac Brook"}
+    p = Pseudonymiser(
+        store={},
+        strategy=lambda entity_type, value, *, vault: fixed[value],
+        names=list(fixed),
+    )
+    p.pseudonymise("Rasmus Jensen og Hans Berg ringede.")
+    back = p.reidentify("Mr Zodiac called, then Ms Quill; Zodiac Quill agreed.")
+    assert back.text == "Mr Zodiac called, then Ms Jensen; Rasmus Jensen agreed."
+    assert back.ambiguous == ["Mr Zodiac"]
+
+
+def test_reidentify_prefers_the_full_name_after_a_title():
+    p, (sur,) = _keyed_project("Rasmus Jensen")
+    assert p.reidentify(f"Mr {sur}").text == "Mr Rasmus Jensen"
