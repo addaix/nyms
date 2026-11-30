@@ -9,6 +9,7 @@ nyms.core
    .. autosummary::
    
       PROMOTABLE_TYPES
+      NAME_TITLES
    
    .. rubric:: Classes
 

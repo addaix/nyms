@@ -1,4 +1,4 @@
-> built 2026-11-24 04:38 UTC from e9a34f1 (main) · nyms 0.0.4. Details: build_info.json
+> built 2026-11-30 22:23 UTC from 4544822 (main) · nyms 0.0.5. Details: build_info.json
 
 # index.html.md
 
@@ -143,15 +143,20 @@ True
 
 ### Module Attributes
 
-| [`PROMOTABLE_TYPES`](_autosummary/nyms.core.html.md#nyms.core.PROMOTABLE_TYPES)   | structured identifiers, whose match is unambiguous.   |
-|---------------------------------------------------------------------|-------------------------------------------------------|
+| [`PROMOTABLE_TYPES`](_autosummary/nyms.core.html.md#nyms.core.PROMOTABLE_TYPES)   | structured identifiers, whose match is unambiguous.                           |
+|---------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| [`NAME_TITLES`](_autosummary/nyms.core.html.md#nyms.core.NAME_TITLES)        | titles after which a model may keep one part of a person's name ("Mr Zodiac") |
 
 ### Classes
 
 | [`Pseudonymiser`](_autosummary/nyms.core.html.md#nyms.core.Pseudonymiser)([project, detectors, ...])          | The facade.                                  |
 |----------------------------------------------------------------------------------------------------|----------------------------------------------|
-| [`Reidentified`](_autosummary/nyms.core.html.md#nyms.core.Reidentified)(text, restored, unmatched)           | What `Pseudonymiser.reidentify()` returns.   |
+| [`Reidentified`](_autosummary/nyms.core.html.md#nyms.core.Reidentified)(text, restored, unmatched[, ...])    | What `Pseudonymiser.reidentify()` returns.   |
 | [`Result`](_autosummary/nyms.core.html.md#nyms.core.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns. |
+
+### nyms.core.NAME_TITLES *= ('Mr', 'Mrs', 'Ms', 'Miss', 'Mx', 'Dr', 'Prof', 'hr', 'fru', 'Hr', 'Fru')*
+
+titles after which a model may keep one part of a person’s name (“Mr Zodiac”)
 
 ### nyms.core.PROMOTABLE_TYPES *= frozenset({'BANK_ACCOUNT', 'CASE_ID', 'CPR', 'CREDENTIAL', 'CVR', 'EMAIL', 'IBAN', 'PHONE'})*
 
@@ -174,11 +179,18 @@ Originals from the mapping that occur in *text*: what would leak if it were sent
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* nyms.core.Reidentified(text, restored, unmatched)
+### *class* nyms.core.Reidentified(text, restored, unmatched, ambiguous=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What `Pseudonymiser.reidentify()` returns.
+
+#### ambiguous *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+left as is
+
+* **Type:**
+  name parts a model kept alone (”Mr Zodiac”) that fit more than one person
 
 ### *class* nyms.core.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list())
 
@@ -258,7 +270,7 @@ back into whatever the AI answers.
 
 | [`Pseudonymiser`](_autosummary/nyms.html.md#nyms.Pseudonymiser)([project, detectors, ...])          | The facade.                                                                           |
 |----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`Reidentified`](_autosummary/nyms.html.md#nyms.Reidentified)(text, restored, unmatched)           | What `Pseudonymiser.reidentify()` returns.                                            |
+| [`Reidentified`](_autosummary/nyms.html.md#nyms.Reidentified)(text, restored, unmatched[, ...])    | What `Pseudonymiser.reidentify()` returns.                                            |
 | [`Result`](_autosummary/nyms.html.md#nyms.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns.                                          |
 | [`Detector`](_autosummary/nyms.html.md#nyms.Detector)(name, entity_type, pattern[, ...])       | A regex detector with an optional validator and context words.                        |
 | [`DetectorLike`](_autosummary/nyms.html.md#nyms.DetectorLike)(\*args, \*\*kwargs)                  | Anything that turns text into spans.                                                  |
@@ -432,11 +444,18 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Random readable words (a tokenisation vault): no key, no information about the value.
 
-### *class* nyms.Reidentified(text, restored, unmatched)
+### *class* nyms.Reidentified(text, restored, unmatched, ambiguous=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What `Pseudonymiser.reidentify()` returns.
+
+#### ambiguous *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+left as is
+
+* **Type:**
+  name parts a model kept alone (”Mr Zodiac”) that fit more than one person
 
 ### *class* nyms.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list())
 
@@ -1373,16 +1392,18 @@ Put the originals back into the text (an AI’s answer, say). Lists tokens it co
 
 # About this build
 
-This documentation was built on **2026-11-24 04:38 UTC** from commit <a href="https://github.com/addaix/nyms/commit/e9a34f12f7bdeaeb787e262b26b6941b49fb44b6"><code>e9a34f1</code></a> on branch <code>main</code>, for **nyms 0.0.4** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-11-30 22:23 UTC** from commit <a href="https://github.com/addaix/nyms/commit/4544822f33bf078656f6b484f02572189aef79cf"><code>4544822</code></a> on branch <code>main</code>, for **nyms 0.0.5** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.5) is behind the latest release on PyPI (0.0.6): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/e9a34f12f7bdeaeb787e262b26b6941b49fb44b6"><code>e9a34f12f7bdeaeb787e262b26b6941b49fb44b6</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/4544822f33bf078656f6b484f02572189aef79cf"><code>4544822f33bf078656f6b484f02572189aef79cf</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -1393,9 +1414,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/45327637344">45327637344</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/46526332275">46526332275</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>e9a34f12f7bdeaeb787e262b26b6941b49fb44b6</code> (in the history of the built commit) |
+| Event commit | <code>4544822f33bf078656f6b484f02572189aef79cf</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -1420,13 +1441,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.4/">0.0.4</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.6/">0.0.6</a>, newer than the documented version (0.0.5).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout e9a34f12f7bdeaeb787e262b26b6941b49fb44b6
+git checkout 4544822f33bf078656f6b484f02572189aef79cf
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

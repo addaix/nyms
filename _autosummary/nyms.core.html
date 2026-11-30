@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=8c5712d9"></script>
+    <script src="../_static/documentation_options.js?v=282f96c0"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.4" />
+  <meta name="docsearch:version" content="0.0.5" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -437,6 +437,9 @@ is replaced and added to the mapping too.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.PROMOTABLE_TYPES" title="nyms.core.PROMOTABLE_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROMOTABLE_TYPES</span></code></a></p></td>
 <td><p>structured identifiers, whose match is unambiguous.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.core.NAME_TITLES" title="nyms.core.NAME_TITLES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NAME_TITLES</span></code></a></p></td>
+<td><p>titles after which a model may keep one part of a person's name (&quot;Mr Zodiac&quot;)</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -446,7 +449,7 @@ is replaced and added to the mapping too.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.Pseudonymiser" title="nyms.core.Pseudonymiser"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Pseudonymiser</span></code></a>([project, detectors, ...])</p></td>
 <td><p>The facade.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.core.Reidentified" title="nyms.core.Reidentified"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Reidentified</span></code></a>(text, restored, unmatched)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.core.Reidentified" title="nyms.core.Reidentified"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Reidentified</span></code></a>(text, restored, unmatched[, ...])</p></td>
 <td><p>What <code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.reidentify()</span></code> returns.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.Result" title="nyms.core.Result"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Result</span></code></a>(text, replaced, kept, replacements[, ...])</p></td>
@@ -455,6 +458,12 @@ is replaced and added to the mapping too.</p>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.core.NAME_TITLES">
+<span class="sig-prename descclassname"><span class="pre">nyms.core.</span></span><span class="sig-name descname"><span class="pre">NAME_TITLES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('Mr',</span> <span class="pre">'Mrs',</span> <span class="pre">'Ms',</span> <span class="pre">'Miss',</span> <span class="pre">'Mx',</span> <span class="pre">'Dr',</span> <span class="pre">'Prof',</span> <span class="pre">'hr',</span> <span class="pre">'fru',</span> <span class="pre">'Hr',</span> <span class="pre">'Fru')</span></span><a class="headerlink" href="#nyms.core.NAME_TITLES" title="Link to this definition">#</a></dt>
+<dd><p>titles after which a model may keep one part of a person’s name (“Mr Zodiac”)</p>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="nyms.core.PROMOTABLE_TYPES">
 <span class="sig-prename descclassname"><span class="pre">nyms.core.</span></span><span class="sig-name descname"><span class="pre">PROMOTABLE_TYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'BANK_ACCOUNT',</span> <span class="pre">'CASE_ID',</span> <span class="pre">'CPR',</span> <span class="pre">'CREDENTIAL',</span> <span class="pre">'CVR',</span> <span class="pre">'EMAIL',</span> <span class="pre">'IBAN',</span> <span class="pre">'PHONE'})</span></span><a class="headerlink" href="#nyms.core.PROMOTABLE_TYPES" title="Link to this definition">#</a></dt>
@@ -489,11 +498,22 @@ unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).
 
 <dl class="py class">
 <dt class="sig sig-object py" id="nyms.core.Reidentified">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.core.</span></span><span class="sig-name descname"><span class="pre">Reidentified</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">restored</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unmatched</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Reidentified"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.core.Reidentified" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.core.</span></span><span class="sig-name descname"><span class="pre">Reidentified</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">restored</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unmatched</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ambiguous</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Reidentified"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.core.Reidentified" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>What <code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.reidentify()</span></code> returns.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="nyms.core.Reidentified.ambiguous">
+<span class="sig-name descname"><span class="pre">ambiguous</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#nyms.core.Reidentified.ambiguous" title="Link to this definition">#</a></dt>
+<dd><p>left as is</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>name parts a model kept alone (”Mr Zodiac”) that fit more than one person</p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
@@ -566,12 +586,16 @@ unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.NAME_TITLES"><code class="docutils literal notranslate"><span class="pre">NAME_TITLES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.PROMOTABLE_TYPES"><code class="docutils literal notranslate"><span class="pre">PROMOTABLE_TYPES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.check"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.check()</span></code></a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Reidentified"><code class="docutils literal notranslate"><span class="pre">Reidentified</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Reidentified"><code class="docutils literal notranslate"><span class="pre">Reidentified</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Reidentified.ambiguous"><code class="docutils literal notranslate"><span class="pre">Reidentified.ambiguous</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Result"><code class="docutils literal notranslate"><span class="pre">Result</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Result.mapping"><code class="docutils literal notranslate"><span class="pre">Result.mapping</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Result.post_replacements"><code class="docutils literal notranslate"><span class="pre">Result.post_replacements</span></code></a></li>

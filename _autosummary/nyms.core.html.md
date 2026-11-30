@@ -39,15 +39,20 @@ True
 
 ### Module Attributes
 
-| [`PROMOTABLE_TYPES`](#nyms.core.PROMOTABLE_TYPES)   | structured identifiers, whose match is unambiguous.   |
-|---------------------------------------------------------------------|-------------------------------------------------------|
+| [`PROMOTABLE_TYPES`](#nyms.core.PROMOTABLE_TYPES)   | structured identifiers, whose match is unambiguous.                           |
+|---------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| [`NAME_TITLES`](#nyms.core.NAME_TITLES)        | titles after which a model may keep one part of a person's name ("Mr Zodiac") |
 
 ### Classes
 
 | [`Pseudonymiser`](#nyms.core.Pseudonymiser)([project, detectors, ...])          | The facade.                                  |
 |----------------------------------------------------------------------------------------------------|----------------------------------------------|
-| [`Reidentified`](#nyms.core.Reidentified)(text, restored, unmatched)           | What `Pseudonymiser.reidentify()` returns.   |
+| [`Reidentified`](#nyms.core.Reidentified)(text, restored, unmatched[, ...])    | What `Pseudonymiser.reidentify()` returns.   |
 | [`Result`](#nyms.core.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns. |
+
+### nyms.core.NAME_TITLES *= ('Mr', 'Mrs', 'Ms', 'Miss', 'Mx', 'Dr', 'Prof', 'hr', 'fru', 'Hr', 'Fru')*
+
+titles after which a model may keep one part of a person’s name (“Mr Zodiac”)
 
 ### nyms.core.PROMOTABLE_TYPES *= frozenset({'BANK_ACCOUNT', 'CASE_ID', 'CPR', 'CREDENTIAL', 'CVR', 'EMAIL', 'IBAN', 'PHONE'})*
 
@@ -70,11 +75,18 @@ Originals from the mapping that occur in *text*: what would leak if it were sent
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* nyms.core.Reidentified(text, restored, unmatched)
+### *class* nyms.core.Reidentified(text, restored, unmatched, ambiguous=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What `Pseudonymiser.reidentify()` returns.
+
+#### ambiguous *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+left as is
+
+* **Type:**
+  name parts a model kept alone (”Mr Zodiac”) that fit more than one person
 
 ### *class* nyms.core.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list())
 

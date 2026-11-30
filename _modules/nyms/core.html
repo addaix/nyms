@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=8c5712d9"></script>
+    <script src="../../_static/documentation_options.js?v=282f96c0"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.4" />
+  <meta name="docsearch:version" content="0.0.5" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -821,7 +821,9 @@ window.runMermaid = runMermaid;</script>
 
     <span class="n">text</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">restored</span><span class="p">:</span> <span class="nb">int</span>
-    <span class="n">unmatched</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span></div>
+    <span class="n">unmatched</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="c1">#: name parts a model kept alone ("Mr Zodiac") that fit more than one person: left as is</span>
+    <span class="n">ambiguous</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span></div>
 
 
 
@@ -953,12 +955,23 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">Reidentified</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">_leftover_tokens</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
         <span class="n">by_canon</span> <span class="o">=</span> <span class="p">{</span><span class="n">canon</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">surrogate</span><span class="p">):</span> <span class="n">r</span><span class="o">.</span><span class="n">original</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">}</span>
         <span class="n">exact</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="o">.</span><span class="n">surrogate</span><span class="p">:</span> <span class="n">r</span><span class="o">.</span><span class="n">original</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">}</span>
-        <span class="n">pattern</span> <span class="o">=</span> <span class="n">_tolerant_pattern</span><span class="p">([</span><span class="n">r</span><span class="o">.</span><span class="n">surrogate</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">])</span>
+        <span class="n">parts</span> <span class="o">=</span> <span class="n">_name_part_index</span><span class="p">(</span><span class="n">records</span><span class="p">)</span>
+        <span class="n">pattern</span> <span class="o">=</span> <span class="n">_tolerant_pattern</span><span class="p">([</span><span class="n">r</span><span class="o">.</span><span class="n">surrogate</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">],</span> <span class="n">parts</span><span class="o">=</span><span class="n">parts</span><span class="p">)</span>
         <span class="n">count</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">ambiguous</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">sub</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
             <span class="k">nonlocal</span> <span class="n">count</span>
             <span class="n">hit</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">m</span><span class="o">.</span><span class="n">lastgroup</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"titled"</span><span class="p">,</span> <span class="s2">"alone"</span><span class="p">):</span>
+                <span class="n">titled</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">lastgroup</span> <span class="o">==</span> <span class="s2">"titled"</span>
+                <span class="n">part</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"part"</span> <span class="k">if</span> <span class="n">titled</span> <span class="k">else</span> <span class="s2">"apart"</span><span class="p">)</span>
+                <span class="n">original</span> <span class="o">=</span> <span class="n">_resolve_part</span><span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="n">part</span><span class="p">],</span> <span class="n">titled</span><span class="o">=</span><span class="n">titled</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">original</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">ambiguous</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span>
+                    <span class="k">return</span> <span class="n">hit</span>
+                <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">return</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="k">if</span> <span class="n">titled</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="n">original</span>
             <span class="n">original</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="n">exact</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">hit</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"["</span><span class="p">)</span> <span class="k">else</span> <span class="n">by_canon</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">canon</span><span class="p">(</span><span class="n">hit</span><span class="p">))</span>
             <span class="p">)</span>
@@ -974,7 +987,9 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">original</span>
 
         <span class="n">restored</span> <span class="o">=</span> <span class="n">pattern</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">sub</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">Reidentified</span><span class="p">(</span><span class="n">restored</span><span class="p">,</span> <span class="n">count</span><span class="p">,</span> <span class="n">_leftover_tokens</span><span class="p">(</span><span class="n">restored</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">Reidentified</span><span class="p">(</span>
+            <span class="n">restored</span><span class="p">,</span> <span class="n">count</span><span class="p">,</span> <span class="n">_leftover_tokens</span><span class="p">(</span><span class="n">restored</span><span class="p">),</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">ambiguous</span><span class="p">)</span>
+        <span class="p">)</span>
 
 <div class="viewcode-block" id="Pseudonymiser.check">
 <a class="viewcode-back" href="../../_autosummary/nyms.core.html#nyms.Pseudonymiser.check">[docs]</a>
@@ -1044,7 +1059,51 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_BRACKETED_RE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()))</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_tolerant_pattern</span><span class="p">(</span><span class="n">surrogates</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">:</span>
+<span class="c1">#: titles after which a model may keep one part of a person's name ("Mr Zodiac")</span>
+<span class="n">NAME_TITLES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"Mr"</span><span class="p">,</span> <span class="s2">"Mrs"</span><span class="p">,</span> <span class="s2">"Ms"</span><span class="p">,</span> <span class="s2">"Miss"</span><span class="p">,</span> <span class="s2">"Mx"</span><span class="p">,</span> <span class="s2">"Dr"</span><span class="p">,</span> <span class="s2">"Prof"</span><span class="p">,</span> <span class="s2">"hr"</span><span class="p">,</span> <span class="s2">"fru"</span><span class="p">,</span> <span class="s2">"Hr"</span><span class="p">,</span> <span class="s2">"Fru"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_name_part_index</span><span class="p">(</span><span class="n">records</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]:</span>
+<span class="w">    </span><span class="sd">"""For each word of a multi-word PERSON surrogate: ``{original part: {"first"/"last"}}``.</span>
+
+<span class="sd">    Only unbracketed surrogates of persons whose original also has two or more words are</span>
+<span class="sd">    indexed: the first surrogate word stands for the first name, the last for the last name.</span>
+
+<span class="sd">    &gt;&gt;&gt; from nyms.mapping import Record</span>
+<span class="sd">    &gt;&gt;&gt; rec = Record("Zodiac Quill", "Rasmus Jensen", "PERSON", "rasmus jensen")</span>
+<span class="sd">    &gt;&gt;&gt; _name_part_index([rec])</span>
+<span class="sd">    {'Zodiac': {'Rasmus': {'first'}}, 'Quill': {'Jensen': {'last'}}}</span>
+<span class="sd">    """</span>
+    <span class="n">index</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+        <span class="n">sur</span><span class="p">,</span> <span class="n">orig</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">split</span><span class="p">(),</span> <span class="n">r</span><span class="o">.</span><span class="n">original</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">!=</span> <span class="s2">"PERSON"</span> <span class="ow">or</span> <span class="n">r</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"["</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sur</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">orig</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">for</span> <span class="n">word</span><span class="p">,</span> <span class="n">original</span><span class="p">,</span> <span class="n">where</span> <span class="ow">in</span> <span class="p">((</span><span class="n">sur</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">orig</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"first"</span><span class="p">),</span> <span class="p">(</span><span class="n">sur</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">orig</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"last"</span><span class="p">)):</span>
+            <span class="n">index</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">word</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">original</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">where</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">index</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_resolve_part</span><span class="p">(</span><span class="n">candidates</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="o">*</span><span class="p">,</span> <span class="n">titled</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The original a kept name part stands for, or ``None`` when it is ambiguous.</span>
+
+<span class="sd">    One candidate: that one. A surrogate word that is both the first and the last word of</span>
+<span class="sd">    the same surrogate ("Zodiac Zodiac") means the surname after a title.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">candidates</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">titled</span><span class="p">:</span>
+        <span class="n">lasts</span> <span class="o">=</span> <span class="p">[</span><span class="n">o</span> <span class="k">for</span> <span class="n">o</span><span class="p">,</span> <span class="n">where</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">where</span> <span class="o">==</span> <span class="p">{</span><span class="s2">"last"</span><span class="p">}]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">lasts</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="s2">"first"</span> <span class="ow">in</span> <span class="n">w</span> <span class="ow">or</span> <span class="s2">"last"</span> <span class="ow">in</span> <span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
+            <span class="k">return</span> <span class="n">lasts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tolerant_pattern</span><span class="p">(</span>
+    <span class="n">surrogates</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">parts</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""One alternation over every surrogate, longest first.</span>
 
 <span class="sd">    Bracketed surrogates (``[PERSON_1]``) match loosely: brackets optional, separators loose,</span>
@@ -1052,16 +1111,30 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    the bracket is missing so ``PERSON_1`` never matches inside ``PERSON_11``. Unbracketed</span>
 <span class="sd">    surrogates (``Alder Brook``, a user alias) match exactly, case included, at word</span>
 <span class="sd">    boundaries, so ordinary prose that happens to contain the words is left alone.</span>
+
+<span class="sd">    With ``parts`` (see :func:`_name_part_index`), a single word of a person surrogate also</span>
+<span class="sd">    matches, after a title (``Mr Zodiac``, group ``titled``) or alone (group ``alone``),</span>
+<span class="sd">    exact case, once no full surrogate fits there.</span>
 <span class="sd">    """</span>
     <span class="n">alts</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">surrogates</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"["</span><span class="p">)</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"]"</span><span class="p">):</span>
-            <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">canon</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"_"</span><span class="p">)]</span>
-            <span class="n">body</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[\s_\-]*"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
-            <span class="n">alts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"\[\s*(?i:</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="s2">)\s*\]|(?i:</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="s2">)(?![\w])"</span><span class="p">)</span>
+            <span class="n">pieces</span> <span class="o">=</span> <span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">canon</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"_"</span><span class="p">)]</span>
+            <span class="n">loose</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[\s_\-]*"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pieces</span><span class="p">)</span>
+            <span class="n">alts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"\[\s*(?i:</span><span class="si">{</span><span class="n">loose</span><span class="si">}</span><span class="s2">)\s*\]|(?i:</span><span class="si">{</span><span class="n">loose</span><span class="si">}</span><span class="s2">)(?![\w])"</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">alts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s+"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"(?![\w])"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;![\w])(?:"</span> <span class="o">+</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">alts</span><span class="p">)</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">")"</span><span class="p">)</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">alts</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">parts</span><span class="p">:</span>
+        <span class="n">words</span> <span class="o">=</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">w</span><span class="p">)</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">parts</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+        <span class="n">titles</span> <span class="o">=</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">NAME_TITLES</span><span class="p">)</span>
+        <span class="n">full</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?!(?:</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="s2">))"</span>  <span class="c1"># "Mr Zodiac Zodiac": the full name wins, not "Mr Zodiac"</span>
+        <span class="n">body</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">body</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="sa">rf</span><span class="s2">"|(?P&lt;titled&gt;(?P&lt;title&gt;(?:</span><span class="si">{</span><span class="n">titles</span><span class="si">}</span><span class="s2">)\.?\s+)</span><span class="si">{</span><span class="n">full</span><span class="si">}</span><span class="s2">(?P&lt;part&gt;</span><span class="si">{</span><span class="n">words</span><span class="si">}</span><span class="s2">)(?![\w]))"</span>
+            <span class="sa">rf</span><span class="s2">"|(?P&lt;alone&gt;(?P&lt;apart&gt;</span><span class="si">{</span><span class="n">words</span><span class="si">}</span><span class="s2">)(?![\w]))"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;![\w])(?:"</span> <span class="o">+</span> <span class="n">body</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">")"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_leftover_tokens</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>

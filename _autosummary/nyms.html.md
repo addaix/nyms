@@ -32,7 +32,7 @@ back into whatever the AI answers.
 
 | [`Pseudonymiser`](#nyms.Pseudonymiser)([project, detectors, ...])          | The facade.                                                                           |
 |----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`Reidentified`](#nyms.Reidentified)(text, restored, unmatched)           | What `Pseudonymiser.reidentify()` returns.                                            |
+| [`Reidentified`](#nyms.Reidentified)(text, restored, unmatched[, ...])    | What `Pseudonymiser.reidentify()` returns.                                            |
 | [`Result`](#nyms.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns.                                          |
 | [`Detector`](#nyms.Detector)(name, entity_type, pattern[, ...])       | A regex detector with an optional validator and context words.                        |
 | [`DetectorLike`](#nyms.DetectorLike)(\*args, \*\*kwargs)                  | Anything that turns text into spans.                                                  |
@@ -206,11 +206,18 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Random readable words (a tokenisation vault): no key, no information about the value.
 
-### *class* nyms.Reidentified(text, restored, unmatched)
+### *class* nyms.Reidentified(text, restored, unmatched, ambiguous=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What `Pseudonymiser.reidentify()` returns.
+
+#### ambiguous *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+left as is
+
+* **Type:**
+  name parts a model kept alone (”Mr Zodiac”) that fit more than one person
 
 ### *class* nyms.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list())
 
