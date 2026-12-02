@@ -304,8 +304,8 @@ class MappingStore:
 
 
 class file_lock:
-    """A lock held across processes (``flock`` on *path*) and threads; a no-op where ``fcntl``
-    is missing (Windows), where only the thread lock holds."""
+    """A lock held across processes and threads: ``flock`` on *path* (POSIX), ``msvcrt.locking``
+    on its first byte (Windows), plus a re-entrant thread lock."""
 
     def __init__(self, path):
         self.path = Path(path)
@@ -317,20 +317,35 @@ class file_lock:
         self._thread.acquire()
         self._depth += 1
         if self._depth == 1:
+            self._fh = open(self.path, "a+b")
             try:
                 import fcntl
-            except ImportError:
-                return self
-            self._fh = open(self.path, "a")
-            fcntl.flock(self._fh, fcntl.LOCK_EX)
+
+                fcntl.flock(self._fh, fcntl.LOCK_EX)
+            except ImportError:  # Windows
+                import msvcrt
+
+                self._fh.seek(0)
+                while True:
+                    try:
+                        msvcrt.locking(self._fh.fileno(), msvcrt.LK_LOCK, 1)
+                        break
+                    except OSError:  # LK_LOCK gives up after ~10 s; keep waiting
+                        continue
         return self
 
     def __exit__(self, *exc):
         self._depth -= 1
         if self._depth == 0 and self._fh is not None:
-            import fcntl
+            try:
+                import fcntl
 
-            fcntl.flock(self._fh, fcntl.LOCK_UN)
+                fcntl.flock(self._fh, fcntl.LOCK_UN)
+            except ImportError:
+                import msvcrt
+
+                self._fh.seek(0)
+                msvcrt.locking(self._fh.fileno(), msvcrt.LK_UNLCK, 1)
             self._fh.close()
             self._fh = None
         self._thread.release()
