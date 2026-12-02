@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=282f96c0"></script>
+    <script src="../_static/documentation_options.js?v=1fd71caa"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.5" />
+  <meta name="docsearch:version" content="0.0.6" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -326,12 +326,17 @@
 <li class="toctree-l3"><a class="reference internal" href="nyms.data.wordlists.html">nyms.data.wordlists</a></li>
 </ul>
 </details></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.detection.html">nyms.detection</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.errors.html">nyms.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.keys.html">nyms.keys</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.mapping.html">nyms.mapping</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.model_detect.html">nyms.model_detect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.policy.html">nyms.policy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.settings.html">nyms.settings</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.spans.html">nyms.spans</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">nyms.surrogates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.taxonomy.html">nyms.taxonomy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.text.html">nyms.text</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.tools.html">nyms.tools</a></li>
 </ul>
 </details></li>
@@ -406,7 +411,7 @@ the replacement for a value seen for the first time; the mapping store calls it 
 value and remembers the answer, so every later occurrence gets the same surrogate. <code class="docutils literal notranslate"><span class="pre">vault</span></code>
 is the store itself, exposing <code class="docutils literal notranslate"><span class="pre">__contains__</span></code> (is this surrogate taken?) and
 <code class="docutils literal notranslate"><span class="pre">count(entity_type)</span></code>, which is all a strategy needs to avoid collisions or number things.</p>
-<p>Four strategies, matching the surrogate research (<code class="docutils literal notranslate"><span class="pre">docs/research/surrogates-crypto-and-keys.md</span></code>):</p>
+<p>Five strategies, matching the surrogate research (<code class="docutils literal notranslate"><span class="pre">docs/research/surrogates-crypto-and-keys.md</span></code>):</p>
 <ul class="simple">
 <li><p><a class="reference internal" href="#nyms.surrogates.Counter" title="nyms.surrogates.Counter"><code class="xref py py-class docutils literal notranslate"><span class="pre">Counter</span></code></a>: <code class="docutils literal notranslate"><span class="pre">[PERSON_1]</span></code>, <code class="docutils literal notranslate"><span class="pre">[CPR_2]</span></code>. The default. Bracketed typed tokens were
 the form LLMs altered least in the one benchmark found, and the counter is per project
@@ -415,6 +420,10 @@ the form LLMs altered least in the one benchmark found, and the counter is per p
 words from a word list (<code class="docutils literal notranslate"><span class="pre">[PERSON:alder-brook]</span></code>, or name-shaped <code class="docutils literal notranslate"><span class="pre">Alder</span> <span class="pre">Brook</span></code>). The
 same key gives the same surrogate on any machine without sharing a store, which is the
 property the vault lacks. Never unkeyed: a plain hash of a CPR number falls to enumeration.</p></li>
+<li><p><a class="reference internal" href="#nyms.surrogates.KeyedHash" title="nyms.surrogates.KeyedHash"><code class="xref py py-class docutils literal notranslate"><span class="pre">KeyedHash</span></code></a>: the same keyed hash, written as hex between delimiters
+(<code class="docutils literal notranslate"><span class="pre">##PERSON_3f9a1c2b7d##</span></code>). Delimited and fixed-shape, so a plain find-and-replace over
+the table restores the text (<a class="reference internal" href="nyms.text.html#nyms.text.restore" title="nyms.text.restore"><code class="xref py py-func docutils literal notranslate"><span class="pre">nyms.text.restore()</span></code></a>), and deterministic under the key,
+so the same value is the same token in every process and on every machine with the key.</p></li>
 <li><p><a class="reference internal" href="#nyms.surrogates.RandomWords" title="nyms.surrogates.RandomWords"><code class="xref py py-class docutils literal notranslate"><span class="pre">RandomWords</span></code></a>: readable words from random bytes. A classic tokenisation vault.</p></li>
 <li><p><a class="reference internal" href="#nyms.surrogates.Aliases" title="nyms.surrogates.Aliases"><code class="xref py py-class docutils literal notranslate"><span class="pre">Aliases</span></code></a>: the user’s own choice for some values (“call the landlord Mr Green”),
 with any other strategy as the fallback.</p></li>
@@ -435,6 +444,9 @@ letters that is actually readable”). It also stands alone:</p>
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.surrogates.DEFAULT_WORD_TEMPLATES" title="nyms.surrogates.DEFAULT_WORD_TEMPLATES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_WORD_TEMPLATES</span></code></a></p></td>
 <td><p>Templates per entity type for word surrogates.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.surrogates.DEFAULT_HASH_TEMPLATE" title="nyms.surrogates.DEFAULT_HASH_TEMPLATE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_HASH_TEMPLATE</span></code></a></p></td>
+<td><p>a <code class="docutils literal notranslate"><span class="pre">##</span></code> delimiter, the type, the hex digest, <code class="docutils literal notranslate"><span class="pre">##</span></code>.</p></td>
 </tr>
 </tbody>
 </table>
@@ -469,13 +481,16 @@ letters that is actually readable”). It also stands alone:</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.surrogates.Counter" title="nyms.surrogates.Counter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Counter</span></code></a>([template])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">[PERSON_1]</span></code>-style typed counters, numbered per entity type within the project.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.surrogates.KeyedWords" title="nyms.surrogates.KeyedWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KeyedWords</span></code></a>(key[, n_words, wordlist, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.surrogates.KeyedHash" title="nyms.surrogates.KeyedHash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KeyedHash</span></code></a>(key[, n_chars, template])</p></td>
+<td><p>HMAC-SHA-256 of the normalised value under <em>key</em>, as a delimited hex token.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.surrogates.KeyedWords" title="nyms.surrogates.KeyedWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KeyedWords</span></code></a>(key[, n_words, wordlist, ...])</p></td>
 <td><p>Keyed hash (HMAC-SHA-256) rendered as readable words.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.surrogates.RandomWords" title="nyms.surrogates.RandomWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RandomWords</span></code></a>([n_words, wordlist, templates, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.surrogates.RandomWords" title="nyms.surrogates.RandomWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RandomWords</span></code></a>([n_words, wordlist, templates, ...])</p></td>
 <td><p>Random readable words (a tokenisation vault): no key, no information about the value.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.surrogates.Vault" title="nyms.surrogates.Vault"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Vault</span></code></a>(*args, **kwargs)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.surrogates.Vault" title="nyms.surrogates.Vault"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Vault</span></code></a>(*args, **kwargs)</p></td>
 <td><p>What a strategy may ask of the mapping store.</p></td>
 </tr>
 </tbody>
@@ -506,10 +521,45 @@ letters that is actually readable”). It also stands alone:</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="nyms.surrogates.DEFAULT_HASH_TEMPLATE">
+<span class="sig-prename descclassname"><span class="pre">nyms.surrogates.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_HASH_TEMPLATE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'##{type}_{digest}##'</span></span><a class="headerlink" href="#nyms.surrogates.DEFAULT_HASH_TEMPLATE" title="Link to this definition">#</a></dt>
+<dd><p>a <code class="docutils literal notranslate"><span class="pre">##</span></code> delimiter, the type, the hex digest, <code class="docutils literal notranslate"><span class="pre">##</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The keyed-hash token form</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="nyms.surrogates.DEFAULT_WORD_TEMPLATES">
 <span class="sig-prename descclassname"><span class="pre">nyms.surrogates.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_WORD_TEMPLATES</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'ORG':</span> <span class="pre">'{Words}',</span> <span class="pre">'PERSON':</span> <span class="pre">'{Words}'}</span></span><a class="headerlink" href="#nyms.surrogates.DEFAULT_WORD_TEMPLATES" title="Link to this definition">#</a></dt>
 <dd><p>Templates per entity type for word surrogates. <code class="docutils literal notranslate"><span class="pre">{words}</span></code> is hyphen-joined lower case,
 <code class="docutils literal notranslate"><span class="pre">{Words}</span></code> is capitalised and space-joined (name-shaped), <code class="docutils literal notranslate"><span class="pre">{type}</span></code> the entity type.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="nyms.surrogates.KeyedHash">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.surrogates.</span></span><span class="sig-name descname"><span class="pre">KeyedHash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">template</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'##{type}_{digest}##'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/surrogates.html#KeyedHash"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.surrogates.KeyedHash" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>HMAC-SHA-256 of the normalised value under <em>key</em>, as a delimited hex token.</p>
+<p><code class="docutils literal notranslate"><span class="pre">##EMAIL_3f9a1c2b7d##</span></code>: the type stays readable (an agent can still tell a person from
+an address), the digest says nothing without the key, and the <code class="docutils literal notranslate"><span class="pre">##</span></code> delimiters make
+every token unique as a substring, so restoring is a plain find-and-replace over the
+table. The value is normalised first (<code class="docutils literal notranslate"><span class="pre">Hans</span>&#160; <span class="pre">JENSEN</span></code> and <code class="docutils literal notranslate"><span class="pre">Hans</span> <span class="pre">Jensen</span></code> give one
+token), so the token can be recomputed without the table, which is what a search for a
+known name needs. <em>n_chars</em> hex characters (40 bits at 10) are lengthened by two on a
+collision with a token already issued. <code class="docutils literal notranslate"><span class="pre">template=&quot;##{digest}##&quot;</span></code> drops the type.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">k</span> <span class="o">=</span> <span class="n">KeyedHash</span><span class="p">(</span><span class="sa">b</span><span class="s1">'k'</span> <span class="o">*</span> <span class="mi">32</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">t</span> <span class="o">=</span> <span class="n">k</span><span class="p">(</span><span class="s1">'EMAIL'</span><span class="p">,</span> <span class="s1">'A@B.dk'</span><span class="p">,</span> <span class="n">vault</span><span class="o">=</span><span class="n">_EmptyVault</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">t</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'##EMAIL_'</span><span class="p">)</span> <span class="ow">and</span> <span class="n">t</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">'##'</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="s1">'##EMAIL_##'</span><span class="p">)</span> <span class="o">+</span> <span class="mi">10</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">t</span> <span class="o">==</span> <span class="n">k</span><span class="p">(</span><span class="s1">'EMAIL'</span><span class="p">,</span> <span class="s1">' a@b.dk '</span><span class="p">,</span> <span class="n">vault</span><span class="o">=</span><span class="n">_EmptyVault</span><span class="p">())</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+</dl>
 </dd></dl>
 
 <dl class="py class">
@@ -669,7 +719,9 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.Aliases"><code class="docutils literal notranslate"><span class="pre">Aliases</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.Counter"><code class="docutils literal notranslate"><span class="pre">Counter</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.DEFAULT_HASH_TEMPLATE"><code class="docutils literal notranslate"><span class="pre">DEFAULT_HASH_TEMPLATE</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.DEFAULT_WORD_TEMPLATES"><code class="docutils literal notranslate"><span class="pre">DEFAULT_WORD_TEMPLATES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.KeyedHash"><code class="docutils literal notranslate"><span class="pre">KeyedHash</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.KeyedWords"><code class="docutils literal notranslate"><span class="pre">KeyedWords</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.RandomWords"><code class="docutils literal notranslate"><span class="pre">RandomWords</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.Vault"><code class="docutils literal notranslate"><span class="pre">Vault</span></code></a></li>

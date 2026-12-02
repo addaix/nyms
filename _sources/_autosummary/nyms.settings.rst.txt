@@ -1,0 +1,16 @@
+nyms.settings
+=============
+
+.. automodule:: nyms.settings
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      configure
+      make_strategy
+      project_settings
+      pseudonymiser
+      settings_path
+   

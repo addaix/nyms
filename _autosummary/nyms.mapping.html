@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=282f96c0"></script>
+    <script src="../_static/documentation_options.js?v=1fd71caa"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -53,12 +53,12 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="nyms.policy" href="nyms.policy.html" />
+    <link rel="next" title="nyms.model_detect" href="nyms.model_detect.html" />
     <link rel="prev" title="nyms.keys" href="nyms.keys.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.5" />
+  <meta name="docsearch:version" content="0.0.6" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -326,12 +326,17 @@
 <li class="toctree-l3"><a class="reference internal" href="nyms.data.wordlists.html">nyms.data.wordlists</a></li>
 </ul>
 </details></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.detection.html">nyms.detection</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.errors.html">nyms.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.keys.html">nyms.keys</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">nyms.mapping</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.model_detect.html">nyms.model_detect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.policy.html">nyms.policy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.settings.html">nyms.settings</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.spans.html">nyms.spans</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.surrogates.html">nyms.surrogates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.taxonomy.html">nyms.taxonomy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.text.html">nyms.text</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.tools.html">nyms.tools</a></li>
 </ul>
 </details></li>
@@ -456,11 +461,14 @@ the record is relinked to it.</p>
 <p class="rubric">Classes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.mapping.MappingStore" title="nyms.mapping.MappingStore"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MappingStore</span></code></a>([store, strategy])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.mapping.MappingStore" title="nyms.mapping.MappingStore"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MappingStore</span></code></a>([store, strategy, lock])</p></td>
 <td><p>Records keyed by surrogate, with an in-memory index by <code class="docutils literal notranslate"><span class="pre">(entity_type,</span> <span class="pre">normalised)</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.mapping.Record" title="nyms.mapping.Record"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Record</span></code></a>(surrogate, original, entity_type, ...)</p></td>
 <td><p>One distinct value and its surrogate.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.mapping.file_lock" title="nyms.mapping.file_lock"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_lock</span></code></a>(path)</p></td>
+<td><p>A lock held across processes and threads: <code class="docutils literal notranslate"><span class="pre">flock</span></code> on <em>path</em> (POSIX), <code class="docutils literal notranslate"><span class="pre">msvcrt.locking</span></code> on its first byte (Windows), plus a re-entrant thread lock.</p></td>
 </tr>
 </tbody>
 </table>
@@ -476,7 +484,7 @@ the record is relinked to it.</p>
 </div>
 <dl class="py class">
 <dt class="sig sig-object py" id="nyms.mapping.MappingStore">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.mapping.</span></span><span class="sig-name descname"><span class="pre">MappingStore</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/mapping.html#MappingStore"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.mapping.MappingStore" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.mapping.</span></span><span class="sig-name descname"><span class="pre">MappingStore</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lock</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/mapping.html#MappingStore"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.mapping.MappingStore" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Records keyed by surrogate, with an in-memory index by <code class="docutils literal notranslate"><span class="pre">(entity_type,</span> <span class="pre">normalised)</span></code>.</p>
 <dl class="field-list simple">
@@ -510,6 +518,18 @@ the record is relinked to it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="nyms.mapping.MappingStore.merge">
+<span class="sig-name descname"><span class="pre">merge</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/mapping.html#MappingStore.merge"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.mapping.MappingStore.merge" title="Link to this definition">#</a></dt>
+<dd><p>Write <em>records</em> (surrogate -&gt; record dict, as an overlay collected them) if none
+conflicts with what the store holds now; <code class="docutils literal notranslate"><span class="pre">False</span></code> (and nothing written) otherwise.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -562,8 +582,8 @@ record is relinked to it.</p>
 <dt class="sig sig-object py" id="nyms.mapping.canon">
 <span class="sig-prename descclassname"><span class="pre">nyms.mapping.</span></span><span class="sig-name descname"><span class="pre">canon</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">surrogate</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/mapping.html#canon"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.mapping.canon" title="Link to this definition">#</a></dt>
 <dd><p>The loose form of a surrogate used for re-identification and collision checks.</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">canon</span><span class="p">(</span><span class="s1">'[ PERSON 1 ]'</span><span class="p">),</span> <span class="n">canon</span><span class="p">(</span><span class="s1">'Alder  Brook'</span><span class="p">)</span>
-<span class="go">('person_1', 'alder_brook')</span>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">canon</span><span class="p">(</span><span class="s1">'[ PERSON 1 ]'</span><span class="p">),</span> <span class="n">canon</span><span class="p">(</span><span class="s1">'Alder  Brook'</span><span class="p">),</span> <span class="n">canon</span><span class="p">(</span><span class="s1">'##EMAIL_3f9A##'</span><span class="p">)</span>
+<span class="go">('person_1', 'alder_brook', 'email_3f9a')</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
@@ -581,6 +601,14 @@ record is relinked to it.</p>
 <code class="docutils literal notranslate"><span class="pre">cryptography</span></code> package offers; AES-GCM or <code class="docutils literal notranslate"><span class="pre">age</span></code> are the replacements.</p>
 <dl class="field-list simple">
 </dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="nyms.mapping.file_lock">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.mapping.</span></span><span class="sig-name descname"><span class="pre">file_lock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/mapping.html#file_lock"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.mapping.file_lock" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>A lock held across processes and threads: <code class="docutils literal notranslate"><span class="pre">flock</span></code> on <em>path</em> (POSIX), <code class="docutils literal notranslate"><span class="pre">msvcrt.locking</span></code>
+on its first byte (Windows), plus a re-entrant thread lock.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -645,11 +673,11 @@ codec the store was created with; a mismatch raises <a class="reference internal
       </div>
     </a>
     <a class="right-next"
-       href="nyms.policy.html"
+       href="nyms.model_detect.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">nyms.policy</p>
+        <p class="prev-next-title">nyms.model_detect</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -676,6 +704,7 @@ codec the store was created with; a mismatch raises <a class="reference internal
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.MappingStore.add"><code class="docutils literal notranslate"><span class="pre">MappingStore.add()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.MappingStore.add_alias_form"><code class="docutils literal notranslate"><span class="pre">MappingStore.add_alias_form()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.MappingStore.alias"><code class="docutils literal notranslate"><span class="pre">MappingStore.alias()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.MappingStore.merge"><code class="docutils literal notranslate"><span class="pre">MappingStore.merge()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.MappingStore.resolve"><code class="docutils literal notranslate"><span class="pre">MappingStore.resolve()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.MappingStore.to_dict"><code class="docutils literal notranslate"><span class="pre">MappingStore.to_dict()</span></code></a></li>
 </ul>
@@ -684,6 +713,7 @@ codec the store was created with; a mismatch raises <a class="reference internal
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.StoreError"><code class="docutils literal notranslate"><span class="pre">StoreError</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.canon"><code class="docutils literal notranslate"><span class="pre">canon()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.encrypted"><code class="docutils literal notranslate"><span class="pre">encrypted()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.file_lock"><code class="docutils literal notranslate"><span class="pre">file_lock</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.local_mapping_store"><code class="docutils literal notranslate"><span class="pre">local_mapping_store()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.normalise"><code class="docutils literal notranslate"><span class="pre">normalise()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.project_dir"><code class="docutils literal notranslate"><span class="pre">project_dir()</span></code></a></li>

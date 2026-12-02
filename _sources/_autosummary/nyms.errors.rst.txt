@@ -1,0 +1,12 @@
+nyms.errors
+===========
+
+.. automodule:: nyms.errors
+
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      DeidentificationError
+   

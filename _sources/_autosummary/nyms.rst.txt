@@ -33,9 +33,16 @@
       Span
       Aliases
       Counter
+      KeyedHash
       KeyedWords
       RandomWords
       EntityType
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      DeidentificationError
    
 .. rubric:: Modules
 
@@ -45,10 +52,15 @@
 
    core
    data
+   detection
+   errors
    keys
    mapping
+   model_detect
    policy
+   settings
    spans
    surrogates
    taxonomy
+   text
    tools

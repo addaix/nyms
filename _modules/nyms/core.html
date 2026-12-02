@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=282f96c0"></script>
+    <script src="../../_static/documentation_options.js?v=1fd71caa"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.5" />
+  <meta name="docsearch:version" content="0.0.6" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -771,12 +771,13 @@ window.runMermaid = runMermaid;</script>
     <span class="n">default_detectors</span><span class="p">,</span>
     <span class="n">detect</span><span class="p">,</span>
     <span class="n">detect_raw</span><span class="p">,</span>
+    <span class="n">detector_entity_type</span><span class="p">,</span>
     <span class="n">detector_name</span><span class="p">,</span>
     <span class="n">known_values_detectors</span><span class="p">,</span>
     <span class="n">normalise_text</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.keys</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_key</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.mapping</span><span class="w"> </span><span class="kn">import</span> <span class="n">MappingStore</span><span class="p">,</span> <span class="n">canon</span><span class="p">,</span> <span class="n">encrypted</span><span class="p">,</span> <span class="n">local_mapping_store</span><span class="p">,</span> <span class="n">normalise</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.mapping</span><span class="w"> </span><span class="kn">import</span> <span class="n">MappingStore</span><span class="p">,</span> <span class="n">canon</span><span class="p">,</span> <span class="n">encrypted</span><span class="p">,</span> <span class="n">local_mapping_store</span><span class="p">,</span> <span class="n">normalise</span><span class="p">,</span> <span class="n">file_lock</span><span class="p">,</span> <span class="n">project_dir</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.policy</span><span class="w"> </span><span class="kn">import</span> <span class="n">Policy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.spans</span><span class="w"> </span><span class="kn">import</span> <span class="n">Span</span><span class="p">,</span> <span class="n">apply_replacements</span><span class="p">,</span> <span class="n">resolve_overlaps</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.surrogates</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span><span class="p">,</span> <span class="n">Strategy</span>
@@ -855,14 +856,32 @@ window.runMermaid = runMermaid;</script>
             <span class="n">default_detectors</span><span class="p">(</span><span class="n">names</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">names</span><span class="p">)</span> <span class="k">if</span> <span class="n">detectors</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">detectors</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">post_detectors</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">post_detectors</span><span class="p">)</span>
+        <span class="c1"># a kept URL also shields its inside in stage 2, so a model pass that flags a name</span>
+        <span class="c1"># inside a link does not break the link (only URLs: a model's wider address span</span>
+        <span class="c1"># must win over a kept postcode)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_containers</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">d</span>
+            <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">default_detectors</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">detector_entity_type</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="ow">in</span> <span class="n">SHIELD_TYPES</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">wants</span><span class="p">(</span><span class="n">detector_entity_type</span><span class="p">(</span><span class="n">d</span><span class="p">))</span>
+        <span class="p">]</span>
         <span class="k">if</span> <span class="n">prefilter</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">detectors</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">detector_filter</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">detectors</span><span class="p">)</span>
+        <span class="n">lock</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">codec</span> <span class="o">=</span> <span class="n">encrypted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">)</span> <span class="k">if</span> <span class="n">encrypt</span> <span class="k">else</span> <span class="kc">None</span>
             <span class="n">store</span> <span class="o">=</span> <span class="n">local_mapping_store</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">rootdir</span><span class="o">=</span><span class="n">rootdir</span><span class="p">,</span> <span class="n">codec</span><span class="o">=</span><span class="n">codec</span><span class="p">)</span>
+            <span class="n">lock</span> <span class="o">=</span> <span class="n">file_lock</span><span class="p">(</span><span class="n">project_dir</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">rootdir</span><span class="o">=</span><span class="n">rootdir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">".lock"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span> <span class="o">=</span> <span class="n">MappingStore</span><span class="p">(</span>
-            <span class="n">store</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">Counter</span><span class="p">()</span> <span class="k">if</span> <span class="n">strategy</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">strategy</span>
+            <span class="n">store</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">Counter</span><span class="p">()</span> <span class="k">if</span> <span class="n">strategy</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">strategy</span><span class="p">,</span> <span class="n">lock</span><span class="o">=</span><span class="n">lock</span>
         <span class="p">)</span>
+        <span class="c1"># a model's span inside a kept container (a name in a URL) is replaced: the model was</span>
+        <span class="c1"># asked about exactly that; only the deterministic heuristics are shielded</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_model_names</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">detector_name</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">detectors</span><span class="p">,</span> <span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">post_detectors</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="s2">"is_model"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+        <span class="p">}</span>
 
     <span class="nd">@cached_property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
@@ -874,10 +893,13 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">pseudonymise</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
         <span class="n">text</span> <span class="o">=</span> <span class="n">normalise_text</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="c1"># The detectors run once per text (a model detector costs a call): their spans are</span>
+        <span class="c1"># reused by both passes; only the known-value detectors are rebuilt between passes.</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="n">detect_raw</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">detectors</span><span class="p">)</span>
         <span class="c1"># Pass 1: the detectors plus what the project already knows (its values, the name</span>
         <span class="c1"># components of the known parties, its own surrogates); new values enter the mapping.</span>
         <span class="n">known</span> <span class="o">=</span> <span class="n">known_values_detectors</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="p">,</span> <span class="n">extra_names</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">names</span><span class="p">)</span>
-        <span class="n">replaced</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decide</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">detectors</span> <span class="o">+</span> <span class="n">known</span><span class="p">)</span>
+        <span class="n">replaced</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decide</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">known</span><span class="p">,</span> <span class="n">raw</span><span class="o">=</span><span class="n">raw</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">replaced</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">value</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
         <span class="c1"># Pass 2: the same, now knowing this document's new values, so every occurrence is</span>
@@ -885,8 +907,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">first</span> <span class="o">=</span> <span class="p">{(</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">):</span> <span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">replaced</span><span class="p">}</span>
         <span class="n">replaced</span><span class="p">,</span> <span class="n">kept</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decide</span><span class="p">(</span>
             <span class="n">text</span><span class="p">,</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">detectors</span>
-            <span class="o">+</span> <span class="n">known_values_detectors</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="p">,</span> <span class="n">extra_names</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">names</span><span class="p">),</span>
+            <span class="n">known_values_detectors</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="p">,</span> <span class="n">extra_names</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">names</span><span class="p">),</span>
+            <span class="n">raw</span><span class="o">=</span><span class="n">raw</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">replaced</span> <span class="o">=</span> <span class="p">[</span>
             <span class="n">first</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">),</span> <span class="n">s</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">detector</span> <span class="o">==</span> <span class="s2">"known_values"</span> <span class="k">else</span> <span class="n">s</span>
@@ -894,18 +916,32 @@ window.runMermaid = runMermaid;</script>
         <span class="p">]</span>
         <span class="n">replacements</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replacements</span><span class="p">(</span><span class="n">replaced</span><span class="p">)</span>
         <span class="n">out</span> <span class="o">=</span> <span class="n">apply_replacements</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">replacements</span><span class="p">)</span>
-        <span class="c1"># Stage 2: detectors that run on the pseudonymised text (the model pass seam).</span>
+        <span class="c1"># Stage 2: detectors that run on the pseudonymised text (the model pass seam), in two</span>
+        <span class="c1"># passes like stage 1, so a value the model reported once is replaced everywhere.</span>
         <span class="n">post_replacements</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Span</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">post_detectors</span><span class="p">:</span>
-            <span class="n">protect</span> <span class="o">=</span> <span class="n">known_values_detectors</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="p">)</span>
-            <span class="n">post_replaced</span><span class="p">,</span> <span class="n">post_kept</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decide</span><span class="p">(</span>
-                <span class="n">out</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">post_detectors</span><span class="p">)</span> <span class="o">+</span> <span class="n">protect</span>
-            <span class="p">)</span>
-            <span class="n">post_replaced</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">post_replaced</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">detector</span> <span class="o">!=</span> <span class="s2">"known_values"</span><span class="p">]</span>
+            <span class="n">post_raw</span> <span class="o">=</span> <span class="n">detect_raw</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">post_detectors</span><span class="p">)</span>
+            <span class="n">container_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">detector_name</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_containers</span><span class="p">}</span>
+
+            <span class="k">def</span><span class="w"> </span><span class="nf">decide_post</span><span class="p">():</span>
+                <span class="n">found</span><span class="p">,</span> <span class="n">kept_here</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decide</span><span class="p">(</span>
+                    <span class="n">out</span><span class="p">,</span>
+                    <span class="n">known_values_detectors</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_containers</span><span class="p">,</span>
+                    <span class="n">raw</span><span class="o">=</span><span class="n">post_raw</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">detector</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">container_names</span><span class="p">]</span>
+                <span class="k">return</span> <span class="n">found</span><span class="p">,</span> <span class="n">kept_here</span>
+
+            <span class="n">post_replaced</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">decide_post</span><span class="p">()</span>
+            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">post_replaced</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">value</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+            <span class="n">post_replaced</span><span class="p">,</span> <span class="n">post_kept</span> <span class="o">=</span> <span class="n">decide_post</span><span class="p">()</span>
             <span class="n">post_replacements</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_replacements</span><span class="p">(</span><span class="n">post_replaced</span><span class="p">)</span>
             <span class="n">out</span> <span class="o">=</span> <span class="n">apply_replacements</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">post_replacements</span><span class="p">)</span>
             <span class="n">kept</span> <span class="o">=</span> <span class="n">kept</span> <span class="o">+</span> <span class="p">[</span>
-                <span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">post_kept</span> <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">detector</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"known_values"</span><span class="p">,</span> <span class="s2">"surrogates"</span><span class="p">)</span>
+                <span class="n">k</span>
+                <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">post_kept</span>
+                <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">detector</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"known_values"</span><span class="p">,</span> <span class="s2">"surrogates"</span><span class="p">,</span> <span class="o">*</span><span class="n">container_names</span><span class="p">)</span>
             <span class="p">]</span>
         <span class="k">return</span> <span class="n">Result</span><span class="p">(</span>
             <span class="n">out</span><span class="p">,</span>
@@ -926,11 +962,12 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">out</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_decide</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">detectors</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">DetectorLike</span><span class="p">]</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">detectors</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">DetectorLike</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">raw</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]]:</span>
-<span class="w">        </span><span class="sd">"""Resolve overlaps over every detector's spans, let the policy split them, then promote</span>
-<span class="sd">        accepted spans nested inside kept ones (an identifier inside a kept URL)."""</span>
-        <span class="n">raw</span> <span class="o">=</span> <span class="n">detect_raw</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">detectors</span><span class="p">)</span>
+<span class="w">        </span><span class="sd">"""Resolve overlaps over every detector's spans (plus *raw*, spans already found), let</span>
+<span class="sd">        the policy split them, then promote accepted spans nested inside kept ones (an</span>
+<span class="sd">        identifier inside a kept URL)."""</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="o">+</span> <span class="n">detect_raw</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">detectors</span><span class="p">)</span>
         <span class="n">winners</span> <span class="o">=</span> <span class="n">resolve_overlaps</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
         <span class="n">accepted</span><span class="p">,</span> <span class="n">rejected</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">split</span><span class="p">(</span>
             <span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">winners</span> <span class="k">if</span> <span class="n">w</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">!=</span> <span class="n">SURROGATE_TYPE</span>
@@ -939,7 +976,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">inner</span> <span class="o">=</span> <span class="p">[</span>
                 <span class="n">s</span>
                 <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">raw</span>
-                <span class="k">if</span> <span class="n">_promotable</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+                <span class="k">if</span> <span class="p">(</span><span class="n">_promotable</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">detector</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_model_names</span><span class="p">)</span>
                 <span class="ow">and</span> <span class="n">k</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
                 <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">length</span> <span class="o">&lt;</span> <span class="n">k</span><span class="o">.</span><span class="n">length</span>
                 <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">accepts</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
@@ -972,13 +1009,12 @@ window.runMermaid = runMermaid;</script>
                     <span class="k">return</span> <span class="n">hit</span>
                 <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
                 <span class="k">return</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="k">if</span> <span class="n">titled</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="n">original</span>
-            <span class="n">original</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="n">exact</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">hit</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"["</span><span class="p">)</span> <span class="k">else</span> <span class="n">by_canon</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">canon</span><span class="p">(</span><span class="n">hit</span><span class="p">))</span>
-            <span class="p">)</span>
+            <span class="n">loose</span> <span class="o">=</span> <span class="n">hit</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"["</span><span class="p">,</span> <span class="s2">"#"</span><span class="p">))</span>
+            <span class="n">original</span> <span class="o">=</span> <span class="n">exact</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">loose</span> <span class="k">else</span> <span class="n">by_canon</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">canon</span><span class="p">(</span><span class="n">hit</span><span class="p">))</span>
             <span class="k">if</span> <span class="n">original</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">original</span> <span class="o">=</span> <span class="p">(</span>
                     <span class="n">by_canon</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">canon</span><span class="p">(</span><span class="n">hit</span><span class="p">))</span>
-                    <span class="k">if</span> <span class="n">hit</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"["</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_looks_bracketed</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">loose</span> <span class="ow">or</span> <span class="n">_looks_bracketed</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span>
                     <span class="k">else</span> <span class="kc">None</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">original</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1038,10 +1074,14 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1">#: Kept types whose spans shield their inside from the stage-2 (model) pass.</span>
+<span class="n">SHIELD_TYPES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"URL"</span><span class="p">})</span>
+
 <span class="c1">#: Entity types promoted out of a kept container span: structured identifiers, whose match is</span>
 <span class="c1">#: unambiguous. Names are not (a first name inside a kept date: "1. Maj 2024").</span>
 <span class="n">PROMOTABLE_TYPES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-    <span class="p">{</span><span class="s2">"CPR"</span><span class="p">,</span> <span class="s2">"CVR"</span><span class="p">,</span> <span class="s2">"EMAIL"</span><span class="p">,</span> <span class="s2">"PHONE"</span><span class="p">,</span> <span class="s2">"IBAN"</span><span class="p">,</span> <span class="s2">"BANK_ACCOUNT"</span><span class="p">,</span> <span class="s2">"CASE_ID"</span><span class="p">,</span> <span class="s2">"CREDENTIAL"</span><span class="p">}</span>
+    <span class="p">{</span><span class="s2">"CPR"</span><span class="p">,</span> <span class="s2">"CVR"</span><span class="p">,</span> <span class="s2">"EMAIL"</span><span class="p">,</span> <span class="s2">"PHONE"</span><span class="p">,</span> <span class="s2">"IBAN"</span><span class="p">,</span> <span class="s2">"BANK_ACCOUNT"</span><span class="p">,</span> <span class="s2">"CASE_ID"</span><span class="p">,</span> <span class="s2">"CREDENTIAL"</span><span class="p">,</span>
+     <span class="s2">"ID_NUMBER"</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
 <span class="p">)</span>
 
 
@@ -1051,7 +1091,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1"># --------------------------------------------------------------------------- matching helpers</span>
 
-<span class="n">_TOKEN_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\[\s*[A-Z][A-Z_]*\s*[_:\-\s]\s*[\w\-]+\s*\]"</span><span class="p">)</span>
+<span class="n">_TOKEN_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"\[\s*[A-Z][A-Z_]*\s*[_:\-\s]\s*[\w\-]+\s*\]|##[A-Z][A-Z_]*_[0-9a-fA-F]{6,}##"</span>
+<span class="p">)</span>
 <span class="n">_BRACKETED_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\[.*\]$|^\[?[A-Z][A-Z_]*[_:\-\s]\s*[\w\-]+\]?$"</span><span class="p">)</span>
 
 
@@ -1081,7 +1123,10 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sur</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">orig</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
             <span class="k">continue</span>
-        <span class="k">for</span> <span class="n">word</span><span class="p">,</span> <span class="n">original</span><span class="p">,</span> <span class="n">where</span> <span class="ow">in</span> <span class="p">((</span><span class="n">sur</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">orig</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"first"</span><span class="p">),</span> <span class="p">(</span><span class="n">sur</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">orig</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"last"</span><span class="p">)):</span>
+        <span class="k">for</span> <span class="n">word</span><span class="p">,</span> <span class="n">original</span><span class="p">,</span> <span class="n">where</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="p">(</span><span class="n">sur</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">orig</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"first"</span><span class="p">),</span>
+            <span class="p">(</span><span class="n">sur</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">orig</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"last"</span><span class="p">),</span>
+        <span class="p">):</span>
             <span class="n">index</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">word</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">original</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">where</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">index</span>
 
@@ -1096,7 +1141,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">candidates</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">titled</span><span class="p">:</span>
         <span class="n">lasts</span> <span class="o">=</span> <span class="p">[</span><span class="n">o</span> <span class="k">for</span> <span class="n">o</span><span class="p">,</span> <span class="n">where</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">where</span> <span class="o">==</span> <span class="p">{</span><span class="s2">"last"</span><span class="p">}]</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">lasts</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="s2">"first"</span> <span class="ow">in</span> <span class="n">w</span> <span class="ow">or</span> <span class="s2">"last"</span> <span class="ow">in</span> <span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">lasts</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span>
+            <span class="s2">"first"</span> <span class="ow">in</span> <span class="n">w</span> <span class="ow">or</span> <span class="s2">"last"</span> <span class="ow">in</span> <span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">candidates</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+        <span class="p">):</span>
             <span class="k">return</span> <span class="n">lasts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">return</span> <span class="kc">None</span>
 
@@ -1118,7 +1165,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    """</span>
     <span class="n">alts</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">surrogates</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"["</span><span class="p">)</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"]"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"##"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"##"</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">4</span><span class="p">:</span>
+            <span class="c1"># a keyed-hash token: one or more hashes may be lost, case may change, and the</span>
+            <span class="c1"># bare ``TYPE_digest`` still identifies it (the digest is unique by construction)</span>
+            <span class="n">pieces</span> <span class="o">=</span> <span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">canon</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"_"</span><span class="p">)]</span>
+            <span class="n">loose</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[\s_\-]*"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pieces</span><span class="p">)</span>
+            <span class="n">alts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"#</span><span class="se">{{</span><span class="s2">1,3</span><span class="se">}}</span><span class="s2">\s*(?i:</span><span class="si">{</span><span class="n">loose</span><span class="si">}</span><span class="s2">)#</span><span class="se">{{</span><span class="s2">0,2</span><span class="se">}}</span><span class="s2">|(?i:</span><span class="si">{</span><span class="n">loose</span><span class="si">}</span><span class="s2">)(?![\w])"</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">s</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"["</span><span class="p">)</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"]"</span><span class="p">):</span>
             <span class="n">pieces</span> <span class="o">=</span> <span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">canon</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"_"</span><span class="p">)]</span>
             <span class="n">loose</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[\s_\-]*"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pieces</span><span class="p">)</span>
             <span class="n">alts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"\[\s*(?i:</span><span class="si">{</span><span class="n">loose</span><span class="si">}</span><span class="s2">)\s*\]|(?i:</span><span class="si">{</span><span class="n">loose</span><span class="si">}</span><span class="s2">)(?![\w])"</span><span class="p">)</span>

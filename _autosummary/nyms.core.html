@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=282f96c0"></script>
+    <script src="../_static/documentation_options.js?v=1fd71caa"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.5" />
+  <meta name="docsearch:version" content="0.0.6" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -326,12 +326,17 @@
 <li class="toctree-l3"><a class="reference internal" href="nyms.data.wordlists.html">nyms.data.wordlists</a></li>
 </ul>
 </details></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.detection.html">nyms.detection</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.errors.html">nyms.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.keys.html">nyms.keys</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.mapping.html">nyms.mapping</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.model_detect.html">nyms.model_detect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.policy.html">nyms.policy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.settings.html">nyms.settings</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.spans.html">nyms.spans</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.surrogates.html">nyms.surrogates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.taxonomy.html">nyms.taxonomy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.text.html">nyms.text</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.tools.html">nyms.tools</a></li>
 </ul>
 </details></li>
@@ -434,10 +439,13 @@ is replaced and added to the mapping too.</p>
 <p class="rubric">Module Attributes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.PROMOTABLE_TYPES" title="nyms.core.PROMOTABLE_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROMOTABLE_TYPES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.SHIELD_TYPES" title="nyms.core.SHIELD_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHIELD_TYPES</span></code></a></p></td>
+<td><p>Kept types whose spans shield their inside from the stage-2 (model) pass.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.core.PROMOTABLE_TYPES" title="nyms.core.PROMOTABLE_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROMOTABLE_TYPES</span></code></a></p></td>
 <td><p>structured identifiers, whose match is unambiguous.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.core.NAME_TITLES" title="nyms.core.NAME_TITLES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NAME_TITLES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.NAME_TITLES" title="nyms.core.NAME_TITLES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NAME_TITLES</span></code></a></p></td>
 <td><p>titles after which a model may keep one part of a person's name (&quot;Mr Zodiac&quot;)</p></td>
 </tr>
 </tbody>
@@ -466,7 +474,7 @@ is replaced and added to the mapping too.</p>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="nyms.core.PROMOTABLE_TYPES">
-<span class="sig-prename descclassname"><span class="pre">nyms.core.</span></span><span class="sig-name descname"><span class="pre">PROMOTABLE_TYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'BANK_ACCOUNT',</span> <span class="pre">'CASE_ID',</span> <span class="pre">'CPR',</span> <span class="pre">'CREDENTIAL',</span> <span class="pre">'CVR',</span> <span class="pre">'EMAIL',</span> <span class="pre">'IBAN',</span> <span class="pre">'PHONE'})</span></span><a class="headerlink" href="#nyms.core.PROMOTABLE_TYPES" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.core.</span></span><span class="sig-name descname"><span class="pre">PROMOTABLE_TYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'BANK_ACCOUNT',</span> <span class="pre">'CASE_ID',</span> <span class="pre">'CPR',</span> <span class="pre">'CREDENTIAL',</span> <span class="pre">'CVR',</span> <span class="pre">'EMAIL',</span> <span class="pre">'IBAN',</span> <span class="pre">'ID_NUMBER',</span> <span class="pre">'PHONE'})</span></span><a class="headerlink" href="#nyms.core.PROMOTABLE_TYPES" title="Link to this definition">#</a></dt>
 <dd><p>structured identifiers, whose match is
 unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).</p>
 <dl class="field-list simple">
@@ -537,6 +545,12 @@ unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).
 
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.core.SHIELD_TYPES">
+<span class="sig-prename descclassname"><span class="pre">nyms.core.</span></span><span class="sig-name descname"><span class="pre">SHIELD_TYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'URL'})</span></span><a class="headerlink" href="#nyms.core.SHIELD_TYPES" title="Link to this definition">#</a></dt>
+<dd><p>Kept types whose spans shield their inside from the stage-2 (model) pass.</p>
+</dd></dl>
+
 </section>
 
 
@@ -601,6 +615,7 @@ unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Result.post_replacements"><code class="docutils literal notranslate"><span class="pre">Result.post_replacements</span></code></a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.SHIELD_TYPES"><code class="docutils literal notranslate"><span class="pre">SHIELD_TYPES</span></code></a></li>
 </ul>
   </nav></div>
 

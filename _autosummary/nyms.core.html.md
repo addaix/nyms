@@ -39,9 +39,10 @@ True
 
 ### Module Attributes
 
-| [`PROMOTABLE_TYPES`](#nyms.core.PROMOTABLE_TYPES)   | structured identifiers, whose match is unambiguous.                           |
-|---------------------------------------------------------------------|-------------------------------------------------------------------------------|
-| [`NAME_TITLES`](#nyms.core.NAME_TITLES)        | titles after which a model may keep one part of a person's name ("Mr Zodiac") |
+| [`SHIELD_TYPES`](#nyms.core.SHIELD_TYPES)     | Kept types whose spans shield their inside from the stage-2 (model) pass.     |
+|-------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| [`PROMOTABLE_TYPES`](#nyms.core.PROMOTABLE_TYPES) | structured identifiers, whose match is unambiguous.                           |
+| [`NAME_TITLES`](#nyms.core.NAME_TITLES)      | titles after which a model may keep one part of a person's name ("Mr Zodiac") |
 
 ### Classes
 
@@ -54,7 +55,7 @@ True
 
 titles after which a model may keep one part of a person’s name (“Mr Zodiac”)
 
-### nyms.core.PROMOTABLE_TYPES *= frozenset({'BANK_ACCOUNT', 'CASE_ID', 'CPR', 'CREDENTIAL', 'CVR', 'EMAIL', 'IBAN', 'PHONE'})*
+### nyms.core.PROMOTABLE_TYPES *= frozenset({'BANK_ACCOUNT', 'CASE_ID', 'CPR', 'CREDENTIAL', 'CVR', 'EMAIL', 'IBAN', 'ID_NUMBER', 'PHONE'})*
 
 structured identifiers, whose match is
 unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).
@@ -101,3 +102,7 @@ What `Pseudonymiser.pseudonymise()` returns. Spans refer to the NFC-normalised i
 #### post_replacements *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](nyms.spans.html.md#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
 Stage-2 replacements (`post_detectors`), with offsets in the stage-1 output.
+
+### nyms.core.SHIELD_TYPES *= frozenset({'URL'})*
+
+Kept types whose spans shield their inside from the stage-2 (model) pass.

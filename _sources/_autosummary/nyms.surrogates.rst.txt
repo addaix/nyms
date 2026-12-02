@@ -9,6 +9,7 @@ nyms.surrogates
    .. autosummary::
    
       DEFAULT_WORD_TEMPLATES
+      DEFAULT_HASH_TEMPLATE
    
    .. rubric:: Functions
 
@@ -26,6 +27,7 @@ nyms.surrogates
    
       Aliases
       Counter
+      KeyedHash
       KeyedWords
       RandomWords
       Vault

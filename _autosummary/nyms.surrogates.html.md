@@ -8,7 +8,7 @@ value and remembers the answer, so every later occurrence gets the same surrogat
 is the store itself, exposing `__contains__` (is this surrogate taken?) and
 `count(entity_type)`, which is all a strategy needs to avoid collisions or number things.
 
-Four strategies, matching the surrogate research (`docs/research/surrogates-crypto-and-keys.md`):
+Five strategies, matching the surrogate research (`docs/research/surrogates-crypto-and-keys.md`):
 
 - [`Counter`](#nyms.surrogates.Counter): `[PERSON_1]`, `[CPR_2]`. The default. Bracketed typed tokens were
   the form LLMs altered least in the one benchmark found, and the counter is per project
@@ -17,6 +17,10 @@ Four strategies, matching the surrogate research (`docs/research/surrogates-cryp
   words from a word list (`[PERSON:alder-brook]`, or name-shaped `Alder Brook`). The
   same key gives the same surrogate on any machine without sharing a store, which is the
   property the vault lacks. Never unkeyed: a plain hash of a CPR number falls to enumeration.
+- [`KeyedHash`](#nyms.surrogates.KeyedHash): the same keyed hash, written as hex between delimiters
+  (`##PERSON_3f9a1c2b7d##`). Delimited and fixed-shape, so a plain find-and-replace over
+  the table restores the text ([`nyms.text.restore()`](nyms.text.html.md#nyms.text.restore)), and deterministic under the key,
+  so the same value is the same token in every process and on every machine with the key.
 - [`RandomWords`](#nyms.surrogates.RandomWords): readable words from random bytes. A classic tokenisation vault.
 - [`Aliases`](#nyms.surrogates.Aliases): the user’s own choice for some values (“call the landlord Mr Green”),
   with any other strategy as the fallback.
@@ -36,8 +40,9 @@ letters that is actually readable”). It also stands alone:
 
 ### Module Attributes
 
-| [`DEFAULT_WORD_TEMPLATES`](#nyms.surrogates.DEFAULT_WORD_TEMPLATES)   | Templates per entity type for word surrogates.   |
-|---------------------------------------------------------------------------|--------------------------------------------------|
+| [`DEFAULT_WORD_TEMPLATES`](#nyms.surrogates.DEFAULT_WORD_TEMPLATES)   | Templates per entity type for word surrogates.    |
+|---------------------------------------------------------------------------|---------------------------------------------------|
+| [`DEFAULT_HASH_TEMPLATE`](#nyms.surrogates.DEFAULT_HASH_TEMPLATE)    | a `##` delimiter, the type, the hex digest, `##`. |
 
 ### Functions
 
@@ -53,6 +58,7 @@ letters that is actually readable”). It also stands alone:
 | [`Aliases`](#nyms.surrogates.Aliases)(aliases[, fallback])                     | The user's own surrogates for some values; *fallback* for the rest.                   |
 |---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | [`Counter`](#nyms.surrogates.Counter)([template])                              | `[PERSON_1]`-style typed counters, numbered per entity type within the project.       |
+| [`KeyedHash`](#nyms.surrogates.KeyedHash)(key[, n_chars, template])              | HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.           |
 | [`KeyedWords`](#nyms.surrogates.KeyedWords)(key[, n_words, wordlist, ...])        | Keyed hash (HMAC-SHA-256) rendered as readable words.                                 |
 | [`RandomWords`](#nyms.surrogates.RandomWords)([n_words, wordlist, templates, ...]) | Random readable words (a tokenisation vault): no key, no information about the value. |
 | [`Vault`](#nyms.surrogates.Vault)(\*args, \*\*kwargs)                        | What a strategy may ask of the mapping store.                                         |
@@ -77,10 +83,40 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 `[PERSON_1]`-style typed counters, numbered per entity type within the project.
 
+### nyms.surrogates.DEFAULT_HASH_TEMPLATE *= '##{type}_{digest}##'*
+
+a `##` delimiter, the type, the hex digest, `##`.
+
+* **Type:**
+  The keyed-hash token form
+
 ### nyms.surrogates.DEFAULT_WORD_TEMPLATES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'ORG': '{Words}', 'PERSON': '{Words}'}*
 
 Templates per entity type for word surrogates. `{words}` is hyphen-joined lower case,
 `{Words}` is capitalised and space-joined (name-shaped), `{type}` the entity type.
+
+### *class* nyms.surrogates.KeyedHash(key, n_chars=10, template='##{type}_{digest}##')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.
+
+`##EMAIL_3f9a1c2b7d##`: the type stays readable (an agent can still tell a person from
+an address), the digest says nothing without the key, and the `##` delimiters make
+every token unique as a substring, so restoring is a plain find-and-replace over the
+table. The value is normalised first (`Hans  JENSEN` and `Hans Jensen` give one
+token), so the token can be recomputed without the table, which is what a search for a
+known name needs. *n_chars* hex characters (40 bits at 10) are lengthened by two on a
+collision with a token already issued. `template="##{digest}##"` drops the type.
+
+```pycon
+>>> k = KeyedHash(b'k' * 32)
+>>> t = k('EMAIL', 'A@B.dk', vault=_EmptyVault())
+>>> t.startswith('##EMAIL_') and t.endswith('##') and len(t) == len('##EMAIL_##') + 10
+True
+>>> t == k('EMAIL', ' a@b.dk ', vault=_EmptyVault())
+True
+```
 
 ### *class* nyms.surrogates.KeyedWords(key, n_words=2, wordlist=None, templates=<factory>, default_template='[{type}:{words}]')
 

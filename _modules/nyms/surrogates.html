@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=282f96c0"></script>
+    <script src="../../_static/documentation_options.js?v=1fd71caa"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.5" />
+  <meta name="docsearch:version" content="0.0.6" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -720,7 +720,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">is the store itself, exposing ``__contains__`` (is this surrogate taken?) and</span>
 <span class="sd">``count(entity_type)``, which is all a strategy needs to avoid collisions or number things.</span>
 
-<span class="sd">Four strategies, matching the surrogate research (``docs/research/surrogates-crypto-and-keys.md``):</span>
+<span class="sd">Five strategies, matching the surrogate research (``docs/research/surrogates-crypto-and-keys.md``):</span>
 
 <span class="sd">- :class:`Counter`: ``[PERSON_1]``, ``[CPR_2]``. The default. Bracketed typed tokens were</span>
 <span class="sd">  the form LLMs altered least in the one benchmark found, and the counter is per project</span>
@@ -729,6 +729,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  words from a word list (``[PERSON:alder-brook]``, or name-shaped ``Alder Brook``). The</span>
 <span class="sd">  same key gives the same surrogate on any machine without sharing a store, which is the</span>
 <span class="sd">  property the vault lacks. Never unkeyed: a plain hash of a CPR number falls to enumeration.</span>
+<span class="sd">- :class:`KeyedHash`: the same keyed hash, written as hex between delimiters</span>
+<span class="sd">  (``##PERSON_3f9a1c2b7d##``). Delimited and fixed-shape, so a plain find-and-replace over</span>
+<span class="sd">  the table restores the text (:func:`nyms.text.restore`), and deterministic under the key,</span>
+<span class="sd">  so the same value is the same token in every process and on every machine with the key.</span>
 <span class="sd">- :class:`RandomWords`: readable words from random bytes. A classic tokenisation vault.</span>
 <span class="sd">- :class:`Aliases`: the user's own choice for some values ("call the landlord Mr Green"),</span>
 <span class="sd">  with any other strategy as the fallback.</span>
@@ -932,6 +936,49 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">s</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">vault</span><span class="p">:</span>
                 <span class="k">return</span> <span class="n">s</span>
             <span class="n">n</span> <span class="o">+=</span> <span class="mi">1</span>  <span class="c1"># a collision with another value: one more word disambiguates</span></div>
+
+
+
+<span class="c1">#: The keyed-hash token form: a ``##`` delimiter, the type, the hex digest, ``##``.</span>
+<span class="n">DEFAULT_HASH_TEMPLATE</span> <span class="o">=</span> <span class="s2">"##</span><span class="si">{type}</span><span class="s2">_</span><span class="si">{digest}</span><span class="s2">##"</span>
+
+
+<div class="viewcode-block" id="KeyedHash">
+<a class="viewcode-back" href="../../_autosummary/nyms.surrogates.html#nyms.KeyedHash">[docs]</a>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">KeyedHash</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.</span>
+
+<span class="sd">    ``##EMAIL_3f9a1c2b7d##``: the type stays readable (an agent can still tell a person from</span>
+<span class="sd">    an address), the digest says nothing without the key, and the ``##`` delimiters make</span>
+<span class="sd">    every token unique as a substring, so restoring is a plain find-and-replace over the</span>
+<span class="sd">    table. The value is normalised first (``Hans  JENSEN`` and ``Hans Jensen`` give one</span>
+<span class="sd">    token), so the token can be recomputed without the table, which is what a search for a</span>
+<span class="sd">    known name needs. *n_chars* hex characters (40 bits at 10) are lengthened by two on a</span>
+<span class="sd">    collision with a token already issued. ``template="##{digest}##"`` drops the type.</span>
+
+<span class="sd">    &gt;&gt;&gt; k = KeyedHash(b'k' * 32)</span>
+<span class="sd">    &gt;&gt;&gt; t = k('EMAIL', 'A@B.dk', vault=_EmptyVault())</span>
+<span class="sd">    &gt;&gt;&gt; t.startswith('##EMAIL_') and t.endswith('##') and len(t) == len('##EMAIL_##') + 10</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; t == k('EMAIL', ' a@b.dk ', vault=_EmptyVault())</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+
+    <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span>
+    <span class="n">n_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span>
+    <span class="n">template</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_HASH_TEMPLATE</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">vault</span><span class="p">:</span> <span class="n">Vault</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.mapping</span><span class="w"> </span><span class="kn">import</span> <span class="n">normalise</span>  <span class="c1"># mapping imports this module</span>
+
+        <span class="n">digest</span> <span class="o">=</span> <span class="n">keyed_digest</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">,</span> <span class="n">normalise</span><span class="p">(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">value</span><span class="p">))</span><span class="o">.</span><span class="n">hex</span><span class="p">()</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_chars</span>
+        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+            <span class="n">s</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">template</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">digest</span><span class="o">=</span><span class="n">digest</span><span class="p">[:</span><span class="n">n</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">s</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">vault</span> <span class="ow">or</span> <span class="n">n</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">digest</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">s</span>
+            <span class="n">n</span> <span class="o">+=</span> <span class="mi">2</span></div>
 
 
 

@@ -1,0 +1,19 @@
+# nyms.errors
+
+The one error a caller of the functions other programs call has to handle.
+
+[`DeidentificationError`](#nyms.errors.DeidentificationError) means “nothing was pseudonymised, nothing partial was
+returned”: a model pass was unreachable, timed out or answered something unparseable, or the
+mapping store could not be opened. A caller that stores or sends text should then neither
+store nor send it, and retry later. The message never quotes the text being processed.
+
+### Exceptions
+
+| [`DeidentificationError`](#nyms.errors.DeidentificationError)   | Pseudonymisation failed as a whole; no partial result exists.   |
+|--------------------------------------------------------------------------|-----------------------------------------------------------------|
+
+### *exception* nyms.errors.DeidentificationError
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+Pseudonymisation failed as a whole; no partial result exists.

@@ -20,6 +20,7 @@ nyms.mapping
    
       MappingStore
       Record
+      file_lock
    
    .. rubric:: Exceptions
 

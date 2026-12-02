@@ -8,6 +8,7 @@ nyms.core
 
    .. autosummary::
    
+      SHIELD_TYPES
       PROMOTABLE_TYPES
       NAME_TITLES
    

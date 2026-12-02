@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=282f96c0"></script>
+    <script src="../_static/documentation_options.js?v=1fd71caa"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -54,11 +54,11 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="For AI agents" href="../ai-agents.html" />
-    <link rel="prev" title="nyms.taxonomy" href="nyms.taxonomy.html" />
+    <link rel="prev" title="nyms.text" href="nyms.text.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.5" />
+  <meta name="docsearch:version" content="0.0.6" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -326,12 +326,17 @@
 <li class="toctree-l3"><a class="reference internal" href="nyms.data.wordlists.html">nyms.data.wordlists</a></li>
 </ul>
 </details></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.detection.html">nyms.detection</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.errors.html">nyms.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.keys.html">nyms.keys</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.mapping.html">nyms.mapping</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.model_detect.html">nyms.model_detect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.policy.html">nyms.policy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.settings.html">nyms.settings</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.spans.html">nyms.spans</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.surrogates.html">nyms.surrogates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.taxonomy.html">nyms.taxonomy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.text.html">nyms.text</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">nyms.tools</a></li>
 </ul>
 </details></li>
@@ -413,23 +418,35 @@ existing path is still text. The project key is touched only when a verb needs i
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tools.check" title="nyms.tools.check"><code class="xref py py-obj docutils literal notranslate"><span class="pre">check</span></code></a>([text, path, project, encrypt])</p></td>
 <td><p>Originals of <em>project</em> that occur in the text: what would leak if this text were sent.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.tools.detect" title="nyms.tools.detect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">detect</span></code></a>([text, path, names, policy])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.tools.configure" title="nyms.tools.configure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">configure</span></code></a>(*[, project, detection, strategy, ...])</p></td>
+<td><p>Set a project's defaults (detection, surrogate strategy, policy, encryption, models); prints them all.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tools.detect" title="nyms.tools.detect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">detect</span></code></a>([text, path, names, policy])</p></td>
 <td><p>The spans the deterministic pass finds, with the policy's decision for each.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tools.mapping" title="nyms.tools.mapping"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mapping</span></code></a>([project, encrypt])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.tools.mapping" title="nyms.tools.mapping"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mapping</span></code></a>([project, encrypt])</p></td>
 <td><p>The project's records (surrogate, original, type).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.tools.policies" title="nyms.tools.policies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policies</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tools.policies" title="nyms.tools.policies"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policies</span></code></a>()</p></td>
 <td><p>The policy presets and the entity types each replaces.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tools.pseudonymise" title="nyms.tools.pseudonymise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pseudonymise</span></code></a>([text, path, project, out, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.tools.pseudonymise" title="nyms.tools.pseudonymise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pseudonymise</span></code></a>([text, path, project, out, ...])</p></td>
 <td><p>Replace detected identifiers in the text (or the file at <em>path</em>) with surrogates; the project's mapping remembers them.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tools.pseudonymise_text" title="nyms.tools.pseudonymise_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pseudonymise_text</span></code></a>([text, path, project, ...])</p></td>
+<td><p>The pseudonymised text alone (stdin to stdout with <code class="docutils literal notranslate"><span class="pre">--path</span> <span class="pre">-</span></code>), under the project's settings.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.tools.readable" title="nyms.tools.readable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">readable</span></code></a>(value, *[, project, entity_type, ...])</p></td>
 <td><p>A keyed hash of <em>value</em> under the project's key, rendered as readable words.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tools.reidentify" title="nyms.tools.reidentify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reidentify</span></code></a>([text, path, project, out, encrypt])</p></td>
 <td><p>Put the originals back into the text (an AI's answer, say).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.tools.reidentify_text" title="nyms.tools.reidentify_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reidentify_text</span></code></a>([text, path, project])</p></td>
+<td><p>The re-identified text alone (stdin to stdout with <code class="docutils literal notranslate"><span class="pre">--path</span> <span class="pre">-</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tools.settings" title="nyms.tools.settings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings</span></code></a>(*[, project])</p></td>
+<td><p>A project's settings, defaults filled in.</p></td>
 </tr>
 </tbody>
 </table>
@@ -438,6 +455,20 @@ existing path is still text. The project key is touched only when a verb needs i
 <dt class="sig sig-object py" id="nyms.tools.check">
 <span class="sig-prename descclassname"><span class="pre">nyms.tools.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">encrypt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/tools.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.tools.check" title="Link to this definition">#</a></dt>
 <dd><p>Originals of <em>project</em> that occur in the text: what would leak if this text were sent.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.tools.configure">
+<span class="sig-prename descclassname"><span class="pre">nyms.tools.</span></span><span class="sig-name descname"><span class="pre">configure</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detection</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">policy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">encrypt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude_model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">local_model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">jev_model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ollama_url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/tools.html#configure"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.tools.configure" title="Link to this definition">#</a></dt>
+<dd><p>Set a project’s defaults (detection, surrogate strategy, policy, encryption, models); prints them all.</p>
+<p>Configure before the project’s first use: the store records on creation whether it is
+encrypted, and the mapping keeps every surrogate form it issued. <code class="docutils literal notranslate"><span class="pre">--encrypt</span></code> turns
+encryption at rest on (it cannot be turned off for an existing store).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -480,14 +511,29 @@ existing path is still text. The project key is touched only when a verb needs i
 
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.tools.pseudonymise">
-<span class="sig-prename descclassname"><span class="pre">nyms.tools.</span></span><span class="sig-name descname"><span class="pre">pseudonymise</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">policy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'counter'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">aliases</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">encrypt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/tools.html#pseudonymise"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.tools.pseudonymise" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.tools.</span></span><span class="sig-name descname"><span class="pre">pseudonymise</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">policy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">aliases</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">encrypt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detection</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/tools.html#pseudonymise"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.tools.pseudonymise" title="Link to this definition">#</a></dt>
 <dd><p>Replace detected identifiers in the text (or the file at <em>path</em>) with surrogates; the project’s mapping remembers them.</p>
-<p><em>names</em>: comma-separated names you already know (the parties). <em>aliases</em>: <code class="docutils literal notranslate"><span class="pre">Name=Alias,...</span></code>
-surrogates you choose yourself. <em>strategy</em>: <code class="docutils literal notranslate"><span class="pre">counter</span></code> (<code class="docutils literal notranslate"><span class="pre">[PERSON_1]</span></code>), <code class="docutils literal notranslate"><span class="pre">keyed-words</span></code>
-or <code class="docutils literal notranslate"><span class="pre">random-words</span></code>. The result carries the text (or the <code class="docutils literal notranslate"><span class="pre">out</span></code> path) and the run report.</p>
+<p>Unset options come from the project’s settings (<code class="docutils literal notranslate"><span class="pre">nyms</span> <span class="pre">configure</span></code>). <em>names</em>: comma-separated
+names you already know (the parties). <em>aliases</em>: <code class="docutils literal notranslate"><span class="pre">Name=Alias,...</span></code> surrogates you choose
+yourself. <em>strategy</em>: <code class="docutils literal notranslate"><span class="pre">counter</span></code> (<code class="docutils literal notranslate"><span class="pre">[PERSON_1]</span></code>), <code class="docutils literal notranslate"><span class="pre">keyed-hash</span></code> (<code class="docutils literal notranslate"><span class="pre">##PERSON_3f9a1c2b7d##</span></code>),
+<code class="docutils literal notranslate"><span class="pre">keyed-words</span></code> or <code class="docutils literal notranslate"><span class="pre">random-words</span></code>. <em>detection</em>: <code class="docutils literal notranslate"><span class="pre">deterministic</span></code>, <code class="docutils literal notranslate"><span class="pre">claude</span></code>, <code class="docutils literal notranslate"><span class="pre">local</span></code>,
+<code class="docutils literal notranslate"><span class="pre">jev</span></code> or a chain such as <code class="docutils literal notranslate"><span class="pre">deterministic+claude</span></code>. The result carries the text (or the
+<code class="docutils literal notranslate"><span class="pre">out</span></code> path) and the run report.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.tools.pseudonymise_text">
+<span class="sig-prename descclassname"><span class="pre">nyms.tools.</span></span><span class="sig-name descname"><span class="pre">pseudonymise_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detection</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/tools.html#pseudonymise_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.tools.pseudonymise_text" title="Link to this definition">#</a></dt>
+<dd><p>The pseudonymised text alone (stdin to stdout with <code class="docutils literal notranslate"><span class="pre">--path</span> <span class="pre">-</span></code>), under the project’s
+settings. <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> computes the surrogates without adding new values to the table.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -514,6 +560,28 @@ or <code class="docutils literal notranslate"><span class="pre">random-words</sp
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.tools.reidentify_text">
+<span class="sig-prename descclassname"><span class="pre">nyms.tools.</span></span><span class="sig-name descname"><span class="pre">reidentify_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/tools.html#reidentify_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.tools.reidentify_text" title="Link to this definition">#</a></dt>
+<dd><p>The re-identified text alone (stdin to stdout with <code class="docutils literal notranslate"><span class="pre">--path</span> <span class="pre">-</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.tools.settings">
+<span class="sig-prename descclassname"><span class="pre">nyms.tools.</span></span><span class="sig-name descname"><span class="pre">settings</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/tools.html#settings"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.tools.settings" title="Link to this definition">#</a></dt>
+<dd><p>A project’s settings, defaults filled in.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
 
@@ -527,12 +595,12 @@ or <code class="docutils literal notranslate"><span class="pre">random-words</sp
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="nyms.taxonomy.html"
+       href="nyms.text.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">nyms.taxonomy</p>
+        <p class="prev-next-title">nyms.text</p>
       </div>
     </a>
     <a class="right-next"
@@ -564,12 +632,16 @@ or <code class="docutils literal notranslate"><span class="pre">random-words</sp
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.check"><code class="docutils literal notranslate"><span class="pre">check()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.configure"><code class="docutils literal notranslate"><span class="pre">configure()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.detect"><code class="docutils literal notranslate"><span class="pre">detect()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.mapping"><code class="docutils literal notranslate"><span class="pre">mapping()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.policies"><code class="docutils literal notranslate"><span class="pre">policies()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.pseudonymise"><code class="docutils literal notranslate"><span class="pre">pseudonymise()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.pseudonymise_text"><code class="docutils literal notranslate"><span class="pre">pseudonymise_text()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.readable"><code class="docutils literal notranslate"><span class="pre">readable()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.reidentify"><code class="docutils literal notranslate"><span class="pre">reidentify()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.reidentify_text"><code class="docutils literal notranslate"><span class="pre">reidentify_text()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.settings"><code class="docutils literal notranslate"><span class="pre">settings()</span></code></a></li>
 </ul>
   </nav></div>
 

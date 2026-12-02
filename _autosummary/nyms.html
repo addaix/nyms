@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=282f96c0"></script>
+    <script src="../_static/documentation_options.js?v=1fd71caa"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.5" />
+  <meta name="docsearch:version" content="0.0.6" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -326,12 +326,17 @@
 <li class="toctree-l3"><a class="reference internal" href="nyms.data.wordlists.html">nyms.data.wordlists</a></li>
 </ul>
 </details></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.detection.html">nyms.detection</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.errors.html">nyms.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.keys.html">nyms.keys</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.mapping.html">nyms.mapping</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.model_detect.html">nyms.model_detect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.policy.html">nyms.policy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.settings.html">nyms.settings</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.spans.html">nyms.spans</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.surrogates.html">nyms.surrogates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.taxonomy.html">nyms.taxonomy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.text.html">nyms.text</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.tools.html">nyms.tools</a></li>
 </ul>
 </details></li>
@@ -462,7 +467,7 @@ back into whatever the AI answers.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.DetectorLike" title="nyms.DetectorLike"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DetectorLike</span></code></a>(*args, **kwargs)</p></td>
 <td><p>Anything that turns text into spans.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.MappingStore" title="nyms.MappingStore"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MappingStore</span></code></a>([store, strategy])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.MappingStore" title="nyms.MappingStore"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MappingStore</span></code></a>([store, strategy, lock])</p></td>
 <td><p>Records keyed by surrogate, with an in-memory index by <code class="docutils literal notranslate"><span class="pre">(entity_type,</span> <span class="pre">normalised)</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.Policy" title="nyms.Policy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Policy</span></code></a>([name, include, exclude, min_score, ...])</p></td>
@@ -477,14 +482,26 @@ back into whatever the AI answers.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.Counter" title="nyms.Counter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Counter</span></code></a>([template])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">[PERSON_1]</span></code>-style typed counters, numbered per entity type within the project.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.KeyedWords" title="nyms.KeyedWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KeyedWords</span></code></a>(key[, n_words, wordlist, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.KeyedHash" title="nyms.KeyedHash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KeyedHash</span></code></a>(key[, n_chars, template])</p></td>
+<td><p>HMAC-SHA-256 of the normalised value under <em>key</em>, as a delimited hex token.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.KeyedWords" title="nyms.KeyedWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KeyedWords</span></code></a>(key[, n_words, wordlist, ...])</p></td>
 <td><p>Keyed hash (HMAC-SHA-256) rendered as readable words.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.RandomWords" title="nyms.RandomWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RandomWords</span></code></a>([n_words, wordlist, templates, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.RandomWords" title="nyms.RandomWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RandomWords</span></code></a>([n_words, wordlist, templates, ...])</p></td>
 <td><p>Random readable words (a tokenisation vault): no key, no information about the value.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.EntityType" title="nyms.EntityType"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EntityType</span></code></a>(name, identifier_class, tier[, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.EntityType" title="nyms.EntityType"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EntityType</span></code></a>(name, identifier_class, tier[, ...])</p></td>
 <td><p>One entity type and its place in the taxonomy.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Exceptions</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.DeidentificationError" title="nyms.DeidentificationError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DeidentificationError</span></code></a></p></td>
+<td><p>Pseudonymisation failed as a whole; no partial result exists.</p></td>
 </tr>
 </tbody>
 </table>
@@ -511,6 +528,13 @@ back into whatever the AI answers.</p>
 <p><code class="docutils literal notranslate"><span class="pre">[PERSON_1]</span></code>-style typed counters, numbered per entity type within the project.</p>
 <dl class="field-list simple">
 </dl>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="nyms.DeidentificationError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">DeidentificationError</span></span><a class="reference internal" href="../_modules/nyms/errors.html#DeidentificationError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.DeidentificationError" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">RuntimeError</span></code></a></p>
+<p>Pseudonymisation failed as a whole; no partial result exists.</p>
 </dd></dl>
 
 <dl class="py class">
@@ -543,6 +567,30 @@ the span stands for when it differs from the matched text.</p>
 </dd></dl>
 
 <dl class="py class">
+<dt class="sig sig-object py" id="nyms.KeyedHash">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">KeyedHash</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">template</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'##{type}_{digest}##'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/surrogates.html#KeyedHash"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.KeyedHash" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>HMAC-SHA-256 of the normalised value under <em>key</em>, as a delimited hex token.</p>
+<p><code class="docutils literal notranslate"><span class="pre">##EMAIL_3f9a1c2b7d##</span></code>: the type stays readable (an agent can still tell a person from
+an address), the digest says nothing without the key, and the <code class="docutils literal notranslate"><span class="pre">##</span></code> delimiters make
+every token unique as a substring, so restoring is a plain find-and-replace over the
+table. The value is normalised first (<code class="docutils literal notranslate"><span class="pre">Hans</span>&#160; <span class="pre">JENSEN</span></code> and <code class="docutils literal notranslate"><span class="pre">Hans</span> <span class="pre">Jensen</span></code> give one
+token), so the token can be recomputed without the table, which is what a search for a
+known name needs. <em>n_chars</em> hex characters (40 bits at 10) are lengthened by two on a
+collision with a token already issued. <code class="docutils literal notranslate"><span class="pre">template=&quot;##{digest}##&quot;</span></code> drops the type.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">k</span> <span class="o">=</span> <span class="n">KeyedHash</span><span class="p">(</span><span class="sa">b</span><span class="s1">'k'</span> <span class="o">*</span> <span class="mi">32</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">t</span> <span class="o">=</span> <span class="n">k</span><span class="p">(</span><span class="s1">'EMAIL'</span><span class="p">,</span> <span class="s1">'A@B.dk'</span><span class="p">,</span> <span class="n">vault</span><span class="o">=</span><span class="n">_EmptyVault</span><span class="p">())</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">t</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'##EMAIL_'</span><span class="p">)</span> <span class="ow">and</span> <span class="n">t</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s1">'##'</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="s1">'##EMAIL_##'</span><span class="p">)</span> <span class="o">+</span> <span class="mi">10</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">t</span> <span class="o">==</span> <span class="n">k</span><span class="p">(</span><span class="s1">'EMAIL'</span><span class="p">,</span> <span class="s1">' a@b.dk '</span><span class="p">,</span> <span class="n">vault</span><span class="o">=</span><span class="n">_EmptyVault</span><span class="p">())</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py class">
 <dt class="sig sig-object py" id="nyms.KeyedWords">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">KeyedWords</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_words</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">wordlist</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">templates</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_template</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'[{type}:{words}]'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/surrogates.html#KeyedWords"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.KeyedWords" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
@@ -553,7 +601,7 @@ the span stands for when it differs from the matched text.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="nyms.MappingStore">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">MappingStore</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/mapping.html#MappingStore"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.MappingStore" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">MappingStore</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lock</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/mapping.html#MappingStore"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.MappingStore" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Records keyed by surrogate, with an in-memory index by <code class="docutils literal notranslate"><span class="pre">(entity_type,</span> <span class="pre">normalised)</span></code>.</p>
 <dl class="field-list simple">
@@ -587,6 +635,18 @@ the span stands for when it differs from the matched text.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="nyms.MappingStore.merge">
+<span class="sig-name descname"><span class="pre">merge</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/mapping.html#MappingStore.merge"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.MappingStore.merge" title="Link to this definition">#</a></dt>
+<dd><p>Write <em>records</em> (surrogate -&gt; record dict, as an overlay collected them) if none
+conflicts with what the store holds now; <code class="docutils literal notranslate"><span class="pre">False</span></code> (and nothing written) otherwise.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -947,14 +1007,26 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="nyms.data.html#module-nyms.data" title="nyms.data"><code class="xref py py-obj docutils literal notranslate"><span class="pre">data</span></code></a></p></td>
 <td><p>Bundled data files (data), shipped inside the wheel.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.detection.html#module-nyms.detection" title="nyms.detection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">detection</span></code></a></p></td>
+<td><p>Named detection set-ups: which detectors run first, which run on the pseudonymised text.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.errors.html#module-nyms.errors" title="nyms.errors"><code class="xref py py-obj docutils literal notranslate"><span class="pre">errors</span></code></a></p></td>
+<td><p>The one error a caller of the functions other programs call has to handle.</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="nyms.keys.html#module-nyms.keys" title="nyms.keys"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keys</span></code></a></p></td>
 <td><p>Key management for a single user or a small team: where the project's secret lives.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="nyms.mapping.html#module-nyms.mapping" title="nyms.mapping"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mapping</span></code></a></p></td>
 <td><p>The reversible mapping store: surrogate &lt;-&gt; original, per project, on a <code class="docutils literal notranslate"><span class="pre">dol</span></code> store.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="nyms.policy.html#module-nyms.policy" title="nyms.policy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policy</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.model_detect.html#module-nyms.model_detect" title="nyms.model_detect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model_detect</span></code></a></p></td>
+<td><p>Model-based detectors: a language model decides what is sensitive, at the detectors seam.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.policy.html#module-nyms.policy" title="nyms.policy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policy</span></code></a></p></td>
 <td><p>The sensitivity policy: which detected spans get replaced, which are kept and reported.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.settings.html#module-nyms.settings" title="nyms.settings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings</span></code></a></p></td>
+<td><p>Per-project settings: how a project pseudonymises when the caller says nothing more.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="nyms.spans.html#module-nyms.spans" title="nyms.spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spans</span></code></a></p></td>
 <td><p>Spans: where a detector found something, and how findings are merged and applied.</p></td>
@@ -965,7 +1037,10 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="nyms.taxonomy.html#module-nyms.taxonomy" title="nyms.taxonomy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">taxonomy</span></code></a></p></td>
 <td><p>The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="nyms.tools.html#module-nyms.tools" title="nyms.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.text.html#module-nyms.text" title="nyms.text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">text</span></code></a></p></td>
+<td><p>The functions other programs call: text in, text out, one function per direction.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.tools.html#module-nyms.tools" title="nyms.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
 <td><p>The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.</p></td>
 </tr>
 </tbody>
@@ -1022,14 +1097,17 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Aliases"><code class="docutils literal notranslate"><span class="pre">Aliases</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Counter"><code class="docutils literal notranslate"><span class="pre">Counter</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.DeidentificationError"><code class="docutils literal notranslate"><span class="pre">DeidentificationError</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Detector"><code class="docutils literal notranslate"><span class="pre">Detector</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.DetectorLike"><code class="docutils literal notranslate"><span class="pre">DetectorLike</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.EntityType"><code class="docutils literal notranslate"><span class="pre">EntityType</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.KeyedHash"><code class="docutils literal notranslate"><span class="pre">KeyedHash</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.KeyedWords"><code class="docutils literal notranslate"><span class="pre">KeyedWords</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore"><code class="docutils literal notranslate"><span class="pre">MappingStore</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.add"><code class="docutils literal notranslate"><span class="pre">MappingStore.add()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.add_alias_form"><code class="docutils literal notranslate"><span class="pre">MappingStore.add_alias_form()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.alias"><code class="docutils literal notranslate"><span class="pre">MappingStore.alias()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.merge"><code class="docutils literal notranslate"><span class="pre">MappingStore.merge()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.resolve"><code class="docutils literal notranslate"><span class="pre">MappingStore.resolve()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.to_dict"><code class="docutils literal notranslate"><span class="pre">MappingStore.to_dict()</span></code></a></li>
 </ul>

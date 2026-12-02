@@ -12,18 +12,33 @@ existing path is still text. The project key is touched only when a verb needs i
 
 ### Functions
 
-| [`check`](#nyms.tools.check)([text, path, project, encrypt])            | Originals of *project* that occur in the text: what would leak if this text were sent.                                  |
-|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
-| [`detect`](#nyms.tools.detect)([text, path, names, policy])              | The spans the deterministic pass finds, with the policy's decision for each.                                            |
-| [`mapping`](#nyms.tools.mapping)([project, encrypt])                      | The project's records (surrogate, original, type).                                                                      |
-| [`policies`](#nyms.tools.policies)()                                       | The policy presets and the entity types each replaces.                                                                  |
-| [`pseudonymise`](#nyms.tools.pseudonymise)([text, path, project, out, ...])    | Replace detected identifiers in the text (or the file at *path*) with surrogates; the project's mapping remembers them. |
-| [`readable`](#nyms.tools.readable)(value, \*[, project, entity_type, ...]) | A keyed hash of *value* under the project's key, rendered as readable words.                                            |
-| [`reidentify`](#nyms.tools.reidentify)([text, path, project, out, encrypt])  | Put the originals back into the text (an AI's answer, say).                                                             |
+| [`check`](#nyms.tools.check)([text, path, project, encrypt])              | Originals of *project* that occur in the text: what would leak if this text were sent.                                  |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| [`configure`](#nyms.tools.configure)(\*[, project, detection, strategy, ...]) | Set a project's defaults (detection, surrogate strategy, policy, encryption, models); prints them all.                  |
+| [`detect`](#nyms.tools.detect)([text, path, names, policy])                | The spans the deterministic pass finds, with the policy's decision for each.                                            |
+| [`mapping`](#nyms.tools.mapping)([project, encrypt])                        | The project's records (surrogate, original, type).                                                                      |
+| [`policies`](#nyms.tools.policies)()                                         | The policy presets and the entity types each replaces.                                                                  |
+| [`pseudonymise`](#nyms.tools.pseudonymise)([text, path, project, out, ...])      | Replace detected identifiers in the text (or the file at *path*) with surrogates; the project's mapping remembers them. |
+| [`pseudonymise_text`](#nyms.tools.pseudonymise_text)([text, path, project, ...])      | The pseudonymised text alone (stdin to stdout with `--path -`), under the project's settings.                           |
+| [`readable`](#nyms.tools.readable)(value, \*[, project, entity_type, ...])   | A keyed hash of *value* under the project's key, rendered as readable words.                                            |
+| [`reidentify`](#nyms.tools.reidentify)([text, path, project, out, encrypt])    | Put the originals back into the text (an AI's answer, say).                                                             |
+| [`reidentify_text`](#nyms.tools.reidentify_text)([text, path, project])             | The re-identified text alone (stdin to stdout with `--path -`).                                                         |
+| [`settings`](#nyms.tools.settings)(\*[, project])                            | A project's settings, defaults filled in.                                                                               |
 
 ### nyms.tools.check(text='', , path='', project='default', encrypt=False)
 
 Originals of *project* that occur in the text: what would leak if this text were sent.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### nyms.tools.configure(, project='default', detection=None, strategy=None, policy=None, encrypt=False, claude_model=None, local_model=None, jev_model=None, ollama_url=None, names=None)
+
+Set a project’s defaults (detection, surrogate strategy, policy, encryption, models); prints them all.
+
+Configure before the project’s first use: the store records on creation whether it is
+encrypted, and the mapping keeps every surrogate form it issued. `--encrypt` turns
+encryption at rest on (it cannot be turned off for an existing store).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -49,16 +64,27 @@ The policy presets and the entity types each replaces.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### nyms.tools.pseudonymise(text='', , path='', project='default', out=None, policy='default', names='', strategy='counter', aliases='', encrypt=False)
+### nyms.tools.pseudonymise(text='', , path='', project='default', out=None, policy=None, names='', strategy=None, aliases='', encrypt=False, detection=None)
 
 Replace detected identifiers in the text (or the file at *path*) with surrogates; the project’s mapping remembers them.
 
-*names*: comma-separated names you already know (the parties). *aliases*: `Name=Alias,...`
-surrogates you choose yourself. *strategy*: `counter` (`[PERSON_1]`), `keyed-words`
-or `random-words`. The result carries the text (or the `out` path) and the run report.
+Unset options come from the project’s settings (`nyms configure`). *names*: comma-separated
+names you already know (the parties). *aliases*: `Name=Alias,...` surrogates you choose
+yourself. *strategy*: `counter` (`[PERSON_1]`), `keyed-hash` (`##PERSON_3f9a1c2b7d##`),
+`keyed-words` or `random-words`. *detection*: `deterministic`, `claude`, `local`,
+`jev` or a chain such as `deterministic+claude`. The result carries the text (or the
+`out` path) and the run report.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### nyms.tools.pseudonymise_text(text='', , path='', project='default', dry_run=False, detection=None)
+
+The pseudonymised text alone (stdin to stdout with `--path -`), under the project’s
+settings. `--dry-run` computes the surrogates without adding new values to the table.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### nyms.tools.readable(value, , project='default', entity_type='VALUE', n_words=2)
 
@@ -70,6 +96,20 @@ A keyed hash of *value* under the project’s key, rendered as readable words.
 ### nyms.tools.reidentify(text='', , path='', project='default', out=None, encrypt=False)
 
 Put the originals back into the text (an AI’s answer, say). Lists tokens it could not place.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### nyms.tools.reidentify_text(text='', , path='', project='default')
+
+The re-identified text alone (stdin to stdout with `--path -`).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### nyms.tools.settings(, project='default')
+
+A project’s settings, defaults filled in.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

@@ -1,4 +1,4 @@
-> built 2026-11-30 22:23 UTC from 4544822 (main) · nyms 0.0.5. Details: build_info.json
+> built 2026-12-02 16:30 UTC from 09f90e2 (main) · nyms 0.0.6. Details: build_info.json
 
 # index.html.md
 
@@ -56,16 +56,62 @@ A `Policy` decides after detection, so the report can say what it saw and kept. 
 
 ## Choosing the surrogates
 
-| Strategy                       | Example                                 | When                                                                                 |
-|--------------------------------|-----------------------------------------|--------------------------------------------------------------------------------------|
-| `Counter()` (default)          | `[PERSON_1]`, `[CPR_2]`                 | the form LLMs alter least in the one published benchmark; numbered per project       |
-| `KeyedWords(key)`              | `Alder Brook`, `[CPR:mustard-suitcase]` | the same surrogate on any machine that has the key, no shared store needed; readable |
-| `RandomWords()`                | `Lunar Cobweb`                          | a classic tokenisation vault: random, readable, no key                               |
-| `Aliases({...}, fallback=...)` | `the landlord`                          | you choose the pseudonym for some values yourself                                    |
+| Strategy                       | Example                                 | When                                                                                                                                         |
+|--------------------------------|-----------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| `Counter()` (default)          | `[PERSON_1]`, `[CPR_2]`                 | the form LLMs alter least in the one published benchmark; numbered per project                                                               |
+| `KeyedWords(key)`              | `Alder Brook`, `[CPR:mustard-suitcase]` | the same surrogate on any machine that has the key, no shared store needed; readable                                                         |
+| `KeyedHash(key)`               | `##PERSON_3f9a1c2b7d##`                 | a delimited keyed hash: the same token in every process and on every machine with the key, restored by plain find-and-replace over the table |
+| `RandomWords()`                | `Lunar Cobweb`                          | a classic tokenisation vault: random, readable, no key                                                                                       |
+| `Aliases({...}, fallback=...)` | `the landlord`                          | you choose the pseudonym for some values yourself                                                                                            |
 
 `KeyedWords` is an HMAC-SHA-256 under the project key rendered as words from the EFF short wordlist (1,296 words, 10.3 bits each). The renderer stands alone as `nyms.readable(value, key=...)` and `nyms readable`. There is no unkeyed option: a plain hash of a CPR number is undone by enumerating the ten billion candidates.
 
 Re-identification is tolerant of what models do to bracketed tokens (case, spacing, a dropped bracket, a genitive after it); name-shaped surrogates and aliases are matched exactly, so ordinary prose is left alone. It never guesses: tokens it did not issue come back in `unmatched`.
+
+## Choosing the detection
+
+What decides “this is sensitive” is a seam too, with two slots: `detectors` run on the original text, `post_detectors` run on the text the first slot already pseudonymised, so a model there never sees what the deterministic pass caught. Named set-ups fill both:
+
+| detection                 | first pass (sees the original)                    | second pass (sees surrogates)   | what leaves the machine, and to whom                                     |
+|---------------------------|---------------------------------------------------|---------------------------------|--------------------------------------------------------------------------|
+| `deterministic` (default) | regex, checksums, gazetteers                      | none                            | nothing                                                                  |
+| `local`                   | a local model through Ollama (JSON-schema output) | none                            | nothing (a server on another host is refused unless `allow_remote=True`) |
+| `local+claude`            | a local model                                     | Claude                          | what the local model left, to Anthropic                                  |
+| `deterministic+claude`    | regex, checksums, gazetteers                      | Claude                          | what the regex pass left, to Anthropic                                   |
+| `deterministic+local`     | regex, checksums, gazetteers                      | a local model                   | nothing                                                                  |
+| `deterministic+jev`       | regex, checksums, gazetteers                      | Jev judging candidate spans     | what the regex pass left, to TypeSafe (US)                               |
+| `claude`, `jev`           | the model alone                                   | none                            | the original text, to Anthropic or TypeSafe                              |
+
+Claude is reached through the Claude Code CLI on your own subscription, so Anthropic’s terms for your account apply (on a consumer plan, check whether your data may be used for training). The text goes once per chunk of about 6,000 characters. Jev receives each chunk once per batch of 48 candidate spans, under TypeSafe’s terms, hosted in the US.
+
+```python
+from nyms.detection import detection_detectors
+detectors, post = detection_detectors("deterministic+claude")
+p = Pseudonymiser("case-2026", detectors=detectors, post_detectors=post)
+```
+
+The Claude pass needs the `claude` extra (`nyms[claude]`): it goes through [aix](https://github.com/thorwhalen/aix)’s isolated `claude -p` call (no API key, no tools, no session kept). Ollama needs only a running server on this machine (`OLLAMA_HOST`; model `qwen3.6:35b-a3b-coding` by default). Jev reads `TYPESAFE_API_KEY`. A model pass that fails raises `nyms.errors.DeidentificationError` and returns nothing partial. Measured false-negative and false-positive rates of each set-up, on a synthetic labelled set of e-mail and chat messages, are in [`docs/research/detectors-measured-2026-12-02.md`](); the evaluation reruns with `python misc/eval/detectors.py`.
+
+## For other programs: one function per direction
+
+A program that stores or sends text needs a project name and two functions. The project’s settings decide detection, surrogate form, policy and encryption, so every caller of a project issues the same surrogates:
+
+```python
+from nyms.text import pseudonymise_text, pseudonymise_texts, reidentify_text
+
+safe = pseudonymise_text(message, project="mail")             # before storing or sending
+safe_batch = pseudonymise_texts(messages, project="mail")     # one model call per chunk, not per message
+query = pseudonymise_text("ada@example.org", project="mail", learn=False)   # same token, nothing written
+clear = reidentify_text(model_answer, project="mail")         # for the person who reads it
+```
+
+```bash
+nyms configure --project mail --strategy keyed-hash --policy identifiers --detection deterministic+claude --encrypt
+cat message.txt | nyms pseudonymise-text --path - --project mail
+cat answer.txt | nyms reidentify-text --path - --project mail
+```
+
+`detection="deterministic"` overrides the project’s detection for one call where a model call would be too slow. `nyms.text.restore(text, table)` is the plain find-and-replace for anyone holding an exported `{surrogate: original}` table (`nyms.text.table(project)`), and `nyms.text.unmatched_tokens(text)` lists tokens left that the project never issued.
 
 ## Where the mapping and the key live
 
@@ -93,7 +139,7 @@ The skill folder also ships inside the wheel: `python -c "import nyms, os; print
 
 ## Design
 
-The research behind the design (terminology and regulation, detection libraries and methods, surrogates and key management, pipeline architecture) is in [`docs/research/`](), with a [synthesis](); the decisions are in [`docs/adr/`](). Six seams, each one keyword argument of `Pseudonymiser`: `detectors`, `post_detectors`, `policy`, `strategy`, `store`, `key`. The model-based second pass is the `post_detectors` seam: any callable `text -> spans`, run on the already-pseudonymised text with the surrogates protected; none ships in v1.
+The research behind the design (terminology and regulation, detection libraries and methods, surrogates and key management, pipeline architecture) is in [`docs/research/`](), with a [synthesis](); the decisions are in [`docs/adr/`](). Six seams, each one keyword argument of `Pseudonymiser`: `detectors`, `post_detectors`, `policy`, `strategy`, `store`, `key`. The model-based detectors (`nyms.model_detect`: Claude, a local Ollama model, Jev) are ordinary detectors, usable in either slot; `nyms.detection` names the combinations and `nyms.settings` stores a project’s choice.
 
 The EFF wordlist is CC BY 3.0 (see `nyms/data/wordlists/NOTICE.md`). Everything else is MIT.
 
@@ -143,9 +189,10 @@ True
 
 ### Module Attributes
 
-| [`PROMOTABLE_TYPES`](_autosummary/nyms.core.html.md#nyms.core.PROMOTABLE_TYPES)   | structured identifiers, whose match is unambiguous.                           |
-|---------------------------------------------------------------------|-------------------------------------------------------------------------------|
-| [`NAME_TITLES`](_autosummary/nyms.core.html.md#nyms.core.NAME_TITLES)        | titles after which a model may keep one part of a person's name ("Mr Zodiac") |
+| [`SHIELD_TYPES`](_autosummary/nyms.core.html.md#nyms.core.SHIELD_TYPES)     | Kept types whose spans shield their inside from the stage-2 (model) pass.     |
+|-------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| [`PROMOTABLE_TYPES`](_autosummary/nyms.core.html.md#nyms.core.PROMOTABLE_TYPES) | structured identifiers, whose match is unambiguous.                           |
+| [`NAME_TITLES`](_autosummary/nyms.core.html.md#nyms.core.NAME_TITLES)      | titles after which a model may keep one part of a person's name ("Mr Zodiac") |
 
 ### Classes
 
@@ -158,7 +205,7 @@ True
 
 titles after which a model may keep one part of a person’s name (“Mr Zodiac”)
 
-### nyms.core.PROMOTABLE_TYPES *= frozenset({'BANK_ACCOUNT', 'CASE_ID', 'CPR', 'CREDENTIAL', 'CVR', 'EMAIL', 'IBAN', 'PHONE'})*
+### nyms.core.PROMOTABLE_TYPES *= frozenset({'BANK_ACCOUNT', 'CASE_ID', 'CPR', 'CREDENTIAL', 'CVR', 'EMAIL', 'IBAN', 'ID_NUMBER', 'PHONE'})*
 
 structured identifiers, whose match is
 unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).
@@ -206,6 +253,10 @@ What `Pseudonymiser.pseudonymise()` returns. Spans refer to the NFC-normalised i
 
 Stage-2 replacements (`post_detectors`), with offsets in the stage-1 output.
 
+### nyms.core.SHIELD_TYPES *= frozenset({'URL'})*
+
+Kept types whose spans shield their inside from the stage-2 (model) pass.
+
 
 # _autosummary/nyms.data.html.md
 
@@ -232,6 +283,101 @@ Bundled data files (names), shipped inside the wheel.
 # nyms.data.wordlists
 
 Bundled data files (wordlists), shipped inside the wheel.
+
+
+# _autosummary/nyms.detection.html.md
+
+# nyms.detection
+
+Named detection set-ups: which detectors run first, which run on the pseudonymised text.
+
+The detector seam has two slots on [`nyms.Pseudonymiser`](_autosummary/nyms.html.md#nyms.Pseudonymiser): `detectors` (stage 1, on
+the original text) and `post_detectors` (stage 2, on the text stage 1 already
+pseudonymised, so a model there never sees what stage 1 caught). A **detection** is a name
+for a filled pair, `"<stage 1>[+<stage 2>...]"`:
+
+| detection              | stage 1 (sees the original)           | stage 2 (sees surrogates)   |
+|------------------------|---------------------------------------|-----------------------------|
+| `deterministic`        | regex, checksum, gazetteer (no model) | none                        |
+| `claude`               | Claude via the subscription           | none                        |
+| `local`                | a local Ollama model                  | none                        |
+| `jev`                  | Jev judging broad candidates          | none                        |
+| `deterministic+claude` | regex, checksum, gazetteer            | Claude                      |
+| `deterministic+local`  | regex, checksum, gazetteer            | a local Ollama model        |
+| `deterministic+jev`    | regex, checksum, gazetteer            | Jev                         |
+
+Any registered name may be chained (`deterministic+local+claude`). A new backend is one
+entry in [`DETECTOR_FACTORIES`](_autosummary/nyms.detection.html.md#nyms.detection.DETECTOR_FACTORIES).
+
+```pycon
+>>> first, then = detection_detectors("deterministic")
+>>> len(first) > 10, then
+(True, [])
+>>> sorted(DETECTOR_FACTORIES)
+['claude', 'deterministic', 'jev', 'local']
+```
+
+### Module Attributes
+
+| [`DETECTOR_FACTORIES`](_autosummary/nyms.detection.html.md#nyms.detection.DETECTOR_FACTORIES)   | names, claude_model, local_model, ollama_url, jev_model (each factory takes what it needs).   |
+|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+
+### Functions
+
+| [`detection_detectors`](_autosummary/nyms.detection.html.md#nyms.detection.detection_detectors)([detection])   | `(detectors, post_detectors)` for a detection name.                           |
+|-------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| [`parse_detection`](_autosummary/nyms.detection.html.md#nyms.detection.parse_detection)(detection)         | `"deterministic+claude"` -> `["deterministic", "claude"]`, each name checked. |
+
+### nyms.detection.DETECTOR_FACTORIES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [list](https://docs.python.org/3/builtins/stdtypes.html#list)]]* *= {'claude': <function \_claude>, 'deterministic': <function \_deterministic>, 'jev': <function \_jev>, 'local': <function \_local>}*
+
+names, claude_model,
+local_model, ollama_url, jev_model (each factory takes what it needs).
+
+* **Type:**
+  name -> factory(\*\*options) -> list of detectors. Options
+
+### nyms.detection.detection_detectors(detection='deterministic', \*\*options)
+
+`(detectors, post_detectors)` for a detection name. Model backends are built
+lazily here, but nothing is called until text is processed.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)]
+
+### nyms.detection.parse_detection(detection)
+
+`"deterministic+claude"` -> `["deterministic", "claude"]`, each name checked.
+
+```pycon
+>>> parse_detection(" deterministic + local ")
+['deterministic', 'local']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
+# _autosummary/nyms.errors.html.md
+
+# nyms.errors
+
+The one error a caller of the functions other programs call has to handle.
+
+[`DeidentificationError`](_autosummary/nyms.errors.html.md#nyms.errors.DeidentificationError) means “nothing was pseudonymised, nothing partial was
+returned”: a model pass was unreachable, timed out or answered something unparseable, or the
+mapping store could not be opened. A caller that stores or sends text should then neither
+store nor send it, and retry later. The message never quotes the text being processed.
+
+### Exceptions
+
+| [`DeidentificationError`](_autosummary/nyms.errors.html.md#nyms.errors.DeidentificationError)   | Pseudonymisation failed as a whole; no partial result exists.   |
+|--------------------------------------------------------------------------|-----------------------------------------------------------------|
+
+### *exception* nyms.errors.DeidentificationError
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+Pseudonymisation failed as a whole; no partial result exists.
 
 
 # _autosummary/nyms.html.md
@@ -274,14 +420,20 @@ back into whatever the AI answers.
 | [`Result`](_autosummary/nyms.html.md#nyms.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns.                                          |
 | [`Detector`](_autosummary/nyms.html.md#nyms.Detector)(name, entity_type, pattern[, ...])       | A regex detector with an optional validator and context words.                        |
 | [`DetectorLike`](_autosummary/nyms.html.md#nyms.DetectorLike)(\*args, \*\*kwargs)                  | Anything that turns text into spans.                                                  |
-| [`MappingStore`](_autosummary/nyms.html.md#nyms.MappingStore)([store, strategy])                   | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.   |
+| [`MappingStore`](_autosummary/nyms.html.md#nyms.MappingStore)([store, strategy, lock])             | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.   |
 | [`Policy`](_autosummary/nyms.html.md#nyms.Policy)([name, include, exclude, min_score, ...])  | What to do with detected spans.                                                       |
 | [`Span`](_autosummary/nyms.html.md#nyms.Span)(start, end, entity_type, text[, score, ...]) | One detected occurrence of an entity in a text.                                       |
 | [`Aliases`](_autosummary/nyms.html.md#nyms.Aliases)(aliases[, fallback])                      | The user's own surrogates for some values; *fallback* for the rest.                   |
 | [`Counter`](_autosummary/nyms.html.md#nyms.Counter)([template])                               | `[PERSON_1]`-style typed counters, numbered per entity type within the project.       |
+| [`KeyedHash`](_autosummary/nyms.html.md#nyms.KeyedHash)(key[, n_chars, template])               | HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.           |
 | [`KeyedWords`](_autosummary/nyms.html.md#nyms.KeyedWords)(key[, n_words, wordlist, ...])         | Keyed hash (HMAC-SHA-256) rendered as readable words.                                 |
 | [`RandomWords`](_autosummary/nyms.html.md#nyms.RandomWords)([n_words, wordlist, templates, ...])  | Random readable words (a tokenisation vault): no key, no information about the value. |
 | [`EntityType`](_autosummary/nyms.html.md#nyms.EntityType)(name, identifier_class, tier[, ...])   | One entity type and its place in the taxonomy.                                        |
+
+### Exceptions
+
+| [`DeidentificationError`](_autosummary/nyms.html.md#nyms.DeidentificationError)   | Pseudonymisation failed as a whole; no partial result exists.   |
+|--------------------------------------------------------------------------|-----------------------------------------------------------------|
 
 ### *class* nyms.Aliases(aliases, fallback=Counter())
 
@@ -302,6 +454,12 @@ Keys are compared casefolded and whitespace-collapsed.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 `[PERSON_1]`-style typed counters, numbered per entity type within the project.
+
+### *exception* nyms.DeidentificationError
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+Pseudonymisation failed as a whole; no partial result exists.
 
 ### *class* nyms.Detector(name, entity_type, pattern, score=1.0, validate=None, group=0, context=tuple(), value_of=None)
 
@@ -326,13 +484,36 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One entity type and its place in the taxonomy.
 
+### *class* nyms.KeyedHash(key, n_chars=10, template='##{type}_{digest}##')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.
+
+`##EMAIL_3f9a1c2b7d##`: the type stays readable (an agent can still tell a person from
+an address), the digest says nothing without the key, and the `##` delimiters make
+every token unique as a substring, so restoring is a plain find-and-replace over the
+table. The value is normalised first (`Hans  JENSEN` and `Hans Jensen` give one
+token), so the token can be recomputed without the table, which is what a search for a
+known name needs. *n_chars* hex characters (40 bits at 10) are lengthened by two on a
+collision with a token already issued. `template="##{digest}##"` drops the type.
+
+```pycon
+>>> k = KeyedHash(b'k' * 32)
+>>> t = k('EMAIL', 'A@B.dk', vault=_EmptyVault())
+>>> t.startswith('##EMAIL_') and t.endswith('##') and len(t) == len('##EMAIL_##') + 10
+True
+>>> t == k('EMAIL', ' a@b.dk ', vault=_EmptyVault())
+True
+```
+
 ### *class* nyms.KeyedWords(key, n_words=2, wordlist=None, templates=<factory>, default_template='[{type}:{words}]')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Keyed hash (HMAC-SHA-256) rendered as readable words. Deterministic under one key.
 
-### *class* nyms.MappingStore(store=None, , strategy=None)
+### *class* nyms.MappingStore(store=None, , strategy=None, lock=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -358,6 +539,14 @@ Choose the surrogate for a value yourself (before it is first seen).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### merge(records)
+
+Write *records* (surrogate -> record dict, as an overlay collected them) if none
+conflicts with what the store holds now; `False` (and nothing written) otherwise.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 #### resolve(entity_type, text)
 
@@ -615,16 +804,21 @@ two words identify about 1.7 million values and three about 2.2 billion.
 
 ### Modules
 
-| [`core`](_autosummary/nyms.core.html.md#module-nyms.core)             | The facade: detect, pseudonymise, re-identify, check.                                   |
-|------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`data`](_autosummary/nyms.data.html.md#module-nyms.data)             | Bundled data files (data), shipped inside the wheel.                                    |
-| [`keys`](_autosummary/nyms.keys.html.md#module-nyms.keys)             | Key management for a single user or a small team: where the project's secret lives.     |
-| [`mapping`](_autosummary/nyms.mapping.html.md#module-nyms.mapping)       | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.    |
-| [`policy`](_autosummary/nyms.policy.html.md#module-nyms.policy)         | The sensitivity policy: which detected spans get replaced, which are kept and reported. |
-| [`spans`](_autosummary/nyms.spans.html.md#module-nyms.spans)           | Spans: where a detector found something, and how findings are merged and applied.       |
-| [`surrogates`](_autosummary/nyms.surrogates.html.md#module-nyms.surrogates) | Surrogate (pseudonym) generation: what replaces a detected value.                       |
-| [`taxonomy`](_autosummary/nyms.taxonomy.html.md#module-nyms.taxonomy)     | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.      |
-| [`tools`](_autosummary/nyms.tools.html.md#module-nyms.tools)           | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.        |
+| [`core`](_autosummary/nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                     |
+|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`data`](_autosummary/nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                      |
+| [`detection`](_autosummary/nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.  |
+| [`errors`](_autosummary/nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                |
+| [`keys`](_autosummary/nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.       |
+| [`mapping`](_autosummary/nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.      |
+| [`model_detect`](_autosummary/nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam. |
+| [`policy`](_autosummary/nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.   |
+| [`settings`](_autosummary/nyms.settings.html.md#module-nyms.settings)         | Per-project settings: how a project pseudonymises when the caller says nothing more.      |
+| [`spans`](_autosummary/nyms.spans.html.md#module-nyms.spans)               | Spans: where a detector found something, and how findings are merged and applied.         |
+| [`surrogates`](_autosummary/nyms.surrogates.html.md#module-nyms.surrogates)     | Surrogate (pseudonym) generation: what replaces a detected value.                         |
+| [`taxonomy`](_autosummary/nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.        |
+| [`text`](_autosummary/nyms.text.html.md#module-nyms.text)                 | The functions other programs call: text in, text out, one function per direction.         |
+| [`tools`](_autosummary/nyms.tools.html.md#module-nyms.tools)               | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.          |
 
 
 # _autosummary/nyms.keys.html.md
@@ -763,16 +957,17 @@ True
 
 ### Classes
 
-| [`MappingStore`](_autosummary/nyms.mapping.html.md#nyms.mapping.MappingStore)([store, strategy])               | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.   |
-|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`Record`](_autosummary/nyms.mapping.html.md#nyms.mapping.Record)(surrogate, original, entity_type, ...) | One distinct value and its surrogate.                                                 |
+| [`MappingStore`](_autosummary/nyms.mapping.html.md#nyms.mapping.MappingStore)([store, strategy, lock])         | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.                                                               |
+|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`Record`](_autosummary/nyms.mapping.html.md#nyms.mapping.Record)(surrogate, original, entity_type, ...) | One distinct value and its surrogate.                                                                                                             |
+| [`file_lock`](_autosummary/nyms.mapping.html.md#nyms.mapping.file_lock)(path)                               | A lock held across processes and threads: `flock` on *path* (POSIX), `msvcrt.locking` on its first byte (Windows), plus a re-entrant thread lock. |
 
 ### Exceptions
 
 | [`StoreError`](_autosummary/nyms.mapping.html.md#nyms.mapping.StoreError)   | A mapping store could not be opened the way it was created (codec mismatch).   |
 |---------------------------------------------------------------|--------------------------------------------------------------------------------|
 
-### *class* nyms.mapping.MappingStore(store=None, , strategy=None)
+### *class* nyms.mapping.MappingStore(store=None, , strategy=None, lock=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -798,6 +993,14 @@ Choose the surrogate for a value yourself (before it is first seen).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### merge(records)
+
+Write *records* (surrogate -> record dict, as an overlay collected them) if none
+conflicts with what the store holds now; `False` (and nothing written) otherwise.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 #### resolve(entity_type, text)
 
@@ -835,8 +1038,8 @@ A mapping store could not be opened the way it was created (codec mismatch).
 The loose form of a surrogate used for re-identification and collision checks.
 
 ```pycon
->>> canon('[ PERSON 1 ]'), canon('Alder  Brook')
-('person_1', 'alder_brook')
+>>> canon('[ PERSON 1 ]'), canon('Alder  Brook'), canon('##EMAIL_3f9A##')
+('person_1', 'alder_brook', 'email_3f9a')
 ```
 
 * **Return type:**
@@ -848,6 +1051,13 @@ A `(encode, decode)` codec: Fernet under a key derived from *key*. Needs `crypto
 
 Fernet (AES-128-CBC with HMAC-SHA-256) is the simplest authenticated encryption the
 `cryptography` package offers; AES-GCM or `age` are the replacements.
+
+### *class* nyms.mapping.file_lock(path)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A lock held across processes and threads: `flock` on *path* (POSIX), `msvcrt.locking`
+on its first byte (Windows), plus a re-entrant thread lock.
 
 ### nyms.mapping.local_mapping_store(project='default', , rootdir=None, codec=None)
 
@@ -878,6 +1088,227 @@ Where a project’s data lives: `<rootdir or ~/.local/share/nyms>/<project>`.
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+
+# _autosummary/nyms.model_detect.html.md
+
+# nyms.model_detect
+
+Model-based detectors: a language model decides what is sensitive, at the detectors seam.
+
+Every detector here is an ordinary detector (a callable `text -> list[Span]`), so it goes
+wherever a regex detector goes: alone, as `Pseudonymiser(detectors=[...])`, or after the
+deterministic pass, as `Pseudonymiser(post_detectors=[...])`, where it reads text whose
+obvious identifiers are already surrogates, so the model never sees what the first pass caught.
+[`nyms.detection`](_autosummary/nyms.detection.html.md#module-nyms.detection) names the useful combinations.
+
+Three model families, one shape each:
+
+- [`ModelDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ModelDetector) with a **generative** backend: the model returns the sensitive
+  substrings and their types as JSON; nyms finds them in the text itself (models are
+  unreliable with character offsets, exact at copying). Backends are plain callables
+  `(system, user, schema) -> str`:
+  - [`claude_complete()`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.claude_complete): Claude through the Claude Code CLI on the subscription
+    (`claude -p`, through `aix.claude_cli`; `pip install "nyms[claude]"`). The text
+    leaves the machine once, to Anthropic.
+  - [`ollama_complete()`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ollama_complete): a local model through Ollama’s `/api/chat` with the JSON
+    schema as `format` (constrained decoding), stdlib only. Nothing leaves the machine.
+- [`JevDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.JevDetector): Jev (TypeSafe’s hosted decision model) writes no text, so it cannot
+  extract spans; it judges candidates. A broad, cheap candidate generator (every span any
+  deterministic detector finds at any score, every capitalised word sequence, every long
+  number) proposes, one Choice question per candidate decides. Its recall is therefore
+  bounded by the candidates.
+
+Failures (unreachable backend, timeout, unparseable answer) raise
+[`nyms.errors.DeidentificationError`](_autosummary/nyms.errors.html.md#nyms.errors.DeidentificationError) and never return a partial result, because a
+silent miss is a leak. Error messages never quote the text.
+
+```pycon
+>>> fake = lambda system, user, schema: '{"entities": [{"text": "Ada Byron", "type": "PERSON"}]}'
+>>> [(s.text, s.entity_type) for s in ModelDetector(fake)("Mail from Ada Byron today.")]
+[('Ada Byron', 'PERSON')]
+```
+
+### Module Attributes
+
+| [`MODEL_TYPES`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.MODEL_TYPES)   | The types a model detector may report, with the definition the model is given.   |
+|----------------------------------------------------------------|----------------------------------------------------------------------------------|
+
+### Functions
+
+| [`candidate_spans`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.candidate_spans)(text, \*[, detectors])             | Broad, cheap candidates for a judging model: every deterministic span at any score, every capitalised word sequence, every @handle and every long number.                                                                                              |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`chunks`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.chunks)(text[, max_chars, overlap])                 | `(offset, piece)` pieces of at most about *max_chars*, cut at a blank line, else a line, else whitespace, and overlapping the previous piece by about *overlap* characters (so a name across a cut is whole in one of them; the caller dedupes spans). |
+| [`claude_complete`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.claude_complete)([model, timeout, runner])          | Claude through the Claude Code CLI on the subscription (`claude -p`), via `aix`.                                                                                                                                                                       |
+| [`claude_detector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.claude_detector)([model])                           | A [`ModelDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ModelDetector) on Claude through the subscription.                                                                                                                                                   |
+| [`entity_schema`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.entity_schema)(types)                               | The JSON schema of a model detector's answer, for constrained decoding.                                                                                                                                                                                |
+| [`is_loopback`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.is_loopback)(url)                                   | Whether *url* names this machine.                                                                                                                                                                                                                      |
+| [`jev_post`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.jev_post)(\*[, url, key, timeout, opener])          | A Jev request function `payload -> response`; the key from `$TYPESAFE_API_KEY`.                                                                                                                                                                        |
+| [`local_detector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.local_detector)([model, url, allow_remote])         | A [`ModelDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ModelDetector) on a local Ollama model.                                                                                                                                                              |
+| [`locate`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.locate)(text, entities, \*[, types, detector, ...]) | Every occurrence in *text* of each reported entity, as spans.                                                                                                                                                                                          |
+| [`ollama_complete`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ollama_complete)([model, url, timeout, ...])        | A local model through Ollama's `/api/chat`, the schema as `format`.                                                                                                                                                                                    |
+| [`parse_entities`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.parse_entities)(reply)                              | The `entities` list of a model's reply, tolerating code fences and prose around it.                                                                                                                                                                    |
+
+### Classes
+
+| [`JevDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.JevDetector)([post, model, name, types, ...])   | Jev judges candidate spans: one Choice question per candidate, in batches.   |
+|-------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
+| [`ModelDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ModelDetector)(complete[, name, types, ...])    | A generative model as a detector: `text -> spans`.                           |
+
+### *class* nyms.model_detect.JevDetector(post=jev_post(), model='jev-1.14.0', name='jev', types=('PERSON', 'ORG', 'EMAIL', 'PHONE', 'ADDRESS', 'ID_NUMBER', 'IBAN', 'CREDENTIAL', 'AMOUNT'), threshold=0.5, batch=48, max_chars=6000, context_chars=60, score=0.85, candidates=<function candidate_spans>)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Jev judges candidate spans: one Choice question per candidate, in batches.
+
+A candidate is replaced when Jev’s choice is a sensitive type with probability at least
+*threshold* summed over the sensitive options (that is, `1 - P(none)`).
+
+#### candidates(, detectors=None)
+
+Broad, cheap candidates for a judging model: every deterministic span at any score,
+every capitalised word sequence, every @handle and every long number. Placeholders are
+never candidates.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)]
+
+### nyms.model_detect.MODEL_TYPES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'ADDRESS': 'a street address or a precise location of a person or a home', 'AMOUNT': 'a sum of money', 'CREDENTIAL': 'a password, API key, token or secret', 'DATE': "a date that is someone's birthday or another personal date", 'EMAIL': 'an e-mail address', 'IBAN': 'a bank account or IBAN number', 'ID_NUMBER': 'an identifier of a person or an account: national ID, passport, customer, account, membership, policy, case or tax number', 'ORG': 'the name of a company, organisation, school or institution', 'PERSON': "a person's name, full or partial (first name, surname, nickname, @handle)", 'PHONE': 'a telephone number', 'URL': 'a web address that points at a person or a private resource'}*
+
+The types a model detector may report, with the definition the model is given. They are
+taxonomy types (`nyms.taxonomy`), so the policy decides about them like any other span.
+
+### *class* nyms.model_detect.ModelDetector(complete, name='model', types=('PERSON', 'ORG', 'EMAIL', 'PHONE', 'ADDRESS', 'ID_NUMBER', 'IBAN', 'CREDENTIAL', 'AMOUNT', 'URL', 'DATE'), max_chars=6000, score=0.85, system_prompt='You find sensitive information in text so it can be replaced before the text is shared.\\n\\nReport every occurrence-worthy item of these kinds:\\n{types}\\n\\nRules:\\n- Copy each item EXACTLY as it appears in the text (same spelling, case, spacing and punctuation); never normalise or complete it.\\n- Report each distinct item once; one entry per item, not per occurrence.\\n- Do not report tokens that are already placeholders: anything like [PERSON_1], [EMAIL_2] or ##PERSON_3f9a1c2b7d##. But DO report any part of an item left next to a placeholder: a first name before a placeholder surname, a phone prefix, the rest of an address.\\n- Do not report common words, generic roles ("the landlord"), public products, programming terms or well-known public places unless they identify a private person.\\n- If nothing is sensitive, return an empty list.\\n\\nAnswer with JSON only: {{"entities": [{{"text": "...", "type": "..."}}]}}', user_prompt='Text:\\n<<<\\n{text}\\n>>>', workers=1, entity_type=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A generative model as a detector: `text -> spans`. See the module docstring.
+
+*complete* is the backend, `(system, user, schema) -> reply`. The text is cut into
+chunks of about *max_chars*, one call each.
+
+#### workers *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 1*
+
+* **Type:**
+  chunks sent at once (a hosted model
+* **Type:**
+  4 is reasonable; a local one
+
+### nyms.model_detect.candidate_spans(text, , detectors=None)
+
+Broad, cheap candidates for a judging model: every deterministic span at any score,
+every capitalised word sequence, every @handle and every long number. Placeholders are
+never candidates.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)]
+
+### nyms.model_detect.chunks(text, max_chars=6000, , overlap=200)
+
+`(offset, piece)` pieces of at most about *max_chars*, cut at a blank line, else a
+line, else whitespace, and overlapping the previous piece by about *overlap* characters
+(so a name across a cut is whole in one of them; the caller dedupes spans).
+
+```pycon
+>>> [(o, len(p)) for o, p in chunks("a" * 5 + "\n\n" + "b" * 5, max_chars=6, overlap=0)]
+[(0, 6), (6, 6)]
+>>> [p for _, p in chunks("alpha beta gamma delta", max_chars=12, overlap=6)]
+['alpha beta ', 'beta gamma ', 'gamma delta']
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### nyms.model_detect.claude_complete(model='haiku', , timeout=300, runner=None)
+
+Claude through the Claude Code CLI on the subscription (`claude -p`), via `aix`.
+
+The call is isolated by `aix.claude_cli` (no API key in the child, no tools, no
+session kept, a fresh empty working folder). Needs `pip install "nyms[claude]"` and a
+logged-in `claude` CLI.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### nyms.model_detect.claude_detector(model='haiku', \*\*kw)
+
+A [`ModelDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ModelDetector) on Claude through the subscription.
+
+* **Return type:**
+  [`ModelDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ModelDetector)
+
+### nyms.model_detect.entity_schema(types)
+
+The JSON schema of a model detector’s answer, for constrained decoding.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### nyms.model_detect.is_loopback(url)
+
+Whether *url* names this machine.
+
+```pycon
+>>> is_loopback("http://localhost:11434"), is_loopback("http://10.0.0.5:11434")
+(True, False)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### nyms.model_detect.jev_post(, url='https://api.typesafe.ai/v1/systemone', key=None, timeout=60, opener=None)
+
+A Jev request function `payload -> response`; the key from `$TYPESAFE_API_KEY`.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### nyms.model_detect.local_detector(model='qwen3.6:35b-a3b-coding', , url=None, allow_remote=False, \*\*kw)
+
+A [`ModelDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ModelDetector) on a local Ollama model.
+
+* **Return type:**
+  [`ModelDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ModelDetector)
+
+### nyms.model_detect.locate(text, entities, , types={'ADDRESS': 'a street address or a precise location of a person or a home', 'AMOUNT': 'a sum of money', 'CREDENTIAL': 'a password, API key, token or secret', 'DATE': "a date that is someone's birthday or another personal date", 'EMAIL': 'an e-mail address', 'IBAN': 'a bank account or IBAN number', 'ID_NUMBER': 'an identifier of a person or an account: national ID, passport, customer, account, membership, policy, case or tax number', 'ORG': 'the name of a company, organisation, school or institution', 'PERSON': "a person's name, full or partial (first name, surname, nickname, @handle)", 'PHONE': 'a telephone number', 'URL': 'a web address that points at a person or a private resource'}, detector='model', score=0.85, min_chars=2)
+
+Every occurrence in *text* of each reported entity, as spans.
+
+Exact match first, word-bounded when the item starts or ends with a word character; then
+the same, case-insensitive and whitespace-tolerant. An item found nowhere is dropped
+(a model’s paraphrase cannot be replaced). Placeholders the model echoed are ignored.
+
+```pycon
+>>> [(s.start, s.text) for s in locate("Bo met bo and Bob.", [{"text": "Bo", "type": "PERSON"}])]
+[(0, 'Bo')]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)]
+
+### nyms.model_detect.ollama_complete(model='qwen3.6:35b-a3b-coding', , url=None, timeout=600, temperature=0.0, num_ctx=16384, allow_remote=False, opener=None)
+
+A local model through Ollama’s `/api/chat`, the schema as `format`. Stdlib only.
+
+*url* defaults to `$OLLAMA_HOST` or `http://localhost:11434`. Thinking is turned off
+(the schema-constrained answer is all that is wanted). The point of this backend is that
+the text stays on this machine, so a server elsewhere is refused unless *allow_remote*
+(then the original text travels to that host, over plain HTTP unless the URL is https).
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### nyms.model_detect.parse_entities(reply)
+
+The `entities` list of a model’s reply, tolerating code fences and prose around it.
+
+```pycon
+>>> parse_entities('Sure! ```json\n{"entities": [{"text": "Bo", "type": "PERSON"}]}\n```')
+[{'text': 'Bo', 'type': 'PERSON'}]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 
 # _autosummary/nyms.policy.html.md
@@ -965,6 +1396,67 @@ True
 
 * **Return type:**
   [`Policy`](_autosummary/nyms.policy.html.md#nyms.policy.Policy)
+
+
+# _autosummary/nyms.settings.html.md
+
+# nyms.settings
+
+Per-project settings: how a project pseudonymises when the caller says nothing more.
+
+A project’s settings say which detection runs ([`nyms.detection`](_autosummary/nyms.detection.html.md#module-nyms.detection)), which surrogate form
+is issued, which policy decides, and whether the mapping is encrypted at rest. They live in
+`<config dir>/projects/<project>.json` (`~/.config/nyms/projects/`), are written by
+[`configure()`](_autosummary/nyms.settings.html.md#nyms.settings.configure) (or `nyms configure`), and are read by [`pseudonymiser()`](_autosummary/nyms.settings.html.md#nyms.settings.pseudonymiser), which the
+functions other programs call ([`nyms.text`](_autosummary/nyms.text.html.md#module-nyms.text)) and the CLI use. Callers then pass only the project
+name, and every caller of one project issues the same surrogates.
+
+Keys and defaults (`DEFAULTS`): `detection` `"deterministic"`, `strategy`
+`"counter"`, `policy` `"default"`, `encrypt` `False`, `claude_model`,
+`local_model`, `jev_model`, `ollama_url` (`None`: the backend’s default), `names`
+(the parties you know).
+
+Choose the strategy before the first text is processed: the mapping keeps every surrogate it
+issued, so changing it later leaves a project with two surrogate forms.
+
+```pycon
+>>> sorted(DEFAULTS)[:3]
+['claude_model', 'detection', 'encrypt']
+```
+
+### Functions
+
+| [`configure`](_autosummary/nyms.settings.html.md#nyms.settings.configure)(project, \*\*changes)   | Change some of a project's settings (`None` values are ignored); returns them all.                                                                |
+|------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`make_strategy`](_autosummary/nyms.settings.html.md#nyms.settings.make_strategy)(name, key_of)       | A strategy object from its name; *key_of* is called only when the strategy is keyed.                                                              |
+| [`project_settings`](_autosummary/nyms.settings.html.md#nyms.settings.project_settings)(project)         | The project's settings, defaults filled in.                                                                                                       |
+| [`pseudonymiser`](_autosummary/nyms.settings.html.md#nyms.settings.pseudonymiser)([project])          | A [`nyms.Pseudonymiser`](_autosummary/nyms.html.md#nyms.Pseudonymiser) set up from the project's settings, *overrides* winning. |
+| `settings_path`(project)                                                           |                                                                                                                                                   |
+
+### nyms.settings.configure(project, \*\*changes)
+
+Change some of a project’s settings (`None` values are ignored); returns them all.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### nyms.settings.make_strategy(name, key_of)
+
+A strategy object from its name; *key_of* is called only when the strategy is keyed.
+
+### nyms.settings.project_settings(project)
+
+The project’s settings, defaults filled in.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### nyms.settings.pseudonymiser(project='default', \*\*overrides)
+
+A [`nyms.Pseudonymiser`](_autosummary/nyms.html.md#nyms.Pseudonymiser) set up from the project’s settings, *overrides* winning.
+
+Overrides use the settings’ keys (`detection="deterministic"`, `strategy=...`), plus
+`store=` and `rootdir=` for tests.
 
 
 # _autosummary/nyms.spans.html.md
@@ -1077,7 +1569,7 @@ value and remembers the answer, so every later occurrence gets the same surrogat
 is the store itself, exposing `__contains__` (is this surrogate taken?) and
 `count(entity_type)`, which is all a strategy needs to avoid collisions or number things.
 
-Four strategies, matching the surrogate research (`docs/research/surrogates-crypto-and-keys.md`):
+Five strategies, matching the surrogate research (`docs/research/surrogates-crypto-and-keys.md`):
 
 - [`Counter`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.Counter): `[PERSON_1]`, `[CPR_2]`. The default. Bracketed typed tokens were
   the form LLMs altered least in the one benchmark found, and the counter is per project
@@ -1086,6 +1578,10 @@ Four strategies, matching the surrogate research (`docs/research/surrogates-cryp
   words from a word list (`[PERSON:alder-brook]`, or name-shaped `Alder Brook`). The
   same key gives the same surrogate on any machine without sharing a store, which is the
   property the vault lacks. Never unkeyed: a plain hash of a CPR number falls to enumeration.
+- [`KeyedHash`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.KeyedHash): the same keyed hash, written as hex between delimiters
+  (`##PERSON_3f9a1c2b7d##`). Delimited and fixed-shape, so a plain find-and-replace over
+  the table restores the text ([`nyms.text.restore()`](_autosummary/nyms.text.html.md#nyms.text.restore)), and deterministic under the key,
+  so the same value is the same token in every process and on every machine with the key.
 - [`RandomWords`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.RandomWords): readable words from random bytes. A classic tokenisation vault.
 - [`Aliases`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.Aliases): the user’s own choice for some values (“call the landlord Mr Green”),
   with any other strategy as the fallback.
@@ -1105,8 +1601,9 @@ letters that is actually readable”). It also stands alone:
 
 ### Module Attributes
 
-| [`DEFAULT_WORD_TEMPLATES`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.DEFAULT_WORD_TEMPLATES)   | Templates per entity type for word surrogates.   |
-|---------------------------------------------------------------------------|--------------------------------------------------|
+| [`DEFAULT_WORD_TEMPLATES`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.DEFAULT_WORD_TEMPLATES)   | Templates per entity type for word surrogates.    |
+|---------------------------------------------------------------------------|---------------------------------------------------|
+| [`DEFAULT_HASH_TEMPLATE`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.DEFAULT_HASH_TEMPLATE)    | a `##` delimiter, the type, the hex digest, `##`. |
 
 ### Functions
 
@@ -1122,6 +1619,7 @@ letters that is actually readable”). It also stands alone:
 | [`Aliases`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.Aliases)(aliases[, fallback])                     | The user's own surrogates for some values; *fallback* for the rest.                   |
 |---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | [`Counter`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.Counter)([template])                              | `[PERSON_1]`-style typed counters, numbered per entity type within the project.       |
+| [`KeyedHash`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.KeyedHash)(key[, n_chars, template])              | HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.           |
 | [`KeyedWords`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.KeyedWords)(key[, n_words, wordlist, ...])        | Keyed hash (HMAC-SHA-256) rendered as readable words.                                 |
 | [`RandomWords`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.RandomWords)([n_words, wordlist, templates, ...]) | Random readable words (a tokenisation vault): no key, no information about the value. |
 | [`Vault`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.Vault)(\*args, \*\*kwargs)                        | What a strategy may ask of the mapping store.                                         |
@@ -1146,10 +1644,40 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 `[PERSON_1]`-style typed counters, numbered per entity type within the project.
 
+### nyms.surrogates.DEFAULT_HASH_TEMPLATE *= '##{type}_{digest}##'*
+
+a `##` delimiter, the type, the hex digest, `##`.
+
+* **Type:**
+  The keyed-hash token form
+
 ### nyms.surrogates.DEFAULT_WORD_TEMPLATES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'ORG': '{Words}', 'PERSON': '{Words}'}*
 
 Templates per entity type for word surrogates. `{words}` is hyphen-joined lower case,
 `{Words}` is capitalised and space-joined (name-shaped), `{type}` the entity type.
+
+### *class* nyms.surrogates.KeyedHash(key, n_chars=10, template='##{type}_{digest}##')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.
+
+`##EMAIL_3f9a1c2b7d##`: the type stays readable (an agent can still tell a person from
+an address), the digest says nothing without the key, and the `##` delimiters make
+every token unique as a substring, so restoring is a plain find-and-replace over the
+table. The value is normalised first (`Hans  JENSEN` and `Hans Jensen` give one
+token), so the token can be recomputed without the table, which is what a search for a
+known name needs. *n_chars* hex characters (40 bits at 10) are lengthened by two on a
+collision with a token already issued. `template="##{digest}##"` drops the type.
+
+```pycon
+>>> k = KeyedHash(b'k' * 32)
+>>> t = k('EMAIL', 'A@B.dk', vault=_EmptyVault())
+>>> t.startswith('##EMAIL_') and t.endswith('##') and len(t) == len('##EMAIL_##') + 10
+True
+>>> t == k('EMAIL', ' a@b.dk ', vault=_EmptyVault())
+True
+```
 
 ### *class* nyms.surrogates.KeyedWords(key, n_words=2, wordlist=None, templates=<factory>, default_template='[{type}:{words}]')
 
@@ -1307,6 +1835,120 @@ The tier of a type, `2` for an unregistered one (policy decides).
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
 
+# _autosummary/nyms.text.html.md
+
+# nyms.text
+
+The functions other programs call: text in, text out, one function per direction.
+
+Other programs (a mail store that pseudonymises before it writes, an agent that
+pseudonymises before every model call) need only these, and a project name. The project’s
+settings ([`nyms.settings`](_autosummary/nyms.settings.html.md#module-nyms.settings): detection, surrogate form, policy, encryption) decide the
+rest, so every caller of one project issues the same surrogates.
+
+- [`pseudonymise_text()`](_autosummary/nyms.text.html.md#nyms.text.pseudonymise_text) / [`pseudonymise_texts()`](_autosummary/nyms.text.html.md#nyms.text.pseudonymise_texts): original -> pseudonymised. The
+  mapping (the table) is extended with every new value. `learn=False` computes surrogates
+  without writing anything (a search query), and `detection=` overrides the project’s
+  detection for one call (`"deterministic"` where a model call would be too slow).
+- [`reidentify_text()`](_autosummary/nyms.text.html.md#nyms.text.reidentify_text): pseudonymised -> original, tolerant of what models do to tokens.
+- [`restore()`](_autosummary/nyms.text.html.md#nyms.text.restore): the plain find-and-replace over a `{surrogate: original}` table, no
+  model and no tolerance, for anyone holding an exported table ([`table()`](_autosummary/nyms.text.html.md#nyms.text.table)).
+- [`unmatched_tokens()`](_autosummary/nyms.text.html.md#nyms.text.unmatched_tokens): tokens left in a text that the project never issued.
+
+Every failure raises [`nyms.errors.DeidentificationError`](_autosummary/nyms.errors.html.md#nyms.errors.DeidentificationError); nothing partial is returned.
+
+```pycon
+>>> restore("Write to ##EMAIL_3f9a1c2b7d## today.", {"##EMAIL_3f9a1c2b7d##": "ada@example.org"})
+'Write to ada@example.org today.'
+```
+
+### Module Attributes
+
+| [`MODEL_INSTRUCTION`](_autosummary/nyms.text.html.md#nyms.text.MODEL_INSTRUCTION)   | One sentence for the prompt of any model that reads pseudonymised text.                 |
+|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`BATCH_SEPARATOR`](_autosummary/nyms.text.html.md#nyms.text.BATCH_SEPARATOR)     | Joins a batch into one text, so a model pass costs one call per chunk, not per message. |
+
+### Functions
+
+| [`pseudonymise_text`](_autosummary/nyms.text.html.md#nyms.text.pseudonymise_text)(text, \*[, project, learn, ...])   | *text* with every detected identifier replaced by its surrogate.                                                                                                                                           |
+|-------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`pseudonymise_texts`](_autosummary/nyms.text.html.md#nyms.text.pseudonymise_texts)(texts, \*[, project, ...])        | [`pseudonymise_text()`](_autosummary/nyms.text.html.md#nyms.text.pseudonymise_text) for many texts, in order, a model pass costing one call per chunk of the joined batch rather than one per text.                       |
+| [`reidentify_text`](_autosummary/nyms.text.html.md#nyms.text.reidentify_text)(text, \*[, project])                 | *text* with the project's surrogates replaced by their originals.                                                                                                                                          |
+| [`restore`](_autosummary/nyms.text.html.md#nyms.text.restore)(text, table)                                 | Plain find-and-replace of every surrogate in *table* by its original, longest first, in one pass (no replaced text is searched again).                                                                     |
+| [`table`](_autosummary/nyms.text.html.md#nyms.text.table)([project])                                     | The project's `{surrogate: original}` table.                                                                                                                                                               |
+| [`unmatched_tokens`](_autosummary/nyms.text.html.md#nyms.text.unmatched_tokens)(text)                               | Surrogate-shaped tokens in *text* (`[PERSON_3]`, `##EMAIL_ab12cd34ef##`): after [`reidentify_text()`](_autosummary/nyms.text.html.md#nyms.text.reidentify_text), the ones the project never issued or a model invented. |
+
+### nyms.text.BATCH_SEPARATOR *= '\\n\\n~~~~ nyms record break ~~~~\\n\\n'*
+
+Joins a batch into one text, so a model pass costs one call per chunk, not per message.
+Punctuation and lower-case words only: no detector fires on it.
+
+### nyms.text.MODEL_INSTRUCTION *= 'The text uses placeholder tokens (like [PERSON_1] or ##PERSON_3f9a1c2b7d##) in place of names and identifiers: when you refer to one of them, copy its token exactly.'*
+
+One sentence for the prompt of any model that reads pseudonymised text. Without it, models
+paraphrase tokens away in summaries (keyed-hash tokens: 0 of 120 kept in summaries); with
+it, 79 of 120 (`docs/research/detectors-measured-2026-12-02.md`, round trip).
+
+### nyms.text.pseudonymise_text(text, , project='default', learn=True, detection=None)
+
+*text* with every detected identifier replaced by its surrogate.
+
+*learn*: write new values to the project’s table (`False`: compute the same surrogates
+without writing anything; deterministic only under a keyed strategy). *detection*: this
+call’s detection (`"deterministic"` for no model call), else the project’s.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### nyms.text.pseudonymise_texts(texts, , project='default', learn=True, detection=None, batch_chars=24000)
+
+[`pseudonymise_text()`](_autosummary/nyms.text.html.md#nyms.text.pseudonymise_text) for many texts, in order, a model pass costing one call per
+chunk of the joined batch rather than one per text. Texts are joined up to about
+*batch_chars* characters at a time.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### nyms.text.reidentify_text(text, , project='default')
+
+*text* with the project’s surrogates replaced by their originals.
+
+Tolerant of what models do to tokens (case, lost brackets or `#`, a genitive after the
+token). Tokens it cannot place stay as they are: list them with [`unmatched_tokens()`](_autosummary/nyms.text.html.md#nyms.text.unmatched_tokens).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### nyms.text.restore(text, table)
+
+Plain find-and-replace of every surrogate in *table* by its original, longest first,
+in one pass (no replaced text is searched again). No model, no tolerance: what the
+delimited keyed-hash tokens are designed for.
+
+```pycon
+>>> restore("##PERSON_ab12## met ##PERSON_ab12##s", {"##PERSON_ab12##": "Ada"})
+'Ada met Adas'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### nyms.text.table(project='default')
+
+The project’s `{surrogate: original}` table. Sensitive: it is the key to the text.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### nyms.text.unmatched_tokens(text)
+
+Surrogate-shaped tokens in *text* (`[PERSON_3]`, `##EMAIL_ab12cd34ef##`): after
+[`reidentify_text()`](_autosummary/nyms.text.html.md#nyms.text.reidentify_text), the ones the project never issued or a model invented.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
 # _autosummary/nyms.tools.html.md
 
 # nyms.tools
@@ -1323,18 +1965,33 @@ existing path is still text. The project key is touched only when a verb needs i
 
 ### Functions
 
-| [`check`](_autosummary/nyms.tools.html.md#nyms.tools.check)([text, path, project, encrypt])            | Originals of *project* that occur in the text: what would leak if this text were sent.                                  |
-|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
-| [`detect`](_autosummary/nyms.tools.html.md#nyms.tools.detect)([text, path, names, policy])              | The spans the deterministic pass finds, with the policy's decision for each.                                            |
-| [`mapping`](_autosummary/nyms.tools.html.md#nyms.tools.mapping)([project, encrypt])                      | The project's records (surrogate, original, type).                                                                      |
-| [`policies`](_autosummary/nyms.tools.html.md#nyms.tools.policies)()                                       | The policy presets and the entity types each replaces.                                                                  |
-| [`pseudonymise`](_autosummary/nyms.tools.html.md#nyms.tools.pseudonymise)([text, path, project, out, ...])    | Replace detected identifiers in the text (or the file at *path*) with surrogates; the project's mapping remembers them. |
-| [`readable`](_autosummary/nyms.tools.html.md#nyms.tools.readable)(value, \*[, project, entity_type, ...]) | A keyed hash of *value* under the project's key, rendered as readable words.                                            |
-| [`reidentify`](_autosummary/nyms.tools.html.md#nyms.tools.reidentify)([text, path, project, out, encrypt])  | Put the originals back into the text (an AI's answer, say).                                                             |
+| [`check`](_autosummary/nyms.tools.html.md#nyms.tools.check)([text, path, project, encrypt])              | Originals of *project* that occur in the text: what would leak if this text were sent.                                  |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| [`configure`](_autosummary/nyms.tools.html.md#nyms.tools.configure)(\*[, project, detection, strategy, ...]) | Set a project's defaults (detection, surrogate strategy, policy, encryption, models); prints them all.                  |
+| [`detect`](_autosummary/nyms.tools.html.md#nyms.tools.detect)([text, path, names, policy])                | The spans the deterministic pass finds, with the policy's decision for each.                                            |
+| [`mapping`](_autosummary/nyms.tools.html.md#nyms.tools.mapping)([project, encrypt])                        | The project's records (surrogate, original, type).                                                                      |
+| [`policies`](_autosummary/nyms.tools.html.md#nyms.tools.policies)()                                         | The policy presets and the entity types each replaces.                                                                  |
+| [`pseudonymise`](_autosummary/nyms.tools.html.md#nyms.tools.pseudonymise)([text, path, project, out, ...])      | Replace detected identifiers in the text (or the file at *path*) with surrogates; the project's mapping remembers them. |
+| [`pseudonymise_text`](_autosummary/nyms.tools.html.md#nyms.tools.pseudonymise_text)([text, path, project, ...])      | The pseudonymised text alone (stdin to stdout with `--path -`), under the project's settings.                           |
+| [`readable`](_autosummary/nyms.tools.html.md#nyms.tools.readable)(value, \*[, project, entity_type, ...])   | A keyed hash of *value* under the project's key, rendered as readable words.                                            |
+| [`reidentify`](_autosummary/nyms.tools.html.md#nyms.tools.reidentify)([text, path, project, out, encrypt])    | Put the originals back into the text (an AI's answer, say).                                                             |
+| [`reidentify_text`](_autosummary/nyms.tools.html.md#nyms.tools.reidentify_text)([text, path, project])             | The re-identified text alone (stdin to stdout with `--path -`).                                                         |
+| [`settings`](_autosummary/nyms.tools.html.md#nyms.tools.settings)(\*[, project])                            | A project's settings, defaults filled in.                                                                               |
 
 ### nyms.tools.check(text='', , path='', project='default', encrypt=False)
 
 Originals of *project* that occur in the text: what would leak if this text were sent.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### nyms.tools.configure(, project='default', detection=None, strategy=None, policy=None, encrypt=False, claude_model=None, local_model=None, jev_model=None, ollama_url=None, names=None)
+
+Set a project’s defaults (detection, surrogate strategy, policy, encryption, models); prints them all.
+
+Configure before the project’s first use: the store records on creation whether it is
+encrypted, and the mapping keeps every surrogate form it issued. `--encrypt` turns
+encryption at rest on (it cannot be turned off for an existing store).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1360,16 +2017,27 @@ The policy presets and the entity types each replaces.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### nyms.tools.pseudonymise(text='', , path='', project='default', out=None, policy='default', names='', strategy='counter', aliases='', encrypt=False)
+### nyms.tools.pseudonymise(text='', , path='', project='default', out=None, policy=None, names='', strategy=None, aliases='', encrypt=False, detection=None)
 
 Replace detected identifiers in the text (or the file at *path*) with surrogates; the project’s mapping remembers them.
 
-*names*: comma-separated names you already know (the parties). *aliases*: `Name=Alias,...`
-surrogates you choose yourself. *strategy*: `counter` (`[PERSON_1]`), `keyed-words`
-or `random-words`. The result carries the text (or the `out` path) and the run report.
+Unset options come from the project’s settings (`nyms configure`). *names*: comma-separated
+names you already know (the parties). *aliases*: `Name=Alias,...` surrogates you choose
+yourself. *strategy*: `counter` (`[PERSON_1]`), `keyed-hash` (`##PERSON_3f9a1c2b7d##`),
+`keyed-words` or `random-words`. *detection*: `deterministic`, `claude`, `local`,
+`jev` or a chain such as `deterministic+claude`. The result carries the text (or the
+`out` path) and the run report.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### nyms.tools.pseudonymise_text(text='', , path='', project='default', dry_run=False, detection=None)
+
+The pseudonymised text alone (stdin to stdout with `--path -`), under the project’s
+settings. `--dry-run` computes the surrogates without adding new values to the table.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### nyms.tools.readable(value, , project='default', entity_type='VALUE', n_words=2)
 
@@ -1385,6 +2053,20 @@ Put the originals back into the text (an AI’s answer, say). Lists tokens it co
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### nyms.tools.reidentify_text(text='', , path='', project='default')
+
+The re-identified text alone (stdin to stdout with `--path -`).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### nyms.tools.settings(, project='default')
+
+A project’s settings, defaults filled in.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 
 # about-this-build.html.md
 
@@ -1392,18 +2074,18 @@ Put the originals back into the text (an AI’s answer, say). Lists tokens it co
 
 # About this build
 
-This documentation was built on **2026-11-30 22:23 UTC** from commit <a href="https://github.com/addaix/nyms/commit/4544822f33bf078656f6b484f02572189aef79cf"><code>4544822</code></a> on branch <code>main</code>, for **nyms 0.0.5** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 16:30 UTC** from commit <a href="https://github.com/addaix/nyms/commit/09f90e225dc4fef16e1e4f3d9b320454db19607f"><code>09f90e2</code></a> on branch <code>main</code>, for **nyms 0.0.6** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.5) is behind the latest release on PyPI (0.0.6): `pip install nyms` gives newer code than these docs describe.
+- The documented version (0.0.6) is behind the latest release on PyPI (0.0.7): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/4544822f33bf078656f6b484f02572189aef79cf"><code>4544822f33bf078656f6b484f02572189aef79cf</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/09f90e225dc4fef16e1e4f3d9b320454db19607f"><code>09f90e225dc4fef16e1e4f3d9b320454db19607f</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -1414,9 +2096,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/46526332275">46526332275</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/46925953955">46925953955</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>4544822f33bf078656f6b484f02572189aef79cf</code> (in the history of the built commit) |
+| Event commit | <code>09f90e225dc4fef16e1e4f3d9b320454db19607f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -1441,13 +2123,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.6/">0.0.6</a>, newer than the documented version (0.0.5).
+Latest release: <a href="https://pypi.org/project/nyms/0.0.7/">0.0.7</a>, newer than the documented version (0.0.6).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 4544822f33bf078656f6b484f02572189aef79cf
+git checkout 09f90e225dc4fef16e1e4f3d9b320454db19607f
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

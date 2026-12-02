@@ -48,16 +48,17 @@ True
 
 ### Classes
 
-| [`MappingStore`](#nyms.mapping.MappingStore)([store, strategy])               | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.   |
-|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`Record`](#nyms.mapping.Record)(surrogate, original, entity_type, ...) | One distinct value and its surrogate.                                                 |
+| [`MappingStore`](#nyms.mapping.MappingStore)([store, strategy, lock])         | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.                                                               |
+|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`Record`](#nyms.mapping.Record)(surrogate, original, entity_type, ...) | One distinct value and its surrogate.                                                                                                             |
+| [`file_lock`](#nyms.mapping.file_lock)(path)                               | A lock held across processes and threads: `flock` on *path* (POSIX), `msvcrt.locking` on its first byte (Windows), plus a re-entrant thread lock. |
 
 ### Exceptions
 
 | [`StoreError`](#nyms.mapping.StoreError)   | A mapping store could not be opened the way it was created (codec mismatch).   |
 |---------------------------------------------------------------|--------------------------------------------------------------------------------|
 
-### *class* nyms.mapping.MappingStore(store=None, , strategy=None)
+### *class* nyms.mapping.MappingStore(store=None, , strategy=None, lock=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -83,6 +84,14 @@ Choose the surrogate for a value yourself (before it is first seen).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### merge(records)
+
+Write *records* (surrogate -> record dict, as an overlay collected them) if none
+conflicts with what the store holds now; `False` (and nothing written) otherwise.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 #### resolve(entity_type, text)
 
@@ -120,8 +129,8 @@ A mapping store could not be opened the way it was created (codec mismatch).
 The loose form of a surrogate used for re-identification and collision checks.
 
 ```pycon
->>> canon('[ PERSON 1 ]'), canon('Alder  Brook')
-('person_1', 'alder_brook')
+>>> canon('[ PERSON 1 ]'), canon('Alder  Brook'), canon('##EMAIL_3f9A##')
+('person_1', 'alder_brook', 'email_3f9a')
 ```
 
 * **Return type:**
@@ -133,6 +142,13 @@ A `(encode, decode)` codec: Fernet under a key derived from *key*. Needs `crypto
 
 Fernet (AES-128-CBC with HMAC-SHA-256) is the simplest authenticated encryption the
 `cryptography` package offers; AES-GCM or `age` are the replacements.
+
+### *class* nyms.mapping.file_lock(path)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A lock held across processes and threads: `flock` on *path* (POSIX), `msvcrt.locking`
+on its first byte (Windows), plus a re-entrant thread lock.
 
 ### nyms.mapping.local_mapping_store(project='default', , rootdir=None, codec=None)
 

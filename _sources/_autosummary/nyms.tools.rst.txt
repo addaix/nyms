@@ -9,10 +9,14 @@ nyms.tools
    .. autosummary::
    
       check
+      configure
       detect
       mapping
       policies
       pseudonymise
+      pseudonymise_text
       readable
       reidentify
+      reidentify_text
+      settings
    

@@ -1,0 +1,24 @@
+nyms.text
+=========
+
+.. automodule:: nyms.text
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MODEL_INSTRUCTION
+      BATCH_SEPARATOR
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      pseudonymise_text
+      pseudonymise_texts
+      reidentify_text
+      restore
+      table
+      unmatched_tokens
+   

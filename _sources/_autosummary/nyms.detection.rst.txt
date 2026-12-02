@@ -1,0 +1,19 @@
+nyms.detection
+==============
+
+.. automodule:: nyms.detection
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DETECTOR_FACTORIES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      detection_detectors
+      parse_detection
+   

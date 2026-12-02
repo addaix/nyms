@@ -1,0 +1,35 @@
+nyms.model\_detect
+==================
+
+.. automodule:: nyms.model_detect
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MODEL_TYPES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      candidate_spans
+      chunks
+      claude_complete
+      claude_detector
+      entity_schema
+      is_loopback
+      jev_post
+      local_detector
+      locate
+      ollama_complete
+      parse_entities
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      JevDetector
+      ModelDetector
+   

@@ -36,14 +36,20 @@ back into whatever the AI answers.
 | [`Result`](#nyms.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns.                                          |
 | [`Detector`](#nyms.Detector)(name, entity_type, pattern[, ...])       | A regex detector with an optional validator and context words.                        |
 | [`DetectorLike`](#nyms.DetectorLike)(\*args, \*\*kwargs)                  | Anything that turns text into spans.                                                  |
-| [`MappingStore`](#nyms.MappingStore)([store, strategy])                   | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.   |
+| [`MappingStore`](#nyms.MappingStore)([store, strategy, lock])             | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.   |
 | [`Policy`](#nyms.Policy)([name, include, exclude, min_score, ...])  | What to do with detected spans.                                                       |
 | [`Span`](#nyms.Span)(start, end, entity_type, text[, score, ...]) | One detected occurrence of an entity in a text.                                       |
 | [`Aliases`](#nyms.Aliases)(aliases[, fallback])                      | The user's own surrogates for some values; *fallback* for the rest.                   |
 | [`Counter`](#nyms.Counter)([template])                               | `[PERSON_1]`-style typed counters, numbered per entity type within the project.       |
+| [`KeyedHash`](#nyms.KeyedHash)(key[, n_chars, template])               | HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.           |
 | [`KeyedWords`](#nyms.KeyedWords)(key[, n_words, wordlist, ...])         | Keyed hash (HMAC-SHA-256) rendered as readable words.                                 |
 | [`RandomWords`](#nyms.RandomWords)([n_words, wordlist, templates, ...])  | Random readable words (a tokenisation vault): no key, no information about the value. |
 | [`EntityType`](#nyms.EntityType)(name, identifier_class, tier[, ...])   | One entity type and its place in the taxonomy.                                        |
+
+### Exceptions
+
+| [`DeidentificationError`](#nyms.DeidentificationError)   | Pseudonymisation failed as a whole; no partial result exists.   |
+|--------------------------------------------------------------------------|-----------------------------------------------------------------|
 
 ### *class* nyms.Aliases(aliases, fallback=Counter())
 
@@ -64,6 +70,12 @@ Keys are compared casefolded and whitespace-collapsed.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 `[PERSON_1]`-style typed counters, numbered per entity type within the project.
+
+### *exception* nyms.DeidentificationError
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+Pseudonymisation failed as a whole; no partial result exists.
 
 ### *class* nyms.Detector(name, entity_type, pattern, score=1.0, validate=None, group=0, context=tuple(), value_of=None)
 
@@ -88,13 +100,36 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One entity type and its place in the taxonomy.
 
+### *class* nyms.KeyedHash(key, n_chars=10, template='##{type}_{digest}##')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.
+
+`##EMAIL_3f9a1c2b7d##`: the type stays readable (an agent can still tell a person from
+an address), the digest says nothing without the key, and the `##` delimiters make
+every token unique as a substring, so restoring is a plain find-and-replace over the
+table. The value is normalised first (`Hans  JENSEN` and `Hans Jensen` give one
+token), so the token can be recomputed without the table, which is what a search for a
+known name needs. *n_chars* hex characters (40 bits at 10) are lengthened by two on a
+collision with a token already issued. `template="##{digest}##"` drops the type.
+
+```pycon
+>>> k = KeyedHash(b'k' * 32)
+>>> t = k('EMAIL', 'A@B.dk', vault=_EmptyVault())
+>>> t.startswith('##EMAIL_') and t.endswith('##') and len(t) == len('##EMAIL_##') + 10
+True
+>>> t == k('EMAIL', ' a@b.dk ', vault=_EmptyVault())
+True
+```
+
 ### *class* nyms.KeyedWords(key, n_words=2, wordlist=None, templates=<factory>, default_template='[{type}:{words}]')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Keyed hash (HMAC-SHA-256) rendered as readable words. Deterministic under one key.
 
-### *class* nyms.MappingStore(store=None, , strategy=None)
+### *class* nyms.MappingStore(store=None, , strategy=None, lock=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -120,6 +155,14 @@ Choose the surrogate for a value yourself (before it is first seen).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### merge(records)
+
+Write *records* (surrogate -> record dict, as an overlay collected them) if none
+conflicts with what the store holds now; `False` (and nothing written) otherwise.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 #### resolve(entity_type, text)
 
@@ -377,13 +420,18 @@ two words identify about 1.7 million values and three about 2.2 billion.
 
 ### Modules
 
-| [`core`](nyms.core.html.md#module-nyms.core)             | The facade: detect, pseudonymise, re-identify, check.                                   |
-|------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`data`](nyms.data.html.md#module-nyms.data)             | Bundled data files (data), shipped inside the wheel.                                    |
-| [`keys`](nyms.keys.html.md#module-nyms.keys)             | Key management for a single user or a small team: where the project's secret lives.     |
-| [`mapping`](nyms.mapping.html.md#module-nyms.mapping)       | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.    |
-| [`policy`](nyms.policy.html.md#module-nyms.policy)         | The sensitivity policy: which detected spans get replaced, which are kept and reported. |
-| [`spans`](nyms.spans.html.md#module-nyms.spans)           | Spans: where a detector found something, and how findings are merged and applied.       |
-| [`surrogates`](nyms.surrogates.html.md#module-nyms.surrogates) | Surrogate (pseudonym) generation: what replaces a detected value.                       |
-| [`taxonomy`](nyms.taxonomy.html.md#module-nyms.taxonomy)     | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.      |
-| [`tools`](nyms.tools.html.md#module-nyms.tools)           | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.        |
+| [`core`](nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                     |
+|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`data`](nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                      |
+| [`detection`](nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.  |
+| [`errors`](nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                |
+| [`keys`](nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.       |
+| [`mapping`](nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.      |
+| [`model_detect`](nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam. |
+| [`policy`](nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.   |
+| [`settings`](nyms.settings.html.md#module-nyms.settings)         | Per-project settings: how a project pseudonymises when the caller says nothing more.      |
+| [`spans`](nyms.spans.html.md#module-nyms.spans)               | Spans: where a detector found something, and how findings are merged and applied.         |
+| [`surrogates`](nyms.surrogates.html.md#module-nyms.surrogates)     | Surrogate (pseudonym) generation: what replaces a detected value.                         |
+| [`taxonomy`](nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.        |
+| [`text`](nyms.text.html.md#module-nyms.text)                 | The functions other programs call: text in, text out, one function per direction.         |
+| [`tools`](nyms.tools.html.md#module-nyms.tools)               | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.          |
