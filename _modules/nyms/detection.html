@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=1fd71caa"></script>
+    <script src="../../_static/documentation_options.js?v=53b53b71"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.6" />
+  <meta name="docsearch:version" content="0.0.8" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -760,7 +760,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">[</span><span class="n">claude_detector</span><span class="p">(</span><span class="n">claude_model</span> <span class="ow">or</span> <span class="n">DEFAULT_CLAUDE_MODEL</span><span class="p">)]</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_local</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">local_model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">ollama_url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">_</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_local</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span> <span class="n">local_model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">ollama_url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">_</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.model_detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEFAULT_LOCAL_MODEL</span><span class="p">,</span> <span class="n">local_detector</span>
 
     <span class="k">return</span> <span class="p">[</span><span class="n">local_detector</span><span class="p">(</span><span class="n">local_model</span> <span class="ow">or</span> <span class="n">DEFAULT_LOCAL_MODEL</span><span class="p">,</span> <span class="n">url</span><span class="o">=</span><span class="n">ollama_url</span><span class="p">)]</span>
@@ -790,7 +792,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; parse_detection(" deterministic + local ")</span>
 <span class="sd">    ['deterministic', 'local']</span>
 <span class="sd">    """</span>
-    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="n">detection</span> <span class="ow">or</span> <span class="n">DEFAULT_DETECTION</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"+"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="n">detection</span> <span class="ow">or</span> <span class="n">DEFAULT_DETECTION</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"+"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="p">]</span>
     <span class="n">unknown</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">parts</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">DETECTOR_FACTORIES</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">unknown</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">parts</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
@@ -803,7 +807,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="detection_detectors">
 <a class="viewcode-back" href="../../_autosummary/nyms.detection.html#nyms.detection.detection_detectors">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">detection_detectors</span><span class="p">(</span><span class="n">detection</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_DETECTION</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">list</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">detection_detectors</span><span class="p">(</span>
+    <span class="n">detection</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_DETECTION</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">list</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""``(detectors, post_detectors)`` for a detection name. Model backends are built</span>
 <span class="sd">    lazily here, but nothing is called until text is processed."""</span>
     <span class="n">first</span><span class="p">,</span> <span class="o">*</span><span class="n">rest</span> <span class="o">=</span> <span class="n">parse_detection</span><span class="p">(</span><span class="n">detection</span><span class="p">)</span>

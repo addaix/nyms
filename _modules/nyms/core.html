@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=1fd71caa"></script>
+    <script src="../../_static/documentation_options.js?v=53b53b71"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.6" />
+  <meta name="docsearch:version" content="0.0.8" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -777,7 +777,15 @@ window.runMermaid = runMermaid;</script>
     <span class="n">normalise_text</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.keys</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_key</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.mapping</span><span class="w"> </span><span class="kn">import</span> <span class="n">MappingStore</span><span class="p">,</span> <span class="n">canon</span><span class="p">,</span> <span class="n">encrypted</span><span class="p">,</span> <span class="n">local_mapping_store</span><span class="p">,</span> <span class="n">normalise</span><span class="p">,</span> <span class="n">file_lock</span><span class="p">,</span> <span class="n">project_dir</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.mapping</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">MappingStore</span><span class="p">,</span>
+    <span class="n">canon</span><span class="p">,</span>
+    <span class="n">encrypted</span><span class="p">,</span>
+    <span class="n">local_mapping_store</span><span class="p">,</span>
+    <span class="n">normalise</span><span class="p">,</span>
+    <span class="n">file_lock</span><span class="p">,</span>
+    <span class="n">project_dir</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.policy</span><span class="w"> </span><span class="kn">import</span> <span class="n">Policy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.spans</span><span class="w"> </span><span class="kn">import</span> <span class="n">Span</span><span class="p">,</span> <span class="n">apply_replacements</span><span class="p">,</span> <span class="n">resolve_overlaps</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.surrogates</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span><span class="p">,</span> <span class="n">Strategy</span>
@@ -1013,9 +1021,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">original</span> <span class="o">=</span> <span class="n">exact</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">loose</span> <span class="k">else</span> <span class="n">by_canon</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">canon</span><span class="p">(</span><span class="n">hit</span><span class="p">))</span>
             <span class="k">if</span> <span class="n">original</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">original</span> <span class="o">=</span> <span class="p">(</span>
-                    <span class="n">by_canon</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">canon</span><span class="p">(</span><span class="n">hit</span><span class="p">))</span>
-                    <span class="k">if</span> <span class="n">loose</span> <span class="ow">or</span> <span class="n">_looks_bracketed</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span>
-                    <span class="k">else</span> <span class="kc">None</span>
+                    <span class="n">by_canon</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">canon</span><span class="p">(</span><span class="n">hit</span><span class="p">))</span> <span class="k">if</span> <span class="n">loose</span> <span class="ow">or</span> <span class="n">_looks_bracketed</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
                 <span class="p">)</span>
             <span class="k">if</span> <span class="n">original</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">return</span> <span class="n">hit</span>
@@ -1080,8 +1086,17 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: Entity types promoted out of a kept container span: structured identifiers, whose match is</span>
 <span class="c1">#: unambiguous. Names are not (a first name inside a kept date: "1. Maj 2024").</span>
 <span class="n">PROMOTABLE_TYPES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-    <span class="p">{</span><span class="s2">"CPR"</span><span class="p">,</span> <span class="s2">"CVR"</span><span class="p">,</span> <span class="s2">"EMAIL"</span><span class="p">,</span> <span class="s2">"PHONE"</span><span class="p">,</span> <span class="s2">"IBAN"</span><span class="p">,</span> <span class="s2">"BANK_ACCOUNT"</span><span class="p">,</span> <span class="s2">"CASE_ID"</span><span class="p">,</span> <span class="s2">"CREDENTIAL"</span><span class="p">,</span>
-     <span class="s2">"ID_NUMBER"</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
+    <span class="p">{</span>
+        <span class="s2">"CPR"</span><span class="p">,</span>
+        <span class="s2">"CVR"</span><span class="p">,</span>
+        <span class="s2">"EMAIL"</span><span class="p">,</span>
+        <span class="s2">"PHONE"</span><span class="p">,</span>
+        <span class="s2">"IBAN"</span><span class="p">,</span>
+        <span class="s2">"BANK_ACCOUNT"</span><span class="p">,</span>
+        <span class="s2">"CASE_ID"</span><span class="p">,</span>
+        <span class="s2">"CREDENTIAL"</span><span class="p">,</span>
+        <span class="s2">"ID_NUMBER"</span><span class="p">,</span>
+    <span class="p">}</span>  <span class="c1"># fmt: skip</span>
 <span class="p">)</span>
 
 
