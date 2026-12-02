@@ -37,7 +37,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from nyms.core import Pseudonymiser, _leftover_tokens, _tolerant_pattern
-from nyms.surrogates import Counter, KeyedWords
+from nyms.surrogates import Counter, KeyedHash, KeyedWords
 
 HERE = Path(__file__).resolve().parents[2]
 FIXTURES = {
@@ -55,6 +55,7 @@ FORMS = {
     "keyed-words": lambda: KeyedWords(
         KEY, templates={}
     ),  # every type as [TYPE:word-word]
+    "keyed-hash": lambda: KeyedHash(KEY),  # ##PERSON_3f9a1c2b7d##
 }
 TASKS = {
     "summary": "Summarise this document in five bullet points, in {same}.",
@@ -122,14 +123,21 @@ def _measure(p, issued, output):
     )
 
 
-def run(models, reps, jobs, outdir):
+#: With ``--instruct``: the one sentence a caller can add so the model keeps the tokens.
+from nyms.text import MODEL_INSTRUCTION as INSTRUCTION  # noqa: E402
+
+
+def run(models, reps, jobs, outdir, forms=None, instruct=False, tasks=None):
     cases = []
     for lang in FIXTURES:
-        for form in FORMS:
+        for form in forms or FORMS:
             p, text, issued = _pseudonymised(lang, form)
             for task, tmpl in TASKS.items():
+                if tasks and task not in tasks:
+                    continue
                 prompt = (
-                    tmpl.format(same=SAME[lang], other=OTHER[lang])
+                    (INSTRUCTION + " " if instruct else "")
+                    + tmpl.format(same=SAME[lang], other=OTHER[lang])
                     + "\n\n---\n\n"
                     + text
                 )
@@ -201,6 +209,9 @@ def main():
     ap.add_argument("--reps", type=int, default=2)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--outdir", default=None)
+    ap.add_argument("--forms", nargs="+", default=None, help=f"subset of {list(FORMS)}")
+    ap.add_argument("--tasks", nargs="+", default=None, help=f"subset of {list(TASKS)}")
+    ap.add_argument("--instruct", action="store_true", help="prepend INSTRUCTION to prompts")
     a = ap.parse_args()
     from nyms.keys import data_dir
 
@@ -208,7 +219,7 @@ def main():
         a.outdir or data_dir() / "eval" / f"roundtrip-{dt.date.today():%Y-%m-%d}"
     )
     outdir.mkdir(parents=True, exist_ok=True)
-    rows = run(a.models, a.reps, a.jobs, outdir)
+    rows = run(a.models, a.reps, a.jobs, outdir, forms=a.forms, instruct=a.instruct, tasks=a.tasks)
     (outdir / "rows.json").write_text(json.dumps(rows, indent=1))
     print(f"{len(rows)} runs; raw outputs in {outdir}")
     print(summarise(rows))

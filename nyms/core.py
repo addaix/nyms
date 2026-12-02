@@ -57,6 +57,7 @@ from nyms.detect import (
     default_detectors,
     detect,
     detect_raw,
+    detector_entity_type,
     detector_name,
     known_values_detectors,
     normalise_text,
@@ -133,6 +134,15 @@ class Pseudonymiser:
             default_detectors(names=self.names) if detectors is None else detectors
         )
         self.post_detectors = list(post_detectors)
+        # a kept URL also shields its inside in stage 2, so a model pass that flags a name
+        # inside a link does not break the link (only URLs: a model's wider address span
+        # must win over a kept postcode)
+        self._containers = [
+            d
+            for d in default_detectors()
+            if detector_entity_type(d) in SHIELD_TYPES
+            and not self.policy.wants(detector_entity_type(d))
+        ]
         if prefilter:
             self.detectors = self.policy.detector_filter(self.detectors)
         if store is None:
@@ -177,13 +187,20 @@ class Pseudonymiser:
         if self.post_detectors:
             protect = known_values_detectors(self.mapping)
             post_replaced, post_kept = self._decide(
-                out, list(self.post_detectors) + protect
+                out, list(self.post_detectors) + protect + self._containers
             )
-            post_replaced = [s for s in post_replaced if s.detector != "known_values"]
+            container_names = {detector_name(d) for d in self._containers}
+            post_replaced = [
+                s
+                for s in post_replaced
+                if s.detector != "known_values" and s.detector not in container_names
+            ]
             post_replacements = self._replacements(post_replaced)
             out = apply_replacements(out, post_replacements)
             kept = kept + [
-                k for k in post_kept if k.detector not in ("known_values", "surrogates")
+                k
+                for k in post_kept
+                if k.detector not in ("known_values", "surrogates", *container_names)
             ]
         return Result(
             out,
@@ -250,13 +267,12 @@ class Pseudonymiser:
                     return hit
                 count += 1
                 return (m.group("title") if titled else "") + original
-            original = (
-                exact.get(hit) if not hit.startswith("[") else by_canon.get(canon(hit))
-            )
+            loose = hit.startswith(("[", "#"))
+            original = exact.get(hit) if not loose else by_canon.get(canon(hit))
             if original is None:
                 original = (
                     by_canon.get(canon(hit))
-                    if hit.startswith("[") or _looks_bracketed(hit)
+                    if loose or _looks_bracketed(hit)
                     else None
                 )
             if original is None:
@@ -312,6 +328,9 @@ class Pseudonymiser:
         }
 
 
+#: Kept types whose spans shield their inside from the stage-2 (model) pass.
+SHIELD_TYPES = frozenset({"URL"})
+
 #: Entity types promoted out of a kept container span: structured identifiers, whose match is
 #: unambiguous. Names are not (a first name inside a kept date: "1. Maj 2024").
 PROMOTABLE_TYPES = frozenset(
@@ -325,7 +344,9 @@ def _promotable(span: Span) -> bool:
 
 # --------------------------------------------------------------------------- matching helpers
 
-_TOKEN_RE = re.compile(r"\[\s*[A-Z][A-Z_]*\s*[_:\-\s]\s*[\w\-]+\s*\]")
+_TOKEN_RE = re.compile(
+    r"\[\s*[A-Z][A-Z_]*\s*[_:\-\s]\s*[\w\-]+\s*\]|##[A-Z][A-Z_]*_[0-9a-fA-F]{6,}##"
+)
 _BRACKETED_RE = re.compile(r"^\[.*\]$|^\[?[A-Z][A-Z_]*[_:\-\s]\s*[\w\-]+\]?$")
 
 
@@ -392,7 +413,13 @@ def _tolerant_pattern(
     """
     alts = []
     for s in sorted(surrogates, key=len, reverse=True):
-        if s.startswith("[") and s.endswith("]"):
+        if s.startswith("##") and s.endswith("##") and len(s) > 4:
+            # a keyed-hash token: one or more hashes may be lost, case may change, and the
+            # bare ``TYPE_digest`` still identifies it (the digest is unique by construction)
+            pieces = [re.escape(p) for p in canon(s).split("_")]
+            loose = r"[\s_\-]*".join(pieces)
+            alts.append(rf"#{{1,3}}\s*(?i:{loose})\s*#{{0,3}}|(?i:{loose})(?![\w])")
+        elif s.startswith("[") and s.endswith("]"):
             pieces = [re.escape(p) for p in canon(s).split("_")]
             loose = r"[\s_\-]*".join(pieces)
             alts.append(rf"\[\s*(?i:{loose})\s*\]|(?i:{loose})(?![\w])")

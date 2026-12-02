@@ -32,6 +32,9 @@ nyms = "nyms.__main__:main"
 crypto = [
     "cryptography>=42",
 ]
+claude = [
+    "aix>=0.0.60",
+]
 dev = [
     "cryptography>=42",
     "pytest>=7.0",

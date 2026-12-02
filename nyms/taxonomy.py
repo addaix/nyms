@@ -88,6 +88,16 @@ ENTITY_TYPES: dict[str, EntityType] = dict(
         ),
         _t("CASE_ID", DIRECT, 1, "court case, journal or file number"),
         _t(
+            "ID_NUMBER",
+            DIRECT,
+            1,
+            "another personal identifier number: national ID, passport, customer, "
+            "account, membership or policy number (what a model detector reports)",
+            "US_SSN",
+            "PASSPORT",
+            "ID",
+        ),
+        _t(
             "CVR",
             ORGANISATION,
             2,

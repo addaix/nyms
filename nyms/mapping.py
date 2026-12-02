@@ -75,10 +75,10 @@ def normalise(entity_type: str, text: str) -> str:
 def canon(surrogate: str) -> str:
     """The loose form of a surrogate used for re-identification and collision checks.
 
-    >>> canon('[ PERSON 1 ]'), canon('Alder  Brook')
-    ('person_1', 'alder_brook')
+    >>> canon('[ PERSON 1 ]'), canon('Alder  Brook'), canon('##EMAIL_3f9A##')
+    ('person_1', 'alder_brook', 'email_3f9a')
     """
-    s = surrogate.strip().strip("[]").casefold()
+    s = surrogate.strip().strip("[]#").strip().casefold()
     return re.sub(r"[\s_\-]+", "_", s).strip("_")
 
 

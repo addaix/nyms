@@ -689,4 +689,10 @@ def known_values_detectors(
                 1.0,
             )
         )
+    # keyed-hash tokens are protected by shape too, issued here or by another machine's store
+    out.append(Detector("surrogates", SURROGATE_TYPE, HASH_TOKEN_RE, 1.0))
     return out
+
+
+#: The shape of a :class:`nyms.surrogates.KeyedHash` token (default template).
+HASH_TOKEN_RE = re.compile(r"##[A-Z][A-Z_]*_[0-9a-f]{6,}##")

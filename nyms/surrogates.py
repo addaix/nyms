@@ -6,7 +6,7 @@ value and remembers the answer, so every later occurrence gets the same surrogat
 is the store itself, exposing ``__contains__`` (is this surrogate taken?) and
 ``count(entity_type)``, which is all a strategy needs to avoid collisions or number things.
 
-Four strategies, matching the surrogate research (``docs/research/surrogates-crypto-and-keys.md``):
+Five strategies, matching the surrogate research (``docs/research/surrogates-crypto-and-keys.md``):
 
 - :class:`Counter`: ``[PERSON_1]``, ``[CPR_2]``. The default. Bracketed typed tokens were
   the form LLMs altered least in the one benchmark found, and the counter is per project
@@ -15,6 +15,10 @@ Four strategies, matching the surrogate research (``docs/research/surrogates-cry
   words from a word list (``[PERSON:alder-brook]``, or name-shaped ``Alder Brook``). The
   same key gives the same surrogate on any machine without sharing a store, which is the
   property the vault lacks. Never unkeyed: a plain hash of a CPR number falls to enumeration.
+- :class:`KeyedHash`: the same keyed hash, written as hex between delimiters
+  (``##PERSON_3f9a1c2b7d##``). Delimited and fixed-shape, so a plain find-and-replace over
+  the table restores the text (:func:`nyms.text.restore`), and deterministic under the key,
+  so the same value is the same token in every process and on every machine with the key.
 - :class:`RandomWords`: readable words from random bytes. A classic tokenisation vault.
 - :class:`Aliases`: the user's own choice for some values ("call the landlord Mr Green"),
   with any other strategy as the fallback.
@@ -198,6 +202,46 @@ class KeyedWords:
             if s not in vault:
                 return s
             n += 1  # a collision with another value: one more word disambiguates
+
+
+#: The keyed-hash token form: a ``##`` delimiter, the type, the hex digest, ``##``.
+DEFAULT_HASH_TEMPLATE = "##{type}_{digest}##"
+
+
+@dataclass
+class KeyedHash:
+    """HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.
+
+    ``##EMAIL_3f9a1c2b7d##``: the type stays readable (an agent can still tell a person from
+    an address), the digest says nothing without the key, and the ``##`` delimiters make
+    every token unique as a substring, so restoring is a plain find-and-replace over the
+    table. The value is normalised first (``Hans  JENSEN`` and ``Hans Jensen`` give one
+    token), so the token can be recomputed without the table, which is what a search for a
+    known name needs. *n_chars* hex characters (40 bits at 10) are lengthened by two on a
+    collision with a token already issued. ``template="##{digest}##"`` drops the type.
+
+    >>> k = KeyedHash(b'k' * 32)
+    >>> t = k('EMAIL', 'A@B.dk', vault=_EmptyVault())
+    >>> t.startswith('##EMAIL_') and t.endswith('##') and len(t) == len('##EMAIL_##') + 10
+    True
+    >>> t == k('EMAIL', ' a@b.dk ', vault=_EmptyVault())
+    True
+    """
+
+    key: bytes
+    n_chars: int = 10
+    template: str = DEFAULT_HASH_TEMPLATE
+
+    def __call__(self, entity_type: str, value: str, *, vault: Vault) -> str:
+        from nyms.mapping import normalise  # mapping imports this module
+
+        digest = keyed_digest(self.key, entity_type, normalise(entity_type, value)).hex()
+        n = self.n_chars
+        while True:
+            s = self.template.format(type=entity_type, digest=digest[:n])
+            if s not in vault or n >= len(digest):
+                return s
+            n += 2
 
 
 @dataclass
