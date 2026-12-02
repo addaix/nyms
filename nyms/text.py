@@ -1,4 +1,4 @@
-"""The fleet-facing functions: text in, text out, one function per direction.
+"""The functions other programs call: text in, text out, one function per direction.
 
 Other programs (a mail store that pseudonymises before it writes, an agent that
 pseudonymises before every model call) need only these, and a project name. The project's
@@ -22,7 +22,11 @@ Every failure raises :class:`nyms.errors.DeidentificationError`; nothing partial
 
 from __future__ import annotations
 
+import copy
+import hashlib
+import os
 import re
+import threading
 from collections.abc import Iterator, Mapping, MutableMapping, Sequence
 
 from nyms.errors import DeidentificationError
@@ -40,19 +44,31 @@ MODEL_INSTRUCTION = (
 BATCH_SEPARATOR = "\n\n~~~~ nyms record break ~~~~\n\n"
 
 _cache: dict = {}
+_cache_lock = threading.Lock()
 
 
 def _pseudonymiser(project: str, overrides: dict):
-    """One set-up pseudonymiser per project and overrides, rebuilt when the settings change."""
+    """``(pseudonymiser, lock)``: one set-up pseudonymiser per project, overrides, settings
+    version, data and config dirs and key source; calls on it hold its lock."""
+    from nyms.keys import config_dir, data_dir
     from nyms.settings import pseudonymiser, settings_path
 
     path = settings_path(project)
     stamp = path.stat().st_mtime_ns if path.exists() else None
-    key = (project, tuple(sorted(overrides.items())), stamp)
-    if key not in _cache:
-        _cache.clear() if len(_cache) > 32 else None
-        _cache[key] = pseudonymiser(project, **overrides)
-    return _cache[key]
+    key_env = hashlib.sha256(os.environ.get("NYMS_KEY", "").encode()).hexdigest()[:12]
+    key = (
+        project,
+        tuple(sorted(overrides.items())),
+        stamp,
+        str(data_dir()),
+        str(config_dir()),
+        key_env,
+    )
+    with _cache_lock:
+        if key not in _cache:
+            _cache.clear() if len(_cache) > 32 else None
+            _cache[key] = (pseudonymiser(project, **overrides), threading.RLock())
+        return _cache[key]
 
 
 class _Overlay(MutableMapping):
@@ -78,26 +94,60 @@ class _Overlay(MutableMapping):
         return len(self.base) + sum(1 for k in self.new if k not in self.base)
 
 
+def _dry(p):
+    """A copy of *p* whose table writes go to an overlay: ``(copy, overlay)``. The shared
+    pseudonymiser is never modified."""
+    from nyms.mapping import MappingStore
+
+    q = copy.copy(p)
+    overlay = _Overlay(p.mapping._store)
+    q.mapping = MappingStore(overlay, strategy=p.mapping.strategy)
+    return q, overlay
+
+
+def _guard(project: str, call):
+    """Run *call*; any failure becomes a :class:`DeidentificationError` naming no text, raised
+    outside the ``except`` block so no message that might quote the text rides along."""
+    failure = None
+    try:
+        return call()
+    except DeidentificationError as e:
+        failure = str(e)
+    except Exception as e:
+        failure = f"project {project!r}: {type(e).__name__}"
+    raise DeidentificationError(failure)
+
+
 def _run(texts: Sequence[str], project: str, *, learn: bool, detection: str | None):
     overrides = {"detection": detection} if detection else {}
-    try:
-        p = _pseudonymiser(project, overrides)
-        if learn:
-            return [p.pseudonymise(t).text for t in texts]
-        from nyms.mapping import MappingStore
 
-        real = p.mapping
-        p.mapping = MappingStore(_Overlay(real._store), strategy=real.strategy)
-        try:
-            return [p.pseudonymise(t).text for t in texts]
-        finally:
-            p.mapping = real
-    except DeidentificationError:
-        raise
-    except Exception as e:
-        raise DeidentificationError(
-            f"pseudonymising for project {project!r} failed ({type(e).__name__})"
-        ) from None
+    def call():
+        p, lock = _pseudonymiser(project, overrides)
+        with lock:
+            q = p if learn else _dry(p)[0]
+            return [q.pseudonymise(t).text for t in texts]
+
+    return _guard(project, call)
+
+
+def _run_joined(group: Sequence[str], project: str, *, learn: bool, detection):
+    """The group joined into one text, run on an overlay; ``None`` if the parts do not come
+    back aligned (then nothing was written). Under *learn*, the overlay's new records are
+    merged into the table only when aligned and not in conflict with another writer."""
+    overrides = {"detection": detection} if detection else {}
+
+    def call():
+        p, lock = _pseudonymiser(project, overrides)
+        with lock:
+            q, overlay = _dry(p)
+            parts = q.pseudonymise(BATCH_SEPARATOR.join(group)).text.split(BATCH_SEPARATOR)
+            if len(parts) != len(group):
+                return None
+            if learn and overlay.new and not p.mapping.merge(overlay.new):
+                return None
+            return parts
+
+    return _guard(project, call)
 
 
 def pseudonymise_text(
@@ -136,19 +186,19 @@ def pseudonymise_texts(
         nonlocal group, size
         if not group:
             return
-        if len(group) == 1:
-            out.extend(_run(group, project, learn=learn, detection=detection))
-        else:
-            joined = _run(
-                [BATCH_SEPARATOR.join(group)], project, learn=learn, detection=detection
-            )[0]
-            parts = joined.split(BATCH_SEPARATOR)
-            if len(parts) != len(group):  # a detector crossed a separator: one by one
-                parts = _run(group, project, learn=learn, detection=detection)
-            out.extend(parts)
+        parts = None
+        if len(group) > 1:
+            parts = _run_joined(group, project, learn=learn, detection=detection)
+        if parts is None:  # one text, or a span crossed a separator, or a writer conflict
+            parts = _run(group, project, learn=learn, detection=detection)
+        out.extend(parts)
         group, size = [], 0
 
     for t in texts:
+        if BATCH_SEPARATOR in t:  # it would make the parts ambiguous: on its own
+            flush()
+            out.extend(_run([t], project, learn=learn, detection=detection))
+            continue
         if group and size + len(t) > batch_chars:
             flush()
         group.append(t)
@@ -163,12 +213,13 @@ def reidentify_text(text: str, *, project: str = "default") -> str:
     Tolerant of what models do to tokens (case, lost brackets or ``#``, a genitive after the
     token). Tokens it cannot place stay as they are: list them with :func:`unmatched_tokens`.
     """
-    try:
-        return _pseudonymiser(project, {}).reidentify(text).text
-    except Exception as e:
-        raise DeidentificationError(
-            f"re-identifying for project {project!r} failed ({type(e).__name__})"
-        ) from None
+
+    def call():
+        p, lock = _pseudonymiser(project, {})
+        with lock:
+            return p.reidentify(text).text
+
+    return _guard(project, call)
 
 
 def unmatched_tokens(text: str) -> list[str]:
@@ -181,7 +232,9 @@ def unmatched_tokens(text: str) -> list[str]:
 
 def table(project: str = "default") -> dict[str, str]:
     """The project's ``{surrogate: original}`` table. Sensitive: it is the key to the text."""
-    return _pseudonymiser(project, {}).mapping.to_dict()
+    p, lock = _pseudonymiser(project, {})
+    with lock:
+        return p.mapping.to_dict()
 
 
 def restore(text: str, table: Mapping[str, str]) -> str:
@@ -196,3 +249,16 @@ def restore(text: str, table: Mapping[str, str]) -> str:
         return text
     alt = "|".join(re.escape(k) for k in sorted(table, key=len, reverse=True))
     return re.sub(alt, lambda m: table[m.group(0)], text)
+
+
+def _version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return f"nyms {version('nyms')}"
+    except PackageNotFoundError:  # pragma: no cover - running from a bare checkout
+        return "nyms"
+
+
+#: Callers that tag what they stored with the de-identifier read this attribute.
+pseudonymise_texts.version = pseudonymise_text.version = _version()

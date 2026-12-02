@@ -36,6 +36,8 @@ silent miss is a leak. Error messages never quote the text.
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import json
 import os
 import re
@@ -204,11 +206,17 @@ def _patterns(value: str) -> Iterator[re.Pattern]:
     yield re.compile(left + body + right, re.IGNORECASE)
 
 
-def chunks(text: str, max_chars: int = DEFAULT_MAX_CHARS) -> Iterator[tuple[int, str]]:
-    """``(offset, piece)`` pieces of at most about *max_chars*, cut at blank lines, then lines.
+def chunks(
+    text: str, max_chars: int = DEFAULT_MAX_CHARS, *, overlap: int = 200
+) -> Iterator[tuple[int, str]]:
+    """``(offset, piece)`` pieces of at most about *max_chars*, cut at a blank line, else a
+    line, else whitespace, and overlapping the previous piece by about *overlap* characters
+    (so a name across a cut is whole in one of them; the caller dedupes spans).
 
-    >>> [(o, len(p)) for o, p in chunks("a" * 5 + "\\n\\n" + "b" * 5, max_chars=6)]
+    >>> [(o, len(p)) for o, p in chunks("a" * 5 + "\\n\\n" + "b" * 5, max_chars=6, overlap=0)]
     [(0, 6), (6, 6)]
+    >>> [p for _, p in chunks("alpha beta gamma delta", max_chars=12, overlap=6)]
+    ['alpha beta ', 'beta gamma ', 'gamma delta']
     """
     if len(text) <= max_chars:
         yield 0, text
@@ -217,11 +225,20 @@ def chunks(text: str, max_chars: int = DEFAULT_MAX_CHARS) -> Iterator[tuple[int,
     while start < len(text):
         end = min(len(text), start + max_chars)
         if end < len(text):
-            cut = max(text.rfind("\n\n", start, end), text.rfind("\n", start, end))
-            if cut > start:
+            floor = start + max_chars // 2
+            cut = max(text.rfind("\n\n", floor, end), text.rfind("\n", floor, end))
+            if cut < floor:
+                cut = max(text.rfind(" ", floor, end), text.rfind("\t", floor, end))
+            if cut >= floor:
                 end = cut + 1
         yield start, text[start:end]
-        start = end
+        if end >= len(text):
+            return
+        nxt = end - overlap
+        if overlap and nxt > start:
+            ws = text.rfind(" ", start, nxt + 1)  # back to the start of a word
+            nxt = ws + 1 if ws > start else nxt
+        start = max(nxt, start + 1)
 
 
 # --------------------------------------------------------------------------- the detector
@@ -237,6 +254,7 @@ class ModelDetector:
 
     complete: Complete
     name: str = "model"
+    is_model: ClassVar[bool] = True
     types: Sequence[str] = tuple(MODEL_TYPES)
     max_chars: int = DEFAULT_MAX_CHARS
     score: float = DEFAULT_SCORE
@@ -255,14 +273,16 @@ class ModelDetector:
         schema = entity_schema(self.types)
 
         def ask(piece: str) -> str:
+            failure = None
             try:
                 return self.complete(system, self.user_prompt.format(text=piece), schema)
-            except DeidentificationError:
-                raise
+            except DeidentificationError as e:
+                failure = str(e)
             except Exception as e:  # the backend's own failure, whatever its type
-                raise DeidentificationError(
-                    f"{self.name}: the model call failed ({type(e).__name__})"
-                ) from None
+                failure = f"{self.name}: the model call failed ({type(e).__name__})"
+            # raised outside the except block, so no backend message (which may quote the
+            # text) rides along as the exception's context
+            raise DeidentificationError(failure)
 
         pieces = [(o, p) for o, p in chunks(text, self.max_chars) if p.strip()]
         if self.workers > 1 and len(pieces) > 1:
@@ -273,25 +293,18 @@ class ModelDetector:
         else:
             replies = [ask(p) for _, p in pieces]
         out: list[Span] = []
+        seen: set[tuple[int, int]] = set()
         for (offset, piece), reply in zip(pieces, replies):
             entities = parse_entities(reply)
-            out.extend(
-                Span(
-                    s.start + offset,
-                    s.end + offset,
-                    s.entity_type,
-                    s.text,
-                    s.score,
-                    s.detector,
-                )
-                for s in locate(
-                    piece,
-                    entities,
-                    types=self.types,
-                    detector=self.name,
-                    score=self.score,
-                )
-            )
+            for sp in locate(
+                piece, entities, types=self.types, detector=self.name, score=self.score
+            ):
+                key = (sp.start + offset, sp.end + offset)
+                if key not in seen:  # overlapping chunks report a span twice
+                    seen.add(key)
+                    out.append(
+                        Span(*key, sp.entity_type, sp.text, sp.score, sp.detector)
+                    )
         return out
 
 
@@ -307,14 +320,16 @@ def claude_complete(
     session kept, a fresh empty working folder). Needs ``pip install "nyms[claude]"`` and a
     logged-in ``claude`` CLI.
     """
-    try:
-        from aix.claude_cli import claude_cli_complete
-    except ImportError:
-        raise DeidentificationError(
-            'the Claude detector needs aix: pip install "nyms[claude]"'
-        ) from None
 
     def complete(system: str, user: str, schema: dict) -> str:
+        try:  # imported at call time: building the detector never needs aix
+            from aix.claude_cli import claude_cli_complete
+        except ImportError:
+            claude_cli_complete = None
+        if claude_cli_complete is None:
+            raise DeidentificationError(
+                'the Claude detector needs aix: pip install "nyms[claude]"'
+            )
         c = claude_cli_complete(
             [{"role": "system", "content": system}, {"role": "user", "content": user}],
             model=f"claude-cli/{model}",
@@ -340,9 +355,30 @@ def _post_json(
         with (opener or urllib.request.urlopen)(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        raise DeidentificationError(f"{url}: HTTP {e.code}") from None
+        failure = f"{url}: HTTP {e.code}"
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise DeidentificationError(f"{url}: unreachable ({type(e).__name__})") from None
+        failure = f"{url}: unreachable ({type(e).__name__})"
+    except ValueError:
+        failure = f"{url}: the answer is not JSON"
+    raise DeidentificationError(failure)
+
+
+def is_loopback(url: str) -> bool:
+    """Whether *url* names this machine.
+
+    >>> is_loopback("http://localhost:11434"), is_loopback("http://10.0.0.5:11434")
+    (True, False)
+    """
+    import ipaddress
+    from urllib.parse import urlsplit
+
+    host = (urlsplit(url).hostname or "").strip("[]")
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def ollama_complete(
@@ -352,18 +388,26 @@ def ollama_complete(
     timeout: float = 600,
     temperature: float = 0.0,
     num_ctx: int = 16384,
+    allow_remote: bool = False,
     opener=None,
 ) -> Complete:
     """A local model through Ollama's ``/api/chat``, the schema as ``format``. Stdlib only.
 
     *url* defaults to ``$OLLAMA_HOST`` or ``http://localhost:11434``. Thinking is turned off
-    (the schema-constrained answer is all that is wanted).
+    (the schema-constrained answer is all that is wanted). The point of this backend is that
+    the text stays on this machine, so a server elsewhere is refused unless *allow_remote*
+    (then the original text travels to that host, over plain HTTP unless the URL is https).
     """
     base = (url or os.environ.get("OLLAMA_HOST") or DEFAULT_OLLAMA_URL).rstrip("/")
     if not base.startswith("http"):
         base = "http://" + base
 
     def complete(system: str, user: str, schema: dict) -> str:
+        if not allow_remote and not is_loopback(base):
+            raise DeidentificationError(
+                f"the local detector's Ollama server {base!r} is not on this machine; "
+                "pass allow_remote=True to send text there"
+            )
         data = _post_json(
             f"{base}/api/chat",
             {
@@ -392,9 +436,15 @@ def claude_detector(model: str = DEFAULT_CLAUDE_MODEL, **kw) -> ModelDetector:
     return ModelDetector(claude_complete(model), name=f"claude:{model}", **kw)
 
 
-def local_detector(model: str = DEFAULT_LOCAL_MODEL, *, url=None, **kw) -> ModelDetector:
+def local_detector(
+    model: str = DEFAULT_LOCAL_MODEL, *, url=None, allow_remote: bool = False, **kw
+) -> ModelDetector:
     """A :class:`ModelDetector` on a local Ollama model."""
-    return ModelDetector(ollama_complete(model, url=url), name=f"local:{model}", **kw)
+    return ModelDetector(
+        ollama_complete(model, url=url, allow_remote=allow_remote),
+        name=f"local:{model}",
+        **kw,
+    )
 
 
 # --------------------------------------------------------------------------- Jev
@@ -470,6 +520,7 @@ class JevDetector:
     post: Callable[[dict], dict] = field(default_factory=jev_post)
     model: str = DEFAULT_JEV_MODEL
     name: str = "jev"
+    is_model: ClassVar[bool] = True
     types: Sequence[str] = ("PERSON", "ORG", "EMAIL", "PHONE", "ADDRESS", "ID_NUMBER",
                             "IBAN", "CREDENTIAL", "AMOUNT")  # fmt: skip
     threshold: float = 0.5
@@ -488,16 +539,14 @@ class JevDetector:
         return crit
 
     def __call__(self, text: str) -> list[Span]:
-        out: list[Span] = []
+        out: dict[tuple[int, int], Span] = {}
         for offset, piece in chunks(text, self.max_chars):
             cands = self.candidates(piece)
             for i in range(0, len(cands), self.batch):
-                out.extend(
-                    Span(s.start + offset, s.end + offset, s.entity_type, s.text,
-                         s.score, s.detector)  # fmt: skip
-                    for s in self._judge(piece, cands[i : i + self.batch])
-                )
-        return out
+                for s in self._judge(piece, cands[i : i + self.batch]):
+                    key = (s.start + offset, s.end + offset)
+                    out.setdefault(key, Span(*key, s.entity_type, s.text, s.score, s.detector))
+        return sorted(out.values(), key=lambda s: (s.start, -s.end))
 
     def _judge(self, text: str, cands: list[Span]) -> list[Span]:
         if not cands:
@@ -516,20 +565,28 @@ class JevDetector:
                 ),
                 "criteria": crit,
             }
+        failure = None
         try:
             resp = self.post(
                 {"model": self.model, "state": text, "questions": questions}
             )
-        except DeidentificationError:
-            raise
+        except DeidentificationError as e:
+            failure = str(e)
         except Exception as e:
-            raise DeidentificationError(f"jev: request failed ({type(e).__name__})") from None
-        answers = resp.get("answers") or {}
+            failure = f"jev: request failed ({type(e).__name__})"
+        if failure:
+            raise DeidentificationError(failure)
+        answers = resp.get("answers") if isinstance(resp, dict) else None
+        if not isinstance(answers, dict) or any(
+            not isinstance(answers.get(f"q{j}"), dict) or "choice" not in answers[f"q{j}"]
+            for j in range(len(cands))
+        ):  # an error body, a rate limit or a partial answer is a failure, never "none"
+            raise DeidentificationError("jev: the answer lacks a choice for some candidates")
         out = []
         for j, c in enumerate(cands):
-            a = answers.get(f"q{j}") or {}
+            a = answers[f"q{j}"]
             probs = a.get("probabilities") or {}
-            choice = str(a.get("choice", "none")).lower()
+            choice = str(a["choice"]).lower()
             p_none = float(probs.get("none", 1.0 if choice == "none" else 0.0))
             if 1.0 - p_none < self.threshold or choice == "none":
                 continue

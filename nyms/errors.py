@@ -1,4 +1,4 @@
-"""The one error a caller of the fleet-facing functions has to handle.
+"""The one error a caller of the functions other programs call has to handle.
 
 :class:`DeidentificationError` means "nothing was pseudonymised, nothing partial was
 returned": a model pass was unreachable, timed out or answered something unparseable, or the

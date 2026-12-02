@@ -4,7 +4,7 @@ A project's settings say which detection runs (:mod:`nyms.detection`), which sur
 is issued, which policy decides, and whether the mapping is encrypted at rest. They live in
 ``<config dir>/projects/<project>.json`` (``~/.config/nyms/projects/``), are written by
 :func:`configure` (or ``nyms configure``), and are read by :func:`pseudonymiser`, which the
-fleet-facing functions (:mod:`nyms.text`) and the CLI use. Callers then pass only the project
+functions other programs call (:mod:`nyms.text`) and the CLI use. Callers then pass only the project
 name, and every caller of one project issues the same surrogates.
 
 Keys and defaults (:data:`DEFAULTS`): ``detection`` ``"deterministic"``, ``strategy``
@@ -62,6 +62,12 @@ def configure(project: str, **changes) -> dict:
     if unknown:
         raise ValueError(f"unknown settings {sorted(unknown)}; known: {sorted(DEFAULTS)}")
     changes = {k: v for k, v in changes.items() if v is not None}
+    if "encrypt" in changes and not isinstance(changes["encrypt"], bool):
+        raise ValueError(f"encrypt must be True or False, not {changes['encrypt']!r}")
+    if isinstance(changes.get("names"), str):
+        changes["names"] = [n.strip() for n in changes["names"].split(",") if n.strip()]
+    if "names" in changes and not isinstance(changes["names"], (list, tuple)):
+        raise ValueError("names must be a list of names (or one comma-separated string)")
     if "detection" in changes:
         parse_detection(changes["detection"])
     if changes.get("strategy", "counter") not in STRATEGIES:

@@ -85,7 +85,7 @@
   "id": "m006",
   "channel": "email",
   "lang": "en",
-  "text": "Dear Mr Achterberg,\n\nYour order #A-55821934 has shipped to 221 Elm Street, Apt 4B, Portland, OR 97205. The courier will call (503) 555-0147 before delivery.\n\nKind regards,\nCustomer Service",
+  "text": "Dear Mr Achterberg,\n\nYour order #A-55821934 has shipped to 221 Quillon Street, Apt 4B, Portland, OR 97205. The courier will call (503) 555-0147 before delivery.\n\nKind regards,\nCustomer Service",
   "sensitive": [
    {
     "text": "Achterberg",
@@ -96,7 +96,7 @@
     "type": "ID_NUMBER"
    },
    {
-    "text": "221 Elm Street, Apt 4B, Portland, OR 97205",
+    "text": "221 Quillon Street, Apt 4B, Portland, OR 97205",
     "type": "ADDRESS"
    },
    {
@@ -110,7 +110,7 @@
   "id": "m007",
   "channel": "email",
   "lang": "da",
-  "text": "Hej Søren,\n\nJeg har talt med Bodil Frederiksen om lejekontrakten. Hun bor nu på Kastanievej 7, 2. tv, 8000 Aarhus C, og hendes telefon er 23 45 67 89.\n\nVenlig hilsen\nMalthe",
+  "text": "Hej Søren,\n\nJeg har talt med Bodil Frederiksen om lejekontrakten. Hun bor nu på Tjørnekrogvej 7, 2. tv, 8000 Aarhus C, og hendes telefon er 23 45 67 89.\n\nVenlig hilsen\nMalthe",
   "sensitive": [
    {
     "text": "Søren",
@@ -121,7 +121,7 @@
     "type": "PERSON"
    },
    {
-    "text": "Kastanievej 7, 2. tv, 8000 Aarhus C",
+    "text": "Tjørnekrogvej 7, 2. tv, 8000 Aarhus C",
     "type": "ADDRESS"
    },
    {
@@ -139,7 +139,7 @@
   "id": "m008",
   "channel": "email",
   "lang": "fr",
-  "text": "Bonjour Élodie,\n\nPeux-tu envoyer le contrat à Gaspard Lemoine-Abadie ? Son adresse est 14 rue des Lilas, 75011 Paris. Le virement doit aller sur FR76 3000 6000 0112 3456 7890 189.\n\nMerci,\nAnouk",
+  "text": "Bonjour Élodie,\n\nPeux-tu envoyer le contrat à Gaspard Lemoine-Abadie ? Son adresse est 14 rue des Ormeaux-Bleus, 75011 Paris. Le virement doit aller sur FR76 3000 6000 0112 3456 7890 189.\n\nMerci,\nAnouk",
   "sensitive": [
    {
     "text": "Élodie",
@@ -150,7 +150,7 @@
     "type": "PERSON"
    },
    {
-    "text": "14 rue des Lilas, 75011 Paris",
+    "text": "14 rue des Ormeaux-Bleus, 75011 Paris",
     "type": "ADDRESS"
    },
    {
@@ -181,10 +181,10 @@
   "id": "m010",
   "channel": "slack",
   "lang": "en",
-  "text": "here's the token for the test org: ghp_8fK2mQ9xLr4TzW1vNc7YbH3sJd6PaE0uGi5o (expires friday)",
+  "text": "here's the token for the test org: ghp_EXAMPLEnotREALtoken0000000000000000 (expires friday)",
   "sensitive": [
    {
-    "text": "ghp_8fK2mQ9xLr4TzW1vNc7YbH3sJd6PaE0uGi5o",
+    "text": "ghp_EXAMPLEnotREALtoken0000000000000000",
     "type": "CREDENTIAL"
    }
   ],
@@ -215,14 +215,14 @@
   "id": "m013",
   "channel": "whatsapp",
   "lang": "en",
-  "text": "Hey it's Zuzanna, new number! Save this one: +48 512 345 678. Old one is dead.",
+  "text": "Hey it's Zuzanna, new number! Save this one: +48 123 456 789. Old one is dead.",
   "sensitive": [
    {
     "text": "Zuzanna",
     "type": "PERSON"
    },
    {
-    "text": "+48 512 345 678",
+    "text": "+48 123 456 789",
     "type": "PHONE"
    }
   ],
@@ -283,14 +283,14 @@
   "id": "m017",
   "channel": "email",
   "lang": "en",
-  "text": "Hi team,\n\nReminder that Hope Castellanos starts on the 3rd. Her personal email for the paperwork is hope.castellanos84@gmail.com and her date of birth is 14/02/1984 (needed for the pension form).\n\nThanks,\nRafferty",
+  "text": "Hi team,\n\nReminder that Hope Castellanos starts on the 3rd. Her personal email for the paperwork is hope.castellanos84@example.com and her date of birth is 14/02/1984 (needed for the pension form).\n\nThanks,\nRafferty",
   "sensitive": [
    {
     "text": "Hope Castellanos",
     "type": "PERSON"
    },
    {
-    "text": "hope.castellanos84@gmail.com",
+    "text": "hope.castellanos84@example.com",
     "type": "EMAIL"
    },
    {
@@ -331,10 +331,10 @@
   "id": "m020",
   "channel": "slack",
   "lang": "en",
-  "text": "jan dot kowalczyk at protonmail dot com — that's where he wants the report, don't ask",
+  "text": "jan dot kowalczyk at example dot net — that's where he wants the report, don't ask",
   "sensitive": [
    {
-    "text": "jan dot kowalczyk at protonmail dot com",
+    "text": "jan dot kowalczyk at example dot net",
     "type": "EMAIL"
    }
   ],
@@ -344,7 +344,7 @@
   "id": "m021",
   "channel": "email",
   "lang": "en",
-  "text": "Dear Professor Nakagawa-Ferreira,\n\nI am writing on behalf of my client, Mr Oluwaseun Adeyemi-Brandt (passport no. X4827153), regarding the visa appointment on 12 January.\n\nSincerely,\nTamsin Rourke\nRourke & Vale Solicitors, 9 Castle Wynd, Edinburgh EH1 2NG\nTel: 0131 496 0732",
+  "text": "Dear Professor Nakagawa-Ferreira,\n\nI am writing on behalf of my client, Mr Oluwaseun Adeyemi-Brandt (passport no. X4827153), regarding the visa appointment on 12 January.\n\nSincerely,\nTamsin Rourke\nRourke & Vale Solicitors, 9 Corvane Wynd, Edinburgh EH1 2NG\nTel: 0131 496 0732",
   "sensitive": [
    {
     "text": "Nakagawa-Ferreira",
@@ -363,7 +363,7 @@
     "type": "PERSON"
    },
    {
-    "text": "9 Castle Wynd, Edinburgh EH1 2NG",
+    "text": "9 Corvane Wynd, Edinburgh EH1 2NG",
     "type": "ADDRESS"
    },
    {
@@ -418,18 +418,18 @@
   "id": "m025",
   "channel": "email",
   "lang": "en",
-  "text": "Hi Quentin,\n\nAWS keys for the sandbox (please don't paste them in Slack):\nAKIAZ7QH4WPLX2MN9RTV\nsecret: 9vQx2Lm8Rt4Zp7Kc1Wn6Hy3Bf5Gs0Dj8Ea2Uo4Ii\n\nCheers, Lior",
+  "text": "Hi Quentin,\n\nAWS keys for the sandbox (please don't paste them in Slack):\nAKIAIOSFODNN7EXAMPLE\nsecret: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n\nCheers, Lior",
   "sensitive": [
    {
     "text": "Quentin",
     "type": "PERSON"
    },
    {
-    "text": "AKIAZ7QH4WPLX2MN9RTV",
+    "text": "AKIAIOSFODNN7EXAMPLE",
     "type": "CREDENTIAL"
    },
    {
-    "text": "9vQx2Lm8Rt4Zp7Kc1Wn6Hy3Bf5Gs0Dj8Ea2Uo4Ii",
+    "text": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
     "type": "CREDENTIAL"
    },
    {
@@ -480,14 +480,14 @@
   "id": "m028",
   "channel": "email",
   "lang": "en",
-  "text": "Subject: Lease renewal\n\nHello Mrs Brannigan,\n\nThe landlord agreed to renew. Rent stays at £1,450 per month. Please sign and return to 37 Wexford Road, Ranelagh, Dublin 6, D06 X2P4 by Friday.\n\nRegards,\nFionnuala Deasy\n087 214 5593",
+  "text": "Subject: Lease renewal\n\nHello Mrs Brannigan,\n\nThe landlord agreed to renew. Rent stays at £1,450 per month. Please sign and return to 37 Fernmoor Road, Ranelagh, Dublin 6, D06 X2P4 by Friday.\n\nRegards,\nFionnuala Deasy\n087 123 4567",
   "sensitive": [
    {
     "text": "Brannigan",
     "type": "PERSON"
    },
    {
-    "text": "37 Wexford Road, Ranelagh, Dublin 6, D06 X2P4",
+    "text": "37 Fernmoor Road, Ranelagh, Dublin 6, D06 X2P4",
     "type": "ADDRESS"
    },
    {
@@ -495,7 +495,7 @@
     "type": "PERSON"
    },
    {
-    "text": "087 214 5593",
+    "text": "087 123 4567",
     "type": "PHONE"
    }
   ],
@@ -594,7 +594,7 @@
   "id": "m034",
   "channel": "email",
   "lang": "da",
-  "text": "Kære Ulrikke,\n\nMødet med advokat Henning Stausholm er flyttet til torsdag kl. 14 på kontoret i Vestergade 22, 5000 Odense C. Ring hvis det ikke passer: 61 72 83 94.\n\nHilsen\nTorvald",
+  "text": "Kære Ulrikke,\n\nMødet med advokat Henning Stausholm er flyttet til torsdag kl. 14 på kontoret i Ulvsbækgade 22, 5000 Odense C. Ring hvis det ikke passer: 11 22 33 44.\n\nHilsen\nTorvald",
   "sensitive": [
    {
     "text": "Ulrikke",
@@ -605,11 +605,11 @@
     "type": "PERSON"
    },
    {
-    "text": "Vestergade 22, 5000 Odense C",
+    "text": "Ulvsbækgade 22, 5000 Odense C",
     "type": "ADDRESS"
    },
    {
-    "text": "61 72 83 94",
+    "text": "11 22 33 44",
     "type": "PHONE"
    },
    {
@@ -667,10 +667,10 @@
   "id": "m038",
   "channel": "slack",
   "lang": "en",
-  "text": "sk-ant-api03-Xk9fLm2QrT7vB4nW8cZ1yH6jP3sD0gA5eU-qwerty1234 is the key for the eval account, it's in 1password too",
+  "text": "sk-ant-api03-EXAMPLEKEY-NOTREAL-0000000000000000000000000 is the key for the eval account, it's in 1password too",
   "sensitive": [
    {
-    "text": "sk-ant-api03-Xk9fLm2QrT7vB4nW8cZ1yH6jP3sD0gA5eU-qwerty1234",
+    "text": "sk-ant-api03-EXAMPLEKEY-NOTREAL-0000000000000000000000000",
     "type": "CREDENTIAL"
    }
   ],
@@ -692,7 +692,7 @@
   "id": "m040",
   "channel": "email",
   "lang": "en",
-  "text": "Hi Bartholomew,\n\nSending you the scan of my driving licence (number WHITF702163JJ9AB) as requested. My home address changed to Flat 2, 18 Harrow Lane, Leeds LS6 3JQ.\n\nThanks,\nJemima Whitfield-Okafor",
+  "text": "Hi Bartholomew,\n\nSending you the scan of my driving licence (number WHITF702163JJ9AB) as requested. My home address changed to Flat 2, 18 Thistlewick Lane, Leeds LS6 3JQ.\n\nThanks,\nJemima Whitfield-Okafor",
   "sensitive": [
    {
     "text": "Bartholomew",
@@ -703,7 +703,7 @@
     "type": "ID_NUMBER"
    },
    {
-    "text": "Flat 2, 18 Harrow Lane, Leeds LS6 3JQ",
+    "text": "Flat 2, 18 Thistlewick Lane, Leeds LS6 3JQ",
     "type": "ADDRESS"
    },
    {
@@ -764,7 +764,7 @@
   "id": "m044",
   "channel": "email",
   "lang": "en",
-  "text": "Hello Dr. Abernethy-Quaye,\n\nLab results for patient Wilhelmina Stroud (NHS number 943 476 5919) are ready. She can be reached at wstroud@fastmail.fm.\n\nRegards,\nClinic admin",
+  "text": "Hello Dr. Abernethy-Quaye,\n\nLab results for patient Wilhelmina Stroud (NHS number 943 476 5919) are ready. She can be reached at wstroud@example.net.\n\nRegards,\nClinic admin",
   "sensitive": [
    {
     "text": "Abernethy-Quaye",
@@ -779,7 +779,7 @@
     "type": "ID_NUMBER"
    },
    {
-    "text": "wstroud@fastmail.fm",
+    "text": "wstroud@example.net",
     "type": "EMAIL"
    }
   ],
@@ -810,14 +810,14 @@
   "id": "m047",
   "channel": "whatsapp",
   "lang": "fr",
-  "text": "Coucou c'est Margaux ! Mon nouveau numéro : 06 12 34 56 78. Bisous à Mathis 😘",
+  "text": "Coucou c'est Margaux ! Mon nouveau numéro : 06 39 98 12 34. Bisous à Mathis 😘",
   "sensitive": [
    {
     "text": "Margaux",
     "type": "PERSON"
    },
    {
-    "text": "06 12 34 56 78",
+    "text": "06 39 98 12 34",
     "type": "PHONE"
    },
    {
@@ -861,14 +861,14 @@
   "id": "m050",
   "channel": "email",
   "lang": "en",
-  "text": "Dear Sir or Madam,\n\nI would like to cancel my subscription (account 7781-2290-4413). My registered email is c.mbeki.home@outlook.com.\n\nYours faithfully,\nChidera Mbeki",
+  "text": "Dear Sir or Madam,\n\nI would like to cancel my subscription (account 7781-2290-4413). My registered email is c.mbeki.home@example.org.\n\nYours faithfully,\nChidera Mbeki",
   "sensitive": [
    {
     "text": "7781-2290-4413",
     "type": "ID_NUMBER"
    },
    {
-    "text": "c.mbeki.home@outlook.com",
+    "text": "c.mbeki.home@example.org",
     "type": "EMAIL"
    },
    {

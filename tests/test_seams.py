@@ -1,5 +1,5 @@
 """Tests for the detector seam (model detectors, named detections), the keyed-hash surrogate,
-project settings and the fleet-facing text functions. No network: model backends are fakes."""
+project settings and the text-in, text-out functions. No network: model backends are fakes."""
 
 import json
 
@@ -86,11 +86,14 @@ def test_model_detector_alone_and_after_the_deterministic_pass():
     assert "Tobi says" not in out and "lena.m@example.org" not in out
 
 
-def test_a_name_inside_a_kept_url_is_not_replaced_by_the_post_pass():
+def test_a_name_a_model_flags_inside_a_kept_url_is_replaced_in_both_slots():
+    # the URL is kept, but the model was asked about exactly that name: privacy over the link
     ents = [{"text": "tobi", "type": "PERSON"}, {"text": "Tobi", "type": "PERSON"}]
-    p = Pseudonymiser(store={}, post_detectors=[ModelDetector(fake_complete(ents))])
-    out = p.pseudonymise(TEXT).text
-    assert "https://example.org/u/tobi-ventris" in out
+    for slot in ("detectors", "post_detectors"):
+        p = Pseudonymiser(store={}, **{slot: [ModelDetector(fake_complete(ents))]})
+        out = p.pseudonymise(TEXT).text
+        assert "tobi" not in out.lower(), slot
+        # (re-identified, the URL's "tobi" comes back as the first-seen form, "Tobi")
 
 
 def test_jev_detector_judges_candidates():
@@ -207,7 +210,7 @@ def test_detection_override_avoids_the_model(env):
     from nyms.text import pseudonymise_text
 
     configure("m", detection="deterministic+local", local_model="no-such-model",
-              ollama_url="http://127.0.0.1:9")  # fmt: skip
+              ollama_url="http://127.0.0.1:9")  # fmt: skip (nothing listens on port 9)
     with pytest.raises(DeidentificationError):
         pseudonymise_text("Lena wrote", project="m")
     assert pseudonymise_text("x@example.org", project="m", detection="deterministic") != (
@@ -224,3 +227,119 @@ def test_configure_rejects_unknown_values(env):
         configure("p", strategy="sha1")
     with pytest.raises(ValueError):
         configure("p", colour="blue")
+
+
+def test_local_detector_refuses_a_server_elsewhere():
+    from nyms.model_detect import local_detector
+
+    with pytest.raises(DeidentificationError, match="not on this machine"):
+        local_detector(url="http://10.1.2.3:11434")("Ada Lovelace wrote.")
+    # building one never fails (re-identification builds the project's detectors)
+    assert local_detector(url="http://10.1.2.3:11434").name.startswith("local:")
+
+
+# --------------------------------------------------------------------------- review regressions
+
+
+def test_learn_false_calls_never_lose_a_learning_call_s_records(env):
+    import threading
+
+    from nyms.settings import configure
+    from nyms.text import pseudonymise_text, reidentify_text, table, unmatched_tokens
+
+    configure("race", strategy="keyed-hash")
+    outs, errors = [], []
+
+    def learner(i):
+        try:
+            for j in range(15):
+                outs.append(pseudonymise_text(f"Mail p{i}x{j}@example.org", project="race"))
+        except Exception as e:  # pragma: no cover - the assertion reports it
+            errors.append(e)
+
+    def searcher():
+        for j in range(30):
+            pseudonymise_text(f"Mail q{j}@example.org", project="race", learn=False)
+
+    ts = [threading.Thread(target=learner, args=(i,)) for i in range(3)]
+    ts += [threading.Thread(target=searcher) for _ in range(2)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert not errors
+    issued = set(table("race"))
+    for o in outs:  # every token a learning call issued is in the table and restores
+        assert not unmatched_tokens(reidentify_text(o, project="race"))
+    assert len(issued) == 45
+
+
+def _writer(args):
+    root, n, i = args
+    from nyms import Pseudonymiser
+
+    p = Pseudonymiser("xp", rootdir=root)
+    return [(f"w{i}n{j}@example.org", p.pseudonymise(f"to w{i}n{j}@example.org").text) for j in range(n)]
+
+
+def test_two_processes_writing_one_counter_project_never_share_a_surrogate(tmp_path):
+    from concurrent.futures import ProcessPoolExecutor
+
+    from nyms import Pseudonymiser
+
+    with ProcessPoolExecutor(3) as ex:
+        results = [r for rs in ex.map(_writer, [(str(tmp_path), 20, i) for i in range(3)]) for r in rs]
+    p = Pseudonymiser("xp", rootdir=str(tmp_path))
+    for value, out in results:
+        assert p.reidentify(out).text == f"to {value}"
+
+
+def test_jev_error_body_is_a_failure_not_a_miss():
+    for body in ({}, {"error": "rate limited"}, {"answers": {"q0": {"choice": "person"}}}):
+        with pytest.raises(DeidentificationError):
+            JevDetector(post=lambda payload, b=body: b)(TEXT)
+
+
+def test_a_value_the_post_pass_reported_once_is_replaced_everywhere():
+    seen = []
+
+    def complete(system, user, schema):  # reports the name only on its first call
+        seen.append(1)
+        ents = [{"text": "Zorblat Quux", "type": "PERSON"}] if len(seen) == 1 else []
+        return json.dumps({"entities": ents})
+
+    text = "Zorblat Quux wrote.\n\n" + "filler " * 1200 + "\n\nRegards, Zorblat Quux"
+    p = Pseudonymiser(store={}, post_detectors=[ModelDetector(complete, max_chars=2000)])
+    assert "Zorblat" not in p.pseudonymise(text).text
+
+
+def test_a_name_across_a_chunk_cut_is_seen_whole():
+    text = "x" * 5990 + " Zorblat Quux met us " + "y" * 100
+
+    def complete(system, user, schema):
+        ents = [{"text": "Zorblat Quux", "type": "PERSON"}] if "Zorblat Quux" in user else []
+        return json.dumps({"entities": ents})
+
+    spans = ModelDetector(complete)(text)
+    assert [text[s.start : s.end] for s in spans] == ["Zorblat Quux"]
+
+
+def test_stage_one_model_detectors_run_once_per_chunk():
+    complete = fake_complete([{"text": "Tobi", "type": "PERSON"}])
+    Pseudonymiser(store={}, detectors=[ModelDetector(complete)]).pseudonymise(TEXT)
+    assert len(complete.calls) == 1
+
+
+def test_a_batch_text_holding_the_separator_keeps_its_place(env):
+    from nyms.text import BATCH_SEPARATOR, pseudonymise_texts
+
+    texts = ["a", "b", f"Hello{BATCH_SEPARATOR}later"]
+    out = pseudonymise_texts(texts, project="sep", detection="deterministic")
+    assert out[:2] == ["a", "b"] and out[2].startswith("Hello")
+
+
+def test_configure_refuses_a_string_for_encrypt(env):
+    from nyms.settings import configure
+
+    with pytest.raises(ValueError):
+        configure("typed", encrypt="False")

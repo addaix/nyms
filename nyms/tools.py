@@ -186,13 +186,14 @@ def pseudonymise_text(
     *,
     path: str = "",
     project: str = "default",
-    learn: bool = True,
+    dry_run: bool = False,
     detection: str | None = None,
 ) -> str:
-    """The pseudonymised text alone (stdin to stdout with ``--path -``), under the project's settings."""
+    """The pseudonymised text alone (stdin to stdout with ``--path -``), under the project's
+    settings. ``--dry-run`` computes the surrogates without adding new values to the table."""
     from nyms.text import pseudonymise_text as _pt
 
-    return _pt(_read(text, path), project=project, learn=learn, detection=detection)
+    return _pt(_read(text, path), project=project, learn=not dry_run, detection=detection)
 
 
 def reidentify_text(text: str = "", *, path: str = "", project: str = "default") -> str:
@@ -208,14 +209,19 @@ def configure(
     detection: str | None = None,
     strategy: str | None = None,
     policy: str | None = None,
-    encrypt: bool | None = None,
+    encrypt: bool = False,
     claude_model: str | None = None,
     local_model: str | None = None,
     jev_model: str | None = None,
     ollama_url: str | None = None,
     names: str | None = None,
 ) -> dict:
-    """Set a project's defaults (detection, surrogate strategy, policy, encryption, models); prints them all."""
+    """Set a project's defaults (detection, surrogate strategy, policy, encryption, models); prints them all.
+
+    Configure before the project's first use: the store records on creation whether it is
+    encrypted, and the mapping keeps every surrogate form it issued. ``--encrypt`` turns
+    encryption at rest on (it cannot be turned off for an existing store).
+    """
     from nyms.settings import configure as _configure
 
     return _configure(
@@ -223,7 +229,7 @@ def configure(
         detection=detection,
         strategy=strategy,
         policy=policy,
-        encrypt=encrypt,
+        encrypt=encrypt or None,
         claude_model=claude_model,
         local_model=local_model,
         jev_model=jev_model,

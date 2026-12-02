@@ -12,8 +12,7 @@ French. Each message lists its ``sensitive`` strings with a type (people, e-mail
 address, identifier numbers, IBAN, credentials) and ``optional`` strings that are neither
 required nor counted as false positives (organisations, public places, dates, URLs).
 
-Measure, per message, with a fresh in-memory mapping and ``Policy.identifiers()`` (what the
-correspond project uses):
+Measure, per message, with a fresh in-memory mapping and ``Policy.identifiers()``:
 
 - every occurrence of a sensitive string is a **gold occurrence**. It is **caught** when
   every letter and digit of it lies inside a replaced span (mapped back to the original

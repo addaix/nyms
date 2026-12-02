@@ -66,13 +66,17 @@ Re-identification is tolerant of what models do to bracketed tokens (case, spaci
 
 What decides "this is sensitive" is a seam too, with two slots: `detectors` run on the original text, `post_detectors` run on the text the first slot already pseudonymised, so a model there never sees what the deterministic pass caught. Named set-ups fill both:
 
-| detection | first pass (sees the original) | second pass (sees surrogates) | leaves the machine |
+| detection | first pass (sees the original) | second pass (sees surrogates) | what leaves the machine, and to whom |
 |---|---|---|---|
 | `deterministic` (default) | regex, checksums, gazetteers | none | nothing |
-| `deterministic+local` | regex, checksums, gazetteers | a local model through Ollama (JSON-schema output) | nothing |
-| `deterministic+claude` | regex, checksums, gazetteers | Claude through the Claude Code CLI on your subscription | the already pseudonymised text, once |
-| `deterministic+jev` | regex, checksums, gazetteers | Jev (TypeSafe) judging candidate spans | the already pseudonymised text, once |
-| `claude`, `local`, `jev` | the model alone | none | `claude`, `jev`: the original text, once |
+| `local` | a local model through Ollama (JSON-schema output) | none | nothing (a server on another host is refused unless `allow_remote=True`) |
+| `local+claude` | a local model | Claude | what the local model left, to Anthropic |
+| `deterministic+claude` | regex, checksums, gazetteers | Claude | what the regex pass left, to Anthropic |
+| `deterministic+local` | regex, checksums, gazetteers | a local model | nothing |
+| `deterministic+jev` | regex, checksums, gazetteers | Jev judging candidate spans | what the regex pass left, to TypeSafe (US) |
+| `claude`, `jev` | the model alone | none | the original text, to Anthropic or TypeSafe |
+
+Claude is reached through the Claude Code CLI on your own subscription, so Anthropic's terms for your account apply (on a consumer plan, check whether your data may be used for training). The text goes once per chunk of about 6,000 characters. Jev receives each chunk once per batch of 48 candidate spans, under TypeSafe's terms, hosted in the US.
 
 ```python
 from nyms.detection import detection_detectors
@@ -80,7 +84,7 @@ detectors, post = detection_detectors("deterministic+claude")
 p = Pseudonymiser("case-2026", detectors=detectors, post_detectors=post)
 ```
 
-The Claude pass needs the `claude` extra (`nyms[claude]`): it goes through [aix](https://github.com/thorwhalen/aix)'s isolated `claude -p` call (no API key, no tools, no session kept). Ollama needs only a running server (`OLLAMA_HOST`; model `qwen3.6:35b-a3b-coding` by default). Jev reads `TYPESAFE_API_KEY`. A model pass that fails raises `nyms.errors.DeidentificationError` and returns nothing partial. Measured false-negative and false-positive rates of each set-up, on a synthetic labelled set of e-mail and chat messages, are in [`docs/research/detectors-measured-2026-12-02.md`](docs/research/detectors-measured-2026-12-02.md); the evaluation reruns with `python misc/eval/detectors.py`.
+The Claude pass needs the `claude` extra (`nyms[claude]`): it goes through [aix](https://github.com/thorwhalen/aix)'s isolated `claude -p` call (no API key, no tools, no session kept). Ollama needs only a running server on this machine (`OLLAMA_HOST`; model `qwen3.6:35b-a3b-coding` by default). Jev reads `TYPESAFE_API_KEY`. A model pass that fails raises `nyms.errors.DeidentificationError` and returns nothing partial. Measured false-negative and false-positive rates of each set-up, on a synthetic labelled set of e-mail and chat messages, are in [`docs/research/detectors-measured-2026-12-02.md`](docs/research/detectors-measured-2026-12-02.md); the evaluation reruns with `python misc/eval/detectors.py`.
 
 ## For other programs: one function per direction
 

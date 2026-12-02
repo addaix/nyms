@@ -39,8 +39,9 @@ from __future__ import annotations
 import base64
 import json
 import re
+import threading
 import time
-from collections.abc import Iterator, MutableMapping
+from collections.abc import Mapping, Iterator, MutableMapping
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
 
@@ -125,9 +126,13 @@ class MappingStore:
         store: MutableMapping[str, dict] | None = None,
         *,
         strategy: Strategy | None = None,
+        lock=None,
     ):
         self._store: MutableMapping[str, dict] = {} if store is None else store
         self.strategy: Strategy = Counter() if strategy is None else strategy
+        # held around every write: re-read what other writers added, then decide and write,
+        # so two writers never issue one surrogate for two values (see :func:`file_lock`)
+        self._lock = lock if lock is not None else threading.RLock()
         self._reload()
 
     def _reload(self) -> None:
@@ -231,26 +236,45 @@ class MappingStore:
     def add(self, entity_type: str, text: str, *, surrogate: str | None = None) -> str:
         """Create a record for a new value (with a given *surrogate*, or one from the strategy)."""
         norm = normalise(entity_type, text)
-        if (entity_type, norm) in self._by_value:
-            return self._by_value[(entity_type, norm)]
-        if surrogate is None:
-            surrogate = self.strategy(entity_type, text.strip(), vault=self)
-        if surrogate in self._store or canon(surrogate) in self._canons:
-            raise ValueError(
-                f"surrogate already in use (or indistinguishable from one): {surrogate!r}"
+        with self._lock:
+            self._refresh_if_changed()
+            if (entity_type, norm) in self._by_value:
+                return self._by_value[(entity_type, norm)]
+            if surrogate is None:
+                surrogate = self.strategy(entity_type, text.strip(), vault=self)
+            if surrogate in self._store or canon(surrogate) in self._canons:
+                raise ValueError(
+                    f"surrogate already in use (or indistinguishable from one): {surrogate!r}"
+                )
+            rec = Record(
+                surrogate,
+                text.strip(),
+                entity_type,
+                norm,
+                type(self.strategy).__name__,
+                time.time(),
             )
-        rec = Record(
-            surrogate,
-            text.strip(),
-            entity_type,
-            norm,
-            type(self.strategy).__name__,
-            time.time(),
-        )
-        self._store[surrogate] = rec.to_dict()
-        self._index(rec)
-        self._n_loaded = len(self._store)
+            self._store[surrogate] = rec.to_dict()
+            self._index(rec)
+            self._n_loaded = len(self._store)
         return surrogate
+
+    def merge(self, records: Mapping[str, dict]) -> bool:
+        """Write *records* (surrogate -> record dict, as an overlay collected them) if none
+        conflicts with what the store holds now; ``False`` (and nothing written) otherwise."""
+        with self._lock:
+            self._reload()
+            for surrogate, d in records.items():
+                rec = Record.from_dict(d)
+                held = self._by_value.get((rec.entity_type, rec.normalised))
+                if held is not None and held != surrogate:
+                    return False
+                if surrogate in self._store and self._store[surrogate]["original"] != rec.original:
+                    return False
+            for surrogate, d in records.items():
+                self._store[surrogate] = d
+            self._reload()
+        return True
 
     def alias(self, entity_type: str, text: str, surrogate: str) -> str:
         """Choose the surrogate for a value yourself (before it is first seen)."""
@@ -277,6 +301,39 @@ class MappingStore:
     def to_dict(self) -> dict[str, str]:
         """``{surrogate: original}``. This is the sensitive artefact; handle it as such."""
         return {r.surrogate: r.original for r in self.records()}
+
+
+class file_lock:
+    """A lock held across processes (``flock`` on *path*) and threads; a no-op where ``fcntl``
+    is missing (Windows), where only the thread lock holds."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self._thread = threading.RLock()
+        self._depth = 0
+        self._fh = None
+
+    def __enter__(self):
+        self._thread.acquire()
+        self._depth += 1
+        if self._depth == 1:
+            try:
+                import fcntl
+            except ImportError:
+                return self
+            self._fh = open(self.path, "a")
+            fcntl.flock(self._fh, fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, *exc):
+        self._depth -= 1
+        if self._depth == 0 and self._fh is not None:
+            import fcntl
+
+            fcntl.flock(self._fh, fcntl.LOCK_UN)
+            self._fh.close()
+            self._fh = None
+        self._thread.release()
 
 
 def project_dir(project: str, *, rootdir: str | Path | None = None) -> Path:
