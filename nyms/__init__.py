@@ -12,6 +12,7 @@ back into whatever the AI answers.
 """
 
 from nyms.core import CAVEAT, Pseudonymiser, Reidentified, Result
+from nyms.errors import DeidentificationError
 from nyms.detect import (
     Detector,
     DetectorLike,
@@ -26,6 +27,7 @@ from nyms.spans import Span, apply_replacements, resolve_overlaps
 from nyms.surrogates import (
     Aliases,
     Counter,
+    KeyedHash,
     KeyedWords,
     RandomWords,
     readable,
@@ -38,6 +40,7 @@ __all__ = [
     "Pseudonymiser",
     "Reidentified",
     "Result",
+    "DeidentificationError",
     "Detector",
     "default_detectors",
     "detect",
@@ -53,6 +56,7 @@ __all__ = [
     "resolve_overlaps",
     "Aliases",
     "Counter",
+    "KeyedHash",
     "KeyedWords",
     "RandomWords",
     "readable",

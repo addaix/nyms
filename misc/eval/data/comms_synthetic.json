@@ -1,0 +1,911 @@
+[
+ {
+  "id": "m001",
+  "channel": "email",
+  "lang": "en",
+  "text": "Hi Thibault,\n\nThanks for the call yesterday. As discussed, Marguerite Okonkwo-Lindqvist will take over the onboarding from next week. You can reach her at m.okonkwo@quillfeather.io or on +44 7700 900461.\n\nBest,\nIngrid Valtonen\nHead of Partnerships, Quillfeather Ltd\n",
+  "sensitive": [
+   {
+    "text": "Thibault",
+    "type": "PERSON"
+   },
+   {
+    "text": "Marguerite Okonkwo-Lindqvist",
+    "type": "PERSON"
+   },
+   {
+    "text": "m.okonkwo@quillfeather.io",
+    "type": "EMAIL"
+   },
+   {
+    "text": "+44 7700 900461",
+    "type": "PHONE"
+   },
+   {
+    "text": "Ingrid Valtonen",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Quillfeather Ltd"
+  ]
+ },
+ {
+  "id": "m002",
+  "channel": "slack",
+  "lang": "en",
+  "text": "can someone ping kasia about the staging deploy? she has the creds for the old box",
+  "sensitive": [
+   {
+    "text": "kasia",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m003",
+  "channel": "slack",
+  "lang": "en",
+  "text": "@rvanderbeek the Kubernetes upgrade broke the ingress again, rolling back to 1.29",
+  "sensitive": [
+   {
+    "text": "@rvanderbeek",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Kubernetes"
+  ]
+ },
+ {
+  "id": "m004",
+  "channel": "discord",
+  "lang": "en",
+  "text": "Has anyone tried the new WebGL renderer with React 19? I get a blank canvas on Safari.",
+  "sensitive": [],
+  "optional": []
+ },
+ {
+  "id": "m005",
+  "channel": "whatsapp",
+  "lang": "en",
+  "text": "Mum says dinner at 7, bring the kids. Aunt Philippa is coming too 🙂",
+  "sensitive": [
+   {
+    "text": "Philippa",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Mum"
+  ]
+ },
+ {
+  "id": "m006",
+  "channel": "email",
+  "lang": "en",
+  "text": "Dear Mr Achterberg,\n\nYour order #A-55821934 has shipped to 221 Quillon Street, Apt 4B, Portland, OR 97205. The courier will call (503) 555-0147 before delivery.\n\nKind regards,\nCustomer Service",
+  "sensitive": [
+   {
+    "text": "Achterberg",
+    "type": "PERSON"
+   },
+   {
+    "text": "A-55821934",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "221 Quillon Street, Apt 4B, Portland, OR 97205",
+    "type": "ADDRESS"
+   },
+   {
+    "text": "(503) 555-0147",
+    "type": "PHONE"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m007",
+  "channel": "email",
+  "lang": "da",
+  "text": "Hej Søren,\n\nJeg har talt med Bodil Frederiksen om lejekontrakten. Hun bor nu på Tjørnekrogvej 7, 2. tv, 8000 Aarhus C, og hendes telefon er 23 45 67 89.\n\nVenlig hilsen\nMalthe",
+  "sensitive": [
+   {
+    "text": "Søren",
+    "type": "PERSON"
+   },
+   {
+    "text": "Bodil Frederiksen",
+    "type": "PERSON"
+   },
+   {
+    "text": "Tjørnekrogvej 7, 2. tv, 8000 Aarhus C",
+    "type": "ADDRESS"
+   },
+   {
+    "text": "23 45 67 89",
+    "type": "PHONE"
+   },
+   {
+    "text": "Malthe",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m008",
+  "channel": "email",
+  "lang": "fr",
+  "text": "Bonjour Élodie,\n\nPeux-tu envoyer le contrat à Gaspard Lemoine-Abadie ? Son adresse est 14 rue des Ormeaux-Bleus, 75011 Paris. Le virement doit aller sur FR76 3000 6000 0112 3456 7890 189.\n\nMerci,\nAnouk",
+  "sensitive": [
+   {
+    "text": "Élodie",
+    "type": "PERSON"
+   },
+   {
+    "text": "Gaspard Lemoine-Abadie",
+    "type": "PERSON"
+   },
+   {
+    "text": "14 rue des Ormeaux-Bleus, 75011 Paris",
+    "type": "ADDRESS"
+   },
+   {
+    "text": "FR76 3000 6000 0112 3456 7890 189",
+    "type": "IBAN"
+   },
+   {
+    "text": "Anouk",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m009",
+  "channel": "slack",
+  "lang": "en",
+  "text": "fyi the staging DB password is Tulip!Harbor2024 — rotate it after the demo please",
+  "sensitive": [
+   {
+    "text": "Tulip!Harbor2024",
+    "type": "CREDENTIAL"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m010",
+  "channel": "slack",
+  "lang": "en",
+  "text": "here's the token for the test org: ghp_EXAMPLEnotREALtoken0000000000000000 (expires friday)",
+  "sensitive": [
+   {
+    "text": "ghp_EXAMPLEnotREALtoken0000000000000000",
+    "type": "CREDENTIAL"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m011",
+  "channel": "discord",
+  "lang": "en",
+  "text": "Paris meetup is on! We'll be near the Eiffel Tower on Saturday, then dinner. Ping me if you want to join.",
+  "sensitive": [],
+  "optional": [
+   "Paris",
+   "Eiffel Tower"
+  ]
+ },
+ {
+  "id": "m012",
+  "channel": "discord",
+  "lang": "en",
+  "text": "lol Barack Obama's playlist is better than mine again this year",
+  "sensitive": [],
+  "optional": [
+   "Barack Obama"
+  ]
+ },
+ {
+  "id": "m013",
+  "channel": "whatsapp",
+  "lang": "en",
+  "text": "Hey it's Zuzanna, new number! Save this one: +48 123 456 789. Old one is dead.",
+  "sensitive": [
+   {
+    "text": "Zuzanna",
+    "type": "PERSON"
+   },
+   {
+    "text": "+48 123 456 789",
+    "type": "PHONE"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m014",
+  "channel": "email",
+  "lang": "en",
+  "text": "Hello,\n\nPlease find attached the invoice INV-2026-0412 for the November consulting work. Payment to DE44 3704 0044 0532 0130 0099, reference Hartvig.\n\nRegards,\nDagny Hartvig\nHartvig Analytics GmbH",
+  "sensitive": [
+   {
+    "text": "DE44 3704 0044 0532 0130 0099",
+    "type": "IBAN"
+   },
+   {
+    "text": "Hartvig",
+    "type": "PERSON"
+   },
+   {
+    "text": "Dagny Hartvig",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "INV-2026-0412",
+   "Hartvig Analytics GmbH"
+  ]
+ },
+ {
+  "id": "m015",
+  "channel": "slack",
+  "lang": "en",
+  "text": "Rose said the Monday standup moves to 10:30. Will can't make it either way.",
+  "sensitive": [
+   {
+    "text": "Rose",
+    "type": "PERSON"
+   },
+   {
+    "text": "Will",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Monday"
+  ]
+ },
+ {
+  "id": "m016",
+  "channel": "slack",
+  "lang": "en",
+  "text": "I will review the PR tomorrow, the new API looks good",
+  "sensitive": [],
+  "optional": []
+ },
+ {
+  "id": "m017",
+  "channel": "email",
+  "lang": "en",
+  "text": "Hi team,\n\nReminder that Hope Castellanos starts on the 3rd. Her personal email for the paperwork is hope.castellanos84@example.com and her date of birth is 14/02/1984 (needed for the pension form).\n\nThanks,\nRafferty",
+  "sensitive": [
+   {
+    "text": "Hope Castellanos",
+    "type": "PERSON"
+   },
+   {
+    "text": "hope.castellanos84@example.com",
+    "type": "EMAIL"
+   },
+   {
+    "text": "Rafferty",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "14/02/1984"
+  ]
+ },
+ {
+  "id": "m018",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Hej mor, kan du sende mig dit CPR-nummer igen? Det var 120385-4271 ikke? Lægen skal bruge det.",
+  "sensitive": [
+   {
+    "text": "120385-4271",
+    "type": "ID_NUMBER"
+   }
+  ],
+  "optional": [
+   "mor"
+  ]
+ },
+ {
+  "id": "m019",
+  "channel": "discord",
+  "lang": "en",
+  "text": "Anyone know if Cosmos GL supports instanced edges? Asking for a friend (it's me).",
+  "sensitive": [],
+  "optional": [
+   "Cosmos GL"
+  ]
+ },
+ {
+  "id": "m020",
+  "channel": "slack",
+  "lang": "en",
+  "text": "jan dot kowalczyk at example dot net — that's where he wants the report, don't ask",
+  "sensitive": [
+   {
+    "text": "jan dot kowalczyk at example dot net",
+    "type": "EMAIL"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m021",
+  "channel": "email",
+  "lang": "en",
+  "text": "Dear Professor Nakagawa-Ferreira,\n\nI am writing on behalf of my client, Mr Oluwaseun Adeyemi-Brandt (passport no. X4827153), regarding the visa appointment on 12 January.\n\nSincerely,\nTamsin Rourke\nRourke & Vale Solicitors, 9 Corvane Wynd, Edinburgh EH1 2NG\nTel: 0131 496 0732",
+  "sensitive": [
+   {
+    "text": "Nakagawa-Ferreira",
+    "type": "PERSON"
+   },
+   {
+    "text": "Oluwaseun Adeyemi-Brandt",
+    "type": "PERSON"
+   },
+   {
+    "text": "X4827153",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "Tamsin Rourke",
+    "type": "PERSON"
+   },
+   {
+    "text": "9 Corvane Wynd, Edinburgh EH1 2NG",
+    "type": "ADDRESS"
+   },
+   {
+    "text": "0131 496 0732",
+    "type": "PHONE"
+   }
+  ],
+  "optional": [
+   "Rourke & Vale Solicitors",
+   "12 January"
+  ]
+ },
+ {
+  "id": "m022",
+  "channel": "slack",
+  "lang": "en",
+  "text": "Deploy is green. Grafana dashboard shows p95 at 220ms, all good.",
+  "sensitive": [],
+  "optional": [
+   "Grafana"
+  ]
+ },
+ {
+  "id": "m023",
+  "channel": "slack",
+  "lang": "en",
+  "text": "my brother Teodor is in the hospital, I'll be offline till thursday",
+  "sensitive": [
+   {
+    "text": "Teodor",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m024",
+  "channel": "whatsapp",
+  "lang": "en",
+  "text": "Code for the building door is 4417#, flat 3B. See you at 8!",
+  "sensitive": [
+   {
+    "text": "4417#",
+    "type": "CREDENTIAL"
+   }
+  ],
+  "optional": [
+   "3B"
+  ]
+ },
+ {
+  "id": "m025",
+  "channel": "email",
+  "lang": "en",
+  "text": "Hi Quentin,\n\nAWS keys for the sandbox (please don't paste them in Slack):\nAKIAIOSFODNN7EXAMPLE\nsecret: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n\nCheers, Lior",
+  "sensitive": [
+   {
+    "text": "Quentin",
+    "type": "PERSON"
+   },
+   {
+    "text": "AKIAIOSFODNN7EXAMPLE",
+    "type": "CREDENTIAL"
+   },
+   {
+    "text": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+    "type": "CREDENTIAL"
+   },
+   {
+    "text": "Lior",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "AWS"
+  ]
+ },
+ {
+  "id": "m026",
+  "channel": "discord",
+  "lang": "en",
+  "text": "@luminous_wren your shader trick worked, thanks!! posting the result in #cosmoart",
+  "sensitive": [
+   {
+    "text": "@luminous_wren",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "#cosmoart"
+  ]
+ },
+ {
+  "id": "m027",
+  "channel": "slack",
+  "lang": "fr",
+  "text": "Corentin et Maëlys arrivent demain à Lyon, il faut leur réserver l'hôtel près de la gare Part-Dieu.",
+  "sensitive": [
+   {
+    "text": "Corentin",
+    "type": "PERSON"
+   },
+   {
+    "text": "Maëlys",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Lyon",
+   "Part-Dieu"
+  ]
+ },
+ {
+  "id": "m028",
+  "channel": "email",
+  "lang": "en",
+  "text": "Subject: Lease renewal\n\nHello Mrs Brannigan,\n\nThe landlord agreed to renew. Rent stays at £1,450 per month. Please sign and return to 37 Fernmoor Road, Ranelagh, Dublin 6, D06 X2P4 by Friday.\n\nRegards,\nFionnuala Deasy\n087 123 4567",
+  "sensitive": [
+   {
+    "text": "Brannigan",
+    "type": "PERSON"
+   },
+   {
+    "text": "37 Fernmoor Road, Ranelagh, Dublin 6, D06 X2P4",
+    "type": "ADDRESS"
+   },
+   {
+    "text": "Fionnuala Deasy",
+    "type": "PERSON"
+   },
+   {
+    "text": "087 123 4567",
+    "type": "PHONE"
+   }
+  ],
+  "optional": [
+   "£1,450",
+   "Friday",
+   "the landlord"
+  ]
+ },
+ {
+  "id": "m029",
+  "channel": "slack",
+  "lang": "en",
+  "text": "The Python 3.13 migration is done except for the numpy pin. Thanks Ophelia for the reviews!",
+  "sensitive": [
+   {
+    "text": "Ophelia",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Python",
+   "numpy"
+  ]
+ },
+ {
+  "id": "m030",
+  "channel": "whatsapp",
+  "lang": "en",
+  "text": "Dad's account number for the transfer: NL42 ABNA 0417 1643 09 (B. de Wilde)",
+  "sensitive": [
+   {
+    "text": "NL42 ABNA 0417 1643 09",
+    "type": "IBAN"
+   },
+   {
+    "text": "B. de Wilde",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Dad"
+  ]
+ },
+ {
+  "id": "m031",
+  "channel": "email",
+  "lang": "en",
+  "text": "Hi,\n\nNew customer signup: Priyanka Venkataraman, priyanka.v@hollowmere.co.uk, customer ID CUS-88412093, mobile 07700 900982.\n\n— Automated notifier",
+  "sensitive": [
+   {
+    "text": "Priyanka Venkataraman",
+    "type": "PERSON"
+   },
+   {
+    "text": "priyanka.v@hollowmere.co.uk",
+    "type": "EMAIL"
+   },
+   {
+    "text": "CUS-88412093",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "07700 900982",
+    "type": "PHONE"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m032",
+  "channel": "slack",
+  "lang": "en",
+  "text": "does anyone have the figma link for the onboarding flow? the one Ezekiel made",
+  "sensitive": [
+   {
+    "text": "Ezekiel",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "figma"
+  ]
+ },
+ {
+  "id": "m033",
+  "channel": "discord",
+  "lang": "en",
+  "text": "GitHub is down again, can't push. Status page says degraded performance.",
+  "sensitive": [],
+  "optional": [
+   "GitHub"
+  ]
+ },
+ {
+  "id": "m034",
+  "channel": "email",
+  "lang": "da",
+  "text": "Kære Ulrikke,\n\nMødet med advokat Henning Stausholm er flyttet til torsdag kl. 14 på kontoret i Ulvsbækgade 22, 5000 Odense C. Ring hvis det ikke passer: 11 22 33 44.\n\nHilsen\nTorvald",
+  "sensitive": [
+   {
+    "text": "Ulrikke",
+    "type": "PERSON"
+   },
+   {
+    "text": "Henning Stausholm",
+    "type": "PERSON"
+   },
+   {
+    "text": "Ulvsbækgade 22, 5000 Odense C",
+    "type": "ADDRESS"
+   },
+   {
+    "text": "11 22 33 44",
+    "type": "PHONE"
+   },
+   {
+    "text": "Torvald",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "torsdag"
+  ]
+ },
+ {
+  "id": "m035",
+  "channel": "slack",
+  "lang": "en",
+  "text": "Booked the offsite at Hotel Brummell in Lisbon for 14-16 March. Budget approved by finance.",
+  "sensitive": [],
+  "optional": [
+   "Hotel Brummell",
+   "Lisbon",
+   "14-16 March"
+  ]
+ },
+ {
+  "id": "m036",
+  "channel": "whatsapp",
+  "lang": "en",
+  "text": "Can you pick up Noor from school at 3? I'm stuck at the dentist. Also Mrs Pemberton-Hale next door has our spare key.",
+  "sensitive": [
+   {
+    "text": "Noor",
+    "type": "PERSON"
+   },
+   {
+    "text": "Pemberton-Hale",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m037",
+  "channel": "email",
+  "lang": "en",
+  "text": "Your verification code is 482913. It expires in 10 minutes. If you didn't request this, ignore this email.",
+  "sensitive": [
+   {
+    "text": "482913",
+    "type": "CREDENTIAL"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m038",
+  "channel": "slack",
+  "lang": "en",
+  "text": "sk-ant-api03-EXAMPLEKEY-NOTREAL-0000000000000000000000000 is the key for the eval account, it's in 1password too",
+  "sensitive": [
+   {
+    "text": "sk-ant-api03-EXAMPLEKEY-NOTREAL-0000000000000000000000000",
+    "type": "CREDENTIAL"
+   }
+  ],
+  "optional": [
+   "1password"
+  ]
+ },
+ {
+  "id": "m039",
+  "channel": "discord",
+  "lang": "ru",
+  "text": "Привет! Кто-нибудь пробовал запускать граф на 1M узлов в Chrome? У меня падает вкладка.",
+  "sensitive": [],
+  "optional": [
+   "Chrome"
+  ]
+ },
+ {
+  "id": "m040",
+  "channel": "email",
+  "lang": "en",
+  "text": "Hi Bartholomew,\n\nSending you the scan of my driving licence (number WHITF702163JJ9AB) as requested. My home address changed to Flat 2, 18 Thistlewick Lane, Leeds LS6 3JQ.\n\nThanks,\nJemima Whitfield-Okafor",
+  "sensitive": [
+   {
+    "text": "Bartholomew",
+    "type": "PERSON"
+   },
+   {
+    "text": "WHITF702163JJ9AB",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "Flat 2, 18 Thistlewick Lane, Leeds LS6 3JQ",
+    "type": "ADDRESS"
+   },
+   {
+    "text": "Jemima Whitfield-Okafor",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m041",
+  "channel": "slack",
+  "lang": "en",
+  "text": "standup notes: Arvid — finished the parser; Signe — blocked on auth; me — reviews",
+  "sensitive": [
+   {
+    "text": "Arvid",
+    "type": "PERSON"
+   },
+   {
+    "text": "Signe",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m042",
+  "channel": "whatsapp",
+  "lang": "en",
+  "text": "Happy birthday Grandpa Ewald!! 80 years young 🎉",
+  "sensitive": [
+   {
+    "text": "Ewald",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Grandpa"
+  ]
+ },
+ {
+  "id": "m043",
+  "channel": "slack",
+  "lang": "en",
+  "text": "The client (Brightwater Fisheries) wants the demo moved to next week. Contact there is Osric Penhallow.",
+  "sensitive": [
+   {
+    "text": "Osric Penhallow",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Brightwater Fisheries"
+  ]
+ },
+ {
+  "id": "m044",
+  "channel": "email",
+  "lang": "en",
+  "text": "Hello Dr. Abernethy-Quaye,\n\nLab results for patient Wilhelmina Stroud (NHS number 943 476 5919) are ready. She can be reached at wstroud@example.net.\n\nRegards,\nClinic admin",
+  "sensitive": [
+   {
+    "text": "Abernethy-Quaye",
+    "type": "PERSON"
+   },
+   {
+    "text": "Wilhelmina Stroud",
+    "type": "PERSON"
+   },
+   {
+    "text": "943 476 5919",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "wstroud@example.net",
+    "type": "EMAIL"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m045",
+  "channel": "discord",
+  "lang": "en",
+  "text": "Release notes for v0.9 are up. Big thanks to everyone who tested the beta over the holidays.",
+  "sensitive": [],
+  "optional": []
+ },
+ {
+  "id": "m046",
+  "channel": "slack",
+  "lang": "en",
+  "text": "Moving the cron to 05:00 Mon–Sat. If it fails, it pages whoever is on call (this week: Leopold).",
+  "sensitive": [
+   {
+    "text": "Leopold",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m047",
+  "channel": "whatsapp",
+  "lang": "fr",
+  "text": "Coucou c'est Margaux ! Mon nouveau numéro : 06 39 98 12 34. Bisous à Mathis 😘",
+  "sensitive": [
+   {
+    "text": "Margaux",
+    "type": "PERSON"
+   },
+   {
+    "text": "06 39 98 12 34",
+    "type": "PHONE"
+   },
+   {
+    "text": "Mathis",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m048",
+  "channel": "email",
+  "lang": "en",
+  "text": "Hi there,\n\nThe shared drive for the Larkspur project is at https://drive.example.com/folders/larkspur-osric-penhallow-private. Access is limited to Osric and me.\n\nThanks,\nDelphine",
+  "sensitive": [
+   {
+    "text": "Osric",
+    "type": "PERSON"
+   },
+   {
+    "text": "Delphine",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "https://drive.example.com/folders/larkspur-osric-penhallow-private",
+   "Larkspur"
+  ]
+ },
+ {
+  "id": "m049",
+  "channel": "slack",
+  "lang": "en",
+  "text": "weird bug: when the user's name is Null the API returns 500. who wrote the name validator?",
+  "sensitive": [],
+  "optional": [
+   "Null"
+  ]
+ },
+ {
+  "id": "m050",
+  "channel": "email",
+  "lang": "en",
+  "text": "Dear Sir or Madam,\n\nI would like to cancel my subscription (account 7781-2290-4413). My registered email is c.mbeki.home@example.org.\n\nYours faithfully,\nChidera Mbeki",
+  "sensitive": [
+   {
+    "text": "7781-2290-4413",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "c.mbeki.home@example.org",
+    "type": "EMAIL"
+   },
+   {
+    "text": "Chidera Mbeki",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m051",
+  "channel": "discord",
+  "lang": "en",
+  "text": "Is the Tuesday call still on? I can do 4pm CET.",
+  "sensitive": [],
+  "optional": [
+   "Tuesday",
+   "4pm CET"
+  ]
+ },
+ {
+  "id": "m052",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Hej Asbjørn, jeg står ved Nørreport station nu. Kirsten kommer om 10 min.",
+  "sensitive": [
+   {
+    "text": "Asbjørn",
+    "type": "PERSON"
+   },
+   {
+    "text": "Kirsten",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Nørreport"
+  ]
+ }
+]

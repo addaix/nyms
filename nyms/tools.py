@@ -16,20 +16,14 @@ from pathlib import Path
 
 from nyms.core import Pseudonymiser
 from nyms.policy import Policy
-from nyms.surrogates import (
-    Aliases,
-    Counter,
-    KeyedWords,
-    RandomWords,
-    readable as _readable,
-)
+from nyms.surrogates import Aliases, readable as _readable
 
 POLICIES = {
     "default": Policy.default,
     "identifiers": Policy.identifiers,
     "strict": Policy.strict,
 }
-STRATEGIES = ("counter", "keyed-words", "random-words")
+STRATEGIES = ("counter", "keyed-hash", "keyed-words", "random-words")
 
 
 def _read(text: str, path: str) -> str:
@@ -52,35 +46,33 @@ def _split(csv: str) -> list[str]:
 def _pseudonymiser(
     project: str,
     *,
-    policy: str = "default",
+    policy: str | None = None,
     names: str = "",
-    strategy: str = "counter",
-    encrypt: bool = False,
+    strategy: str | None = None,
+    encrypt: bool | None = None,
     aliases: str = "",
+    detection: str | None = None,
 ) -> Pseudonymiser:
-    if policy not in POLICIES:
+    """A pseudonymiser from the project's settings (:mod:`nyms.settings`), arguments winning."""
+    from nyms.settings import pseudonymiser
+
+    if policy is not None and policy not in POLICIES:
         raise ValueError(f"unknown policy {policy!r}; one of {sorted(POLICIES)}")
-    pol = POLICIES[policy]()
+    if strategy is not None and strategy not in STRATEGIES:
+        raise ValueError(f"unknown strategy {strategy!r}; one of {STRATEGIES}")
     name_list = _split(names)
-    if name_list:
-        pol = pol.with_names(*name_list)
-    p = Pseudonymiser(
-        project, policy=pol, names=name_list, encrypt=encrypt, strategy=Counter()
+    p = pseudonymiser(
+        project,
+        policy=policy,
+        strategy=strategy,
+        encrypt=encrypt or None,
+        detection=detection,
+        names=name_list or None,
     )
-    strat = _strategy(strategy, p)  # resolves the key only for keyed-words
     alias_pairs = dict(x.split("=", 1) for x in _split(aliases) if "=" in x)
-    p.mapping.strategy = Aliases(alias_pairs, fallback=strat) if alias_pairs else strat
+    if alias_pairs:
+        p.mapping.strategy = Aliases(alias_pairs, fallback=p.mapping.strategy)
     return p
-
-
-def _strategy(name: str, p: Pseudonymiser):
-    if name == "counter":
-        return Counter()
-    if name == "keyed-words":
-        return KeyedWords(p.key)
-    if name == "random-words":
-        return RandomWords()
-    raise ValueError(f"unknown strategy {name!r}; one of {STRATEGIES}")
 
 
 def _emit(text: str, out: str | None) -> dict:
@@ -96,17 +88,21 @@ def pseudonymise(
     path: str = "",
     project: str = "default",
     out: str | None = None,
-    policy: str = "default",
+    policy: str | None = None,
     names: str = "",
-    strategy: str = "counter",
+    strategy: str | None = None,
     aliases: str = "",
     encrypt: bool = False,
+    detection: str | None = None,
 ) -> dict:
     """Replace detected identifiers in the text (or the file at *path*) with surrogates; the project's mapping remembers them.
 
-    *names*: comma-separated names you already know (the parties). *aliases*: ``Name=Alias,...``
-    surrogates you choose yourself. *strategy*: ``counter`` (``[PERSON_1]``), ``keyed-words``
-    or ``random-words``. The result carries the text (or the ``out`` path) and the run report.
+    Unset options come from the project's settings (``nyms configure``). *names*: comma-separated
+    names you already know (the parties). *aliases*: ``Name=Alias,...`` surrogates you choose
+    yourself. *strategy*: ``counter`` (``[PERSON_1]``), ``keyed-hash`` (``##PERSON_3f9a1c2b7d##``),
+    ``keyed-words`` or ``random-words``. *detection*: ``deterministic``, ``claude``, ``local``,
+    ``jev`` or a chain such as ``deterministic+claude``. The result carries the text (or the
+    ``out`` path) and the run report.
     """
     p = _pseudonymiser(
         project,
@@ -115,6 +111,7 @@ def pseudonymise(
         strategy=strategy,
         encrypt=encrypt,
         aliases=aliases,
+        detection=detection,
     )
     r = p.pseudonymise(_read(text, path))
     return {**_emit(r.text, out), "report": r.report}
@@ -129,7 +126,7 @@ def reidentify(
     encrypt: bool = False,
 ) -> dict:
     """Put the originals back into the text (an AI's answer, say). Lists tokens it could not place."""
-    p = Pseudonymiser(project, encrypt=encrypt)
+    p = _pseudonymiser(project, encrypt=encrypt)
     r = p.reidentify(_read(text, path))
     return {**_emit(r.text, out), "restored": r.restored, "unmatched": r.unmatched}
 
@@ -150,14 +147,14 @@ def check(
     text: str = "", *, path: str = "", project: str = "default", encrypt: bool = False
 ) -> dict:
     """Originals of *project* that occur in the text: what would leak if this text were sent."""
-    p = Pseudonymiser(project, encrypt=encrypt)
+    p = _pseudonymiser(project, encrypt=encrypt)
     leaks = p.check(_read(text, path))
     return {"ok": not leaks, "leaks": leaks}
 
 
 def mapping(project: str = "default", *, encrypt: bool = False) -> list[dict]:
     """The project's records (surrogate, original, type). Sensitive: this is the key to the text."""
-    p = Pseudonymiser(project, encrypt=encrypt)
+    p = _pseudonymiser(project, encrypt=encrypt)
     return [r.to_dict() for r in p.mapping.records()]
 
 
@@ -184,4 +181,80 @@ def policies() -> dict:
     }
 
 
-_dispatch_funcs = [pseudonymise, reidentify, detect, check, mapping, readable, policies]
+def pseudonymise_text(
+    text: str = "",
+    *,
+    path: str = "",
+    project: str = "default",
+    dry_run: bool = False,
+    detection: str | None = None,
+) -> str:
+    """The pseudonymised text alone (stdin to stdout with ``--path -``), under the project's
+    settings. ``--dry-run`` computes the surrogates without adding new values to the table."""
+    from nyms.text import pseudonymise_text as _pt
+
+    return _pt(_read(text, path), project=project, learn=not dry_run, detection=detection)
+
+
+def reidentify_text(text: str = "", *, path: str = "", project: str = "default") -> str:
+    """The re-identified text alone (stdin to stdout with ``--path -``)."""
+    from nyms.text import reidentify_text as _rt
+
+    return _rt(_read(text, path), project=project)
+
+
+def configure(
+    *,
+    project: str = "default",
+    detection: str | None = None,
+    strategy: str | None = None,
+    policy: str | None = None,
+    encrypt: bool = False,
+    claude_model: str | None = None,
+    local_model: str | None = None,
+    jev_model: str | None = None,
+    ollama_url: str | None = None,
+    names: str | None = None,
+) -> dict:
+    """Set a project's defaults (detection, surrogate strategy, policy, encryption, models); prints them all.
+
+    Configure before the project's first use: the store records on creation whether it is
+    encrypted, and the mapping keeps every surrogate form it issued. ``--encrypt`` turns
+    encryption at rest on (it cannot be turned off for an existing store).
+    """
+    from nyms.settings import configure as _configure
+
+    return _configure(
+        project,
+        detection=detection,
+        strategy=strategy,
+        policy=policy,
+        encrypt=encrypt or None,
+        claude_model=claude_model,
+        local_model=local_model,
+        jev_model=jev_model,
+        ollama_url=ollama_url,
+        names=_split(names) if names is not None else None,
+    )
+
+
+def settings(*, project: str = "default") -> dict:
+    """A project's settings, defaults filled in."""
+    from nyms.settings import project_settings
+
+    return project_settings(project)
+
+
+_dispatch_funcs = [
+    pseudonymise,
+    reidentify,
+    pseudonymise_text,
+    reidentify_text,
+    detect,
+    check,
+    mapping,
+    readable,
+    policies,
+    configure,
+    settings,
+]

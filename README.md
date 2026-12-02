@@ -54,12 +54,58 @@ A `Policy` decides after detection, so the report can say what it saw and kept. 
 |---|---|---|
 | `Counter()` (default) | `[PERSON_1]`, `[CPR_2]` | the form LLMs alter least in the one published benchmark; numbered per project |
 | `KeyedWords(key)` | `Alder Brook`, `[CPR:mustard-suitcase]` | the same surrogate on any machine that has the key, no shared store needed; readable |
+| `KeyedHash(key)` | `##PERSON_3f9a1c2b7d##` | a delimited keyed hash: the same token in every process and on every machine with the key, restored by plain find-and-replace over the table |
 | `RandomWords()` | `Lunar Cobweb` | a classic tokenisation vault: random, readable, no key |
 | `Aliases({...}, fallback=...)` | `the landlord` | you choose the pseudonym for some values yourself |
 
 `KeyedWords` is an HMAC-SHA-256 under the project key rendered as words from the EFF short wordlist (1,296 words, 10.3 bits each). The renderer stands alone as `nyms.readable(value, key=...)` and `nyms readable`. There is no unkeyed option: a plain hash of a CPR number is undone by enumerating the ten billion candidates.
 
 Re-identification is tolerant of what models do to bracketed tokens (case, spacing, a dropped bracket, a genitive after it); name-shaped surrogates and aliases are matched exactly, so ordinary prose is left alone. It never guesses: tokens it did not issue come back in `unmatched`.
+
+## Choosing the detection
+
+What decides "this is sensitive" is a seam too, with two slots: `detectors` run on the original text, `post_detectors` run on the text the first slot already pseudonymised, so a model there never sees what the deterministic pass caught. Named set-ups fill both:
+
+| detection | first pass (sees the original) | second pass (sees surrogates) | what leaves the machine, and to whom |
+|---|---|---|---|
+| `deterministic` (default) | regex, checksums, gazetteers | none | nothing |
+| `local` | a local model through Ollama (JSON-schema output) | none | nothing (a server on another host is refused unless `allow_remote=True`) |
+| `local+claude` | a local model | Claude | what the local model left, to Anthropic |
+| `deterministic+claude` | regex, checksums, gazetteers | Claude | what the regex pass left, to Anthropic |
+| `deterministic+local` | regex, checksums, gazetteers | a local model | nothing |
+| `deterministic+jev` | regex, checksums, gazetteers | Jev judging candidate spans | what the regex pass left, to TypeSafe (US) |
+| `claude`, `jev` | the model alone | none | the original text, to Anthropic or TypeSafe |
+
+Claude is reached through the Claude Code CLI on your own subscription, so Anthropic's terms for your account apply (on a consumer plan, check whether your data may be used for training). The text goes once per chunk of about 6,000 characters. Jev receives each chunk once per batch of 48 candidate spans, under TypeSafe's terms, hosted in the US.
+
+```python
+from nyms.detection import detection_detectors
+detectors, post = detection_detectors("deterministic+claude")
+p = Pseudonymiser("case-2026", detectors=detectors, post_detectors=post)
+```
+
+The Claude pass needs the `claude` extra (`nyms[claude]`): it goes through [aix](https://github.com/thorwhalen/aix)'s isolated `claude -p` call (no API key, no tools, no session kept). Ollama needs only a running server on this machine (`OLLAMA_HOST`; model `qwen3.6:35b-a3b-coding` by default). Jev reads `TYPESAFE_API_KEY`. A model pass that fails raises `nyms.errors.DeidentificationError` and returns nothing partial. Measured false-negative and false-positive rates of each set-up, on a synthetic labelled set of e-mail and chat messages, are in [`docs/research/detectors-measured-2026-12-02.md`](docs/research/detectors-measured-2026-12-02.md); the evaluation reruns with `python misc/eval/detectors.py`.
+
+## For other programs: one function per direction
+
+A program that stores or sends text needs a project name and two functions. The project's settings decide detection, surrogate form, policy and encryption, so every caller of a project issues the same surrogates:
+
+```python
+from nyms.text import pseudonymise_text, pseudonymise_texts, reidentify_text
+
+safe = pseudonymise_text(message, project="mail")             # before storing or sending
+safe_batch = pseudonymise_texts(messages, project="mail")     # one model call per chunk, not per message
+query = pseudonymise_text("ada@example.org", project="mail", learn=False)   # same token, nothing written
+clear = reidentify_text(model_answer, project="mail")         # for the person who reads it
+```
+
+```bash
+nyms configure --project mail --strategy keyed-hash --policy identifiers --detection deterministic+claude --encrypt
+cat message.txt | nyms pseudonymise-text --path - --project mail
+cat answer.txt | nyms reidentify-text --path - --project mail
+```
+
+`detection="deterministic"` overrides the project's detection for one call where a model call would be too slow. `nyms.text.restore(text, table)` is the plain find-and-replace for anyone holding an exported `{surrogate: original}` table (`nyms.text.table(project)`), and `nyms.text.unmatched_tokens(text)` lists tokens left that the project never issued.
 
 ## Where the mapping and the key live
 
@@ -85,6 +131,6 @@ The skill folder also ships inside the wheel: `python -c "import nyms, os; print
 
 ## Design
 
-The research behind the design (terminology and regulation, detection libraries and methods, surrogates and key management, pipeline architecture) is in [`docs/research/`](docs/research/), with a [synthesis](docs/research/deidentification-synthesis.md); the decisions are in [`docs/adr/`](docs/adr/). Six seams, each one keyword argument of `Pseudonymiser`: `detectors`, `post_detectors`, `policy`, `strategy`, `store`, `key`. The model-based second pass is the `post_detectors` seam: any callable `text -> spans`, run on the already-pseudonymised text with the surrogates protected; none ships in v1.
+The research behind the design (terminology and regulation, detection libraries and methods, surrogates and key management, pipeline architecture) is in [`docs/research/`](docs/research/), with a [synthesis](docs/research/deidentification-synthesis.md); the decisions are in [`docs/adr/`](docs/adr/). Six seams, each one keyword argument of `Pseudonymiser`: `detectors`, `post_detectors`, `policy`, `strategy`, `store`, `key`. The model-based detectors (`nyms.model_detect`: Claude, a local Ollama model, Jev) are ordinary detectors, usable in either slot; `nyms.detection` names the combinations and `nyms.settings` stores a project's choice.
 
 The EFF wordlist is CC BY 3.0 (see `nyms/data/wordlists/NOTICE.md`). Everything else is MIT.

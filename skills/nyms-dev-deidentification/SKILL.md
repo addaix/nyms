@@ -19,17 +19,20 @@ Use the field's words, not the user's: pseudonymisation (never anonymisation), s
 | Which surrogate form, why `[PERSON_1]` by default, how do keyed words work, how tolerant is re-identification? | `docs/adr/0004-surrogate-generation.md`, `docs/research/surrogates-crypto-and-keys.md`, `docs/research/pipeline-architecture-and-agent-practice.md` §2, `nyms/surrogates.py`, `nyms/core.py` |
 | Where do the mapping and key live, encryption, rotation, loss? | `docs/adr/0005-mapping-store-and-key-management.md`, `nyms/mapping.py`, `nyms/keys.py` |
 | What did the research conclude overall, and what is still open? | `docs/research/deidentification-synthesis.md` |
+| Model detectors (Claude, local Ollama, Jev): how they plug in, alone or after the deterministic pass, what they measured? | `docs/adr/0006-detector-seam-and-keyed-hash.md`, `docs/research/detectors-measured-2026-12-02.md`, `nyms/model_detect.py`, `nyms/detection.py`, `misc/eval/detectors.py` |
+| Which surrogate form for a pipeline that stores pseudonymised copies, restored by plain find-and-replace? | ADR 0006 (`KeyedHash`, `nyms.text.restore`), `docs/research/surrogate-roundtrip-2026-11-24.md` |
+| How do other programs call nyms (one function per direction, per-project settings)? | `nyms/text.py`, `nyms/settings.py` |
 | Which libraries were assessed and with what verdict? | `docs/research/detection-libraries-and-methods.md` §1 (Presidio, scrubadub, spaCy/DaCy, GLiNER, Piiranha, gitleaks, detect-secrets) |
 
 ## The seams (one keyword argument each; add at them, do not add new ones without an ADR)
 
-`Pseudonymiser(project, *, detectors, policy, strategy, store, key)`. The table with defaults and allowed replacements is in ADR 0001. The SSOT of operations is `nyms/tools.py`; the CLI (`nyms/__main__.py`, `cw`) dispatches it, and an MCP or HTTP surface would reference the same functions.
+`Pseudonymiser(project, *, detectors, post_detectors, policy, strategy, store, key)`. The table with defaults and allowed replacements is in ADR 0001. The SSOT of operations is `nyms/tools.py`; the CLI (`nyms/__main__.py`, `cw`) dispatches it, and an MCP or HTTP surface would reference the same functions.
 
 ## Adding things
 
 - **A detector**: a `Detector(name, entity_type, pattern, score, validate, group, context)` in `nyms/detect.py`, appended in `default_detectors`. Register a new entity type in `nyms/taxonomy.py` with class and tier first. Scores: 1.0 certain (checksum or gazetteer), 0.9 strong pattern, 0.6–0.8 pattern with ambiguity, below 0.6 heuristic (a weak span never outranks a strong one in overlap resolution). Add the value to a fixture and to `tests/fixtures/expected.json`.
 - **A surrogate strategy**: a callable `(entity_type, value, *, vault) -> str` in `nyms/surrogates.py`; must be deterministic or vault-checked, never an unkeyed hash of the value.
-- **The model-based second pass**: a detector callable run on the already-pseudonymised text, spans mapped back through the replacement offsets, spans inside existing surrogates dropped. Candidates and their licences: detection report §1; design: ADR 0003.
+- **A model backend**: a `complete(system, user, schema) -> str` callable wrapped in `nyms.model_detect.ModelDetector` (the model returns exact substrings; `locate` finds them), or a judge over `candidate_spans` like `JevDetector`; then one entry in `nyms.detection.DETECTOR_FACTORIES`. Failures raise `DeidentificationError`, never a partial result. Measure it with `misc/eval/detectors.py --setups <name> deterministic+<name>` on both the comms set and the Gretel set (`misc/eval/gretel.py`) before advertising it.
 - **A store backend**: any `MutableMapping[str, dict]`; see `local_mapping_store` for the `dol` idiom and the `codec` seam.
 
 ## Test rules (never relax them)

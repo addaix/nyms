@@ -57,12 +57,13 @@ from nyms.detect import (
     default_detectors,
     detect,
     detect_raw,
+    detector_entity_type,
     detector_name,
     known_values_detectors,
     normalise_text,
 )
 from nyms.keys import resolve_key
-from nyms.mapping import MappingStore, canon, encrypted, local_mapping_store, normalise
+from nyms.mapping import MappingStore, canon, encrypted, local_mapping_store, normalise, file_lock, project_dir
 from nyms.policy import Policy
 from nyms.spans import Span, apply_replacements, resolve_overlaps
 from nyms.surrogates import Counter, Strategy
@@ -133,14 +134,32 @@ class Pseudonymiser:
             default_detectors(names=self.names) if detectors is None else detectors
         )
         self.post_detectors = list(post_detectors)
+        # a kept URL also shields its inside in stage 2, so a model pass that flags a name
+        # inside a link does not break the link (only URLs: a model's wider address span
+        # must win over a kept postcode)
+        self._containers = [
+            d
+            for d in default_detectors()
+            if detector_entity_type(d) in SHIELD_TYPES
+            and not self.policy.wants(detector_entity_type(d))
+        ]
         if prefilter:
             self.detectors = self.policy.detector_filter(self.detectors)
+        lock = None
         if store is None:
             codec = encrypted(self.key) if encrypt else None
             store = local_mapping_store(project, rootdir=rootdir, codec=codec)
+            lock = file_lock(project_dir(project, rootdir=rootdir) / ".lock")
         self.mapping = MappingStore(
-            store, strategy=Counter() if strategy is None else strategy
+            store, strategy=Counter() if strategy is None else strategy, lock=lock
         )
+        # a model's span inside a kept container (a name in a URL) is replaced: the model was
+        # asked about exactly that; only the deterministic heuristics are shielded
+        self._model_names = {
+            detector_name(d)
+            for d in (*self.detectors, *self.post_detectors)
+            if getattr(d, "is_model", False)
+        }
 
     @cached_property
     def key(self) -> bytes:
@@ -152,10 +171,13 @@ class Pseudonymiser:
 
     def pseudonymise(self, text: str) -> Result:
         text = normalise_text(text)
+        # The detectors run once per text (a model detector costs a call): their spans are
+        # reused by both passes; only the known-value detectors are rebuilt between passes.
+        raw = detect_raw(text, self.detectors)
         # Pass 1: the detectors plus what the project already knows (its values, the name
         # components of the known parties, its own surrogates); new values enter the mapping.
         known = known_values_detectors(self.mapping, extra_names=self.names)
-        replaced, _ = self._decide(text, self.detectors + known)
+        replaced, _ = self._decide(text, known, raw=raw)
         for s in replaced:
             self.mapping.resolve(s.entity_type, s.value or s.text)
         # Pass 2: the same, now knowing this document's new values, so every occurrence is
@@ -163,8 +185,8 @@ class Pseudonymiser:
         first = {(s.start, s.end): s for s in replaced}
         replaced, kept = self._decide(
             text,
-            self.detectors
-            + known_values_detectors(self.mapping, extra_names=self.names),
+            known_values_detectors(self.mapping, extra_names=self.names),
+            raw=raw,
         )
         replaced = [
             first.get((s.start, s.end), s) if s.detector == "known_values" else s
@@ -172,18 +194,32 @@ class Pseudonymiser:
         ]
         replacements = self._replacements(replaced)
         out = apply_replacements(text, replacements)
-        # Stage 2: detectors that run on the pseudonymised text (the model pass seam).
+        # Stage 2: detectors that run on the pseudonymised text (the model pass seam), in two
+        # passes like stage 1, so a value the model reported once is replaced everywhere.
         post_replacements: list[tuple[Span, str]] = []
         if self.post_detectors:
-            protect = known_values_detectors(self.mapping)
-            post_replaced, post_kept = self._decide(
-                out, list(self.post_detectors) + protect
-            )
-            post_replaced = [s for s in post_replaced if s.detector != "known_values"]
+            post_raw = detect_raw(out, self.post_detectors)
+            container_names = {detector_name(d) for d in self._containers}
+
+            def decide_post():
+                found, kept_here = self._decide(
+                    out,
+                    known_values_detectors(self.mapping) + self._containers,
+                    raw=post_raw,
+                )
+                found = [s for s in found if s.detector not in container_names]
+                return found, kept_here
+
+            post_replaced, _ = decide_post()
+            for s in post_replaced:
+                self.mapping.resolve(s.entity_type, s.value or s.text)
+            post_replaced, post_kept = decide_post()
             post_replacements = self._replacements(post_replaced)
             out = apply_replacements(out, post_replacements)
             kept = kept + [
-                k for k in post_kept if k.detector not in ("known_values", "surrogates")
+                k
+                for k in post_kept
+                if k.detector not in ("known_values", "surrogates", *container_names)
             ]
         return Result(
             out,
@@ -204,11 +240,12 @@ class Pseudonymiser:
         return out
 
     def _decide(
-        self, text: str, detectors: list[DetectorLike]
+        self, text: str, detectors: list[DetectorLike], *, raw: list[Span] = ()
     ) -> tuple[list[Span], list[Span]]:
-        """Resolve overlaps over every detector's spans, let the policy split them, then promote
-        accepted spans nested inside kept ones (an identifier inside a kept URL)."""
-        raw = detect_raw(text, detectors)
+        """Resolve overlaps over every detector's spans (plus *raw*, spans already found), let
+        the policy split them, then promote accepted spans nested inside kept ones (an
+        identifier inside a kept URL)."""
+        raw = list(raw) + detect_raw(text, detectors)
         winners = resolve_overlaps(raw)
         accepted, rejected = self.policy.split(
             w for w in winners if w.entity_type != SURROGATE_TYPE
@@ -217,7 +254,7 @@ class Pseudonymiser:
             inner = [
                 s
                 for s in raw
-                if _promotable(s)
+                if (_promotable(s) or s.detector in self._model_names)
                 and k.contains(s)
                 and s.length < k.length
                 and self.policy.accepts(s)
@@ -250,13 +287,12 @@ class Pseudonymiser:
                     return hit
                 count += 1
                 return (m.group("title") if titled else "") + original
-            original = (
-                exact.get(hit) if not hit.startswith("[") else by_canon.get(canon(hit))
-            )
+            loose = hit.startswith(("[", "#"))
+            original = exact.get(hit) if not loose else by_canon.get(canon(hit))
             if original is None:
                 original = (
                     by_canon.get(canon(hit))
-                    if hit.startswith("[") or _looks_bracketed(hit)
+                    if loose or _looks_bracketed(hit)
                     else None
                 )
             if original is None:
@@ -312,10 +348,14 @@ class Pseudonymiser:
         }
 
 
+#: Kept types whose spans shield their inside from the stage-2 (model) pass.
+SHIELD_TYPES = frozenset({"URL"})
+
 #: Entity types promoted out of a kept container span: structured identifiers, whose match is
 #: unambiguous. Names are not (a first name inside a kept date: "1. Maj 2024").
 PROMOTABLE_TYPES = frozenset(
-    {"CPR", "CVR", "EMAIL", "PHONE", "IBAN", "BANK_ACCOUNT", "CASE_ID", "CREDENTIAL"}
+    {"CPR", "CVR", "EMAIL", "PHONE", "IBAN", "BANK_ACCOUNT", "CASE_ID", "CREDENTIAL",
+     "ID_NUMBER"}  # fmt: skip
 )
 
 
@@ -325,7 +365,9 @@ def _promotable(span: Span) -> bool:
 
 # --------------------------------------------------------------------------- matching helpers
 
-_TOKEN_RE = re.compile(r"\[\s*[A-Z][A-Z_]*\s*[_:\-\s]\s*[\w\-]+\s*\]")
+_TOKEN_RE = re.compile(
+    r"\[\s*[A-Z][A-Z_]*\s*[_:\-\s]\s*[\w\-]+\s*\]|##[A-Z][A-Z_]*_[0-9a-fA-F]{6,}##"
+)
 _BRACKETED_RE = re.compile(r"^\[.*\]$|^\[?[A-Z][A-Z_]*[_:\-\s]\s*[\w\-]+\]?$")
 
 
@@ -397,7 +439,13 @@ def _tolerant_pattern(
     """
     alts = []
     for s in sorted(surrogates, key=len, reverse=True):
-        if s.startswith("[") and s.endswith("]"):
+        if s.startswith("##") and s.endswith("##") and len(s) > 4:
+            # a keyed-hash token: one or more hashes may be lost, case may change, and the
+            # bare ``TYPE_digest`` still identifies it (the digest is unique by construction)
+            pieces = [re.escape(p) for p in canon(s).split("_")]
+            loose = r"[\s_\-]*".join(pieces)
+            alts.append(rf"#{{1,3}}\s*(?i:{loose})#{{0,2}}|(?i:{loose})(?![\w])")
+        elif s.startswith("[") and s.endswith("]"):
             pieces = [re.escape(p) for p in canon(s).split("_")]
             loose = r"[\s_\-]*".join(pieces)
             alts.append(rf"\[\s*(?i:{loose})\s*\]|(?i:{loose})(?![\w])")
