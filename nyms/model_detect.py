@@ -275,7 +275,9 @@ class ModelDetector:
         def ask(piece: str) -> str:
             failure = None
             try:
-                return self.complete(system, self.user_prompt.format(text=piece), schema)
+                return self.complete(
+                    system, self.user_prompt.format(text=piece), schema
+                )
             except DeidentificationError as e:
                 failure = str(e)
             except Exception as e:  # the backend's own failure, whatever its type
@@ -490,7 +492,11 @@ def candidate_spans(text: str, *, detectors=None) -> list[Span]:
 
 
 def jev_post(
-    *, url: str = DEFAULT_JEV_URL, key: str | None = None, timeout: float = 60, opener=None
+    *,
+    url: str = DEFAULT_JEV_URL,
+    key: str | None = None,
+    timeout: float = 60,
+    opener=None,
 ) -> Callable[[dict], dict]:
     """A Jev request function ``payload -> response``; the key from ``$TYPESAFE_API_KEY``."""
 
@@ -545,7 +551,9 @@ class JevDetector:
             for i in range(0, len(cands), self.batch):
                 for s in self._judge(piece, cands[i : i + self.batch]):
                     key = (s.start + offset, s.end + offset)
-                    out.setdefault(key, Span(*key, s.entity_type, s.text, s.score, s.detector))
+                    out.setdefault(
+                        key, Span(*key, s.entity_type, s.text, s.score, s.detector)
+                    )
         return sorted(out.values(), key=lambda s: (s.start, -s.end))
 
     def _judge(self, text: str, cands: list[Span]) -> list[Span]:
@@ -578,10 +586,13 @@ class JevDetector:
             raise DeidentificationError(failure)
         answers = resp.get("answers") if isinstance(resp, dict) else None
         if not isinstance(answers, dict) or any(
-            not isinstance(answers.get(f"q{j}"), dict) or "choice" not in answers[f"q{j}"]
+            not isinstance(answers.get(f"q{j}"), dict)
+            or "choice" not in answers[f"q{j}"]
             for j in range(len(cands))
         ):  # an error body, a rate limit or a partial answer is a failure, never "none"
-            raise DeidentificationError("jev: the answer lacks a choice for some candidates")
+            raise DeidentificationError(
+                "jev: the answer lacks a choice for some candidates"
+            )
         out = []
         for j, c in enumerate(cands):
             a = answers[f"q{j}"]

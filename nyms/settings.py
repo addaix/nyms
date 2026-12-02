@@ -60,20 +60,28 @@ def configure(project: str, **changes) -> dict:
 
     unknown = set(changes) - set(DEFAULTS)
     if unknown:
-        raise ValueError(f"unknown settings {sorted(unknown)}; known: {sorted(DEFAULTS)}")
+        raise ValueError(
+            f"unknown settings {sorted(unknown)}; known: {sorted(DEFAULTS)}"
+        )
     changes = {k: v for k, v in changes.items() if v is not None}
     if "encrypt" in changes and not isinstance(changes["encrypt"], bool):
         raise ValueError(f"encrypt must be True or False, not {changes['encrypt']!r}")
     if isinstance(changes.get("names"), str):
         changes["names"] = [n.strip() for n in changes["names"].split(",") if n.strip()]
     if "names" in changes and not isinstance(changes["names"], (list, tuple)):
-        raise ValueError("names must be a list of names (or one comma-separated string)")
+        raise ValueError(
+            "names must be a list of names (or one comma-separated string)"
+        )
     if "detection" in changes:
         parse_detection(changes["detection"])
     if changes.get("strategy", "counter") not in STRATEGIES:
-        raise ValueError(f"unknown strategy {changes['strategy']!r}; one of {STRATEGIES}")
+        raise ValueError(
+            f"unknown strategy {changes['strategy']!r}; one of {STRATEGIES}"
+        )
     if changes.get("policy", "default") not in POLICIES:
-        raise ValueError(f"unknown policy {changes['policy']!r}; one of {sorted(POLICIES)}")
+        raise ValueError(
+            f"unknown policy {changes['policy']!r}; one of {sorted(POLICIES)}"
+        )
     path = settings_path(project)
     stored = json.loads(path.read_text("utf-8")) if path.exists() else {}
     stored.update(changes)
@@ -109,7 +117,10 @@ def pseudonymiser(project: str = "default", **overrides):
 
     store = overrides.pop("store", None)
     rootdir = overrides.pop("rootdir", None)
-    s = {**project_settings(project), **{k: v for k, v in overrides.items() if v is not None}}
+    s = {
+        **project_settings(project),
+        **{k: v for k, v in overrides.items() if v is not None},
+    }
     names = [n for n in (s["names"] or []) if n and str(n).strip()]
     if isinstance(s["names"], str):
         names = [n.strip() for n in s["names"].split(",") if n.strip()]

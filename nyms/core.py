@@ -63,7 +63,15 @@ from nyms.detect import (
     normalise_text,
 )
 from nyms.keys import resolve_key
-from nyms.mapping import MappingStore, canon, encrypted, local_mapping_store, normalise, file_lock, project_dir
+from nyms.mapping import (
+    MappingStore,
+    canon,
+    encrypted,
+    local_mapping_store,
+    normalise,
+    file_lock,
+    project_dir,
+)
 from nyms.policy import Policy
 from nyms.spans import Span, apply_replacements, resolve_overlaps
 from nyms.surrogates import Counter, Strategy
@@ -291,9 +299,7 @@ class Pseudonymiser:
             original = exact.get(hit) if not loose else by_canon.get(canon(hit))
             if original is None:
                 original = (
-                    by_canon.get(canon(hit))
-                    if loose or _looks_bracketed(hit)
-                    else None
+                    by_canon.get(canon(hit)) if loose or _looks_bracketed(hit) else None
                 )
             if original is None:
                 return hit
@@ -354,8 +360,17 @@ SHIELD_TYPES = frozenset({"URL"})
 #: Entity types promoted out of a kept container span: structured identifiers, whose match is
 #: unambiguous. Names are not (a first name inside a kept date: "1. Maj 2024").
 PROMOTABLE_TYPES = frozenset(
-    {"CPR", "CVR", "EMAIL", "PHONE", "IBAN", "BANK_ACCOUNT", "CASE_ID", "CREDENTIAL",
-     "ID_NUMBER"}  # fmt: skip
+    {
+        "CPR",
+        "CVR",
+        "EMAIL",
+        "PHONE",
+        "IBAN",
+        "BANK_ACCOUNT",
+        "CASE_ID",
+        "CREDENTIAL",
+        "ID_NUMBER",
+    }  # fmt: skip
 )
 
 

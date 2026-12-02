@@ -81,7 +81,9 @@ def main(argv=None):
     a = ap.parse_args(argv)
     msgs = [convert(r, i) for i, r in enumerate(fetch(a.n, a.offset), 1)]
     a.out.write_text(json.dumps(msgs, ensure_ascii=False, indent=1))
-    print(f"{len(msgs)} rows, {sum(len(m['sensitive']) for m in msgs)} sensitive items -> {a.out}")
+    print(
+        f"{len(msgs)} rows, {sum(len(m['sensitive']) for m in msgs)} sensitive items -> {a.out}"
+    )
 
 
 if __name__ == "__main__":

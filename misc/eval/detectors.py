@@ -79,7 +79,9 @@ def to_original(result) -> list[tuple[int, int, str, str]]:
         return pos - shift
 
     for s, _ in result.post_replacements:
-        out.append((back(s.start, end=False), back(s.end, end=True), s.entity_type, s.detector))
+        out.append(
+            (back(s.start, end=False), back(s.end, end=True), s.entity_type, s.detector)
+        )
     return out
 
 
@@ -99,7 +101,9 @@ def score_message(msg: dict, spans: list[tuple[int, int, str, str]]) -> dict:
     gold = [
         g
         for g in gold
-        if not any(o[0] <= g[0] and g[1] <= o[1] and (o[0], o[1]) != (g[0], g[1]) for o in gold)
+        if not any(
+            o[0] <= g[0] and g[1] <= o[1] and (o[0], o[1]) != (g[0], g[1]) for o in gold
+        )
     ]
     rows = []
     for a, b, etype, value in gold:
@@ -112,8 +116,15 @@ def score_message(msg: dict, spans: list[tuple[int, int, str, str]]) -> dict:
         for a, b, *_ in spans
         if not any(a < lb and la < b for la, lb in labelled)
     ]
-    touching = sum(1 for a, b, *_ in spans if any(a < lb and la < b for la, lb in labelled))
-    return {"gold": rows, "false_positives": fps, "n_spans": len(spans), "touching": touching}
+    touching = sum(
+        1 for a, b, *_ in spans if any(a < lb and la < b for la, lb in labelled)
+    )
+    return {
+        "gold": rows,
+        "false_positives": fps,
+        "n_spans": len(spans),
+        "touching": touching,
+    }
 
 
 def run_setup(setup: str, messages: list[dict], *, outdir: Path | None) -> dict:
@@ -122,7 +133,10 @@ def run_setup(setup: str, messages: list[dict], *, outdir: Path | None) -> dict:
 
     def one(msg):
         p = Pseudonymiser(
-            store={}, detectors=detectors, post_detectors=post, policy=Policy.identifiers()
+            store={},
+            detectors=detectors,
+            post_detectors=post,
+            policy=Policy.identifiers(),
         )
         t0 = time.time()
         try:
@@ -139,7 +153,9 @@ def run_setup(setup: str, messages: list[dict], *, outdir: Path | None) -> dict:
         runs = list(ex.map(one, messages))
     if outdir:
         outdir.mkdir(parents=True, exist_ok=True)
-        (outdir / f"{setup}.json").write_text(json.dumps(runs, ensure_ascii=False, indent=1))
+        (outdir / f"{setup}.json").write_text(
+            json.dumps(runs, ensure_ascii=False, indent=1)
+        )
     return summarise(setup, messages, runs)
 
 
@@ -194,9 +210,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--setups", nargs="*", default=list(DEFAULT_SETUPS))
     ap.add_argument("--limit", type=int, default=0)
-    ap.add_argument("--data", type=Path, default=DATA, help="labelled set (default: comms)")
-    ap.add_argument("--out", type=Path, default=None, help="save per-message spans here")
-    ap.add_argument("--replay", type=Path, default=None, help="score saved spans, no calls")
+    ap.add_argument(
+        "--data", type=Path, default=DATA, help="labelled set (default: comms)"
+    )
+    ap.add_argument(
+        "--out", type=Path, default=None, help="save per-message spans here"
+    )
+    ap.add_argument(
+        "--replay", type=Path, default=None, help="score saved spans, no calls"
+    )
     ap.add_argument("--markdown", action="store_true", help="print the summary table")
     args = ap.parse_args(argv)
     messages = json.loads(args.data.read_text("utf-8"))
@@ -211,7 +233,17 @@ def main(argv=None):
         else:
             res = run_setup(setup, messages, outdir=args.out)
         results.append(res)
-        print(json.dumps({k: v for k, v in res.items() if k not in ("misses", "false_positive_texts")}, ensure_ascii=False), file=sys.stderr)
+        print(
+            json.dumps(
+                {
+                    k: v
+                    for k, v in res.items()
+                    if k not in ("misses", "false_positive_texts")
+                },
+                ensure_ascii=False,
+            ),
+            file=sys.stderr,
+        )
     if args.markdown:
         print(markdown(results))
     else:

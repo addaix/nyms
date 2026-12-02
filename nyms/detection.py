@@ -46,7 +46,9 @@ def _claude(*, claude_model: str | None = None, **_) -> list:
     return [claude_detector(claude_model or DEFAULT_CLAUDE_MODEL)]
 
 
-def _local(*, local_model: str | None = None, ollama_url: str | None = None, **_) -> list:
+def _local(
+    *, local_model: str | None = None, ollama_url: str | None = None, **_
+) -> list:
     from nyms.model_detect import DEFAULT_LOCAL_MODEL, local_detector
 
     return [local_detector(local_model or DEFAULT_LOCAL_MODEL, url=ollama_url)]
@@ -74,7 +76,9 @@ def parse_detection(detection: str) -> list[str]:
     >>> parse_detection(" deterministic + local ")
     ['deterministic', 'local']
     """
-    parts = [p.strip() for p in (detection or DEFAULT_DETECTION).split("+") if p.strip()]
+    parts = [
+        p.strip() for p in (detection or DEFAULT_DETECTION).split("+") if p.strip()
+    ]
     unknown = [p for p in parts if p not in DETECTOR_FACTORIES]
     if unknown or not parts:
         raise ValueError(
@@ -84,7 +88,9 @@ def parse_detection(detection: str) -> list[str]:
     return parts
 
 
-def detection_detectors(detection: str = DEFAULT_DETECTION, **options) -> tuple[list, list]:
+def detection_detectors(
+    detection: str = DEFAULT_DETECTION, **options
+) -> tuple[list, list]:
     """``(detectors, post_detectors)`` for a detection name. Model backends are built
     lazily here, but nothing is called until text is processed."""
     first, *rest = parse_detection(detection)
