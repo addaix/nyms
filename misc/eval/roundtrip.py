@@ -211,7 +211,9 @@ def main():
     ap.add_argument("--outdir", default=None)
     ap.add_argument("--forms", nargs="+", default=None, help=f"subset of {list(FORMS)}")
     ap.add_argument("--tasks", nargs="+", default=None, help=f"subset of {list(TASKS)}")
-    ap.add_argument("--instruct", action="store_true", help="prepend INSTRUCTION to prompts")
+    ap.add_argument(
+        "--instruct", action="store_true", help="prepend INSTRUCTION to prompts"
+    )
     a = ap.parse_args()
     from nyms.keys import data_dir
 
@@ -219,7 +221,15 @@ def main():
         a.outdir or data_dir() / "eval" / f"roundtrip-{dt.date.today():%Y-%m-%d}"
     )
     outdir.mkdir(parents=True, exist_ok=True)
-    rows = run(a.models, a.reps, a.jobs, outdir, forms=a.forms, instruct=a.instruct, tasks=a.tasks)
+    rows = run(
+        a.models,
+        a.reps,
+        a.jobs,
+        outdir,
+        forms=a.forms,
+        instruct=a.instruct,
+        tasks=a.tasks,
+    )
     (outdir / "rows.json").write_text(json.dumps(rows, indent=1))
     print(f"{len(rows)} runs; raw outputs in {outdir}")
     print(summarise(rows))

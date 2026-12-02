@@ -235,7 +235,9 @@ class KeyedHash:
     def __call__(self, entity_type: str, value: str, *, vault: Vault) -> str:
         from nyms.mapping import normalise  # mapping imports this module
 
-        digest = keyed_digest(self.key, entity_type, normalise(entity_type, value)).hex()
+        digest = keyed_digest(
+            self.key, entity_type, normalise(entity_type, value)
+        ).hex()
         n = self.n_chars
         while True:
             s = self.template.format(type=entity_type, digest=digest[:n])

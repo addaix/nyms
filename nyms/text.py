@@ -140,7 +140,9 @@ def _run_joined(group: Sequence[str], project: str, *, learn: bool, detection):
         p, lock = _pseudonymiser(project, overrides)
         with lock:
             q, overlay = _dry(p)
-            parts = q.pseudonymise(BATCH_SEPARATOR.join(group)).text.split(BATCH_SEPARATOR)
+            parts = q.pseudonymise(BATCH_SEPARATOR.join(group)).text.split(
+                BATCH_SEPARATOR
+            )
             if len(parts) != len(group):
                 return None
             if learn and overlay.new and not p.mapping.merge(overlay.new):
@@ -189,7 +191,9 @@ def pseudonymise_texts(
         parts = None
         if len(group) > 1:
             parts = _run_joined(group, project, learn=learn, detection=detection)
-        if parts is None:  # one text, or a span crossed a separator, or a writer conflict
+        if (
+            parts is None
+        ):  # one text, or a span crossed a separator, or a writer conflict
             parts = _run(group, project, learn=learn, detection=detection)
         out.extend(parts)
         group, size = [], 0

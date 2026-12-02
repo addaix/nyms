@@ -193,7 +193,9 @@ def pseudonymise_text(
     settings. ``--dry-run`` computes the surrogates without adding new values to the table."""
     from nyms.text import pseudonymise_text as _pt
 
-    return _pt(_read(text, path), project=project, learn=not dry_run, detection=detection)
+    return _pt(
+        _read(text, path), project=project, learn=not dry_run, detection=detection
+    )
 
 
 def reidentify_text(text: str = "", *, path: str = "", project: str = "default") -> str:

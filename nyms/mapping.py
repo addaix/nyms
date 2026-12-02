@@ -269,7 +269,10 @@ class MappingStore:
                 held = self._by_value.get((rec.entity_type, rec.normalised))
                 if held is not None and held != surrogate:
                     return False
-                if surrogate in self._store and self._store[surrogate]["original"] != rec.original:
+                if (
+                    surrogate in self._store
+                    and self._store[surrogate]["original"] != rec.original
+                ):
                     return False
             for surrogate, d in records.items():
                 self._store[surrogate] = d
