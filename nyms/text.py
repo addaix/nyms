@@ -256,11 +256,20 @@ def restore(text: str, table: Mapping[str, str]) -> str:
 
 
 def _version() -> str:
+    """``"nyms <version>"``: from the source checkout's ``pyproject.toml`` when there is one
+    (an editable install's metadata keeps the version it was installed at), else from the
+    installed metadata."""
     from importlib.metadata import PackageNotFoundError, version
+    from pathlib import Path
 
+    pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    if pyproject.exists():
+        m = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text("utf-8"), re.M)
+        if m:
+            return f"nyms {m.group(1)}"
     try:
         return f"nyms {version('nyms')}"
-    except PackageNotFoundError:  # pragma: no cover - running from a bare checkout
+    except PackageNotFoundError:  # pragma: no cover
         return "nyms"
 
 

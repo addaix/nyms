@@ -343,3 +343,16 @@ def test_configure_refuses_a_string_for_encrypt(env):
 
     with pytest.raises(ValueError):
         configure("typed", encrypt="False")
+
+
+def test_the_version_tag_follows_the_source_checkout():
+    import re
+    from pathlib import Path
+
+    import nyms.text
+
+    pyproject = Path(nyms.text.__file__).resolve().parents[1] / "pyproject.toml"
+    if not pyproject.exists():
+        pytest.skip("installed from a wheel")
+    want = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text(), re.M).group(1)
+    assert nyms.text.pseudonymise_texts.version == f"nyms {want}"
