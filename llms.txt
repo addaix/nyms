@@ -18,6 +18,8 @@
 - [nyms.mapping](_autosummary/nyms.mapping.html.md): The reversible mapping store: surrogate &lt;-&gt; original, per project, on a &#96;dol&#96; store.
 - [nyms.model_detect](_autosummary/nyms.model_detect.html.md): Model-based detectors: a language model decides what is sensitive, at the detectors seam.
 - [nyms.policy](_autosummary/nyms.policy.html.md): The sensitivity policy: which detected spans get replaced, which are kept and reported.
+- [nyms.quasi](_autosummary/nyms.quasi.html.md): Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted...
+- [nyms.routes](_autosummary/nyms.routes.html.md): Model routes by data class: which kind of model may see which data, and on what terms.
 - [nyms.settings](_autosummary/nyms.settings.html.md): Per-project settings: how a project pseudonymises when the caller says nothing more.
 - [nyms.spans](_autosummary/nyms.spans.html.md): Spans: where a detector found something, and how findings are merged and applied.
 - [nyms.surrogates](_autosummary/nyms.surrogates.html.md): Surrogate (pseudonym) generation: what replaces a detected value.
@@ -25,7 +27,7 @@
 - [nyms.text](_autosummary/nyms.text.html.md): The functions other programs call: text in, text out, one function per direction.
 - [nyms.tools](_autosummary/nyms.tools.html.md): The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.
 - [For AI agents](ai-agents.html.md): &#96;nyms&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-02 17:04 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-04 20:24 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

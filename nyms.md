@@ -1,4 +1,4 @@
-> built 2026-12-02 17:04 UTC from c733ee1 (main) · nyms 0.0.8. Details: build_info.json
+> built 2026-12-04 20:24 UTC from 430f105 (main) · nyms 0.0.9. Details: build_info.json
 
 # index.html.md
 
@@ -53,6 +53,35 @@ It does not find: names it has never seen and the heuristic misses, roles and ra
 ## Choosing what is sensitive
 
 A `Policy` decides after detection, so the report can say what it saw and kept. `Policy.default()` replaces credentials, persons, CPR, e-mail, phone, addresses, IBAN, bank accounts, case numbers, CVR, organisations and amounts; `Policy.identifiers()` leaves amounts and organisations; `Policy.strict()` replaces everything detected, dates and postcodes included. `include`, `exclude`, per-type `min_score`, `allow` (never replace) and `deny` (always replace) lists refine any of them. The taxonomy behind the types, with tiers and the equivalent Presidio, Google DLP and HIPAA names, is `nyms.taxonomy.ENTITY_TYPES`.
+
+### Dates, places, amounts: shift or coarsen instead of replace
+
+A date tells a model the chronology; replacing it by `[DATE_1]` loses that, keeping it keeps a cue that links the story to a public record. `Policy.narrative()` replaces the identifiers and **shifts every date** by one number of days derived from the project key, written the way it was written:
+
+```python
+from nyms import Pseudonymiser, Policy
+
+p = Pseudonymiser("dispute", policy=Policy.narrative(), names=["Hans Jensen"])
+r = p.pseudonymise("Hans Jensen got the notice on 3 March 2023 and replied on 20.03.2023.")
+r.text   # '[PERSON_1] got the notice on 11 November 2022 and replied on 28.11.2022.'  (with an offset of -112 days; it depends on the key)
+p.reidentify("[PERSON_1] must answer by 10 December 2022.").text
+         # 'Hans Jensen must answer by 1 April 2023.'  a date the model computed shifts back too
+```
+
+Intervals and order survive, and `quasi_scope=` gives each matter its own offset (100 to 400 days either way; the year does not always change). A date nyms cannot move safely (no year, a range, one only a model found) is replaced by a surrogate instead. One known real date reveals the offset for the whole scope, so this lowers risk, it does not remove it; and a real date the model brings in from outside comes back moved. `actions={"DATE": "month"}` (or `"year"`) generalises instead, irreversibly. `nyms.quasi` also holds `k_anonymity`, `uniqueness`, `bucket` and `generalise` for records. Design and limits: [ADR 0007]().
+
+### Which model may see which data
+
+`nyms.routes` reads a small table of data classes (public, internal, personal, special) against model routes (local, confidential computing, your own tenant, a contracted cloud provider, a public cloud), each cell `send`, `pseudonymise` (send only the pseudonymised text) or `forbid`, with the controls each class requires:
+
+```python
+from nyms.routes import check_route
+
+check_route("personal", "contracted_cloud", controls={"processing_agreement"})
+# RouteDecision(allowed=False, pseudonymise=True, rule='pseudonymise', missing=('lawful_basis_recorded', ...))
+```
+
+The table is data (`nyms/data/routes.json`); pass your own scheme with `table=`. The research behind it: [privacy-toolkit-2026-12-04]().
 
 ## Choosing the surrogates
 
@@ -189,10 +218,11 @@ True
 
 ### Module Attributes
 
-| [`SHIELD_TYPES`](_autosummary/nyms.core.html.md#nyms.core.SHIELD_TYPES)     | Kept types whose spans shield their inside from the stage-2 (model) pass.     |
-|-------------------------------------------------------------------|-------------------------------------------------------------------------------|
-| [`PROMOTABLE_TYPES`](_autosummary/nyms.core.html.md#nyms.core.PROMOTABLE_TYPES) | structured identifiers, whose match is unambiguous.                           |
-| [`NAME_TITLES`](_autosummary/nyms.core.html.md#nyms.core.NAME_TITLES)      | titles after which a model may keep one part of a person's name ("Mr Zodiac") |
+| [`KNOWN_NAME_DETECTORS`](_autosummary/nyms.core.html.md#nyms.core.KNOWN_NAME_DETECTORS)   | exact, so a known name inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.   |
+|-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| [`SHIELD_TYPES`](_autosummary/nyms.core.html.md#nyms.core.SHIELD_TYPES)           | Kept types whose spans shield their inside from the stage-2 (model) pass.                                       |
+| [`PROMOTABLE_TYPES`](_autosummary/nyms.core.html.md#nyms.core.PROMOTABLE_TYPES)       | structured identifiers, whose match is unambiguous.                                                             |
+| [`NAME_TITLES`](_autosummary/nyms.core.html.md#nyms.core.NAME_TITLES)            | titles after which a model may keep one part of a person's name ("Mr Zodiac")                                   |
 
 ### Classes
 
@@ -200,6 +230,14 @@ True
 |----------------------------------------------------------------------------------------------------|----------------------------------------------|
 | [`Reidentified`](_autosummary/nyms.core.html.md#nyms.core.Reidentified)(text, restored, unmatched[, ...])    | What `Pseudonymiser.reidentify()` returns.   |
 | [`Result`](_autosummary/nyms.core.html.md#nyms.core.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns. |
+
+### nyms.core.KNOWN_NAME_DETECTORS *= frozenset({'known_components', 'known_names', 'known_values'})*
+
+exact, so a known name
+inside a kept span (“2023 Hans Jensen” read as a postcode and town) is still replaced.
+
+* **Type:**
+  Detectors of names the project knows (the parties, its table)
 
 ### nyms.core.NAME_TITLES *= ('Mr', 'Mrs', 'Ms', 'Miss', 'Mx', 'Dr', 'Prof', 'hr', 'fru', 'Hr', 'Fru')*
 
@@ -213,7 +251,7 @@ unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).
 * **Type:**
   Entity types promoted out of a kept container span
 
-### *class* nyms.core.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False)
+### *class* nyms.core.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -226,7 +264,7 @@ Originals from the mapping that occur in *text*: what would leak if it were sent
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* nyms.core.Reidentified(text, restored, unmatched, ambiguous=list())
+### *class* nyms.core.Reidentified(text, restored, unmatched, ambiguous=list(), dates_shifted_back=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -239,7 +277,11 @@ left as is
 * **Type:**
   name parts a model kept alone (”Mr Zodiac”) that fit more than one person
 
-### *class* nyms.core.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list())
+#### dates_shifted_back *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+dates moved back by the project’s offset (policies that shift dates)
+
+### *class* nyms.core.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list(), transformed=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -252,6 +294,14 @@ What `Pseudonymiser.pseudonymise()` returns. Spans refer to the NFC-normalised i
 #### post_replacements *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](_autosummary/nyms.spans.html.md#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
 Stage-2 replacements (`post_detectors`), with offsets in the stage-1 output.
+
+#### transformed *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](_autosummary/nyms.spans.html.md#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+`(span, new)`.
+Not surrogates, so not in [`mapping`](_autosummary/nyms.core.html.md#nyms.core.Result.mapping).
+
+* **Type:**
+  Quasi-identifiers transformed in place (a date shifted or generalised)
 
 ### nyms.core.SHIELD_TYPES *= frozenset({'URL'})*
 
@@ -567,7 +617,7 @@ record is relinked to it.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* nyms.Policy(name='default', include=None, exclude=frozenset({}), min_score=0.5, min_score_by_type=dict(), allow=frozenset({}), deny=frozenset({}), keep=None)
+### *class* nyms.Policy(name='default', include=None, exclude=frozenset({}), min_score=0.5, min_score_by_type=dict(), allow=frozenset({}), deny=frozenset({}), keep=None, actions=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -575,10 +625,18 @@ What to do with detected spans. See the module docstring.
 
 #### accepts(span)
 
-Whether *span* gets replaced under this policy (post-detection decision).
+Whether *span* gets replaced by a surrogate under this policy (post-detection
+decision). A span the policy transforms instead ([`transforms()`](_autosummary/nyms.html.md#nyms.Policy.transforms)) is not.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### action_for(entity_type)
+
+`"replace"`, or the other action this policy takes on *entity_type*.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 #### detector_filter(detectors)
 
@@ -587,12 +645,34 @@ The detectors whose entity type this policy wants; a pre-detection filter.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
+#### *classmethod* narrative(\*\*changes)
+
+Identifiers replaced and dates shifted: for a story told over time (a dispute, a
+case history), where the intervals matter and the real dates should not leave.
+
+```pycon
+>>> Policy.narrative().action_for('DATE')
+'shift'
+```
+
+* **Return type:**
+  [`Policy`](_autosummary/nyms.policy.html.md#nyms.policy.Policy)
+
 #### split(spans)
 
 `(replaced, kept)` under this policy.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)]]
+
+#### transforms(span)
+
+Whether *span* is one this policy transforms in place (shifts, generalises) rather
+than replaces by a surrogate or keeps. The allow list keeps, the deny list replaces,
+and the `keep` hook can veto, as for replacement.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 #### wants(entity_type)
 
@@ -614,7 +694,7 @@ True
 * **Return type:**
   [`Policy`](_autosummary/nyms.policy.html.md#nyms.policy.Policy)
 
-### *class* nyms.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False)
+### *class* nyms.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -633,7 +713,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Random readable words (a tokenisation vault): no key, no information about the value.
 
-### *class* nyms.Reidentified(text, restored, unmatched, ambiguous=list())
+### *class* nyms.Reidentified(text, restored, unmatched, ambiguous=list(), dates_shifted_back=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -646,7 +726,11 @@ left as is
 * **Type:**
   name parts a model kept alone (”Mr Zodiac”) that fit more than one person
 
-### *class* nyms.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list())
+#### dates_shifted_back *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+dates moved back by the project’s offset (policies that shift dates)
+
+### *class* nyms.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list(), transformed=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -659,6 +743,14 @@ What `Pseudonymiser.pseudonymise()` returns. Spans refer to the NFC-normalised i
 #### post_replacements *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](_autosummary/nyms.spans.html.md#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
 Stage-2 replacements (`post_detectors`), with offsets in the stage-1 output.
+
+#### transformed *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](_autosummary/nyms.spans.html.md#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+`(span, new)`.
+Not surrogates, so not in [`mapping`](_autosummary/nyms.mapping.html.md#module-nyms.mapping).
+
+* **Type:**
+  Quasi-identifiers transformed in place (a date shifted or generalised)
 
 ### *class* nyms.Span(start, end, entity_type, text, score=1.0, detector='', value=None)
 
@@ -804,21 +896,23 @@ two words identify about 1.7 million values and three about 2.2 billion.
 
 ### Modules
 
-| [`core`](_autosummary/nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                     |
-|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`data`](_autosummary/nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                      |
-| [`detection`](_autosummary/nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.  |
-| [`errors`](_autosummary/nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                |
-| [`keys`](_autosummary/nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.       |
-| [`mapping`](_autosummary/nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.      |
-| [`model_detect`](_autosummary/nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam. |
-| [`policy`](_autosummary/nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.   |
-| [`settings`](_autosummary/nyms.settings.html.md#module-nyms.settings)         | Per-project settings: how a project pseudonymises when the caller says nothing more.      |
-| [`spans`](_autosummary/nyms.spans.html.md#module-nyms.spans)               | Spans: where a detector found something, and how findings are merged and applied.         |
-| [`surrogates`](_autosummary/nyms.surrogates.html.md#module-nyms.surrogates)     | Surrogate (pseudonym) generation: what replaces a detected value.                         |
-| [`taxonomy`](_autosummary/nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.        |
-| [`text`](_autosummary/nyms.text.html.md#module-nyms.text)                 | The functions other programs call: text in, text out, one function per direction.         |
-| [`tools`](_autosummary/nyms.tools.html.md#module-nyms.tools)               | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.          |
+| [`core`](_autosummary/nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                                 |
+|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| [`data`](_autosummary/nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                                  |
+| [`detection`](_autosummary/nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.              |
+| [`errors`](_autosummary/nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                            |
+| [`keys`](_autosummary/nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.                   |
+| [`mapping`](_autosummary/nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.                  |
+| [`model_detect`](_autosummary/nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam.             |
+| [`policy`](_autosummary/nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.               |
+| [`quasi`](_autosummary/nyms.quasi.html.md#module-nyms.quasi)               | Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted. |
+| [`routes`](_autosummary/nyms.routes.html.md#module-nyms.routes)             | Model routes by data class: which kind of model may see which data, and on what terms.                |
+| [`settings`](_autosummary/nyms.settings.html.md#module-nyms.settings)         | Per-project settings: how a project pseudonymises when the caller says nothing more.                  |
+| [`spans`](_autosummary/nyms.spans.html.md#module-nyms.spans)               | Spans: where a detector found something, and how findings are merged and applied.                     |
+| [`surrogates`](_autosummary/nyms.surrogates.html.md#module-nyms.surrogates)     | Surrogate (pseudonym) generation: what replaces a detected value.                                     |
+| [`taxonomy`](_autosummary/nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.                    |
+| [`text`](_autosummary/nyms.text.html.md#module-nyms.text)                 | The functions other programs call: text in, text out, one function per direction.                     |
+| [`tools`](_autosummary/nyms.tools.html.md#module-nyms.tools)               | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.                      |
 
 
 # _autosummary/nyms.keys.html.md
@@ -1322,12 +1416,18 @@ which is what lets the run report say what it saw and chose to keep. A policy ca
 applied **before** detection through [`Policy.detector_filter()`](_autosummary/nyms.policy.html.md#nyms.policy.Policy.detector_filter), to skip detectors whose
 type it will never act on; both orders are supported because the user asked for both.
 
-Three presets:
+Four presets:
 
 - `Policy.default()`: tiers 0 and 1, plus organisation identifiers and amounts; dates,
   postcodes and URLs are kept and reported.
 - `Policy.identifiers()`: tiers 0 and 1 only.
+- [`Policy.narrative()`](_autosummary/nyms.policy.html.md#nyms.policy.Policy.narrative): tiers 0 and 1, and every date shifted by the project’s keyed
+  offset ([`nyms.quasi`](_autosummary/nyms.quasi.html.md#module-nyms.quasi)), so a chronology stays readable and the real dates do not leave.
 - `Policy.strict()`: everything detected.
+
+**Actions.** A type the policy acts on is replaced by a surrogate unless `actions` names
+another action for it ([`ACTIONS`](_autosummary/nyms.policy.html.md#nyms.policy.ACTIONS)): `"shift"` or `"shift_weeks"` (dates moved by the
+keyed offset, reversible), `"month"` or `"year"` (dates generalised, not reversible).
 
 Allow and deny lists are matched on the span text, case-insensitively: `allow` is never
 replaced (a public institution’s name, say), `deny` is always replaced (the parties’
@@ -1345,12 +1445,21 @@ False
 True
 ```
 
+### Module Attributes
+
+| [`ACTIONS`](_autosummary/nyms.policy.html.md#nyms.policy.ACTIONS)   | The actions other than replacing by a surrogate, and the types each applies to.   |
+|------------------------------------------------------------|-----------------------------------------------------------------------------------|
+
 ### Classes
 
 | [`Policy`](_autosummary/nyms.policy.html.md#nyms.policy.Policy)([name, include, exclude, min_score, ...])   | What to do with detected spans.   |
 |-----------------------------------------------------------------------------------------------------|-----------------------------------|
 
-### *class* nyms.policy.Policy(name='default', include=None, exclude=frozenset({}), min_score=0.5, min_score_by_type=dict(), allow=frozenset({}), deny=frozenset({}), keep=None)
+### nyms.policy.ACTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'month': frozenset({'DATE'}), 'shift': frozenset({'DATE'}), 'shift_weeks': frozenset({'DATE'}), 'year': frozenset({'DATE'})}*
+
+The actions other than replacing by a surrogate, and the types each applies to.
+
+### *class* nyms.policy.Policy(name='default', include=None, exclude=frozenset({}), min_score=0.5, min_score_by_type=dict(), allow=frozenset({}), deny=frozenset({}), keep=None, actions=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1358,10 +1467,18 @@ What to do with detected spans. See the module docstring.
 
 #### accepts(span)
 
-Whether *span* gets replaced under this policy (post-detection decision).
+Whether *span* gets replaced by a surrogate under this policy (post-detection
+decision). A span the policy transforms instead ([`transforms()`](_autosummary/nyms.policy.html.md#nyms.policy.Policy.transforms)) is not.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### action_for(entity_type)
+
+`"replace"`, or the other action this policy takes on *entity_type*.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 #### detector_filter(detectors)
 
@@ -1370,12 +1487,34 @@ The detectors whose entity type this policy wants; a pre-detection filter.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
+#### *classmethod* narrative(\*\*changes)
+
+Identifiers replaced and dates shifted: for a story told over time (a dispute, a
+case history), where the intervals matter and the real dates should not leave.
+
+```pycon
+>>> Policy.narrative().action_for('DATE')
+'shift'
+```
+
+* **Return type:**
+  [`Policy`](_autosummary/nyms.policy.html.md#nyms.policy.Policy)
+
 #### split(spans)
 
 `(replaced, kept)` under this policy.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)]]
+
+#### transforms(span)
+
+Whether *span* is one this policy transforms in place (shifts, generalises) rather
+than replaces by a surrogate or keeps. The allow list keeps, the deny list replaces,
+and the `keep` hook can veto, as for replacement.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 #### wants(entity_type)
 
@@ -1396,6 +1535,351 @@ True
 
 * **Return type:**
   [`Policy`](_autosummary/nyms.policy.html.md#nyms.policy.Policy)
+
+
+# _autosummary/nyms.quasi.html.md
+
+# nyms.quasi
+
+Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted.
+
+A quasi-identifier (a date, a postcode, an age, an amount) identifies no one alone but narrows
+the candidates in combination (Sweeney; Rocher et al. 2019). Replacing it with a token loses
+what a model needs (the chronology of a dispute), keeping it keeps the risk. This module holds
+the middle actions, all standard library:
+
+- **Date shifting** ([`date_offset()`](_autosummary/nyms.quasi.html.md#nyms.quasi.date_offset), [`shift_date_text()`](_autosummary/nyms.quasi.html.md#nyms.quasi.shift_date_text), [`shift_dates()`](_autosummary/nyms.quasi.html.md#nyms.quasi.shift_dates)): every
+  date in one *scope* (a project, a matter) moves by the same number of days, derived from the
+  project key with HMAC, so intervals and order survive, nothing is stored, and a date a model
+  computed from the shifted ones (a deadline 30 days later) shifts back correctly. One known
+  date in the scope reveals the offset, and so all of them: this lowers risk, it does not
+  remove it.
+- **Generalisation** ([`generalise_date_text()`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise_date_text), [`bucket()`](_autosummary/nyms.quasi.html.md#nyms.quasi.bucket), [`generalise()`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise)): a
+  coarser value along a hierarchy (day, month, year; street, town, region). Not reversible.
+- **Risk counting on records** ([`equivalence_classes()`](_autosummary/nyms.quasi.html.md#nyms.quasi.equivalence_classes), [`k_anonymity()`](_autosummary/nyms.quasi.html.md#nyms.quasi.k_anonymity),
+  [`uniqueness()`](_autosummary/nyms.quasi.html.md#nyms.quasi.uniqueness), [`expected_candidates()`](_autosummary/nyms.quasi.html.md#nyms.quasi.expected_candidates)): k-anonymity is a group-by, so no library.
+
+Dates are read day first (`03.04.2023` is 3 April), as written in Danish and in British
+English; two-digit years below 70 are 20xx. A date the parser does not read is left to the
+caller, which tokenises it (fail closed, see [`nyms.core.Pseudonymiser`](_autosummary/nyms.core.html.md#nyms.core.Pseudonymiser)).
+
+```pycon
+>>> key = b"k" * 32
+>>> off = date_offset(key, "matter-1")
+>>> shifted = shift_date_text("3. marts 2023", off)
+>>> shift_date_text(shifted, -off)
+'3. marts 2023'
+>>> shift_date_text("2023-03-03", 10), shift_date_text("March 3rd, 2023", 30)
+('2023-03-13', 'April 2nd, 2023')
+>>> generalise_date_text("den 3. marts 2023", "month")
+'marts 2023'
+>>> k_anonymity([{"age": 30, "town": "A"}, {"age": 30, "town": "A"}, {"age": 41, "town": "B"}], ["age", "town"])
+1
+```
+
+### Module Attributes
+
+| [`DEFAULT_MAX_SHIFT_DAYS`](_autosummary/nyms.quasi.html.md#nyms.quasi.DEFAULT_MAX_SHIFT_DAYS)   | Largest shift, in days, either way.                   |
+|---------------------------------------------------------------------------|-------------------------------------------------------|
+| [`TWO_DIGIT_YEAR_PIVOT`](_autosummary/nyms.quasi.html.md#nyms.quasi.TWO_DIGIT_YEAR_PIVOT)     | Two-digit years below this are 20xx, the others 19xx. |
+| [`YEARLESS_REFERENCE_YEAR`](_autosummary/nyms.quasi.html.md#nyms.quasi.YEARLESS_REFERENCE_YEAR)  | a leap year, so "29 February" parses.                 |
+
+### Functions
+
+| [`bucket`](_autosummary/nyms.quasi.html.md#nyms.quasi.bucket)(x, edges, \*[, fmt])                  | The interval of sorted *edges* that holds *x*, as text; the ends are open (top and bottom coding), so an outlier is not singled out.                                                                                                   |
+|-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`date_offset`](_autosummary/nyms.quasi.html.md#nyms.quasi.date_offset)(key, scope, \*[, max_days, ...]) | The number of days every date in *scope* moves: from HMAC(*key*, scope), between a quarter of *max_days* and *max_days*, either way (never a day or two).                                                                              |
+| [`date_spans`](_autosummary/nyms.quasi.html.md#nyms.quasi.date_spans)(text)                             | The DATE spans the deterministic date detector finds in *text*, minus those inside a URL (a link keeps its date).                                                                                                                      |
+| [`equivalence_classes`](_autosummary/nyms.quasi.html.md#nyms.quasi.equivalence_classes)(records, quasi)          | How many *records* share each combination of the *quasi* fields.                                                                                                                                                                       |
+| [`expected_candidates`](_autosummary/nyms.quasi.html.md#nyms.quasi.expected_candidates)(shares, population)      | People in a *population* expected to match every kept quasi-identifier, given each one's share of the population: `population * product(shares)`.                                                                                      |
+| [`generalise`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise)(value, hierarchy, level)          | *value* replaced by its ancestor *level* steps up *hierarchy* (value -> ancestors from nearest to farthest); level 0 is the value itself, and a level beyond the top gives the top.                                                    |
+| [`generalise_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise_date_text)(text, level)            | *text*, a date, written at *level* (`"month"` or `"year"`); `None` if not read or not possible (no year to keep).                                                                                                                      |
+| [`k_anonymity`](_autosummary/nyms.quasi.html.md#nyms.quasi.k_anonymity)(records, quasi)                  | The size of the smallest equivalence class: every record is indistinguishable, on *quasi*, from at least k-1 others (Sweeney 2002).                                                                                                    |
+| [`parse_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.parse_date_text)(text)                        | `(date, form)` for a date written in one of the detector's forms, else `None`.                                                                                                                                                         |
+| [`range_parts`](_autosummary/nyms.quasi.html.md#nyms.quasi.range_parts)(text, start, end)                | `(start, end)` of a bare day number written next to the date at `text[start:end]` as the other end of a range or list ("3-5 March", "3 and 5 March", "March 3-5"): it is the same kind of value and must not stay when the date moves. |
+| [`render_date`](_autosummary/nyms.quasi.html.md#nyms.quasi.render_date)(d, form, \*[, level])            | *d* written the way *form* (from [`parse_date_text()`](_autosummary/nyms.quasi.html.md#nyms.quasi.parse_date_text)) was; `None` if it cannot be (a date with no year asked for at year level).                                                        |
+| [`shift_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.shift_date_text)(text, days)                  | *text*, a date, moved by *days* and written the same way; `None` if it is not read, has no year (its year is unknown, so neither the move nor the way back is), or would leave the calendar (`31.12.9999`).                            |
+| [`shift_dates`](_autosummary/nyms.quasi.html.md#nyms.quasi.shift_dates)(text, days, \*[, spans])         | Every date in *text* moved by *days*: `(new text, how many moved)`.                                                                                                                                                                    |
+| [`uniqueness`](_autosummary/nyms.quasi.html.md#nyms.quasi.uniqueness)(records, quasi)                   | The share of records that are unique on *quasi* (sample uniqueness, not population uniqueness, which needs a model of the population).                                                                                                 |
+
+### nyms.quasi.DEFAULT_MAX_SHIFT_DAYS *= 400*
+
+Largest shift, in days, either way. The shift is at least a quarter of this, so a date
+never moves by a day or two; the year changes for many dates but not for all.
+
+### nyms.quasi.TWO_DIGIT_YEAR_PIVOT *= 70*
+
+Two-digit years below this are 20xx, the others 19xx.
+
+### nyms.quasi.YEARLESS_REFERENCE_YEAR *= 2000*
+
+a leap year, so “29 February” parses.
+
+* **Type:**
+  The year assumed for a date written without one
+
+### nyms.quasi.bucket(x, edges, \*, fmt=<function <lambda>>)
+
+The interval of sorted *edges* that holds *x*, as text; the ends are open (top and
+bottom coding), so an outlier is not singled out.
+
+```pycon
+>>> [bucket(v, [18, 30, 65]) for v in (12, 18, 40, 90)]
+['under 18', '18-30', '30-65', '65 or more']
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### nyms.quasi.date_offset(key, scope, , max_days=400, whole_weeks=False)
+
+The number of days every date in *scope* moves: from HMAC(*key*, scope), between a
+quarter of *max_days* and *max_days*, either way (never a day or two). *whole_weeks* keeps
+weekdays (and business-day reasoning), at the cost of seven times fewer offsets.
+
+```pycon
+>>> date_offset(b"k" * 32, "a") == date_offset(b"k" * 32, "a") != date_offset(b"k" * 32, "b")
+True
+>>> date_offset(b"k" * 32, "a", whole_weeks=True) % 7
+0
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### nyms.quasi.date_spans(text)
+
+The DATE spans the deterministic date detector finds in *text*, minus those inside a
+URL (a link keeps its date).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
+
+### nyms.quasi.equivalence_classes(records, quasi)
+
+How many *records* share each combination of the *quasi* fields.
+
+* **Return type:**
+  [`Counter`](https://docs.python.org/3/library/collections.html#collections.Counter)
+
+### nyms.quasi.expected_candidates(shares, population)
+
+People in a *population* expected to match every kept quasi-identifier, given each one’s
+share of the population: `population * product(shares)`.
+
+A rough screen that assumes the attributes are independent; real ones are correlated, so
+the figure can be badly off either way. Useful to rank which value to coarsen first.
+
+```pycon
+>>> expected_candidates([0.01, 0.5], 600_000)
+3000.0
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### nyms.quasi.generalise(value, hierarchy, level)
+
+*value* replaced by its ancestor *level* steps up *hierarchy* (value -> ancestors from
+nearest to farthest); level 0 is the value itself, and a level beyond the top gives the
+top. A value missing from the hierarchy raises `KeyError`: an unknown value is the
+rare one.
+
+```pycon
+>>> h = {"Nørrebro": ["Copenhagen", "Capital Region", "Denmark"]}
+>>> generalise("Nørrebro", h, 1), generalise("Nørrebro", h, 9)
+('Copenhagen', 'Denmark')
+```
+
+* **Return type:**
+  [`Hashable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Hashable)
+
+### nyms.quasi.generalise_date_text(text, level)
+
+*text*, a date, written at *level* (`"month"` or `"year"`); `None` if not read
+or not possible (no year to keep).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### nyms.quasi.k_anonymity(records, quasi)
+
+The size of the smallest equivalence class: every record is indistinguishable, on
+*quasi*, from at least k-1 others (Sweeney 2002). `0` for no records.
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### nyms.quasi.parse_date_text(text)
+
+`(date, form)` for a date written in one of the detector’s forms, else `None`.
+
+*form* records how it was written (which form, separators, padding, month word and its
+case, ordinal, year or not) so [`render_date()`](_autosummary/nyms.quasi.html.md#nyms.quasi.render_date) writes another date the same way.
+
+```pycon
+>>> d, form = parse_date_text("03.04.23")
+>>> d, render_date(dt.date(2024, 12, 9), form)
+(datetime.date(2023, 4, 3), '09.12.24')
+>>> parse_date_text("31.02.2023") is None  # not a date
+True
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`date`](https://docs.python.org/3/library/datetime.html#datetime.date), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### nyms.quasi.range_parts(text, start, end)
+
+`(start, end)` of a bare day number written next to the date at
+`text[start:end]` as the other end of a range or list (“3-5 March”, “3 and 5 March”,
+“March 3-5”): it is the same kind of value and must not stay when the date moves.
+
+```pycon
+>>> t = "from 3.-5. marts 2023"
+>>> [t[a:b] for a, b in range_parts(t, 8, 21)]
+['3']
+>>> t = "March 3-5, 2023"
+>>> [t[a:b] for a, b in range_parts(t, 0, 7)]
+['5']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)]]
+
+### nyms.quasi.render_date(d, form, , level='day')
+
+*d* written the way *form* (from [`parse_date_text()`](_autosummary/nyms.quasi.html.md#nyms.quasi.parse_date_text)) was; `None` if it cannot be
+(a date with no year asked for at year level).
+
+*level* is `"day"` (the full date), `"month"` or `"year"` (generalised).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### nyms.quasi.shift_date_text(text, days)
+
+*text*, a date, moved by *days* and written the same way; `None` if it is not read,
+has no year (its year is unknown, so neither the move nor the way back is), or would leave
+the calendar (`31.12.9999`). The caller tokenises a `None` (fail closed).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### nyms.quasi.shift_dates(text, days, , spans=None)
+
+Every date in *text* moved by *days*: `(new text, how many moved)`. *spans* are the
+DATE spans to move (default: the date detector’s, outside URLs); a span the parser does
+not read is left as it is.
+
+```pycon
+>>> shift_dates("Notice on 3 March 2023, reply by 20 March 2023.", 7)
+('Notice on 10 March 2023, reply by 27 March 2023.', 2)
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### nyms.quasi.uniqueness(records, quasi)
+
+The share of records that are unique on *quasi* (sample uniqueness, not population
+uniqueness, which needs a model of the population).
+
+```pycon
+>>> uniqueness([{"a": 1}, {"a": 1}, {"a": 2}], ["a"])
+0.3333333333333333
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+
+# _autosummary/nyms.routes.html.md
+
+# nyms.routes
+
+Model routes by data class: which kind of model may see which data, and on what terms.
+
+Pseudonymisation lowers what a model provider receives; it does not make personal data
+anonymous (ADR 0001), so where text may go still depends on what it is. This module reads a
+small table (`DEFAULT_TABLE_PATH`, a JSON file: data, not code) of **data classes**
+(`public`, `internal`, `personal`, `special`) against **routes** (`local`,
+`confidential`, `tenant`, `contracted_cloud`, `public_cloud`), each cell a rule:
+`"send"`, `"pseudonymise"` (send only the pseudonymised text) or `"forbid"`. Each class
+also lists the controls that must be in place (a processing agreement, a measured detector
+recall, a key held locally…). The research behind the table is in
+`docs/research/privacy-toolkit-2026-12-04.md`; a client’s own scheme replaces it with
+`table=`.
+
+Which provider, plan and account counts as which route changes month to month, so it is not
+in this table: classify the route yourself, with its date.
+
+```pycon
+>>> route_rule("personal", "contracted_cloud")
+'pseudonymise'
+>>> route_rule("special", "public_cloud")
+'forbid'
+>>> d = check_route("personal", "contracted_cloud", controls={"processing_agreement"})
+>>> d.allowed, d.pseudonymise, "key_held_locally" in d.missing
+(False, True, True)
+```
+
+### Functions
+
+| [`check_route`](_autosummary/nyms.routes.html.md#nyms.routes.check_route)(data_class, route, \*[, ...])   | Whether *data_class* may go to *route* given the *controls* in place: allowed only when the rule is not `forbid` and every control the class requires is among *controls*.   |
+|----------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`load_table`](_autosummary/nyms.routes.html.md#nyms.routes.load_table)([path])                          | The routes table at *path* (JSON), checked: every rule is one of `RULES` and every route is declared.                                                                        |
+| [`route_rule`](_autosummary/nyms.routes.html.md#nyms.routes.route_rule)(data_class, route, \*[, table])  | `"send"`, `"pseudonymise"` or `"forbid"` for *data_class* on *route*.                                                                                                        |
+| [`validate_table`](_autosummary/nyms.routes.html.md#nyms.routes.validate_table)(table)                       | *table*, if every rule is one of `RULES`, every route is declared and `unclassified_is` names a class; else `ValueError` (a misspelt "Forbid" must not read as allowed).     |
+
+### Classes
+
+| [`RouteDecision`](_autosummary/nyms.routes.html.md#nyms.routes.RouteDecision)(allowed, pseudonymise, rule, ...)   | What [`check_route()`](_autosummary/nyms.routes.html.md#nyms.routes.check_route) decided.   |
+|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+
+### *class* nyms.routes.RouteDecision(allowed, pseudonymise, rule, missing)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What [`check_route()`](_autosummary/nyms.routes.html.md#nyms.routes.check_route) decided.
+
+### nyms.routes.check_route(data_class, route, , controls=(), table=None)
+
+Whether *data_class* may go to *route* given the *controls* in place: allowed only when
+the rule is not `forbid` and every control the class requires is among *controls*.
+
+```pycon
+>>> check_route("public", "public_cloud").allowed
+True
+```
+
+* **Return type:**
+  [`RouteDecision`](_autosummary/nyms.routes.html.md#nyms.routes.RouteDecision)
+
+### nyms.routes.load_table(path=PosixPath('/home/runner/work/nyms/nyms/nyms/data/routes.json'))
+
+The routes table at *path* (JSON), checked: every rule is one of `RULES` and
+every route is declared.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### nyms.routes.route_rule(data_class, route, , table=None)
+
+`"send"`, `"pseudonymise"` or `"forbid"` for *data_class* on *route*. Data with no
+class is treated as the table’s `unclassified_is` class (fail closed); a route the class
+does not list is forbidden; an unknown route raises.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### nyms.routes.validate_table(table)
+
+*table*, if every rule is one of `RULES`, every route is declared and
+`unclassified_is` names a class; else `ValueError` (a misspelt “Forbid” must not read
+as allowed).
+
+* **Return type:**
+  [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
 
 
 # _autosummary/nyms.settings.html.md
@@ -1970,7 +2454,7 @@ existing path is still text. The project key is touched only when a verb needs i
 | [`configure`](_autosummary/nyms.tools.html.md#nyms.tools.configure)(\*[, project, detection, strategy, ...]) | Set a project's defaults (detection, surrogate strategy, policy, encryption, models); prints them all.                  |
 | [`detect`](_autosummary/nyms.tools.html.md#nyms.tools.detect)([text, path, names, policy])                | The spans the deterministic pass finds, with the policy's decision for each.                                            |
 | [`mapping`](_autosummary/nyms.tools.html.md#nyms.tools.mapping)([project, encrypt])                        | The project's records (surrogate, original, type).                                                                      |
-| [`policies`](_autosummary/nyms.tools.html.md#nyms.tools.policies)()                                         | The policy presets and the entity types each replaces.                                                                  |
+| [`policies`](_autosummary/nyms.tools.html.md#nyms.tools.policies)()                                         | The policy presets: the entity types each replaces, and any other action it takes (`{"DATE": "shift"}`).                |
 | [`pseudonymise`](_autosummary/nyms.tools.html.md#nyms.tools.pseudonymise)([text, path, project, out, ...])      | Replace detected identifiers in the text (or the file at *path*) with surrogates; the project's mapping remembers them. |
 | [`pseudonymise_text`](_autosummary/nyms.tools.html.md#nyms.tools.pseudonymise_text)([text, path, project, ...])      | The pseudonymised text alone (stdin to stdout with `--path -`), under the project's settings.                           |
 | [`readable`](_autosummary/nyms.tools.html.md#nyms.tools.readable)(value, \*[, project, entity_type, ...])   | A keyed hash of *value* under the project's key, rendered as readable words.                                            |
@@ -2012,7 +2496,8 @@ The project’s records (surrogate, original, type). Sensitive: this is the key 
 
 ### nyms.tools.policies()
 
-The policy presets and the entity types each replaces.
+The policy presets: the entity types each replaces, and any other action it takes
+(`{"DATE": "shift"}`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -2074,16 +2559,18 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-02 17:04 UTC** from commit <a href="https://github.com/addaix/nyms/commit/c733ee135a36913a75c490e8419635ff66b8ebdc"><code>c733ee1</code></a> on branch <code>main</code>, for **nyms 0.0.8** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-04 20:24 UTC** from commit <a href="https://github.com/addaix/nyms/commit/430f10510e76689c6675421e16cc0713ce82f612"><code>430f105</code></a> on branch <code>main</code>, for **nyms 0.0.9** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.9) is behind the latest release on PyPI (0.0.10): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/c733ee135a36913a75c490e8419635ff66b8ebdc"><code>c733ee135a36913a75c490e8419635ff66b8ebdc</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/430f10510e76689c6675421e16cc0713ce82f612"><code>430f10510e76689c6675421e16cc0713ce82f612</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -2094,15 +2581,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/46931017045">46931017045</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47418041177">47418041177</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>c733ee135a36913a75c490e8419635ff66b8ebdc</code> (in the history of the built commit) |
+| Event commit | <code>430f10510e76689c6675421e16cc0713ce82f612</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.25  |
+| epythet  | 0.2.26  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -2121,14 +2608,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.8/">0.0.8</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.10/">0.0.10</a>, newer than the documented version (0.0.9).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout c733ee135a36913a75c490e8419635ff66b8ebdc
-pip install "epythet==0.2.25"
+git checkout 430f10510e76689c6675421e16cc0713ce82f612
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
@@ -2161,7 +2648,7 @@ Source: [`nyms/data/skills/nyms`](https://github.com/addaix/nyms/tree/HEAD/nyms/
 
 ### `nyms-dev-deidentification`
 
-The expert index for working on de-identification and reversible pseudonymisation in the nyms package, for agents developing or extending it. Routes to the research reports (terminology and regulation, detection libraries and methods, surrogates and key management, pipeline architecture), the five ADRs, the seam table, the test rules (leakage, round trip, consistency) and the vocabulary to use. Use when adding a detector or entity type, a surrogate strategy, a store backend, the model-based second pass, Danish or English fixtures, or when a question about pseudonymisation, PII detection, CPR/CVR validation, keyed hashing, format-preserving encryption, re-identification risk or key management comes up while developing nyms.
+The expert index for working on de-identification and reversible pseudonymisation in the nyms package, for agents developing or extending it. Routes to the research reports (terminology and regulation, detection libraries and methods, surrogates and key management, pipeline architecture), the seven ADRs, the seam table, the test rules (leakage, round trip, consistency) and the vocabulary to use. Use when adding a detector or entity type, a surrogate strategy, a store backend, the model-based second pass, Danish or English fixtures, or when a question about pseudonymisation, PII detection, CPR/CVR validation, keyed hashing, format-preserving encryption, re-identification risk or key management comes up while developing nyms.
 
 ```bash
 gh skill install addaix/nyms nyms-dev-deidentification --agent claude-code

@@ -4,6 +4,12 @@ nyms.policy
 .. automodule:: nyms.policy
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ACTIONS
+   
    .. rubric:: Classes
 
    .. autosummary::

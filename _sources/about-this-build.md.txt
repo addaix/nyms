@@ -5,17 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-02 17:04 UTC** from commit <a href="https://github.com/addaix/nyms/commit/c733ee135a36913a75c490e8419635ff66b8ebdc"><code>c733ee1</code></a> on branch <code>main</code>, for **nyms 0.0.8** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-04 20:24 UTC** from commit <a href="https://github.com/addaix/nyms/commit/430f10510e76689c6675421e16cc0713ce82f612"><code>430f105</code></a> on branch <code>main</code>, for **nyms 0.0.9** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.9) is behind the latest release on PyPI (0.0.10): `pip install nyms` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/nyms/commit/c733ee135a36913a75c490e8419635ff66b8ebdc"><code>c733ee135a36913a75c490e8419635ff66b8ebdc</code></a> |
+| Commit | <a href="https://github.com/addaix/nyms/commit/430f10510e76689c6675421e16cc0713ce82f612"><code>430f10510e76689c6675421e16cc0713ce82f612</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,15 +28,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/nyms</code> |
-| Run | <a href="https://github.com/addaix/nyms/actions/runs/46931017045">46931017045</a> |
+| Run | <a href="https://github.com/addaix/nyms/actions/runs/47418041177">47418041177</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>c733ee135a36913a75c490e8419635ff66b8ebdc</code> (in the history of the built commit) |
+| Event commit | <code>430f10510e76689c6675421e16cc0713ce82f612</code> (in the history of the built commit) |
 
 ## Tools
 
 | | |
 |---|---|
-| epythet | 0.2.25 |
+| epythet | 0.2.26 |
 | Sphinx | 9.1.1 |
 | docutils | 0.22.4 |
 | Python | 3.12.16 |
@@ -53,14 +55,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.8/">0.0.8</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.10/">0.0.10</a>, newer than the documented version (0.0.9).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout c733ee135a36913a75c490e8419635ff66b8ebdc
-pip install "epythet==0.2.25"
+git checkout 430f10510e76689c6675421e16cc0713ce82f612
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

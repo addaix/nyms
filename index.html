@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=53b53b71"></script>
+    <script src="_static/documentation_options.js?v=f7cdbf68"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.8" />
+  <meta name="docsearch:version" content="0.0.9" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -375,6 +375,31 @@ nyms<span class="w"> </span>readable<span class="w"> </span><span class="m">0101
 <section id="choosing-what-is-sensitive">
 <h2>Choosing what is sensitive<a class="headerlink" href="#choosing-what-is-sensitive" title="Link to this heading">#</a></h2>
 <p>A <code class="docutils literal notranslate"><span class="pre">Policy</span></code> decides after detection, so the report can say what it saw and kept. <code class="docutils literal notranslate"><span class="pre">Policy.default()</span></code> replaces credentials, persons, CPR, e-mail, phone, addresses, IBAN, bank accounts, case numbers, CVR, organisations and amounts; <code class="docutils literal notranslate"><span class="pre">Policy.identifiers()</span></code> leaves amounts and organisations; <code class="docutils literal notranslate"><span class="pre">Policy.strict()</span></code> replaces everything detected, dates and postcodes included. <code class="docutils literal notranslate"><span class="pre">include</span></code>, <code class="docutils literal notranslate"><span class="pre">exclude</span></code>, per-type <code class="docutils literal notranslate"><span class="pre">min_score</span></code>, <code class="docutils literal notranslate"><span class="pre">allow</span></code> (never replace) and <code class="docutils literal notranslate"><span class="pre">deny</span></code> (always replace) lists refine any of them. The taxonomy behind the types, with tiers and the equivalent Presidio, Google DLP and HIPAA names, is <code class="docutils literal notranslate"><span class="pre">nyms.taxonomy.ENTITY_TYPES</span></code>.</p>
+<section id="dates-places-amounts-shift-or-coarsen-instead-of-replace">
+<h3>Dates, places, amounts: shift or coarsen instead of replace<a class="headerlink" href="#dates-places-amounts-shift-or-coarsen-instead-of-replace" title="Link to this heading">#</a></h3>
+<p>A date tells a model the chronology; replacing it by <code class="docutils literal notranslate"><span class="pre">[DATE_1]</span></code> loses that, keeping it keeps a cue that links the story to a public record. <code class="docutils literal notranslate"><span class="pre">Policy.narrative()</span></code> replaces the identifiers and <strong>shifts every date</strong> by one number of days derived from the project key, written the way it was written:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">nyms</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pseudonymiser</span><span class="p">,</span> <span class="n">Policy</span>
+
+<span class="n">p</span> <span class="o">=</span> <span class="n">Pseudonymiser</span><span class="p">(</span><span class="s2">"dispute"</span><span class="p">,</span> <span class="n">policy</span><span class="o">=</span><span class="n">Policy</span><span class="o">.</span><span class="n">narrative</span><span class="p">(),</span> <span class="n">names</span><span class="o">=</span><span class="p">[</span><span class="s2">"Hans Jensen"</span><span class="p">])</span>
+<span class="n">r</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">pseudonymise</span><span class="p">(</span><span class="s2">"Hans Jensen got the notice on 3 March 2023 and replied on 20.03.2023."</span><span class="p">)</span>
+<span class="n">r</span><span class="o">.</span><span class="n">text</span>   <span class="c1"># '[PERSON_1] got the notice on 11 November 2022 and replied on 28.11.2022.'  (with an offset of -112 days; it depends on the key)</span>
+<span class="n">p</span><span class="o">.</span><span class="n">reidentify</span><span class="p">(</span><span class="s2">"[PERSON_1] must answer by 10 December 2022."</span><span class="p">)</span><span class="o">.</span><span class="n">text</span>
+         <span class="c1"># 'Hans Jensen must answer by 1 April 2023.'  a date the model computed shifts back too</span>
+</pre></div>
+</div>
+<p>Intervals and order survive, and <code class="docutils literal notranslate"><span class="pre">quasi_scope=</span></code> gives each matter its own offset (100 to 400 days either way; the year does not always change). A date nyms cannot move safely (no year, a range, one only a model found) is replaced by a surrogate instead. One known real date reveals the offset for the whole scope, so this lowers risk, it does not remove it; and a real date the model brings in from outside comes back moved. <code class="docutils literal notranslate"><span class="pre">actions={&quot;DATE&quot;:</span> <span class="pre">&quot;month&quot;}</span></code> (or <code class="docutils literal notranslate"><span class="pre">&quot;year&quot;</span></code>) generalises instead, irreversibly. <code class="docutils literal notranslate"><span class="pre">nyms.quasi</span></code> also holds <code class="docutils literal notranslate"><span class="pre">k_anonymity</span></code>, <code class="docutils literal notranslate"><span class="pre">uniqueness</span></code>, <code class="docutils literal notranslate"><span class="pre">bucket</span></code> and <code class="docutils literal notranslate"><span class="pre">generalise</span></code> for records. Design and limits: <a class="reference external" href="https://github.com/addaix/nyms/blob/HEAD/docs/adr/0007-quasi-identifier-actions-and-routes.md"><span class="xref myst">ADR 0007</span></a>.</p>
+</section>
+<section id="which-model-may-see-which-data">
+<h3>Which model may see which data<a class="headerlink" href="#which-model-may-see-which-data" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">nyms.routes</span></code> reads a small table of data classes (public, internal, personal, special) against model routes (local, confidential computing, your own tenant, a contracted cloud provider, a public cloud), each cell <code class="docutils literal notranslate"><span class="pre">send</span></code>, <code class="docutils literal notranslate"><span class="pre">pseudonymise</span></code> (send only the pseudonymised text) or <code class="docutils literal notranslate"><span class="pre">forbid</span></code>, with the controls each class requires:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">nyms.routes</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_route</span>
+
+<span class="n">check_route</span><span class="p">(</span><span class="s2">"personal"</span><span class="p">,</span> <span class="s2">"contracted_cloud"</span><span class="p">,</span> <span class="n">controls</span><span class="o">=</span><span class="p">{</span><span class="s2">"processing_agreement"</span><span class="p">})</span>
+<span class="c1"># RouteDecision(allowed=False, pseudonymise=True, rule='pseudonymise', missing=('lawful_basis_recorded', ...))</span>
+</pre></div>
+</div>
+<p>The table is data (<code class="docutils literal notranslate"><span class="pre">nyms/data/routes.json</span></code>); pass your own scheme with <code class="docutils literal notranslate"><span class="pre">table=</span></code>. The research behind it: <a class="reference external" href="https://github.com/addaix/nyms/blob/HEAD/docs/research/privacy-toolkit-2026-12-04.md"><span class="xref myst">privacy-toolkit-2026-12-04</span></a>.</p>
+</section>
 </section>
 <section id="choosing-the-surrogates">
 <h2>Choosing the surrogates<a class="headerlink" href="#choosing-the-surrogates" title="Link to this heading">#</a></h2>
@@ -526,7 +551,7 @@ cat<span class="w"> </span>answer.txt<span class="w"> </span><span class="p">|</
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-02 17:04 UTC from <a href="https://github.com/addaix/nyms/commit/c733ee135a36913a75c490e8419635ff66b8ebdc">c733ee1</a> (main) · nyms 0.0.8 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-04 20:24 UTC from <a href="https://github.com/addaix/nyms/commit/430f10510e76689c6675421e16cc0713ce82f612">430f105</a> (main) · nyms 0.0.9 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               
@@ -566,7 +591,11 @@ cat<span class="w"> </span>answer.txt<span class="w"> </span><span class="p">|</
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-it-finds">What it finds</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choosing-what-is-sensitive">Choosing what is sensitive</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choosing-what-is-sensitive">Choosing what is sensitive</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#dates-places-amounts-shift-or-coarsen-instead-of-replace">Dates, places, amounts: shift or coarsen instead of replace</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#which-model-may-see-which-data">Which model may see which data</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choosing-the-surrogates">Choosing the surrogates</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choosing-the-detection">Choosing the detection</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#for-other-programs-one-function-per-direction">For other programs: one function per direction</a></li>

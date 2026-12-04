@@ -39,10 +39,11 @@ True
 
 ### Module Attributes
 
-| [`SHIELD_TYPES`](#nyms.core.SHIELD_TYPES)     | Kept types whose spans shield their inside from the stage-2 (model) pass.     |
-|-------------------------------------------------------------------|-------------------------------------------------------------------------------|
-| [`PROMOTABLE_TYPES`](#nyms.core.PROMOTABLE_TYPES) | structured identifiers, whose match is unambiguous.                           |
-| [`NAME_TITLES`](#nyms.core.NAME_TITLES)      | titles after which a model may keep one part of a person's name ("Mr Zodiac") |
+| [`KNOWN_NAME_DETECTORS`](#nyms.core.KNOWN_NAME_DETECTORS)   | exact, so a known name inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.   |
+|-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| [`SHIELD_TYPES`](#nyms.core.SHIELD_TYPES)           | Kept types whose spans shield their inside from the stage-2 (model) pass.                                       |
+| [`PROMOTABLE_TYPES`](#nyms.core.PROMOTABLE_TYPES)       | structured identifiers, whose match is unambiguous.                                                             |
+| [`NAME_TITLES`](#nyms.core.NAME_TITLES)            | titles after which a model may keep one part of a person's name ("Mr Zodiac")                                   |
 
 ### Classes
 
@@ -50,6 +51,14 @@ True
 |----------------------------------------------------------------------------------------------------|----------------------------------------------|
 | [`Reidentified`](#nyms.core.Reidentified)(text, restored, unmatched[, ...])    | What `Pseudonymiser.reidentify()` returns.   |
 | [`Result`](#nyms.core.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns. |
+
+### nyms.core.KNOWN_NAME_DETECTORS *= frozenset({'known_components', 'known_names', 'known_values'})*
+
+exact, so a known name
+inside a kept span (“2023 Hans Jensen” read as a postcode and town) is still replaced.
+
+* **Type:**
+  Detectors of names the project knows (the parties, its table)
 
 ### nyms.core.NAME_TITLES *= ('Mr', 'Mrs', 'Ms', 'Miss', 'Mx', 'Dr', 'Prof', 'hr', 'fru', 'Hr', 'Fru')*
 
@@ -63,7 +72,7 @@ unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).
 * **Type:**
   Entity types promoted out of a kept container span
 
-### *class* nyms.core.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False)
+### *class* nyms.core.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -76,7 +85,7 @@ Originals from the mapping that occur in *text*: what would leak if it were sent
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* nyms.core.Reidentified(text, restored, unmatched, ambiguous=list())
+### *class* nyms.core.Reidentified(text, restored, unmatched, ambiguous=list(), dates_shifted_back=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -89,7 +98,11 @@ left as is
 * **Type:**
   name parts a model kept alone (”Mr Zodiac”) that fit more than one person
 
-### *class* nyms.core.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list())
+#### dates_shifted_back *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+dates moved back by the project’s offset (policies that shift dates)
+
+### *class* nyms.core.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list(), transformed=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -102,6 +115,14 @@ What `Pseudonymiser.pseudonymise()` returns. Spans refer to the NFC-normalised i
 #### post_replacements *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](nyms.spans.html.md#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
 Stage-2 replacements (`post_detectors`), with offsets in the stage-1 output.
+
+#### transformed *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](nyms.spans.html.md#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+`(span, new)`.
+Not surrogates, so not in [`mapping`](#nyms.core.Result.mapping).
+
+* **Type:**
+  Quasi-identifiers transformed in place (a date shifted or generalised)
 
 ### nyms.core.SHIELD_TYPES *= frozenset({'URL'})*
 

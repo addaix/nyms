@@ -58,6 +58,8 @@
    mapping
    model_detect
    policy
+   quasi
+   routes
    settings
    spans
    surrogates

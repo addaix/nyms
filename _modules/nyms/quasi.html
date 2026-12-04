@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="alternate" type="text/markdown" href="quasi.html.md">
+<link rel="describedby" href="../../llms.txt" type="text/markdown">
+    <title>nyms.quasi &#8212; nyms</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d75fae25" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../../_static/epythet.css?v=16d63cf0" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+
+    <script src="../../_static/documentation_options.js?v=f7cdbf68"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../../_static/copybutton.js?v=fd10adb8"></script>
+    <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/nyms/quasi';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.0.9" />
+  
+    
+    <script src="../../_static/searchtools.js"></script>
+    <script src="../../_static/language_data.js"></script>
+    <script src="../../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">nyms</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/addaix/nyms" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/addaix/nyms" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">nyms.quasi</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for nyms.quasi</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted.</span>
+
+<span class="sd">A quasi-identifier (a date, a postcode, an age, an amount) identifies no one alone but narrows</span>
+<span class="sd">the candidates in combination (Sweeney; Rocher et al. 2019). Replacing it with a token loses</span>
+<span class="sd">what a model needs (the chronology of a dispute), keeping it keeps the risk. This module holds</span>
+<span class="sd">the middle actions, all standard library:</span>
+
+<span class="sd">- **Date shifting** (:func:`date_offset`, :func:`shift_date_text`, :func:`shift_dates`): every</span>
+<span class="sd">  date in one *scope* (a project, a matter) moves by the same number of days, derived from the</span>
+<span class="sd">  project key with HMAC, so intervals and order survive, nothing is stored, and a date a model</span>
+<span class="sd">  computed from the shifted ones (a deadline 30 days later) shifts back correctly. One known</span>
+<span class="sd">  date in the scope reveals the offset, and so all of them: this lowers risk, it does not</span>
+<span class="sd">  remove it.</span>
+<span class="sd">- **Generalisation** (:func:`generalise_date_text`, :func:`bucket`, :func:`generalise`): a</span>
+<span class="sd">  coarser value along a hierarchy (day, month, year; street, town, region). Not reversible.</span>
+<span class="sd">- **Risk counting on records** (:func:`equivalence_classes`, :func:`k_anonymity`,</span>
+<span class="sd">  :func:`uniqueness`, :func:`expected_candidates`): k-anonymity is a group-by, so no library.</span>
+
+<span class="sd">Dates are read day first (``03.04.2023`` is 3 April), as written in Danish and in British</span>
+<span class="sd">English; two-digit years below 70 are 20xx. A date the parser does not read is left to the</span>
+<span class="sd">caller, which tokenises it (fail closed, see :class:`nyms.core.Pseudonymiser`).</span>
+
+<span class="sd">&gt;&gt;&gt; key = b"k" * 32</span>
+<span class="sd">&gt;&gt;&gt; off = date_offset(key, "matter-1")</span>
+<span class="sd">&gt;&gt;&gt; shifted = shift_date_text("3. marts 2023", off)</span>
+<span class="sd">&gt;&gt;&gt; shift_date_text(shifted, -off)</span>
+<span class="sd">'3. marts 2023'</span>
+<span class="sd">&gt;&gt;&gt; shift_date_text("2023-03-03", 10), shift_date_text("March 3rd, 2023", 30)</span>
+<span class="sd">('2023-03-13', 'April 2nd, 2023')</span>
+<span class="sd">&gt;&gt;&gt; generalise_date_text("den 3. marts 2023", "month")</span>
+<span class="sd">'marts 2023'</span>
+<span class="sd">&gt;&gt;&gt; k_anonymity([{"age": 30, "town": "A"}, {"age": 30, "town": "A"}, {"age": 41, "town": "B"}], ["age", "town"])</span>
+<span class="sd">1</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.surrogates</span><span class="w"> </span><span class="kn">import</span> <span class="n">keyed_digest</span>
+
+<span class="c1">#: Largest shift, in days, either way. The shift is at least a quarter of this, so a date</span>
+<span class="c1">#: never moves by a day or two; the year changes for many dates but not for all.</span>
+<span class="n">DEFAULT_MAX_SHIFT_DAYS</span> <span class="o">=</span> <span class="mi">400</span>
+<span class="c1">#: Two-digit years below this are 20xx, the others 19xx.</span>
+<span class="n">TWO_DIGIT_YEAR_PIVOT</span> <span class="o">=</span> <span class="mi">70</span>
+<span class="c1">#: The year assumed for a date written without one: a leap year, so "29 February" parses.</span>
+<span class="n">YEARLESS_REFERENCE_YEAR</span> <span class="o">=</span> <span class="mi">2000</span>
+
+<span class="n">_DA_FULL</span> <span class="o">=</span> <span class="s2">"januar februar marts april maj juni juli august september oktober november december"</span>
+<span class="n">_DA_ABBR</span> <span class="o">=</span> <span class="s2">"jan feb mar apr maj jun jul aug sep okt nov dec"</span>
+<span class="n">_EN_FULL</span> <span class="o">=</span> <span class="s2">"january february march april may june july august september october november december"</span>
+<span class="n">_EN_ABBR</span> <span class="o">=</span> <span class="s2">"jan feb mar apr may jun jul aug sep oct nov dec"</span>
+<span class="n">_NAMES</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="p">(</span><span class="s2">"da"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span> <span class="n">_DA_FULL</span><span class="o">.</span><span class="n">split</span><span class="p">(),</span>
+    <span class="p">(</span><span class="s2">"da"</span><span class="p">,</span> <span class="kc">True</span><span class="p">):</span> <span class="n">_DA_ABBR</span><span class="o">.</span><span class="n">split</span><span class="p">(),</span>
+    <span class="p">(</span><span class="s2">"en"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span> <span class="n">_EN_FULL</span><span class="o">.</span><span class="n">split</span><span class="p">(),</span>
+    <span class="p">(</span><span class="s2">"en"</span><span class="p">,</span> <span class="kc">True</span><span class="p">):</span> <span class="n">_EN_ABBR</span><span class="o">.</span><span class="n">split</span><span class="p">(),</span>
+<span class="p">}</span>
+<span class="n">_MONTH_WORD</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span>
+    <span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span>
+<span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># token -&gt; (month, languages, abbr)</span>
+<span class="k">for</span> <span class="p">(</span><span class="n">_lang</span><span class="p">,</span> <span class="n">_abbr</span><span class="p">),</span> <span class="n">_ws</span> <span class="ow">in</span> <span class="n">_NAMES</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="k">for</span> <span class="n">_i</span><span class="p">,</span> <span class="n">_w</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">_ws</span><span class="p">):</span>
+        <span class="n">_MONTH_WORD</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">_w</span><span class="p">,</span> <span class="p">(</span><span class="n">_i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">set</span><span class="p">(),</span> <span class="n">_abbr</span><span class="p">))[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">_lang</span><span class="p">)</span>
+<span class="n">_MONTH_WORD</span><span class="p">[</span><span class="s2">"sept"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">9</span><span class="p">,</span> <span class="p">{</span><span class="s2">"en"</span><span class="p">,</span> <span class="s2">"da"</span><span class="p">},</span> <span class="kc">True</span><span class="p">)</span>
+<span class="n">_DA_ALT</span> <span class="o">=</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+    <span class="nb">sorted</span><span class="p">(</span>
+        <span class="p">{</span><span class="n">w</span> <span class="k">for</span> <span class="p">(</span><span class="n">lang</span><span class="p">,</span> <span class="n">_</span><span class="p">),</span> <span class="n">ws</span> <span class="ow">in</span> <span class="n">_NAMES</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">lang</span> <span class="o">==</span> <span class="s2">"da"</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">ws</span><span class="p">}</span> <span class="o">|</span> <span class="p">{</span><span class="s2">"sept"</span><span class="p">},</span>
+        <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span>
+        <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span>
+<span class="p">)</span>
+<span class="n">_EN_ALT</span> <span class="o">=</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+    <span class="nb">sorted</span><span class="p">(</span>
+        <span class="p">{</span><span class="n">w</span> <span class="k">for</span> <span class="p">(</span><span class="n">lang</span><span class="p">,</span> <span class="n">_</span><span class="p">),</span> <span class="n">ws</span> <span class="ow">in</span> <span class="n">_NAMES</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">lang</span> <span class="o">==</span> <span class="s2">"en"</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">ws</span><span class="p">}</span> <span class="o">|</span> <span class="p">{</span><span class="s2">"sept"</span><span class="p">},</span>
+        <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span>
+        <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span>
+<span class="p">)</span>
+
+<span class="n">_FORMS</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">(</span><span class="s2">"iso"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?P&lt;y&gt;\d</span><span class="si">{4}</span><span class="s2">)-(?P&lt;m&gt;\d</span><span class="si">{2}</span><span class="s2">)-(?P&lt;d&gt;\d</span><span class="si">{2}</span><span class="s2">)"</span><span class="p">)),</span>
+    <span class="p">(</span>
+        <span class="s2">"numeric"</span><span class="p">,</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">"(?P&lt;d&gt;\d{1,2})(?P&lt;s1&gt;[./-])(?P&lt;m&gt;\d{1,2})(?P&lt;s2&gt;[./-])(?P&lt;y&gt;\d</span><span class="si">{4}</span><span class="s2">|\d</span><span class="si">{2}</span><span class="s2">)"</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">"day_month"</span><span class="p">,</span>  <span class="c1"># 3. marts 2023, den 3. marts, 3rd of March, 2023, 3 Mar.</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+            <span class="sa">rf</span><span class="s2">"(?P&lt;den&gt;den\s)?(?P&lt;d&gt;\d</span><span class="se">{{</span><span class="s2">1,2</span><span class="se">}}</span><span class="s2">)(?P&lt;ord&gt;st|nd|rd|th|\.)?(?P&lt;sp&gt;\s)(?P&lt;of&gt;of\s)?"</span>
+            <span class="sa">rf</span><span class="s2">"(?P&lt;mon&gt;(?i:</span><span class="si">{</span><span class="n">_DA_ALT</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">_EN_ALT</span><span class="si">}</span><span class="s2">))(?P&lt;mdot&gt;\.)?(?:(?P&lt;comma&gt;,?)(?P&lt;ysp&gt;\s)(?P&lt;y&gt;\d</span><span class="se">{{</span><span class="s2">4</span><span class="se">}}</span><span class="s2">))?"</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+    <span class="p">(</span>
+        <span class="s2">"month_day"</span><span class="p">,</span>  <span class="c1"># March 3, 2023; Mar 3rd</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+            <span class="sa">rf</span><span class="s2">"(?P&lt;mon&gt;(?i:</span><span class="si">{</span><span class="n">_EN_ALT</span><span class="si">}</span><span class="s2">))(?P&lt;mdot&gt;\.)?(?P&lt;sp&gt;\s)(?P&lt;d&gt;\d</span><span class="se">{{</span><span class="s2">1,2</span><span class="se">}}</span><span class="s2">)(?P&lt;ord&gt;st|nd|rd|th)?"</span>
+            <span class="sa">rf</span><span class="s2">"(?:(?P&lt;comma&gt;,?)(?P&lt;ysp&gt;\s)(?P&lt;y&gt;\d</span><span class="se">{{</span><span class="s2">4</span><span class="se">}}</span><span class="s2">))?"</span>
+        <span class="p">),</span>
+    <span class="p">),</span>
+<span class="p">]</span>
+
+
+<span class="c1"># --------------------------------------------------------------------------- reading dates</span>
+
+
+<div class="viewcode-block" id="parse_date_text">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.parse_date_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">parse_date_text</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">dt</span><span class="o">.</span><span class="n">date</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``(date, form)`` for a date written in one of the detector's forms, else ``None``.</span>
+
+<span class="sd">    *form* records how it was written (which form, separators, padding, month word and its</span>
+<span class="sd">    case, ordinal, year or not) so :func:`render_date` writes another date the same way.</span>
+
+<span class="sd">    &gt;&gt;&gt; d, form = parse_date_text("03.04.23")</span>
+<span class="sd">    &gt;&gt;&gt; d, render_date(dt.date(2024, 12, 9), form)</span>
+<span class="sd">    (datetime.date(2023, 4, 3), '09.12.24')</span>
+<span class="sd">    &gt;&gt;&gt; parse_date_text("31.02.2023") is None  # not a date</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">rx</span> <span class="ow">in</span> <span class="n">_FORMS</span><span class="p">:</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">rx</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">m</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">g</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">groupdict</span><span class="p">()</span>
+        <span class="n">form</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span> <span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">g</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}}</span>
+        <span class="k">if</span> <span class="s2">"mon"</span> <span class="ow">in</span> <span class="n">g</span> <span class="ow">and</span> <span class="n">g</span><span class="p">[</span><span class="s2">"mon"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">month</span><span class="p">,</span> <span class="n">langs</span><span class="p">,</span> <span class="n">abbr</span> <span class="o">=</span> <span class="n">_MONTH_WORD</span><span class="p">[</span><span class="n">g</span><span class="p">[</span><span class="s2">"mon"</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()]</span>
+            <span class="c1"># a word both languages share ("jan", "april") is Danish when written the Danish</span>
+            <span class="c1"># way ("den 3. jan", or in lower case, as Danish writes months), else English</span>
+            <span class="n">danish</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">g</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ord"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"."</span>
+                <span class="ow">or</span> <span class="n">g</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"den"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">or</span> <span class="p">(</span><span class="n">g</span><span class="p">[</span><span class="s2">"mon"</span><span class="p">]</span><span class="o">.</span><span class="n">islower</span><span class="p">()</span> <span class="ow">and</span> <span class="s2">"da"</span> <span class="ow">in</span> <span class="n">langs</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="n">lang</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">langs</span><span class="p">))</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">langs</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="p">(</span><span class="s2">"da"</span> <span class="k">if</span> <span class="n">danish</span> <span class="k">else</span> <span class="s2">"en"</span><span class="p">)</span>
+            <span class="n">form</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">lang</span><span class="o">=</span><span class="n">lang</span><span class="p">,</span> <span class="n">abbr</span><span class="o">=</span><span class="n">abbr</span><span class="p">,</span> <span class="n">case</span><span class="o">=</span><span class="n">_case_of</span><span class="p">(</span><span class="n">g</span><span class="p">[</span><span class="s2">"mon"</span><span class="p">]))</span>
+            <span class="k">if</span> <span class="n">g</span><span class="p">[</span><span class="s2">"mon"</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"sept"</span><span class="p">:</span>
+                <span class="n">form</span><span class="p">[</span><span class="s2">"word"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"sept"</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">month</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">g</span><span class="p">[</span><span class="s2">"m"</span><span class="p">])</span>
+        <span class="n">year</span> <span class="o">=</span> <span class="n">_year</span><span class="p">(</span><span class="n">g</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"y"</span><span class="p">))</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">dt</span><span class="o">.</span><span class="n">date</span><span class="p">(</span><span class="n">year</span><span class="p">,</span> <span class="n">month</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">g</span><span class="p">[</span><span class="s2">"d"</span><span class="p">])),</span> <span class="n">form</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="kc">None</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_year</span><span class="p">(</span><span class="n">y</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">y</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">YEARLESS_REFERENCE_YEAR</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span><span class="mi">2000</span> <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="n">TWO_DIGIT_YEAR_PIVOT</span> <span class="k">else</span> <span class="mi">1900</span><span class="p">)</span> <span class="o">+</span> <span class="n">n</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_case_of</span><span class="p">(</span><span class="n">word</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">word</span><span class="o">.</span><span class="n">isupper</span><span class="p">()</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"upper"</span>
+    <span class="k">return</span> <span class="s2">"title"</span> <span class="k">if</span> <span class="n">word</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">isupper</span><span class="p">()</span> <span class="k">else</span> <span class="s2">"lower"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_month_word</span><span class="p">(</span><span class="n">month</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">form</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">word</span> <span class="o">=</span> <span class="n">_NAMES</span><span class="p">[(</span><span class="n">form</span><span class="p">[</span><span class="s2">"lang"</span><span class="p">],</span> <span class="n">form</span><span class="p">[</span><span class="s2">"abbr"</span><span class="p">])][</span><span class="n">month</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"word"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"sept"</span> <span class="ow">and</span> <span class="n">month</span> <span class="o">==</span> <span class="mi">9</span><span class="p">:</span>
+        <span class="n">word</span> <span class="o">=</span> <span class="s2">"sept"</span>
+    <span class="n">case</span> <span class="o">=</span> <span class="n">form</span><span class="p">[</span><span class="s2">"case"</span><span class="p">]</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">word</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="k">if</span> <span class="n">case</span> <span class="o">==</span> <span class="s2">"upper"</span> <span class="k">else</span> <span class="n">word</span><span class="o">.</span><span class="n">title</span><span class="p">()</span> <span class="k">if</span> <span class="n">case</span> <span class="o">==</span> <span class="s2">"title"</span> <span class="k">else</span> <span class="n">word</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_ordinal</span><span class="p">(</span><span class="n">day</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">if</span> <span class="mi">10</span> <span class="o">&lt;=</span> <span class="n">day</span> <span class="o">%</span> <span class="mi">100</span> <span class="o">&lt;=</span> <span class="mi">20</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"th"</span>
+    <span class="k">return</span> <span class="p">{</span><span class="mi">1</span><span class="p">:</span> <span class="s2">"st"</span><span class="p">,</span> <span class="mi">2</span><span class="p">:</span> <span class="s2">"nd"</span><span class="p">,</span> <span class="mi">3</span><span class="p">:</span> <span class="s2">"rd"</span><span class="p">}</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">day</span> <span class="o">%</span> <span class="mi">10</span><span class="p">,</span> <span class="s2">"th"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_pads</span><span class="p">(</span><span class="n">form</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a date's day and month are zero-padded, read from the date where it shows (a</span>
+<span class="sd">    leading zero, a single digit); else numeric dates pad and written-out ones do not."""</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">form</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"d"</span><span class="p">,</span> <span class="s2">"m"</span><span class="p">)</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">form</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">p</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"0"</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">form</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"iso"</span><span class="p">,</span> <span class="s2">"numeric"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="render_date">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.render_date">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">render_date</span><span class="p">(</span><span class="n">d</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">date</span><span class="p">,</span> <span class="n">form</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">level</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"day"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*d* written the way *form* (from :func:`parse_date_text`) was; ``None`` if it cannot be</span>
+<span class="sd">    (a date with no year asked for at year level).</span>
+
+<span class="sd">    *level* is ``"day"`` (the full date), ``"month"`` or ``"year"`` (generalised).</span>
+<span class="sd">    """</span>
+    <span class="n">kind</span> <span class="o">=</span> <span class="n">form</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span>
+    <span class="n">has_year</span> <span class="o">=</span> <span class="s2">"y"</span> <span class="ow">in</span> <span class="n">form</span>
+    <span class="k">if</span> <span class="n">level</span> <span class="o">==</span> <span class="s2">"year"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">year</span><span class="p">)</span> <span class="k">if</span> <span class="n">has_year</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"iso"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">d</span><span class="o">.</span><span class="n">year</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">d</span><span class="o">.</span><span class="n">month</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"-</span><span class="si">{</span><span class="n">d</span><span class="o">.</span><span class="n">day</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">level</span> <span class="o">==</span> <span class="s2">"day"</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"numeric"</span><span class="p">:</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">d</span><span class="o">.</span><span class="n">month</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">_pads</span><span class="p">(</span><span class="n">form</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">month</span><span class="p">)</span>
+        <span class="n">y</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">d</span><span class="o">.</span><span class="n">year</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">100</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">form</span><span class="p">[</span><span class="s2">"y"</span><span class="p">])</span> <span class="o">==</span> <span class="mi">2</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">d</span><span class="o">.</span><span class="n">year</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">if</span> <span class="n">level</span> <span class="o">==</span> <span class="s2">"month"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">m</span><span class="si">}{</span><span class="n">form</span><span class="p">[</span><span class="s1">'s2'</span><span class="p">]</span><span class="si">}{</span><span class="n">y</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">d</span><span class="o">.</span><span class="n">day</span><span class="si">:</span><span class="s2">0</span><span class="si">{</span><span class="mi">2</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">_pads</span><span class="p">(</span><span class="n">form</span><span class="p">)</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">d</span><span class="si">}{</span><span class="n">form</span><span class="p">[</span><span class="s1">'s1'</span><span class="p">]</span><span class="si">}{</span><span class="n">m</span><span class="si">}{</span><span class="n">form</span><span class="p">[</span><span class="s1">'s2'</span><span class="p">]</span><span class="si">}{</span><span class="n">y</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">mon</span> <span class="o">=</span> <span class="n">_month_word</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">month</span><span class="p">,</span> <span class="n">form</span><span class="p">)</span> <span class="o">+</span> <span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mdot"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">year</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'comma'</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="si">}{</span><span class="n">form</span><span class="p">[</span><span class="s1">'ysp'</span><span class="p">]</span><span class="si">}{</span><span class="n">d</span><span class="o">.</span><span class="n">year</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">has_year</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">level</span> <span class="o">==</span> <span class="s2">"month"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">mon</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" </span><span class="si">{</span><span class="n">d</span><span class="o">.</span><span class="n">year</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">has_year</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">ordinal</span> <span class="o">=</span> <span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ord"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">ordinal</span> <span class="ow">and</span> <span class="n">ordinal</span> <span class="o">!=</span> <span class="s2">"."</span><span class="p">:</span>
+        <span class="n">ordinal</span> <span class="o">=</span> <span class="n">_ordinal</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">day</span><span class="p">)</span>
+    <span class="n">day</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">d</span><span class="o">.</span><span class="n">day</span><span class="si">:</span><span class="s2">0</span><span class="si">{</span><span class="mi">2</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">_pads</span><span class="p">(</span><span class="n">form</span><span class="p">)</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">d</span><span class="si">}{</span><span class="n">ordinal</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"day_month"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'den'</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="si">}{</span><span class="n">day</span><span class="si">}{</span><span class="n">form</span><span class="p">[</span><span class="s1">'sp'</span><span class="p">]</span><span class="si">}{</span><span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'of'</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">)</span><span class="si">}{</span><span class="n">mon</span><span class="si">}{</span><span class="n">year</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mon</span><span class="si">}{</span><span class="n">form</span><span class="p">[</span><span class="s1">'sp'</span><span class="p">]</span><span class="si">}{</span><span class="n">day</span><span class="si">}{</span><span class="n">year</span><span class="si">}</span><span class="s2">"</span></div>
+
+
+
+<span class="c1"># --------------------------------------------------------------------------- shifting</span>
+
+
+<div class="viewcode-block" id="date_offset">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.date_offset">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">date_offset</span><span class="p">(</span>
+    <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span>
+    <span class="n">scope</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">max_days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DEFAULT_MAX_SHIFT_DAYS</span><span class="p">,</span>
+    <span class="n">whole_weeks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The number of days every date in *scope* moves: from HMAC(*key*, scope), between a</span>
+<span class="sd">    quarter of *max_days* and *max_days*, either way (never a day or two). *whole_weeks* keeps</span>
+<span class="sd">    weekdays (and business-day reasoning), at the cost of seven times fewer offsets.</span>
+
+<span class="sd">    &gt;&gt;&gt; date_offset(b"k" * 32, "a") == date_offset(b"k" * 32, "a") != date_offset(b"k" * 32, "b")</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; date_offset(b"k" * 32, "a", whole_weeks=True) % 7</span>
+<span class="sd">    0</span>
+<span class="sd">    """</span>
+    <span class="n">unit</span> <span class="o">=</span> <span class="mi">7</span> <span class="k">if</span> <span class="n">whole_weeks</span> <span class="k">else</span> <span class="mi">1</span>
+    <span class="n">span</span> <span class="o">=</span> <span class="n">max_days</span> <span class="o">//</span> <span class="n">unit</span>
+    <span class="n">low</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="p">(</span><span class="o">-</span><span class="n">span</span> <span class="o">//</span> <span class="mi">4</span><span class="p">))</span>  <span class="c1"># ceil(span / 4)</span>
+    <span class="k">if</span> <span class="n">span</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"max_days must allow at least one </span><span class="si">{</span><span class="n">unit</span><span class="si">}</span><span class="s2">-day step"</span><span class="p">)</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">int</span><span class="o">.</span><span class="n">from_bytes</span><span class="p">(</span><span class="n">keyed_digest</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="s2">"DATE_SHIFT"</span><span class="p">,</span> <span class="n">scope</span><span class="p">)[:</span><span class="mi">8</span><span class="p">],</span> <span class="s2">"big"</span><span class="p">)</span>
+    <span class="n">choices</span> <span class="o">=</span> <span class="n">span</span> <span class="o">-</span> <span class="n">low</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="n">steps</span> <span class="o">=</span> <span class="n">low</span> <span class="o">+</span> <span class="p">(</span><span class="n">n</span> <span class="o">&gt;&gt;</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="n">choices</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">steps</span> <span class="k">if</span> <span class="n">n</span> <span class="o">&amp;</span> <span class="mi">1</span> <span class="k">else</span> <span class="o">-</span><span class="n">steps</span><span class="p">)</span> <span class="o">*</span> <span class="n">unit</span></div>
+
+
+
+<div class="viewcode-block" id="shift_date_text">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.shift_date_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">shift_date_text</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">days</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*text*, a date, moved by *days* and written the same way; ``None`` if it is not read,</span>
+<span class="sd">    has no year (its year is unknown, so neither the move nor the way back is), or would leave</span>
+<span class="sd">    the calendar (``31.12.9999``). The caller tokenises a ``None`` (fail closed).</span>
+<span class="sd">    """</span>
+    <span class="n">parsed</span> <span class="o">=</span> <span class="n">parse_date_text</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">parsed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="s2">"y"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">parsed</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">d</span><span class="p">,</span> <span class="n">form</span> <span class="o">=</span> <span class="n">parsed</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">render_date</span><span class="p">(</span><span class="n">d</span> <span class="o">+</span> <span class="n">dt</span><span class="o">.</span><span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="n">days</span><span class="p">),</span> <span class="n">form</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">OverflowError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="generalise_date_text">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.generalise_date_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">generalise_date_text</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">level</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*text*, a date, written at *level* (``"month"`` or ``"year"``); ``None`` if not read</span>
+<span class="sd">    or not possible (no year to keep)."""</span>
+    <span class="n">parsed</span> <span class="o">=</span> <span class="n">parse_date_text</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">parsed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">render_date</span><span class="p">(</span><span class="n">parsed</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">parsed</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">level</span><span class="o">=</span><span class="n">level</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="shift_dates">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.shift_dates">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">shift_dates</span><span class="p">(</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">days</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">spans</span><span class="p">:</span> <span class="n">Iterable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Every date in *text* moved by *days*: ``(new text, how many moved)``. *spans* are the</span>
+<span class="sd">    DATE spans to move (default: the date detector's, outside URLs); a span the parser does</span>
+<span class="sd">    not read is left as it is.</span>
+
+<span class="sd">    &gt;&gt;&gt; shift_dates("Notice on 3 March 2023, reply by 20 March 2023.", 7)</span>
+<span class="sd">    ('Notice on 10 March 2023, reply by 27 March 2023.', 2)</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.spans</span><span class="w"> </span><span class="kn">import</span> <span class="n">apply_replacements</span>
+
+    <span class="k">if</span> <span class="n">spans</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">spans</span> <span class="o">=</span> <span class="n">date_spans</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">spans</span><span class="p">:</span>
+        <span class="n">new</span> <span class="o">=</span> <span class="n">shift_date_text</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="n">days</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">new</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">s</span><span class="p">,</span> <span class="n">new</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">apply_replacements</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">out</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span></div>
+
+
+
+<span class="n">_BEFORE_RANGE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?&lt;![\w.,])(\d{1,2})(?:st|nd|rd|th|\.)?\s*(?:-|–|—|&amp;|,|and|og|to|til)\s*$"</span>
+<span class="p">)</span>
+<span class="n">_AFTER_RANGE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^\s*(?:-|–|—|&amp;|and|og|to|til)\s*(\d{1,2})(?:st|nd|rd|th|\.)?(?![\d.,]\d)(?!\w)"</span>
+<span class="p">)</span>
+
+
+<div class="viewcode-block" id="range_parts">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.range_parts">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">range_parts</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``(start, end)`` of a bare day number written next to the date at</span>
+<span class="sd">    ``text[start:end]`` as the other end of a range or list ("3-5 March", "3 and 5 March",</span>
+<span class="sd">    "March 3-5"): it is the same kind of value and must not stay when the date moves.</span>
+
+<span class="sd">    &gt;&gt;&gt; t = "from 3.-5. marts 2023"</span>
+<span class="sd">    &gt;&gt;&gt; [t[a:b] for a, b in range_parts(t, 8, 21)]</span>
+<span class="sd">    ['3']</span>
+<span class="sd">    &gt;&gt;&gt; t = "March 3-5, 2023"</span>
+<span class="sd">    &gt;&gt;&gt; [t[a:b] for a, b in range_parts(t, 0, 7)]</span>
+<span class="sd">    ['5']</span>
+<span class="sd">    """</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="n">_BEFORE_RANGE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">start</span> <span class="o">-</span> <span class="mi">12</span><span class="p">)</span> <span class="p">:</span> <span class="n">start</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">start</span> <span class="o">-</span> <span class="mi">12</span><span class="p">)</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">base</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">base</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="mi">1</span><span class="p">)))</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="n">_AFTER_RANGE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">end</span> <span class="p">:</span> <span class="n">end</span> <span class="o">+</span> <span class="mi">12</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">end</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">end</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="mi">1</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="n">out</span></div>
+
+
+
+<div class="viewcode-block" id="date_spans">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.date_spans">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">date_spans</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The DATE spans the deterministic date detector finds in *text*, minus those inside a</span>
+<span class="sd">    URL (a link keeps its date)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_detectors</span><span class="p">,</span> <span class="n">detect_raw</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.spans</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_overlaps</span>
+
+    <span class="n">dets</span> <span class="o">=</span> <span class="p">[</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">default_detectors</span><span class="p">()</span> <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">entity_type</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"DATE"</span><span class="p">,</span> <span class="s2">"URL"</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">resolve_overlaps</span><span class="p">(</span><span class="n">detect_raw</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">dets</span><span class="p">))</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">==</span> <span class="s2">"DATE"</span>
+    <span class="p">]</span></div>
+
+
+
+<span class="c1"># --------------------------------------------------------------------------- generalisation</span>
+
+
+<div class="viewcode-block" id="bucket">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.bucket">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">bucket</span><span class="p">(</span>
+    <span class="n">x</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">edges</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">fmt</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">float</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">v</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The interval of sorted *edges* that holds *x*, as text; the ends are open (top and</span>
+<span class="sd">    bottom coding), so an outlier is not singled out.</span>
+
+<span class="sd">    &gt;&gt;&gt; [bucket(v, [18, 30, 65]) for v in (12, 18, 40, 90)]</span>
+<span class="sd">    ['under 18', '18-30', '30-65', '65 or more']</span>
+<span class="sd">    """</span>
+    <span class="n">edges</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">edges</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">edges</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"edges must not be empty"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">x</span> <span class="o">&lt;</span> <span class="n">edges</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"under </span><span class="si">{</span><span class="n">fmt</span><span class="p">(</span><span class="n">edges</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">for</span> <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">edges</span><span class="p">,</span> <span class="n">edges</span><span class="p">[</span><span class="mi">1</span><span class="p">:]):</span>
+        <span class="k">if</span> <span class="n">lo</span> <span class="o">&lt;=</span> <span class="n">x</span> <span class="o">&lt;</span> <span class="n">hi</span><span class="p">:</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">fmt</span><span class="p">(</span><span class="n">lo</span><span class="p">)</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">fmt</span><span class="p">(</span><span class="n">hi</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">fmt</span><span class="p">(</span><span class="n">edges</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span><span class="si">}</span><span class="s2"> or more"</span></div>
+
+
+
+<div class="viewcode-block" id="generalise">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.generalise">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">generalise</span><span class="p">(</span>
+    <span class="n">value</span><span class="p">:</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">hierarchy</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">Hashable</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">],</span> <span class="n">level</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Hashable</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*value* replaced by its ancestor *level* steps up *hierarchy* (value -&gt; ancestors from</span>
+<span class="sd">    nearest to farthest); level 0 is the value itself, and a level beyond the top gives the</span>
+<span class="sd">    top. A value missing from the hierarchy raises ``KeyError``: an unknown value is the</span>
+<span class="sd">    rare one.</span>
+
+<span class="sd">    &gt;&gt;&gt; h = {"Nørrebro": ["Copenhagen", "Capital Region", "Denmark"]}</span>
+<span class="sd">    &gt;&gt;&gt; generalise("Nørrebro", h, 1), generalise("Nørrebro", h, 9)</span>
+<span class="sd">    ('Copenhagen', 'Denmark')</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">level</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">value</span>
+    <span class="n">chain</span> <span class="o">=</span> <span class="n">hierarchy</span><span class="p">[</span><span class="n">value</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">chain</span><span class="p">[</span><span class="nb">min</span><span class="p">(</span><span class="n">level</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">chain</span><span class="p">))</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span></div>
+
+
+
+<span class="c1"># --------------------------------------------------------------------------- risk on records</span>
+
+
+<div class="viewcode-block" id="equivalence_classes">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.equivalence_classes">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">equivalence_classes</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span> <span class="n">quasi</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Counter</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""How many *records* share each combination of the *quasi* fields."""</span>
+    <span class="k">return</span> <span class="n">Counter</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">quasi</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="k_anonymity">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.k_anonymity">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">k_anonymity</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span> <span class="n">quasi</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The size of the smallest equivalence class: every record is indistinguishable, on</span>
+<span class="sd">    *quasi*, from at least k-1 others (Sweeney 2002). ``0`` for no records."""</span>
+    <span class="n">classes</span> <span class="o">=</span> <span class="n">equivalence_classes</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">quasi</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">classes</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">default</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="uniqueness">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.uniqueness">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">uniqueness</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span> <span class="n">quasi</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The share of records that are unique on *quasi* (sample uniqueness, not population</span>
+<span class="sd">    uniqueness, which needs a model of the population).</span>
+
+<span class="sd">    &gt;&gt;&gt; uniqueness([{"a": 1}, {"a": 1}, {"a": 2}], ["a"])</span>
+<span class="sd">    0.3333333333333333</span>
+<span class="sd">    """</span>
+    <span class="n">classes</span> <span class="o">=</span> <span class="n">equivalence_classes</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">quasi</span><span class="p">)</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">classes</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+    <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">classes</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">total</span> <span class="k">if</span> <span class="n">total</span> <span class="k">else</span> <span class="mf">0.0</span></div>
+
+
+
+<div class="viewcode-block" id="expected_candidates">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.expected_candidates">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">expected_candidates</span><span class="p">(</span><span class="n">shares</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">population</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""People in a *population* expected to match every kept quasi-identifier, given each one's</span>
+<span class="sd">    share of the population: ``population * product(shares)``.</span>
+
+<span class="sd">    A rough screen that assumes the attributes are independent; real ones are correlated, so</span>
+<span class="sd">    the figure can be badly off either way. Useful to rank which value to coarsen first.</span>
+
+<span class="sd">    &gt;&gt;&gt; expected_candidates([0.01, 0.5], 600_000)</span>
+<span class="sd">    3000.0</span>
+<span class="sd">    """</span>
+    <span class="n">shares</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">shares</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">s</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">shares</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"shares must lie in [0, 1]"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">population</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">shares</span><span class="p">)</span></div>
+
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.24.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

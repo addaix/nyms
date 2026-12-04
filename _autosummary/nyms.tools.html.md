@@ -17,7 +17,7 @@ existing path is still text. The project key is touched only when a verb needs i
 | [`configure`](#nyms.tools.configure)(\*[, project, detection, strategy, ...]) | Set a project's defaults (detection, surrogate strategy, policy, encryption, models); prints them all.                  |
 | [`detect`](#nyms.tools.detect)([text, path, names, policy])                | The spans the deterministic pass finds, with the policy's decision for each.                                            |
 | [`mapping`](#nyms.tools.mapping)([project, encrypt])                        | The project's records (surrogate, original, type).                                                                      |
-| [`policies`](#nyms.tools.policies)()                                         | The policy presets and the entity types each replaces.                                                                  |
+| [`policies`](#nyms.tools.policies)()                                         | The policy presets: the entity types each replaces, and any other action it takes (`{"DATE": "shift"}`).                |
 | [`pseudonymise`](#nyms.tools.pseudonymise)([text, path, project, out, ...])      | Replace detected identifiers in the text (or the file at *path*) with surrogates; the project's mapping remembers them. |
 | [`pseudonymise_text`](#nyms.tools.pseudonymise_text)([text, path, project, ...])      | The pseudonymised text alone (stdin to stdout with `--path -`), under the project's settings.                           |
 | [`readable`](#nyms.tools.readable)(value, \*[, project, entity_type, ...])   | A keyed hash of *value* under the project's key, rendered as readable words.                                            |
@@ -59,7 +59,8 @@ The project’s records (surrogate, original, type). Sensitive: this is the key 
 
 ### nyms.tools.policies()
 
-The policy presets and the entity types each replaces.
+The policy presets: the entity types each replaces, and any other action it takes
+(`{"DATE": "shift"}`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

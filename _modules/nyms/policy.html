@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=53b53b71"></script>
+    <script src="../../_static/documentation_options.js?v=f7cdbf68"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.8" />
+  <meta name="docsearch:version" content="0.0.9" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -719,12 +719,18 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">applied **before** detection through :meth:`Policy.detector_filter`, to skip detectors whose</span>
 <span class="sd">type it will never act on; both orders are supported because the user asked for both.</span>
 
-<span class="sd">Three presets:</span>
+<span class="sd">Four presets:</span>
 
 <span class="sd">- :meth:`Policy.default`: tiers 0 and 1, plus organisation identifiers and amounts; dates,</span>
 <span class="sd">  postcodes and URLs are kept and reported.</span>
 <span class="sd">- :meth:`Policy.identifiers`: tiers 0 and 1 only.</span>
+<span class="sd">- :meth:`Policy.narrative`: tiers 0 and 1, and every date shifted by the project's keyed</span>
+<span class="sd">  offset (:mod:`nyms.quasi`), so a chronology stays readable and the real dates do not leave.</span>
 <span class="sd">- :meth:`Policy.strict`: everything detected.</span>
+
+<span class="sd">**Actions.** A type the policy acts on is replaced by a surrogate unless ``actions`` names</span>
+<span class="sd">another action for it (:data:`ACTIONS`): ``"shift"`` or ``"shift_weeks"`` (dates moved by the</span>
+<span class="sd">keyed offset, reversible), ``"month"`` or ``"year"`` (dates generalised, not reversible).</span>
 
 <span class="sd">Allow and deny lists are matched on the span text, case-insensitively: ``allow`` is never</span>
 <span class="sd">replaced (a public institution's name, say), ``deny`` is always replaced (the parties'</span>
@@ -750,6 +756,13 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.taxonomy</span><span class="w"> </span><span class="kn">import</span> <span class="n">ENTITY_TYPES</span><span class="p">,</span> <span class="n">SURROGATE_TYPE</span><span class="p">,</span> <span class="n">tier_of</span>
 
 <span class="n">DEFAULT_MIN_SCORE</span> <span class="o">=</span> <span class="mf">0.5</span>
+<span class="c1">#: The actions other than replacing by a surrogate, and the types each applies to.</span>
+<span class="n">ACTIONS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"shift"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"DATE"</span><span class="p">}),</span>
+    <span class="s2">"shift_weeks"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"DATE"</span><span class="p">}),</span>
+    <span class="s2">"month"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"DATE"</span><span class="p">}),</span>
+    <span class="s2">"year"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"DATE"</span><span class="p">}),</span>
+<span class="p">}</span>
 <span class="n">_ALWAYS_TIERS</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
 <span class="n">_DEFAULT_EXTRA_TYPES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"CVR"</span><span class="p">,</span> <span class="s2">"ORG"</span><span class="p">,</span> <span class="s2">"AMOUNT"</span><span class="p">)</span>
 
@@ -768,6 +781,24 @@ window.runMermaid = runMermaid;</script>
     <span class="n">allow</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>  <span class="c1"># never replaced (span text, casefolded)</span>
     <span class="n">deny</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>  <span class="c1"># always replaced</span>
     <span class="n">keep</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Span</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># extra post-detection veto hook</span>
+    <span class="n">actions</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
+        <span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span>
+    <span class="p">)</span>  <span class="c1"># type -&gt; action other than replace</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">actions</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">a</span> <span class="o">!=</span> <span class="s2">"replace"</span> <span class="ow">and</span> <span class="n">t</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ACTIONS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="p">()):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"action </span><span class="si">{</span><span class="n">a</span><span class="si">!r}</span><span class="s2"> does not apply to </span><span class="si">{</span><span class="n">t</span><span class="si">!r}</span><span class="s2">; actions: "</span>
+                    <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">v</span><span class="p">))</span><span class="si">}</span><span class="s2">)"</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">ACTIONS</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                    <span class="p">)</span>
+                <span class="p">)</span>
+        <span class="c1"># an action on a type is a wish to act on it: the type joins include</span>
+        <span class="n">acted</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">actions</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">a</span> <span class="o">!=</span> <span class="s2">"replace"</span><span class="p">}</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">include</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">acted</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">include</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">include</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">include</span> <span class="o">|</span> <span class="n">acted</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">exclude</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">exclude</span> <span class="o">-</span> <span class="n">acted</span><span class="p">)</span>
 
     <span class="c1"># -- presets -------------------------------------------------------------</span>
     <span class="nd">@classmethod</span>
@@ -780,6 +811,21 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">identifiers</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">**</span><span class="n">changes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Policy</span><span class="p">:</span>
         <span class="n">types</span> <span class="o">=</span> <span class="p">{</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">ENTITY_TYPES</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">tier</span> <span class="ow">in</span> <span class="n">_ALWAYS_TIERS</span><span class="p">}</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"identifiers"</span><span class="p">,</span> <span class="n">include</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">types</span><span class="p">),</span> <span class="o">**</span><span class="n">changes</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Policy.narrative">
+<a class="viewcode-back" href="../../_autosummary/nyms.policy.html#nyms.Policy.narrative">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">narrative</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">**</span><span class="n">changes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Policy</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Identifiers replaced and dates shifted: for a story told over time (a dispute, a</span>
+<span class="sd">        case history), where the intervals matter and the real dates should not leave.</span>
+
+<span class="sd">        &gt;&gt;&gt; Policy.narrative().action_for('DATE')</span>
+<span class="sd">        'shift'</span>
+<span class="sd">        """</span>
+        <span class="n">types</span> <span class="o">=</span> <span class="p">{</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">ENTITY_TYPES</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">tier</span> <span class="ow">in</span> <span class="n">_ALWAYS_TIERS</span><span class="p">}</span>
+        <span class="n">changes</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"actions"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"DATE"</span><span class="p">:</span> <span class="s2">"shift"</span><span class="p">})</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"narrative"</span><span class="p">,</span> <span class="n">include</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">types</span> <span class="o">|</span> <span class="p">{</span><span class="s2">"DATE"</span><span class="p">}),</span> <span class="o">**</span><span class="n">changes</span><span class="p">)</span></div>
+
 
     <span class="nd">@classmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">strict</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">**</span><span class="n">changes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Policy</span><span class="p">:</span>
@@ -804,10 +850,36 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="p">[</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">detectors</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">wants</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">entity_type</span><span class="p">)]</span></div>
 
 
+<div class="viewcode-block" id="Policy.action_for">
+<a class="viewcode-back" href="../../_autosummary/nyms.policy.html#nyms.Policy.action_for">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">action_for</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""``"replace"``, or the other action this policy takes on *entity_type*."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">actions</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">entity_type</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Policy.transforms">
+<a class="viewcode-back" href="../../_autosummary/nyms.policy.html#nyms.Policy.transforms">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">transforms</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">span</span><span class="p">:</span> <span class="n">Span</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether *span* is one this policy transforms in place (shifts, generalises) rather</span>
+<span class="sd">        than replaces by a surrogate or keeps. The allow list keeps, the deny list replaces,</span>
+<span class="sd">        and the ``keep`` hook can veto, as for replacement."""</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="n">span</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">entity_type</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"replace"</span>
+            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">wants</span><span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">entity_type</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="n">span</span><span class="o">.</span><span class="n">score</span>
+            <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">min_score_by_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">min_score</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">allow</span>
+            <span class="ow">and</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">deny</span>
+            <span class="ow">and</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">keep</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">keep</span><span class="p">(</span><span class="n">span</span><span class="p">))</span>
+        <span class="p">)</span></div>
+
+
 <div class="viewcode-block" id="Policy.accepts">
 <a class="viewcode-back" href="../../_autosummary/nyms.policy.html#nyms.Policy.accepts">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">accepts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">span</span><span class="p">:</span> <span class="n">Span</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Whether *span* gets replaced under this policy (post-detection decision)."""</span>
+<span class="w">        </span><span class="sd">"""Whether *span* gets replaced by a surrogate under this policy (post-detection</span>
+<span class="sd">        decision). A span the policy transforms instead (:meth:`transforms`) is not."""</span>
         <span class="k">if</span> <span class="n">span</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">==</span> <span class="n">SURROGATE_TYPE</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">False</span>
         <span class="n">key</span> <span class="o">=</span> <span class="n">span</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
@@ -817,6 +889,8 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="kc">False</span>
         <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">deny</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">entity_type</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"replace"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>  <span class="c1"># transformed in place (see transforms), or kept</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">wants</span><span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">entity_type</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">False</span>
         <span class="n">threshold</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">min_score_by_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">min_score</span><span class="p">)</span>
@@ -851,6 +925,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"include"</span><span class="p">,</span> <span class="s2">"exclude"</span><span class="p">,</span> <span class="s2">"allow"</span><span class="p">,</span> <span class="s2">"deny"</span><span class="p">):</span>
             <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">d</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="n">k</span><span class="p">])</span>
+        <span class="n">d</span><span class="p">[</span><span class="s2">"actions"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"actions"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="o">**</span><span class="n">d</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Policy.with_names">

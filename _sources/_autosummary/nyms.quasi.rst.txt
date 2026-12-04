@@ -1,0 +1,33 @@
+nyms.quasi
+==========
+
+.. automodule:: nyms.quasi
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DEFAULT_MAX_SHIFT_DAYS
+      TWO_DIGIT_YEAR_PIVOT
+      YEARLESS_REFERENCE_YEAR
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      bucket
+      date_offset
+      date_spans
+      equivalence_classes
+      expected_candidates
+      generalise
+      generalise_date_text
+      k_anonymity
+      parse_date_text
+      range_parts
+      render_date
+      shift_date_text
+      shift_dates
+      uniqueness
+   

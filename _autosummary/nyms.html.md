@@ -183,7 +183,7 @@ record is relinked to it.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* nyms.Policy(name='default', include=None, exclude=frozenset({}), min_score=0.5, min_score_by_type=dict(), allow=frozenset({}), deny=frozenset({}), keep=None)
+### *class* nyms.Policy(name='default', include=None, exclude=frozenset({}), min_score=0.5, min_score_by_type=dict(), allow=frozenset({}), deny=frozenset({}), keep=None, actions=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -191,10 +191,18 @@ What to do with detected spans. See the module docstring.
 
 #### accepts(span)
 
-Whether *span* gets replaced under this policy (post-detection decision).
+Whether *span* gets replaced by a surrogate under this policy (post-detection
+decision). A span the policy transforms instead ([`transforms()`](#nyms.Policy.transforms)) is not.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### action_for(entity_type)
+
+`"replace"`, or the other action this policy takes on *entity_type*.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 #### detector_filter(detectors)
 
@@ -203,12 +211,34 @@ The detectors whose entity type this policy wants; a pre-detection filter.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
+#### *classmethod* narrative(\*\*changes)
+
+Identifiers replaced and dates shifted: for a story told over time (a dispute, a
+case history), where the intervals matter and the real dates should not leave.
+
+```pycon
+>>> Policy.narrative().action_for('DATE')
+'shift'
+```
+
+* **Return type:**
+  [`Policy`](nyms.policy.html.md#nyms.policy.Policy)
+
 #### split(spans)
 
 `(replaced, kept)` under this policy.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)]]
+
+#### transforms(span)
+
+Whether *span* is one this policy transforms in place (shifts, generalises) rather
+than replaces by a surrogate or keeps. The allow list keeps, the deny list replaces,
+and the `keep` hook can veto, as for replacement.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 #### wants(entity_type)
 
@@ -230,7 +260,7 @@ True
 * **Return type:**
   [`Policy`](nyms.policy.html.md#nyms.policy.Policy)
 
-### *class* nyms.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False)
+### *class* nyms.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -249,7 +279,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Random readable words (a tokenisation vault): no key, no information about the value.
 
-### *class* nyms.Reidentified(text, restored, unmatched, ambiguous=list())
+### *class* nyms.Reidentified(text, restored, unmatched, ambiguous=list(), dates_shifted_back=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -262,7 +292,11 @@ left as is
 * **Type:**
   name parts a model kept alone (”Mr Zodiac”) that fit more than one person
 
-### *class* nyms.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list())
+#### dates_shifted_back *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+dates moved back by the project’s offset (policies that shift dates)
+
+### *class* nyms.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list(), transformed=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -275,6 +309,14 @@ What `Pseudonymiser.pseudonymise()` returns. Spans refer to the NFC-normalised i
 #### post_replacements *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](nyms.spans.html.md#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
 Stage-2 replacements (`post_detectors`), with offsets in the stage-1 output.
+
+#### transformed *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](nyms.spans.html.md#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+`(span, new)`.
+Not surrogates, so not in [`mapping`](nyms.mapping.html.md#module-nyms.mapping).
+
+* **Type:**
+  Quasi-identifiers transformed in place (a date shifted or generalised)
 
 ### *class* nyms.Span(start, end, entity_type, text, score=1.0, detector='', value=None)
 
@@ -420,18 +462,20 @@ two words identify about 1.7 million values and three about 2.2 billion.
 
 ### Modules
 
-| [`core`](nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                     |
-|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`data`](nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                      |
-| [`detection`](nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.  |
-| [`errors`](nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                |
-| [`keys`](nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.       |
-| [`mapping`](nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.      |
-| [`model_detect`](nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam. |
-| [`policy`](nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.   |
-| [`settings`](nyms.settings.html.md#module-nyms.settings)         | Per-project settings: how a project pseudonymises when the caller says nothing more.      |
-| [`spans`](nyms.spans.html.md#module-nyms.spans)               | Spans: where a detector found something, and how findings are merged and applied.         |
-| [`surrogates`](nyms.surrogates.html.md#module-nyms.surrogates)     | Surrogate (pseudonym) generation: what replaces a detected value.                         |
-| [`taxonomy`](nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.        |
-| [`text`](nyms.text.html.md#module-nyms.text)                 | The functions other programs call: text in, text out, one function per direction.         |
-| [`tools`](nyms.tools.html.md#module-nyms.tools)               | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.          |
+| [`core`](nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                                 |
+|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| [`data`](nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                                  |
+| [`detection`](nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.              |
+| [`errors`](nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                            |
+| [`keys`](nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.                   |
+| [`mapping`](nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.                  |
+| [`model_detect`](nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam.             |
+| [`policy`](nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.               |
+| [`quasi`](nyms.quasi.html.md#module-nyms.quasi)               | Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted. |
+| [`routes`](nyms.routes.html.md#module-nyms.routes)             | Model routes by data class: which kind of model may see which data, and on what terms.                |
+| [`settings`](nyms.settings.html.md#module-nyms.settings)         | Per-project settings: how a project pseudonymises when the caller says nothing more.                  |
+| [`spans`](nyms.spans.html.md#module-nyms.spans)               | Spans: where a detector found something, and how findings are merged and applied.                     |
+| [`surrogates`](nyms.surrogates.html.md#module-nyms.surrogates)     | Surrogate (pseudonym) generation: what replaces a detected value.                                     |
+| [`taxonomy`](nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.                    |
+| [`text`](nyms.text.html.md#module-nyms.text)                 | The functions other programs call: text in, text out, one function per direction.                     |
+| [`tools`](nyms.tools.html.md#module-nyms.tools)               | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.                      |

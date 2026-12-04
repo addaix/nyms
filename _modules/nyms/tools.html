@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=53b53b71"></script>
+    <script src="../../_static/documentation_options.js?v=f7cdbf68"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.8" />
+  <meta name="docsearch:version" content="0.0.9" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -735,6 +735,7 @@ window.runMermaid = runMermaid;</script>
 <span class="n">POLICIES</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"default"</span><span class="p">:</span> <span class="n">Policy</span><span class="o">.</span><span class="n">default</span><span class="p">,</span>
     <span class="s2">"identifiers"</span><span class="p">:</span> <span class="n">Policy</span><span class="o">.</span><span class="n">identifiers</span><span class="p">,</span>
+    <span class="s2">"narrative"</span><span class="p">:</span> <span class="n">Policy</span><span class="o">.</span><span class="n">narrative</span><span class="p">,</span>
     <span class="s2">"strict"</span><span class="p">:</span> <span class="n">Policy</span><span class="o">.</span><span class="n">strict</span><span class="p">,</span>
 <span class="p">}</span>
 <span class="n">STRATEGIES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"counter"</span><span class="p">,</span> <span class="s2">"keyed-hash"</span><span class="p">,</span> <span class="s2">"keyed-words"</span><span class="p">,</span> <span class="s2">"random-words"</span><span class="p">)</span>
@@ -860,10 +861,15 @@ window.runMermaid = runMermaid;</script>
     <span class="n">pol</span> <span class="o">=</span> <span class="n">POLICIES</span><span class="p">[</span><span class="n">policy</span><span class="p">]()</span>
     <span class="n">p</span> <span class="o">=</span> <span class="n">Pseudonymiser</span><span class="p">(</span><span class="s2">"detect-only"</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="p">{},</span> <span class="n">policy</span><span class="o">=</span><span class="n">pol</span><span class="p">,</span> <span class="n">names</span><span class="o">=</span><span class="n">_split</span><span class="p">(</span><span class="n">names</span><span class="p">))</span>
     <span class="k">return</span> <span class="p">[</span>
-        <span class="p">{</span><span class="o">**</span><span class="n">s</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"replace"</span> <span class="k">if</span> <span class="n">pol</span><span class="o">.</span><span class="n">accepts</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"keep"</span><span class="p">}</span>
-        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">detect</span><span class="p">(</span><span class="n">_read</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">path</span><span class="p">))</span>
+        <span class="p">{</span><span class="o">**</span><span class="n">s</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="s2">"action"</span><span class="p">:</span> <span class="n">_action</span><span class="p">(</span><span class="n">pol</span><span class="p">,</span> <span class="n">s</span><span class="p">)}</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">detect</span><span class="p">(</span><span class="n">_read</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">path</span><span class="p">))</span>
     <span class="p">]</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_action</span><span class="p">(</span><span class="n">pol</span><span class="p">:</span> <span class="n">Policy</span><span class="p">,</span> <span class="n">span</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">pol</span><span class="o">.</span><span class="n">accepts</span><span class="p">(</span><span class="n">span</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"replace"</span>
+    <span class="k">return</span> <span class="n">pol</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">entity_type</span><span class="p">)</span> <span class="k">if</span> <span class="n">pol</span><span class="o">.</span><span class="n">transforms</span><span class="p">(</span><span class="n">span</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"keep"</span>
 
 
 <div class="viewcode-block" id="check">
@@ -908,11 +914,15 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="policies">
 <a class="viewcode-back" href="../../_autosummary/nyms.tools.html#nyms.tools.policies">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">policies</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""The policy presets and the entity types each replaces."""</span>
-    <span class="k">return</span> <span class="p">{</span>
-        <span class="n">name</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">make</span><span class="p">()</span><span class="o">.</span><span class="n">include</span> <span class="ow">or</span> <span class="p">[])</span> <span class="ow">or</span> <span class="s2">"all detected"</span>
-        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">make</span> <span class="ow">in</span> <span class="n">POLICIES</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-    <span class="p">}</span></div>
+<span class="w">    </span><span class="sd">"""The policy presets: the entity types each replaces, and any other action it takes</span>
+<span class="sd">    (``{"DATE": "shift"}``)."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">describe</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="n">Policy</span><span class="p">):</span>
+        <span class="n">replaced</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">include</span> <span class="ow">or</span> <span class="p">[])</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"replace"</span><span class="p">)</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"replaces"</span><span class="p">:</span> <span class="n">replaced</span> <span class="ow">or</span> <span class="s2">"all detected"</span><span class="p">}</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"actions"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">actions</span><span class="p">)}</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">actions</span> <span class="k">else</span> <span class="n">out</span>
+
+    <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">describe</span><span class="p">(</span><span class="n">make</span><span class="p">())</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">make</span> <span class="ow">in</span> <span class="n">POLICIES</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span></div>
 
 
 

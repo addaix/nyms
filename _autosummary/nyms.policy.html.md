@@ -7,12 +7,18 @@ which is what lets the run report say what it saw and chose to keep. A policy ca
 applied **before** detection through [`Policy.detector_filter()`](#nyms.policy.Policy.detector_filter), to skip detectors whose
 type it will never act on; both orders are supported because the user asked for both.
 
-Three presets:
+Four presets:
 
 - `Policy.default()`: tiers 0 and 1, plus organisation identifiers and amounts; dates,
   postcodes and URLs are kept and reported.
 - `Policy.identifiers()`: tiers 0 and 1 only.
+- [`Policy.narrative()`](#nyms.policy.Policy.narrative): tiers 0 and 1, and every date shifted by the project’s keyed
+  offset ([`nyms.quasi`](nyms.quasi.html.md#module-nyms.quasi)), so a chronology stays readable and the real dates do not leave.
 - `Policy.strict()`: everything detected.
+
+**Actions.** A type the policy acts on is replaced by a surrogate unless `actions` names
+another action for it ([`ACTIONS`](#nyms.policy.ACTIONS)): `"shift"` or `"shift_weeks"` (dates moved by the
+keyed offset, reversible), `"month"` or `"year"` (dates generalised, not reversible).
 
 Allow and deny lists are matched on the span text, case-insensitively: `allow` is never
 replaced (a public institution’s name, say), `deny` is always replaced (the parties’
@@ -30,12 +36,21 @@ False
 True
 ```
 
+### Module Attributes
+
+| [`ACTIONS`](#nyms.policy.ACTIONS)   | The actions other than replacing by a surrogate, and the types each applies to.   |
+|------------------------------------------------------------|-----------------------------------------------------------------------------------|
+
 ### Classes
 
 | [`Policy`](#nyms.policy.Policy)([name, include, exclude, min_score, ...])   | What to do with detected spans.   |
 |-----------------------------------------------------------------------------------------------------|-----------------------------------|
 
-### *class* nyms.policy.Policy(name='default', include=None, exclude=frozenset({}), min_score=0.5, min_score_by_type=dict(), allow=frozenset({}), deny=frozenset({}), keep=None)
+### nyms.policy.ACTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'month': frozenset({'DATE'}), 'shift': frozenset({'DATE'}), 'shift_weeks': frozenset({'DATE'}), 'year': frozenset({'DATE'})}*
+
+The actions other than replacing by a surrogate, and the types each applies to.
+
+### *class* nyms.policy.Policy(name='default', include=None, exclude=frozenset({}), min_score=0.5, min_score_by_type=dict(), allow=frozenset({}), deny=frozenset({}), keep=None, actions=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -43,10 +58,18 @@ What to do with detected spans. See the module docstring.
 
 #### accepts(span)
 
-Whether *span* gets replaced under this policy (post-detection decision).
+Whether *span* gets replaced by a surrogate under this policy (post-detection
+decision). A span the policy transforms instead ([`transforms()`](#nyms.policy.Policy.transforms)) is not.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### action_for(entity_type)
+
+`"replace"`, or the other action this policy takes on *entity_type*.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 #### detector_filter(detectors)
 
@@ -55,12 +78,34 @@ The detectors whose entity type this policy wants; a pre-detection filter.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
+#### *classmethod* narrative(\*\*changes)
+
+Identifiers replaced and dates shifted: for a story told over time (a dispute, a
+case history), where the intervals matter and the real dates should not leave.
+
+```pycon
+>>> Policy.narrative().action_for('DATE')
+'shift'
+```
+
+* **Return type:**
+  [`Policy`](#nyms.policy.Policy)
+
 #### split(spans)
 
 `(replaced, kept)` under this policy.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)]]
+
+#### transforms(span)
+
+Whether *span* is one this policy transforms in place (shifts, generalises) rather
+than replaces by a surrogate or keeps. The allow list keeps, the deny list replaces,
+and the `keep` hook can veto, as for replacement.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 #### wants(entity_type)
 

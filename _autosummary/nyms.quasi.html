@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<link rel="alternate" type="text/markdown" href="nyms.quasi.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+<link rel="alternate" type="text/markdown" href="nyms.quasi.html.md">
+<link rel="describedby" href="llms.txt">
+    <title>nyms.quasi &#8212; nyms</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d75fae25" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/epythet.css?v=16d63cf0" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+
+    <script src="../_static/documentation_options.js?v=f7cdbf68"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=fd10adb8"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_autosummary/nyms.quasi';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="nyms.routes" href="nyms.routes.html" />
+    <link rel="prev" title="nyms.policy" href="nyms.policy.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.0.9" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">nyms</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/addaix/nyms" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="../api.html">
+    API reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../ai-agents.html">
+    For AI agents
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/addaix/nyms" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1 current active has-children"><a class="reference internal" href="nyms.html">nyms</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="nyms.core.html">nyms.core</a></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="nyms.data.html">nyms.data</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="nyms.data.names.html">nyms.data.names</a></li>
+<li class="toctree-l3"><a class="reference internal" href="nyms.data.wordlists.html">nyms.data.wordlists</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.detection.html">nyms.detection</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.errors.html">nyms.errors</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.keys.html">nyms.keys</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.mapping.html">nyms.mapping</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.model_detect.html">nyms.model_detect</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.policy.html">nyms.policy</a></li>
+<li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">nyms.quasi</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.routes.html">nyms.routes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.settings.html">nyms.settings</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.spans.html">nyms.spans</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.surrogates.html">nyms.surrogates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.taxonomy.html">nyms.taxonomy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.text.html">nyms.text</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.tools.html">nyms.tools</a></li>
+</ul>
+</details></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../api.html" class="nav-link">API reference</a></li>
+    
+    
+    <li class="breadcrumb-item"><a href="nyms.html" class="nav-link">nyms</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">nyms.quasi</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="module-nyms.quasi">
+<span id="nyms-quasi"></span><h1>nyms.quasi<a class="headerlink" href="#module-nyms.quasi" title="Link to this heading">#</a></h1>
+<p>Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted.</p>
+<p>A quasi-identifier (a date, a postcode, an age, an amount) identifies no one alone but narrows
+the candidates in combination (Sweeney; Rocher et al. 2019). Replacing it with a token loses
+what a model needs (the chronology of a dispute), keeping it keeps the risk. This module holds
+the middle actions, all standard library:</p>
+<ul class="simple">
+<li><p><strong>Date shifting</strong> (<a class="reference internal" href="#nyms.quasi.date_offset" title="nyms.quasi.date_offset"><code class="xref py py-func docutils literal notranslate"><span class="pre">date_offset()</span></code></a>, <a class="reference internal" href="#nyms.quasi.shift_date_text" title="nyms.quasi.shift_date_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">shift_date_text()</span></code></a>, <a class="reference internal" href="#nyms.quasi.shift_dates" title="nyms.quasi.shift_dates"><code class="xref py py-func docutils literal notranslate"><span class="pre">shift_dates()</span></code></a>): every
+date in one <em>scope</em> (a project, a matter) moves by the same number of days, derived from the
+project key with HMAC, so intervals and order survive, nothing is stored, and a date a model
+computed from the shifted ones (a deadline 30 days later) shifts back correctly. One known
+date in the scope reveals the offset, and so all of them: this lowers risk, it does not
+remove it.</p></li>
+<li><p><strong>Generalisation</strong> (<a class="reference internal" href="#nyms.quasi.generalise_date_text" title="nyms.quasi.generalise_date_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">generalise_date_text()</span></code></a>, <a class="reference internal" href="#nyms.quasi.bucket" title="nyms.quasi.bucket"><code class="xref py py-func docutils literal notranslate"><span class="pre">bucket()</span></code></a>, <a class="reference internal" href="#nyms.quasi.generalise" title="nyms.quasi.generalise"><code class="xref py py-func docutils literal notranslate"><span class="pre">generalise()</span></code></a>): a
+coarser value along a hierarchy (day, month, year; street, town, region). Not reversible.</p></li>
+<li><p><strong>Risk counting on records</strong> (<a class="reference internal" href="#nyms.quasi.equivalence_classes" title="nyms.quasi.equivalence_classes"><code class="xref py py-func docutils literal notranslate"><span class="pre">equivalence_classes()</span></code></a>, <a class="reference internal" href="#nyms.quasi.k_anonymity" title="nyms.quasi.k_anonymity"><code class="xref py py-func docutils literal notranslate"><span class="pre">k_anonymity()</span></code></a>,
+<a class="reference internal" href="#nyms.quasi.uniqueness" title="nyms.quasi.uniqueness"><code class="xref py py-func docutils literal notranslate"><span class="pre">uniqueness()</span></code></a>, <a class="reference internal" href="#nyms.quasi.expected_candidates" title="nyms.quasi.expected_candidates"><code class="xref py py-func docutils literal notranslate"><span class="pre">expected_candidates()</span></code></a>): k-anonymity is a group-by, so no library.</p></li>
+</ul>
+<p>Dates are read day first (<code class="docutils literal notranslate"><span class="pre">03.04.2023</span></code> is 3 April), as written in Danish and in British
+English; two-digit years below 70 are 20xx. A date the parser does not read is left to the
+caller, which tokenises it (fail closed, see <a class="reference internal" href="nyms.core.html#nyms.core.Pseudonymiser" title="nyms.core.Pseudonymiser"><code class="xref py py-class docutils literal notranslate"><span class="pre">nyms.core.Pseudonymiser</span></code></a>).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">key</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">"k"</span> <span class="o">*</span> <span class="mi">32</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">off</span> <span class="o">=</span> <span class="n">date_offset</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="s2">"matter-1"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">shifted</span> <span class="o">=</span> <span class="n">shift_date_text</span><span class="p">(</span><span class="s2">"3. marts 2023"</span><span class="p">,</span> <span class="n">off</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">shift_date_text</span><span class="p">(</span><span class="n">shifted</span><span class="p">,</span> <span class="o">-</span><span class="n">off</span><span class="p">)</span>
+<span class="go">'3. marts 2023'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">shift_date_text</span><span class="p">(</span><span class="s2">"2023-03-03"</span><span class="p">,</span> <span class="mi">10</span><span class="p">),</span> <span class="n">shift_date_text</span><span class="p">(</span><span class="s2">"March 3rd, 2023"</span><span class="p">,</span> <span class="mi">30</span><span class="p">)</span>
+<span class="go">('2023-03-13', 'April 2nd, 2023')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">generalise_date_text</span><span class="p">(</span><span class="s2">"den 3. marts 2023"</span><span class="p">,</span> <span class="s2">"month"</span><span class="p">)</span>
+<span class="go">'marts 2023'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">k_anonymity</span><span class="p">([{</span><span class="s2">"age"</span><span class="p">:</span> <span class="mi">30</span><span class="p">,</span> <span class="s2">"town"</span><span class="p">:</span> <span class="s2">"A"</span><span class="p">},</span> <span class="p">{</span><span class="s2">"age"</span><span class="p">:</span> <span class="mi">30</span><span class="p">,</span> <span class="s2">"town"</span><span class="p">:</span> <span class="s2">"A"</span><span class="p">},</span> <span class="p">{</span><span class="s2">"age"</span><span class="p">:</span> <span class="mi">41</span><span class="p">,</span> <span class="s2">"town"</span><span class="p">:</span> <span class="s2">"B"</span><span class="p">}],</span> <span class="p">[</span><span class="s2">"age"</span><span class="p">,</span> <span class="s2">"town"</span><span class="p">])</span>
+<span class="go">1</span>
+</pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.DEFAULT_MAX_SHIFT_DAYS" title="nyms.quasi.DEFAULT_MAX_SHIFT_DAYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_MAX_SHIFT_DAYS</span></code></a></p></td>
+<td><p>Largest shift, in days, either way.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.TWO_DIGIT_YEAR_PIVOT" title="nyms.quasi.TWO_DIGIT_YEAR_PIVOT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TWO_DIGIT_YEAR_PIVOT</span></code></a></p></td>
+<td><p>Two-digit years below this are 20xx, the others 19xx.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.YEARLESS_REFERENCE_YEAR" title="nyms.quasi.YEARLESS_REFERENCE_YEAR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">YEARLESS_REFERENCE_YEAR</span></code></a></p></td>
+<td><p>a leap year, so &quot;29 February&quot; parses.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.bucket" title="nyms.quasi.bucket"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bucket</span></code></a>(x, edges, *[, fmt])</p></td>
+<td><p>The interval of sorted <em>edges</em> that holds <em>x</em>, as text; the ends are open (top and bottom coding), so an outlier is not singled out.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.date_offset" title="nyms.quasi.date_offset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">date_offset</span></code></a>(key, scope, *[, max_days, ...])</p></td>
+<td><p>The number of days every date in <em>scope</em> moves: from HMAC(<em>key</em>, scope), between a quarter of <em>max_days</em> and <em>max_days</em>, either way (never a day or two).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.date_spans" title="nyms.quasi.date_spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">date_spans</span></code></a>(text)</p></td>
+<td><p>The DATE spans the deterministic date detector finds in <em>text</em>, minus those inside a URL (a link keeps its date).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.equivalence_classes" title="nyms.quasi.equivalence_classes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">equivalence_classes</span></code></a>(records, quasi)</p></td>
+<td><p>How many <em>records</em> share each combination of the <em>quasi</em> fields.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.expected_candidates" title="nyms.quasi.expected_candidates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">expected_candidates</span></code></a>(shares, population)</p></td>
+<td><p>People in a <em>population</em> expected to match every kept quasi-identifier, given each one's share of the population: <code class="docutils literal notranslate"><span class="pre">population</span> <span class="pre">*</span> <span class="pre">product(shares)</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.generalise" title="nyms.quasi.generalise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">generalise</span></code></a>(value, hierarchy, level)</p></td>
+<td><p><em>value</em> replaced by its ancestor <em>level</em> steps up <em>hierarchy</em> (value -&gt; ancestors from nearest to farthest); level 0 is the value itself, and a level beyond the top gives the top.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.generalise_date_text" title="nyms.quasi.generalise_date_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">generalise_date_text</span></code></a>(text, level)</p></td>
+<td><p><em>text</em>, a date, written at <em>level</em> (<code class="docutils literal notranslate"><span class="pre">&quot;month&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;year&quot;</span></code>); <code class="docutils literal notranslate"><span class="pre">None</span></code> if not read or not possible (no year to keep).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.k_anonymity" title="nyms.quasi.k_anonymity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">k_anonymity</span></code></a>(records, quasi)</p></td>
+<td><p>The size of the smallest equivalence class: every record is indistinguishable, on <em>quasi</em>, from at least k-1 others (Sweeney 2002).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.parse_date_text" title="nyms.quasi.parse_date_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_date_text</span></code></a>(text)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(date,</span> <span class="pre">form)</span></code> for a date written in one of the detector's forms, else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.range_parts" title="nyms.quasi.range_parts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">range_parts</span></code></a>(text, start, end)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(start,</span> <span class="pre">end)</span></code> of a bare day number written next to the date at <code class="docutils literal notranslate"><span class="pre">text[start:end]</span></code> as the other end of a range or list (&quot;3-5 March&quot;, &quot;3 and 5 March&quot;, &quot;March 3-5&quot;): it is the same kind of value and must not stay when the date moves.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.render_date" title="nyms.quasi.render_date"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render_date</span></code></a>(d, form, *[, level])</p></td>
+<td><p><em>d</em> written the way <em>form</em> (from <a class="reference internal" href="#nyms.quasi.parse_date_text" title="nyms.quasi.parse_date_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">parse_date_text()</span></code></a>) was; <code class="docutils literal notranslate"><span class="pre">None</span></code> if it cannot be (a date with no year asked for at year level).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.shift_date_text" title="nyms.quasi.shift_date_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shift_date_text</span></code></a>(text, days)</p></td>
+<td><p><em>text</em>, a date, moved by <em>days</em> and written the same way; <code class="docutils literal notranslate"><span class="pre">None</span></code> if it is not read, has no year (its year is unknown, so neither the move nor the way back is), or would leave the calendar (<code class="docutils literal notranslate"><span class="pre">31.12.9999</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.shift_dates" title="nyms.quasi.shift_dates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shift_dates</span></code></a>(text, days, *[, spans])</p></td>
+<td><p>Every date in <em>text</em> moved by <em>days</em>: <code class="docutils literal notranslate"><span class="pre">(new</span> <span class="pre">text,</span> <span class="pre">how</span> <span class="pre">many</span> <span class="pre">moved)</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.uniqueness" title="nyms.quasi.uniqueness"><code class="xref py py-obj docutils literal notranslate"><span class="pre">uniqueness</span></code></a>(records, quasi)</p></td>
+<td><p>The share of records that are unique on <em>quasi</em> (sample uniqueness, not population uniqueness, which needs a model of the population).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.quasi.DEFAULT_MAX_SHIFT_DAYS">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_MAX_SHIFT_DAYS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">400</span></span><a class="headerlink" href="#nyms.quasi.DEFAULT_MAX_SHIFT_DAYS" title="Link to this definition">#</a></dt>
+<dd><p>Largest shift, in days, either way. The shift is at least a quarter of this, so a date
+never moves by a day or two; the year changes for many dates but not for all.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.quasi.TWO_DIGIT_YEAR_PIVOT">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">TWO_DIGIT_YEAR_PIVOT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">70</span></span><a class="headerlink" href="#nyms.quasi.TWO_DIGIT_YEAR_PIVOT" title="Link to this definition">#</a></dt>
+<dd><p>Two-digit years below this are 20xx, the others 19xx.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.quasi.YEARLESS_REFERENCE_YEAR">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">YEARLESS_REFERENCE_YEAR</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2000</span></span><a class="headerlink" href="#nyms.quasi.YEARLESS_REFERENCE_YEAR" title="Link to this definition">#</a></dt>
+<dd><p>a leap year, so “29 February” parses.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The year assumed for a date written without one</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.bucket">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">bucket</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">edges</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fmt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#bucket"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.bucket" title="Link to this definition">#</a></dt>
+<dd><p>The interval of sorted <em>edges</em> that holds <em>x</em>, as text; the ends are open (top and
+bottom coding), so an outlier is not singled out.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">bucket</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="p">[</span><span class="mi">18</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="mi">65</span><span class="p">])</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">18</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">90</span><span class="p">)]</span>
+<span class="go">['under 18', '18-30', '30-65', '65 or more']</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.date_offset">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">date_offset</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">400</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">whole_weeks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#date_offset"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.date_offset" title="Link to this definition">#</a></dt>
+<dd><p>The number of days every date in <em>scope</em> moves: from HMAC(<em>key</em>, scope), between a
+quarter of <em>max_days</em> and <em>max_days</em>, either way (never a day or two). <em>whole_weeks</em> keeps
+weekdays (and business-day reasoning), at the cost of seven times fewer offsets.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">date_offset</span><span class="p">(</span><span class="sa">b</span><span class="s2">"k"</span> <span class="o">*</span> <span class="mi">32</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span> <span class="o">==</span> <span class="n">date_offset</span><span class="p">(</span><span class="sa">b</span><span class="s2">"k"</span> <span class="o">*</span> <span class="mi">32</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">date_offset</span><span class="p">(</span><span class="sa">b</span><span class="s2">"k"</span> <span class="o">*</span> <span class="mi">32</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">)</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">date_offset</span><span class="p">(</span><span class="sa">b</span><span class="s2">"k"</span> <span class="o">*</span> <span class="mi">32</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="n">whole_weeks</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">%</span> <span class="mi">7</span>
+<span class="go">0</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.date_spans">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">date_spans</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#date_spans"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.date_spans" title="Link to this definition">#</a></dt>
+<dd><p>The DATE spans the deterministic date detector finds in <em>text</em>, minus those inside a
+URL (a link keeps its date).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.equivalence_classes">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">equivalence_classes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quasi</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#equivalence_classes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.equivalence_classes" title="Link to this definition">#</a></dt>
+<dd><p>How many <em>records</em> share each combination of the <em>quasi</em> fields.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.html#collections.Counter" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Counter</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.expected_candidates">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">expected_candidates</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shares</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">population</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#expected_candidates"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.expected_candidates" title="Link to this definition">#</a></dt>
+<dd><p>People in a <em>population</em> expected to match every kept quasi-identifier, given each one’s
+share of the population: <code class="docutils literal notranslate"><span class="pre">population</span> <span class="pre">*</span> <span class="pre">product(shares)</span></code>.</p>
+<p>A rough screen that assumes the attributes are independent; real ones are correlated, so
+the figure can be badly off either way. Useful to rank which value to coarsen first.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">expected_candidates</span><span class="p">([</span><span class="mf">0.01</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">],</span> <span class="mi">600_000</span><span class="p">)</span>
+<span class="go">3000.0</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.generalise">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">generalise</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hierarchy</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#generalise"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.generalise" title="Link to this definition">#</a></dt>
+<dd><p><em>value</em> replaced by its ancestor <em>level</em> steps up <em>hierarchy</em> (value -&gt; ancestors from
+nearest to farthest); level 0 is the value itself, and a level beyond the top gives the
+top. A value missing from the hierarchy raises <code class="docutils literal notranslate"><span class="pre">KeyError</span></code>: an unknown value is the
+rare one.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">h</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"Nørrebro"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"Copenhagen"</span><span class="p">,</span> <span class="s2">"Capital Region"</span><span class="p">,</span> <span class="s2">"Denmark"</span><span class="p">]}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">generalise</span><span class="p">(</span><span class="s2">"Nørrebro"</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">generalise</span><span class="p">(</span><span class="s2">"Nørrebro"</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="mi">9</span><span class="p">)</span>
+<span class="go">('Copenhagen', 'Denmark')</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Hashable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Hashable</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.generalise_date_text">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">generalise_date_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#generalise_date_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.generalise_date_text" title="Link to this definition">#</a></dt>
+<dd><p><em>text</em>, a date, written at <em>level</em> (<code class="docutils literal notranslate"><span class="pre">&quot;month&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;year&quot;</span></code>); <code class="docutils literal notranslate"><span class="pre">None</span></code> if not read
+or not possible (no year to keep).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.k_anonymity">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">k_anonymity</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quasi</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#k_anonymity"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.k_anonymity" title="Link to this definition">#</a></dt>
+<dd><p>The size of the smallest equivalence class: every record is indistinguishable, on
+<em>quasi</em>, from at least k-1 others (Sweeney 2002). <code class="docutils literal notranslate"><span class="pre">0</span></code> for no records.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.parse_date_text">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">parse_date_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#parse_date_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.parse_date_text" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(date,</span> <span class="pre">form)</span></code> for a date written in one of the detector’s forms, else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+<p><em>form</em> records how it was written (which form, separators, padding, month word and its
+case, ordinal, year or not) so <a class="reference internal" href="#nyms.quasi.render_date" title="nyms.quasi.render_date"><code class="xref py py-func docutils literal notranslate"><span class="pre">render_date()</span></code></a> writes another date the same way.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">d</span><span class="p">,</span> <span class="n">form</span> <span class="o">=</span> <span class="n">parse_date_text</span><span class="p">(</span><span class="s2">"03.04.23"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">d</span><span class="p">,</span> <span class="n">render_date</span><span class="p">(</span><span class="n">dt</span><span class="o">.</span><span class="n">date</span><span class="p">(</span><span class="mi">2024</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">9</span><span class="p">),</span> <span class="n">form</span><span class="p">)</span>
+<span class="go">(datetime.date(2023, 4, 3), '09.12.24')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">parse_date_text</span><span class="p">(</span><span class="s2">"31.02.2023"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>  <span class="c1"># not a date</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.date" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">date</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.range_parts">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">range_parts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#range_parts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.range_parts" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(start,</span> <span class="pre">end)</span></code> of a bare day number written next to the date at
+<code class="docutils literal notranslate"><span class="pre">text[start:end]</span></code> as the other end of a range or list (“3-5 March”, “3 and 5 March”,
+“March 3-5”): it is the same kind of value and must not stay when the date moves.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">t</span> <span class="o">=</span> <span class="s2">"from 3.-5. marts 2023"</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">t</span><span class="p">[</span><span class="n">a</span><span class="p">:</span><span class="n">b</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">range_parts</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">21</span><span class="p">)]</span>
+<span class="go">['3']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">t</span> <span class="o">=</span> <span class="s2">"March 3-5, 2023"</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">t</span><span class="p">[</span><span class="n">a</span><span class="p">:</span><span class="n">b</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">range_parts</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">7</span><span class="p">)]</span>
+<span class="go">['5']</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.render_date">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">render_date</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">d</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">form</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'day'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#render_date"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.render_date" title="Link to this definition">#</a></dt>
+<dd><p><em>d</em> written the way <em>form</em> (from <a class="reference internal" href="#nyms.quasi.parse_date_text" title="nyms.quasi.parse_date_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">parse_date_text()</span></code></a>) was; <code class="docutils literal notranslate"><span class="pre">None</span></code> if it cannot be
+(a date with no year asked for at year level).</p>
+<p><em>level</em> is <code class="docutils literal notranslate"><span class="pre">&quot;day&quot;</span></code> (the full date), <code class="docutils literal notranslate"><span class="pre">&quot;month&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;year&quot;</span></code> (generalised).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.shift_date_text">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">shift_date_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">days</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#shift_date_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.shift_date_text" title="Link to this definition">#</a></dt>
+<dd><p><em>text</em>, a date, moved by <em>days</em> and written the same way; <code class="docutils literal notranslate"><span class="pre">None</span></code> if it is not read,
+has no year (its year is unknown, so neither the move nor the way back is), or would leave
+the calendar (<code class="docutils literal notranslate"><span class="pre">31.12.9999</span></code>). The caller tokenises a <code class="docutils literal notranslate"><span class="pre">None</span></code> (fail closed).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.shift_dates">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">shift_dates</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">days</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">spans</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#shift_dates"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.shift_dates" title="Link to this definition">#</a></dt>
+<dd><p>Every date in <em>text</em> moved by <em>days</em>: <code class="docutils literal notranslate"><span class="pre">(new</span> <span class="pre">text,</span> <span class="pre">how</span> <span class="pre">many</span> <span class="pre">moved)</span></code>. <em>spans</em> are the
+DATE spans to move (default: the date detector’s, outside URLs); a span the parser does
+not read is left as it is.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">shift_dates</span><span class="p">(</span><span class="s2">"Notice on 3 March 2023, reply by 20 March 2023."</span><span class="p">,</span> <span class="mi">7</span><span class="p">)</span>
+<span class="go">('Notice on 10 March 2023, reply by 27 March 2023.', 2)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.uniqueness">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">uniqueness</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quasi</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#uniqueness"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.uniqueness" title="Link to this definition">#</a></dt>
+<dd><p>The share of records that are unique on <em>quasi</em> (sample uniqueness, not population
+uniqueness, which needs a model of the population).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">uniqueness</span><span class="p">([{</span><span class="s2">"a"</span><span class="p">:</span> <span class="mi">1</span><span class="p">},</span> <span class="p">{</span><span class="s2">"a"</span><span class="p">:</span> <span class="mi">1</span><span class="p">},</span> <span class="p">{</span><span class="s2">"a"</span><span class="p">:</span> <span class="mi">2</span><span class="p">}],</span> <span class="p">[</span><span class="s2">"a"</span><span class="p">])</span>
+<span class="go">0.3333333333333333</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="nyms.policy.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">nyms.policy</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="nyms.routes.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">nyms.routes</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.DEFAULT_MAX_SHIFT_DAYS"><code class="docutils literal notranslate"><span class="pre">DEFAULT_MAX_SHIFT_DAYS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.TWO_DIGIT_YEAR_PIVOT"><code class="docutils literal notranslate"><span class="pre">TWO_DIGIT_YEAR_PIVOT</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.YEARLESS_REFERENCE_YEAR"><code class="docutils literal notranslate"><span class="pre">YEARLESS_REFERENCE_YEAR</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.bucket"><code class="docutils literal notranslate"><span class="pre">bucket()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.date_offset"><code class="docutils literal notranslate"><span class="pre">date_offset()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.date_spans"><code class="docutils literal notranslate"><span class="pre">date_spans()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.equivalence_classes"><code class="docutils literal notranslate"><span class="pre">equivalence_classes()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.expected_candidates"><code class="docutils literal notranslate"><span class="pre">expected_candidates()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.generalise"><code class="docutils literal notranslate"><span class="pre">generalise()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.generalise_date_text"><code class="docutils literal notranslate"><span class="pre">generalise_date_text()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.k_anonymity"><code class="docutils literal notranslate"><span class="pre">k_anonymity()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.parse_date_text"><code class="docutils literal notranslate"><span class="pre">parse_date_text()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.range_parts"><code class="docutils literal notranslate"><span class="pre">range_parts()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.render_date"><code class="docutils literal notranslate"><span class="pre">render_date()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.shift_date_text"><code class="docutils literal notranslate"><span class="pre">shift_date_text()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.shift_dates"><code class="docutils literal notranslate"><span class="pre">shift_dates()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.uniqueness"><code class="docutils literal notranslate"><span class="pre">uniqueness()</span></code></a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="../_sources/_autosummary/nyms.quasi.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.24.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

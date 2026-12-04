@@ -16,6 +16,8 @@
 - [nyms.mapping](nyms.mapping.html.md): The reversible mapping store: surrogate &lt;-&gt; original, per project, on a &#96;dol&#96; store.
 - [nyms.model_detect](nyms.model_detect.html.md): Model-based detectors: a language model decides what is sensitive, at the detectors seam.
 - [nyms.policy](nyms.policy.html.md): The sensitivity policy: which detected spans get replaced, which are kept and reported.
+- [nyms.quasi](nyms.quasi.html.md): Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted...
+- [nyms.routes](nyms.routes.html.md): Model routes by data class: which kind of model may see which data, and on what terms.
 - [nyms.settings](nyms.settings.html.md): Per-project settings: how a project pseudonymises when the caller says nothing more.
 - [nyms.spans](nyms.spans.html.md): Spans: where a detector found something, and how findings are merged and applied.
 - [nyms.surrogates](nyms.surrogates.html.md): Surrogate (pseudonym) generation: what replaces a detected value.

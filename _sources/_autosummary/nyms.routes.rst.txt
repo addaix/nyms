@@ -1,0 +1,21 @@
+nyms.routes
+===========
+
+.. automodule:: nyms.routes
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      check_route
+      load_table
+      route_rule
+      validate_table
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      RouteDecision
+   
