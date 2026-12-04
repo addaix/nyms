@@ -21,6 +21,7 @@ from nyms.surrogates import Aliases, readable as _readable
 POLICIES = {
     "default": Policy.default,
     "identifiers": Policy.identifiers,
+    "narrative": Policy.narrative,
     "strict": Policy.strict,
 }
 STRATEGIES = ("counter", "keyed-hash", "keyed-words", "random-words")
@@ -138,9 +139,14 @@ def detect(
     pol = POLICIES[policy]()
     p = Pseudonymiser("detect-only", store={}, policy=pol, names=_split(names))
     return [
-        {**s.to_dict(), "action": "replace" if pol.accepts(s) else "keep"}
-        for s in p.detect(_read(text, path))
+        {**s.to_dict(), "action": _action(pol, s)} for s in p.detect(_read(text, path))
     ]
+
+
+def _action(pol: Policy, span) -> str:
+    if pol.accepts(span):
+        return "replace"
+    return pol.action_for(span.entity_type) if pol.transforms(span) else "keep"
 
 
 def check(
@@ -174,11 +180,15 @@ def readable(
 
 
 def policies() -> dict:
-    """The policy presets and the entity types each replaces."""
-    return {
-        name: sorted(make().include or []) or "all detected"
-        for name, make in POLICIES.items()
-    }
+    """The policy presets: the entity types each replaces, and any other action it takes
+    (``{"DATE": "shift"}``)."""
+
+    def describe(p: Policy):
+        replaced = sorted(t for t in (p.include or []) if p.action_for(t) == "replace")
+        out = {"replaces": replaced or "all detected"}
+        return {**out, "actions": dict(p.actions)} if p.actions else out
+
+    return {name: describe(make()) for name, make in POLICIES.items()}
 
 
 def pseudonymise_text(

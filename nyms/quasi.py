@@ -1,0 +1,432 @@
+"""Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted.
+
+A quasi-identifier (a date, a postcode, an age, an amount) identifies no one alone but narrows
+the candidates in combination (Sweeney; Rocher et al. 2019). Replacing it with a token loses
+what a model needs (the chronology of a dispute), keeping it keeps the risk. This module holds
+the middle actions, all standard library:
+
+- **Date shifting** (:func:`date_offset`, :func:`shift_date_text`, :func:`shift_dates`): every
+  date in one *scope* (a project, a matter) moves by the same number of days, derived from the
+  project key with HMAC, so intervals and order survive, nothing is stored, and a date a model
+  computed from the shifted ones (a deadline 30 days later) shifts back correctly. One known
+  date in the scope reveals the offset, and so all of them: this lowers risk, it does not
+  remove it.
+- **Generalisation** (:func:`generalise_date_text`, :func:`bucket`, :func:`generalise`): a
+  coarser value along a hierarchy (day, month, year; street, town, region). Not reversible.
+- **Risk counting on records** (:func:`equivalence_classes`, :func:`k_anonymity`,
+  :func:`uniqueness`, :func:`expected_candidates`): k-anonymity is a group-by, so no library.
+
+Dates are read day first (``03.04.2023`` is 3 April), as written in Danish and in British
+English; two-digit years below 70 are 20xx. A date the parser does not read is left to the
+caller, which tokenises it (fail closed, see :class:`nyms.core.Pseudonymiser`).
+
+>>> key = b"k" * 32
+>>> off = date_offset(key, "matter-1")
+>>> shifted = shift_date_text("3. marts 2023", off)
+>>> shift_date_text(shifted, -off)
+'3. marts 2023'
+>>> shift_date_text("2023-03-03", 10), shift_date_text("March 3rd, 2023", 30)
+('2023-03-13', 'April 2nd, 2023')
+>>> generalise_date_text("den 3. marts 2023", "month")
+'marts 2023'
+>>> k_anonymity([{"age": 30, "town": "A"}, {"age": 30, "town": "A"}, {"age": 41, "town": "B"}], ["age", "town"])
+1
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+import re
+from collections import Counter
+from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
+
+from nyms.surrogates import keyed_digest
+
+#: Largest shift, in days, either way. The shift is at least a quarter of this, so a date
+#: never moves by a day or two; the year changes for many dates but not for all.
+DEFAULT_MAX_SHIFT_DAYS = 400
+#: Two-digit years below this are 20xx, the others 19xx.
+TWO_DIGIT_YEAR_PIVOT = 70
+#: The year assumed for a date written without one: a leap year, so "29 February" parses.
+YEARLESS_REFERENCE_YEAR = 2000
+
+_DA_FULL = "januar februar marts april maj juni juli august september oktober november december"
+_DA_ABBR = "jan feb mar apr maj jun jul aug sep okt nov dec"
+_EN_FULL = "january february march april may june july august september october november december"
+_EN_ABBR = "jan feb mar apr may jun jul aug sep oct nov dec"
+_NAMES = {
+    ("da", False): _DA_FULL.split(),
+    ("da", True): _DA_ABBR.split(),
+    ("en", False): _EN_FULL.split(),
+    ("en", True): _EN_ABBR.split(),
+}
+_MONTH_WORD: dict[
+    str, tuple[int, set[str], bool]
+] = {}  # token -> (month, languages, abbr)
+for (_lang, _abbr), _ws in _NAMES.items():
+    for _i, _w in enumerate(_ws):
+        _MONTH_WORD.setdefault(_w, (_i + 1, set(), _abbr))[1].add(_lang)
+_MONTH_WORD["sept"] = (9, {"en", "da"}, True)
+_DA_ALT = "|".join(
+    sorted(
+        {w for (lang, _), ws in _NAMES.items() if lang == "da" for w in ws} | {"sept"},
+        key=len,
+        reverse=True,
+    )
+)
+_EN_ALT = "|".join(
+    sorted(
+        {w for (lang, _), ws in _NAMES.items() if lang == "en" for w in ws} | {"sept"},
+        key=len,
+        reverse=True,
+    )
+)
+
+_FORMS = [
+    ("iso", re.compile(r"(?P<y>\d{4})-(?P<m>\d{2})-(?P<d>\d{2})")),
+    (
+        "numeric",
+        re.compile(
+            r"(?P<d>\d{1,2})(?P<s1>[./-])(?P<m>\d{1,2})(?P<s2>[./-])(?P<y>\d{4}|\d{2})"
+        ),
+    ),
+    (
+        "day_month",  # 3. marts 2023, den 3. marts, 3rd of March, 2023, 3 Mar.
+        re.compile(
+            rf"(?P<den>den\s)?(?P<d>\d{{1,2}})(?P<ord>st|nd|rd|th|\.)?(?P<sp>\s)(?P<of>of\s)?"
+            rf"(?P<mon>(?i:{_DA_ALT}|{_EN_ALT}))(?P<mdot>\.)?(?:(?P<comma>,?)(?P<ysp>\s)(?P<y>\d{{4}}))?"
+        ),
+    ),
+    (
+        "month_day",  # March 3, 2023; Mar 3rd
+        re.compile(
+            rf"(?P<mon>(?i:{_EN_ALT}))(?P<mdot>\.)?(?P<sp>\s)(?P<d>\d{{1,2}})(?P<ord>st|nd|rd|th)?"
+            rf"(?:(?P<comma>,?)(?P<ysp>\s)(?P<y>\d{{4}}))?"
+        ),
+    ),
+]
+
+
+# --------------------------------------------------------------------------- reading dates
+
+
+def parse_date_text(text: str) -> tuple[dt.date, dict] | None:
+    """``(date, form)`` for a date written in one of the detector's forms, else ``None``.
+
+    *form* records how it was written (which form, separators, padding, month word and its
+    case, ordinal, year or not) so :func:`render_date` writes another date the same way.
+
+    >>> d, form = parse_date_text("03.04.23")
+    >>> d, render_date(dt.date(2024, 12, 9), form)
+    (datetime.date(2023, 4, 3), '09.12.24')
+    >>> parse_date_text("31.02.2023") is None  # not a date
+    True
+    """
+    text = text.strip()
+    for kind, rx in _FORMS:
+        m = rx.fullmatch(text)
+        if not m:
+            continue
+        g = m.groupdict()
+        form = {"kind": kind, **{k: v for k, v in g.items() if v is not None}}
+        if "mon" in g and g["mon"] is not None:
+            month, langs, abbr = _MONTH_WORD[g["mon"].lower()]
+            # a word both languages share ("jan", "april") is Danish when written the Danish
+            # way ("den 3. jan", or in lower case, as Danish writes months), else English
+            danish = (
+                g.get("ord") == "."
+                or g.get("den") is not None
+                or (g["mon"].islower() and "da" in langs)
+            )
+            lang = next(iter(langs)) if len(langs) == 1 else ("da" if danish else "en")
+            form.update(lang=lang, abbr=abbr, case=_case_of(g["mon"]))
+            if g["mon"].lower() == "sept":
+                form["word"] = "sept"
+        else:
+            month = int(g["m"])
+        year = _year(g.get("y"))
+        try:
+            return dt.date(year, month, int(g["d"])), form
+        except ValueError:
+            return None
+    return None
+
+
+def _year(y: str | None) -> int:
+    if y is None:
+        return YEARLESS_REFERENCE_YEAR
+    if len(y) == 2:
+        n = int(y)
+        return (2000 if n < TWO_DIGIT_YEAR_PIVOT else 1900) + n
+    return int(y)
+
+
+def _case_of(word: str) -> str:
+    if word.isupper() and len(word) > 1:
+        return "upper"
+    return "title" if word[:1].isupper() else "lower"
+
+
+def _month_word(month: int, form: dict) -> str:
+    word = _NAMES[(form["lang"], form["abbr"])][month - 1]
+    if form.get("word") == "sept" and month == 9:
+        word = "sept"
+    case = form["case"]
+    return (
+        word.upper() if case == "upper" else word.title() if case == "title" else word
+    )
+
+
+def _ordinal(day: int) -> str:
+    if 10 <= day % 100 <= 20:
+        return "th"
+    return {1: "st", 2: "nd", 3: "rd"}.get(day % 10, "th")
+
+
+def _pads(form: Mapping) -> bool:
+    """Whether a date's day and month are zero-padded, read from the date where it shows (a
+    leading zero, a single digit); else numeric dates pad and written-out ones do not."""
+    parts = [form[k] for k in ("d", "m") if k in form]
+    if any(len(p) == 2 and p.startswith("0") for p in parts):
+        return True
+    if any(len(p) == 1 for p in parts):
+        return False
+    return form["kind"] in ("iso", "numeric")
+
+
+def render_date(d: dt.date, form: Mapping, *, level: str = "day") -> str | None:
+    """*d* written the way *form* (from :func:`parse_date_text`) was; ``None`` if it cannot be
+    (a date with no year asked for at year level).
+
+    *level* is ``"day"`` (the full date), ``"month"`` or ``"year"`` (generalised).
+    """
+    kind = form["kind"]
+    has_year = "y" in form
+    if level == "year":
+        return str(d.year) if has_year else None
+    if kind == "iso":
+        return f"{d.year:04d}-{d.month:02d}" + (
+            f"-{d.day:02d}" if level == "day" else ""
+        )
+    if kind == "numeric":
+        m = f"{d.month:02d}" if _pads(form) else str(d.month)
+        y = f"{d.year % 100:02d}" if len(form["y"]) == 2 else f"{d.year:04d}"
+        if level == "month":
+            return f"{m}{form['s2']}{y}"
+        return f"{d.day:0{2 if _pads(form) else 1}d}{form['s1']}{m}{form['s2']}{y}"
+    mon = _month_word(d.month, form) + form.get("mdot", "")
+    year = f"{form.get('comma', '')}{form['ysp']}{d.year}" if has_year else ""
+    if level == "month":
+        return mon + (f" {d.year}" if has_year else "")
+    ordinal = form.get("ord", "")
+    if ordinal and ordinal != ".":
+        ordinal = _ordinal(d.day)
+    day = f"{d.day:0{2 if _pads(form) else 1}d}{ordinal}"
+    if kind == "day_month":
+        return f"{form.get('den', '')}{day}{form['sp']}{form.get('of', '')}{mon}{year}"
+    return f"{mon}{form['sp']}{day}{year}"
+
+
+# --------------------------------------------------------------------------- shifting
+
+
+def date_offset(
+    key: bytes,
+    scope: str,
+    *,
+    max_days: int = DEFAULT_MAX_SHIFT_DAYS,
+    whole_weeks: bool = False,
+) -> int:
+    """The number of days every date in *scope* moves: from HMAC(*key*, scope), between a
+    quarter of *max_days* and *max_days*, either way (never a day or two). *whole_weeks* keeps
+    weekdays (and business-day reasoning), at the cost of seven times fewer offsets.
+
+    >>> date_offset(b"k" * 32, "a") == date_offset(b"k" * 32, "a") != date_offset(b"k" * 32, "b")
+    True
+    >>> date_offset(b"k" * 32, "a", whole_weeks=True) % 7
+    0
+    """
+    unit = 7 if whole_weeks else 1
+    span = max_days // unit
+    low = max(1, -(-span // 4))  # ceil(span / 4)
+    if span < 1:
+        raise ValueError(f"max_days must allow at least one {unit}-day step")
+    n = int.from_bytes(keyed_digest(key, "DATE_SHIFT", scope)[:8], "big")
+    choices = span - low + 1
+    steps = low + (n >> 1) % choices
+    return (steps if n & 1 else -steps) * unit
+
+
+def shift_date_text(text: str, days: int) -> str | None:
+    """*text*, a date, moved by *days* and written the same way; ``None`` if it is not read,
+    has no year (its year is unknown, so neither the move nor the way back is), or would leave
+    the calendar (``31.12.9999``). The caller tokenises a ``None`` (fail closed).
+    """
+    parsed = parse_date_text(text)
+    if parsed is None or "y" not in parsed[1]:
+        return None
+    d, form = parsed
+    try:
+        return render_date(d + dt.timedelta(days=days), form)
+    except OverflowError:
+        return None
+
+
+def generalise_date_text(text: str, level: str) -> str | None:
+    """*text*, a date, written at *level* (``"month"`` or ``"year"``); ``None`` if not read
+    or not possible (no year to keep)."""
+    parsed = parse_date_text(text)
+    return None if parsed is None else render_date(parsed[0], parsed[1], level=level)
+
+
+def shift_dates(
+    text: str, days: int, *, spans: Iterable | None = None
+) -> tuple[str, int]:
+    """Every date in *text* moved by *days*: ``(new text, how many moved)``. *spans* are the
+    DATE spans to move (default: the date detector's, outside URLs); a span the parser does
+    not read is left as it is.
+
+    >>> shift_dates("Notice on 3 March 2023, reply by 20 March 2023.", 7)
+    ('Notice on 10 March 2023, reply by 27 March 2023.', 2)
+    """
+    from nyms.spans import apply_replacements
+
+    if spans is None:
+        spans = date_spans(text)
+    out = []
+    for s in spans:
+        new = shift_date_text(s.text, days)
+        if new is not None:
+            out.append((s, new))
+    return apply_replacements(text, out), len(out)
+
+
+_BEFORE_RANGE = re.compile(
+    r"(?<![\w.,])(\d{1,2})(?:st|nd|rd|th|\.)?\s*(?:-|–|—|&|,|and|og|to|til)\s*$"
+)
+_AFTER_RANGE = re.compile(
+    r"^\s*(?:-|–|—|&|and|og|to|til)\s*(\d{1,2})(?:st|nd|rd|th|\.)?(?![\d.,]\d)(?!\w)"
+)
+
+
+def range_parts(text: str, start: int, end: int) -> list[tuple[int, int]]:
+    """``(start, end)`` of a bare day number written next to the date at
+    ``text[start:end]`` as the other end of a range or list ("3-5 March", "3 and 5 March",
+    "March 3-5"): it is the same kind of value and must not stay when the date moves.
+
+    >>> t = "from 3.-5. marts 2023"
+    >>> [t[a:b] for a, b in range_parts(t, 8, 21)]
+    ['3']
+    >>> t = "March 3-5, 2023"
+    >>> [t[a:b] for a, b in range_parts(t, 0, 7)]
+    ['5']
+    """
+    out = []
+    m = _BEFORE_RANGE.search(text[max(0, start - 12) : start])
+    if m:
+        base = max(0, start - 12)
+        out.append((base + m.start(1), base + m.end(1)))
+    m = _AFTER_RANGE.match(text[end : end + 12])
+    if m:
+        out.append((end + m.start(1), end + m.end(1)))
+    return out
+
+
+def date_spans(text: str) -> list:
+    """The DATE spans the deterministic date detector finds in *text*, minus those inside a
+    URL (a link keeps its date)."""
+    from nyms.detect import default_detectors, detect_raw
+    from nyms.spans import resolve_overlaps
+
+    dets = [d for d in default_detectors() if d.entity_type in ("DATE", "URL")]
+    return [
+        s for s in resolve_overlaps(detect_raw(text, dets)) if s.entity_type == "DATE"
+    ]
+
+
+# --------------------------------------------------------------------------- generalisation
+
+
+def bucket(
+    x: float,
+    edges: Sequence[float],
+    *,
+    fmt: Callable[[float], str] = lambda v: f"{v:g}",
+) -> str:
+    """The interval of sorted *edges* that holds *x*, as text; the ends are open (top and
+    bottom coding), so an outlier is not singled out.
+
+    >>> [bucket(v, [18, 30, 65]) for v in (12, 18, 40, 90)]
+    ['under 18', '18-30', '30-65', '65 or more']
+    """
+    edges = sorted(edges)
+    if not edges:
+        raise ValueError("edges must not be empty")
+    if x < edges[0]:
+        return f"under {fmt(edges[0])}"
+    for lo, hi in zip(edges, edges[1:]):
+        if lo <= x < hi:
+            return f"{fmt(lo)}-{fmt(hi)}"
+    return f"{fmt(edges[-1])} or more"
+
+
+def generalise(
+    value: Hashable, hierarchy: Mapping[Hashable, Sequence], level: int
+) -> Hashable:
+    """*value* replaced by its ancestor *level* steps up *hierarchy* (value -> ancestors from
+    nearest to farthest); level 0 is the value itself, and a level beyond the top gives the
+    top. A value missing from the hierarchy raises ``KeyError``: an unknown value is the
+    rare one.
+
+    >>> h = {"Nørrebro": ["Copenhagen", "Capital Region", "Denmark"]}
+    >>> generalise("Nørrebro", h, 1), generalise("Nørrebro", h, 9)
+    ('Copenhagen', 'Denmark')
+    """
+    if level <= 0:
+        return value
+    chain = hierarchy[value]
+    return chain[min(level, len(chain)) - 1]
+
+
+# --------------------------------------------------------------------------- risk on records
+
+
+def equivalence_classes(records: Iterable[Mapping], quasi: Sequence[str]) -> Counter:
+    """How many *records* share each combination of the *quasi* fields."""
+    return Counter(tuple(r.get(f) for f in quasi) for r in records)
+
+
+def k_anonymity(records: Iterable[Mapping], quasi: Sequence[str]) -> int:
+    """The size of the smallest equivalence class: every record is indistinguishable, on
+    *quasi*, from at least k-1 others (Sweeney 2002). ``0`` for no records."""
+    classes = equivalence_classes(records, quasi)
+    return min(classes.values(), default=0)
+
+
+def uniqueness(records: Iterable[Mapping], quasi: Sequence[str]) -> float:
+    """The share of records that are unique on *quasi* (sample uniqueness, not population
+    uniqueness, which needs a model of the population).
+
+    >>> uniqueness([{"a": 1}, {"a": 1}, {"a": 2}], ["a"])
+    0.3333333333333333
+    """
+    classes = equivalence_classes(records, quasi)
+    total = sum(classes.values())
+    return sum(1 for n in classes.values() if n == 1) / total if total else 0.0
+
+
+def expected_candidates(shares: Iterable[float], population: int) -> float:
+    """People in a *population* expected to match every kept quasi-identifier, given each one's
+    share of the population: ``population * product(shares)``.
+
+    A rough screen that assumes the attributes are independent; real ones are correlated, so
+    the figure can be badly off either way. Useful to rank which value to coarsen first.
+
+    >>> expected_candidates([0.01, 0.5], 600_000)
+    3000.0
+    """
+    shares = list(shares)
+    if any(not 0 <= s <= 1 for s in shares):
+        raise ValueError("shares must lie in [0, 1]")
+    return population * math.prod(shares)

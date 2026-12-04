@@ -17,7 +17,7 @@ The user asked to choose what counts as sensitive, "before a sensitivity detecti
 ## Alternatives considered
 
 - Policy before detection only: cheaper, but the report could not say what was seen and kept. Rejected as the only mode; offered as `prefilter`.
-- Per-rule action lists (replace, mask, redact, generalise) as in the research's proposed object: deferred. v1 has two actions, replace and keep. Masking and date generalisation are additions at this seam.
+- Per-rule action lists (replace, mask, redact, generalise) as in the research's proposed object: deferred. v1 has two actions, replace and keep. Masking and date generalisation are additions at this seam. (Date shifting and generalisation: added by [ADR 0007](0007-quasi-identifier-actions-and-routes.md).)
 - Art. 9 as a boolean flag per type: deferred with the above; the identifier class carries "sensitive" for now.
 
 ## Consequences

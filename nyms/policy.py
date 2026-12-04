@@ -5,12 +5,18 @@ which is what lets the run report say what it saw and chose to keep. A policy ca
 applied **before** detection through :meth:`Policy.detector_filter`, to skip detectors whose
 type it will never act on; both orders are supported because the user asked for both.
 
-Three presets:
+Four presets:
 
 - :meth:`Policy.default`: tiers 0 and 1, plus organisation identifiers and amounts; dates,
   postcodes and URLs are kept and reported.
 - :meth:`Policy.identifiers`: tiers 0 and 1 only.
+- :meth:`Policy.narrative`: tiers 0 and 1, and every date shifted by the project's keyed
+  offset (:mod:`nyms.quasi`), so a chronology stays readable and the real dates do not leave.
 - :meth:`Policy.strict`: everything detected.
+
+**Actions.** A type the policy acts on is replaced by a surrogate unless ``actions`` names
+another action for it (:data:`ACTIONS`): ``"shift"`` or ``"shift_weeks"`` (dates moved by the
+keyed offset, reversible), ``"month"`` or ``"year"`` (dates generalised, not reversible).
 
 Allow and deny lists are matched on the span text, case-insensitively: ``allow`` is never
 replaced (a public institution's name, say), ``deny`` is always replaced (the parties'
@@ -36,6 +42,13 @@ from nyms.spans import Span
 from nyms.taxonomy import ENTITY_TYPES, SURROGATE_TYPE, tier_of
 
 DEFAULT_MIN_SCORE = 0.5
+#: The actions other than replacing by a surrogate, and the types each applies to.
+ACTIONS: dict[str, frozenset[str]] = {
+    "shift": frozenset({"DATE"}),
+    "shift_weeks": frozenset({"DATE"}),
+    "month": frozenset({"DATE"}),
+    "year": frozenset({"DATE"}),
+}
 _ALWAYS_TIERS = (0, 1)
 _DEFAULT_EXTRA_TYPES = ("CVR", "ORG", "AMOUNT")
 
@@ -52,6 +65,24 @@ class Policy:
     allow: frozenset[str] = frozenset()  # never replaced (span text, casefolded)
     deny: frozenset[str] = frozenset()  # always replaced
     keep: Callable[[Span], bool] | None = None  # extra post-detection veto hook
+    actions: dict[str, str] = field(
+        default_factory=dict
+    )  # type -> action other than replace
+
+    def __post_init__(self):
+        for t, a in self.actions.items():
+            if a != "replace" and t not in ACTIONS.get(a, ()):
+                raise ValueError(
+                    f"action {a!r} does not apply to {t!r}; actions: "
+                    + ", ".join(
+                        f"{k} ({', '.join(sorted(v))})" for k, v in ACTIONS.items()
+                    )
+                )
+        # an action on a type is a wish to act on it: the type joins include
+        acted = {t for t, a in self.actions.items() if a != "replace"}
+        if self.include is not None and not acted <= self.include:
+            self.include = frozenset(self.include | acted)
+        self.exclude = frozenset(self.exclude - acted)
 
     # -- presets -------------------------------------------------------------
     @classmethod
@@ -64,6 +95,18 @@ class Policy:
     def identifiers(cls, **changes) -> Policy:
         types = {n for n, t in ENTITY_TYPES.items() if t.tier in _ALWAYS_TIERS}
         return cls(name="identifiers", include=frozenset(types), **changes)
+
+    @classmethod
+    def narrative(cls, **changes) -> Policy:
+        """Identifiers replaced and dates shifted: for a story told over time (a dispute, a
+        case history), where the intervals matter and the real dates should not leave.
+
+        >>> Policy.narrative().action_for('DATE')
+        'shift'
+        """
+        types = {n for n, t in ENTITY_TYPES.items() if t.tier in _ALWAYS_TIERS}
+        changes.setdefault("actions", {"DATE": "shift"})
+        return cls(name="narrative", include=frozenset(types | {"DATE"}), **changes)
 
     @classmethod
     def strict(cls, **changes) -> Policy:
@@ -82,8 +125,28 @@ class Policy:
         """The detectors whose entity type this policy wants; a pre-detection filter."""
         return [d for d in detectors if self.wants(d.entity_type)]
 
+    def action_for(self, entity_type: str) -> str:
+        """``"replace"``, or the other action this policy takes on *entity_type*."""
+        return self.actions.get(entity_type, "replace")
+
+    def transforms(self, span: Span) -> bool:
+        """Whether *span* is one this policy transforms in place (shifts, generalises) rather
+        than replaces by a surrogate or keeps. The allow list keeps, the deny list replaces,
+        and the ``keep`` hook can veto, as for replacement."""
+        key = span.text.casefold().strip()
+        return (
+            self.action_for(span.entity_type) != "replace"
+            and self.wants(span.entity_type)
+            and span.score
+            >= self.min_score_by_type.get(span.entity_type, self.min_score)
+            and key not in self.allow
+            and key not in self.deny
+            and (self.keep is None or self.keep(span))
+        )
+
     def accepts(self, span: Span) -> bool:
-        """Whether *span* gets replaced under this policy (post-detection decision)."""
+        """Whether *span* gets replaced by a surrogate under this policy (post-detection
+        decision). A span the policy transforms instead (:meth:`transforms`) is not."""
         if span.entity_type == SURROGATE_TYPE:
             return False
         key = span.text.casefold().strip()
@@ -93,6 +156,8 @@ class Policy:
             return False
         if key in self.deny:
             return True
+        if self.action_for(span.entity_type) != "replace":
+            return False  # transformed in place (see transforms), or kept
         if not self.wants(span.entity_type):
             return False
         threshold = self.min_score_by_type.get(span.entity_type, self.min_score)
@@ -123,6 +188,7 @@ class Policy:
         for k in ("include", "exclude", "allow", "deny"):
             if d.get(k) is not None:
                 d[k] = frozenset(d[k])
+        d["actions"] = dict(d.get("actions") or {})
         return cls(**d)
 
     def with_names(self, *names: str) -> Policy:

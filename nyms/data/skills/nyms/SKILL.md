@@ -32,6 +32,7 @@ nyms configure --project <project> --detection deterministic+claude --strategy k
 ```
 
 - `--detection`: `deterministic` (default; nothing leaves the machine), `local` (an Ollama model on this machine), `deterministic+claude` (Claude sees only what the regex pass left), `local+claude`, `claude`, `jev`, `deterministic+local`, `deterministic+jev`. On chat and e-mail text the deterministic pass alone catches far less (about 4 in 10 sensitive items in the measurement) than a model pass (about 97 to 99 in 100). Say which one ran, and that a model pass sends text to its provider.
+- `--policy narrative` replaces the identifiers and shifts every date by one keyed offset (written the same way; intervals kept); re-identification shifts the model's dates back, computed ones included. Use it for a story told over time. Tell the user that one known real date reveals the offset, and that a real date the model brings in from outside (a statute's) comes back wrong.
 - `--strategy keyed-hash` issues `##PERSON_3f9a1c2b7d##`: the same token on any machine with the project key, and restorable by a plain find-and-replace over `nyms.text.table(project)`.
 
 Programs call one function per direction: `nyms.text.pseudonymise_text(text, project=...)`, `pseudonymise_texts(texts, ...)`, `reidentify_text(text, project=...)`; `unmatched_tokens(text)` lists what could not be placed. Put `nyms.text.MODEL_INSTRUCTION` in the prompt of any model that reads pseudonymised text: without it, models drop tokens when they summarise.
