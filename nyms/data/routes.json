@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "about": "Which model route each data class may take. Routes: local (this machine or a host the data owner controls), confidential (attested TEE inference of an open-weight model, attestation checked), tenant (a private deployment in the data owner's cloud tenant), contracted_cloud (a provider under a processing agreement, no training, retention and region set), public_cloud (consumer or free tiers). Rules: send, pseudonymise (send only after pseudonymising), forbid. A route missing from a class is forbidden. Sources: docs/research/privacy-toolkit-2026-12-04.md.",
+  "unclassified_is": "personal",
+  "routes": ["local", "confidential", "tenant", "contracted_cloud", "public_cloud"],
+  "classes": {
+    "public": {
+      "definition": "Published or releasable without harm; no personal data about private individuals.",
+      "routes": {"local": "send", "confidential": "send", "tenant": "send", "contracted_cloud": "send", "public_cloud": "send"},
+      "controls": []
+    },
+    "internal": {
+      "definition": "Confidential business information that is not personal data.",
+      "routes": {"local": "send", "confidential": "send", "tenant": "send", "contracted_cloud": "send"},
+      "controls": ["contract_no_training", "retention_limit", "region_pinned", "audit_log"]
+    },
+    "personal": {
+      "definition": "Data about an identifiable person, other than special categories and credentials.",
+      "routes": {"local": "send", "confidential": "send", "tenant": "send", "contracted_cloud": "pseudonymise"},
+      "controls": ["lawful_basis_recorded", "processing_agreement", "detector_recall_measured", "key_held_locally", "audit_log"]
+    },
+    "special": {
+      "definition": "GDPR Art. 9 and Art. 10 data (health, beliefs, biometrics, convictions...), data of people in care or protection, credentials and secrets.",
+      "routes": {"local": "send", "tenant": "send", "confidential": "pseudonymise"},
+      "controls": ["art9_condition_recorded", "dpia_done", "second_detector_or_human_check", "no_content_in_logs", "key_held_locally", "audit_log"]
+    }
+  }
+}

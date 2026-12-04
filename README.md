@@ -48,6 +48,35 @@ It does not find: names it has never seen and the heuristic misses, roles and ra
 
 A `Policy` decides after detection, so the report can say what it saw and kept. `Policy.default()` replaces credentials, persons, CPR, e-mail, phone, addresses, IBAN, bank accounts, case numbers, CVR, organisations and amounts; `Policy.identifiers()` leaves amounts and organisations; `Policy.strict()` replaces everything detected, dates and postcodes included. `include`, `exclude`, per-type `min_score`, `allow` (never replace) and `deny` (always replace) lists refine any of them. The taxonomy behind the types, with tiers and the equivalent Presidio, Google DLP and HIPAA names, is `nyms.taxonomy.ENTITY_TYPES`.
 
+### Dates, places, amounts: shift or coarsen instead of replace
+
+A date tells a model the chronology; replacing it by `[DATE_1]` loses that, keeping it keeps a cue that links the story to a public record. `Policy.narrative()` replaces the identifiers and **shifts every date** by one number of days derived from the project key, written the way it was written:
+
+```python
+from nyms import Pseudonymiser, Policy
+
+p = Pseudonymiser("dispute", policy=Policy.narrative(), names=["Hans Jensen"])
+r = p.pseudonymise("Hans Jensen got the notice on 3 March 2023 and replied on 20.03.2023.")
+r.text   # '[PERSON_1] got the notice on 11 November 2022 and replied on 28.11.2022.'  (with an offset of -112 days; it depends on the key)
+p.reidentify("[PERSON_1] must answer by 10 December 2022.").text
+         # 'Hans Jensen must answer by 1 April 2023.'  a date the model computed shifts back too
+```
+
+Intervals and order survive, and `quasi_scope=` gives each matter its own offset (100 to 400 days either way; the year does not always change). A date nyms cannot move safely (no year, a range, one only a model found) is replaced by a surrogate instead. One known real date reveals the offset for the whole scope, so this lowers risk, it does not remove it; and a real date the model brings in from outside comes back moved. `actions={"DATE": "month"}` (or `"year"`) generalises instead, irreversibly. `nyms.quasi` also holds `k_anonymity`, `uniqueness`, `bucket` and `generalise` for records. Design and limits: [ADR 0007](docs/adr/0007-quasi-identifier-actions-and-routes.md).
+
+### Which model may see which data
+
+`nyms.routes` reads a small table of data classes (public, internal, personal, special) against model routes (local, confidential computing, your own tenant, a contracted cloud provider, a public cloud), each cell `send`, `pseudonymise` (send only the pseudonymised text) or `forbid`, with the controls each class requires:
+
+```python
+from nyms.routes import check_route
+
+check_route("personal", "contracted_cloud", controls={"processing_agreement"})
+# RouteDecision(allowed=False, pseudonymise=True, rule='pseudonymise', missing=('lawful_basis_recorded', ...))
+```
+
+The table is data (`nyms/data/routes.json`); pass your own scheme with `table=`. The research behind it: [privacy-toolkit-2026-12-04](docs/research/privacy-toolkit-2026-12-04.md).
+
 ## Choosing the surrogates
 
 | Strategy | Example | When |

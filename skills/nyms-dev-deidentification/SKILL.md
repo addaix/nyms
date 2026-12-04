@@ -1,6 +1,6 @@
 ---
 name: nyms-dev-deidentification
-description: The expert index for working on de-identification and reversible pseudonymisation in the nyms package, for agents developing or extending it. Routes to the research reports (terminology and regulation, detection libraries and methods, surrogates and key management, pipeline architecture), the five ADRs, the seam table, the test rules (leakage, round trip, consistency) and the vocabulary to use. Use when adding a detector or entity type, a surrogate strategy, a store backend, the model-based second pass, Danish or English fixtures, or when a question about pseudonymisation, PII detection, CPR/CVR validation, keyed hashing, format-preserving encryption, re-identification risk or key management comes up while developing nyms.
+description: The expert index for working on de-identification and reversible pseudonymisation in the nyms package, for agents developing or extending it. Routes to the research reports (terminology and regulation, detection libraries and methods, surrogates and key management, pipeline architecture), the seven ADRs, the seam table, the test rules (leakage, round trip, consistency) and the vocabulary to use. Use when adding a detector or entity type, a surrogate strategy, a store backend, the model-based second pass, Danish or English fixtures, or when a question about pseudonymisation, PII detection, CPR/CVR validation, keyed hashing, format-preserving encryption, re-identification risk or key management comes up while developing nyms.
 metadata:
   audience: developers
 ---
@@ -21,6 +21,7 @@ Use the field's words, not the user's: pseudonymisation (never anonymisation), s
 | What did the research conclude overall, and what is still open? | `docs/research/deidentification-synthesis.md` |
 | Model detectors (Claude, local Ollama, Jev): how they plug in, alone or after the deterministic pass, what they measured? | `docs/adr/0006-detector-seam-and-keyed-hash.md`, `docs/research/detectors-measured-2026-12-02.md`, `nyms/model_detect.py`, `nyms/detection.py`, `misc/eval/detectors.py` |
 | Which surrogate form for a pipeline that stores pseudonymised copies, restored by plain find-and-replace? | ADR 0006 (`KeyedHash`, `nyms.text.restore`), `docs/research/surrogate-roundtrip-2026-11-24.md` |
+| Dates, places, amounts (quasi-identifiers): shift, generalise, count k-anonymity? Which model route may see which data class? | `docs/adr/0007-quasi-identifier-actions-and-routes.md`, `docs/research/privacy-toolkit-2026-12-04.md`, `nyms/quasi.py`, `nyms/routes.py`, `nyms/data/routes.json` |
 | How do other programs call nyms (one function per direction, per-project settings)? | `nyms/text.py`, `nyms/settings.py` |
 | Which libraries were assessed and with what verdict? | `docs/research/detection-libraries-and-methods.md` §1 (Presidio, scrubadub, spaCy/DaCy, GLiNER, Piiranha, gitleaks, detect-secrets) |
 

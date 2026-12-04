@@ -48,6 +48,7 @@ True
 from __future__ import annotations
 
 import re
+from collections import Counter as _Counter
 from collections.abc import Iterable, MutableMapping
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -73,6 +74,16 @@ from nyms.mapping import (
     project_dir,
 )
 from nyms.policy import Policy
+from nyms.errors import DeidentificationError
+from nyms.quasi import (
+    DEFAULT_MAX_SHIFT_DAYS,
+    date_offset,
+    date_spans,
+    generalise_date_text,
+    range_parts,
+    shift_date_text,
+    shift_dates,
+)
 from nyms.spans import Span, apply_replacements, resolve_overlaps
 from nyms.surrogates import Counter, Strategy
 from nyms.taxonomy import SURROGATE_TYPE, tier_of
@@ -95,6 +106,9 @@ class Result:
     report: dict = field(default_factory=dict)
     #: Stage-2 replacements (``post_detectors``), with offsets in the stage-1 output.
     post_replacements: list[tuple[Span, str]] = field(default_factory=list)
+    #: Quasi-identifiers transformed in place (a date shifted or generalised): ``(span, new)``.
+    #: Not surrogates, so not in :attr:`mapping`.
+    transformed: list[tuple[Span, str]] = field(default_factory=list)
 
     @property
     def mapping(self) -> dict[str, str]:
@@ -114,6 +128,8 @@ class Reidentified:
     unmatched: list[str]
     #: name parts a model kept alone ("Mr Zodiac") that fit more than one person: left as is
     ambiguous: list[str] = field(default_factory=list)
+    #: dates moved back by the project's offset (policies that shift dates)
+    dates_shifted_back: int = 0
 
 
 class Pseudonymiser:
@@ -133,8 +149,13 @@ class Pseudonymiser:
         rootdir=None,
         encrypt: bool = False,
         prefilter: bool = False,
+        quasi_scope: str | None = None,
+        max_shift_days: int = DEFAULT_MAX_SHIFT_DAYS,
     ):
         self.project = project
+        # the scope whose dates share one keyed offset (nyms.quasi): the project by default
+        self.quasi_scope = project if quasi_scope is None else quasi_scope
+        self.max_shift_days = max_shift_days
         self.policy = Policy.default() if policy is None else policy
         self._key = key
         self.names = [n for n in names if n and n.strip()]
@@ -153,8 +174,20 @@ class Pseudonymiser:
         ]
         if prefilter:
             self.detectors = self.policy.detector_filter(self.detectors)
+        # a date action needs the regex date detector in stage 1: re-identification finds the
+        # dates to move back with it, so both directions must see the same dates
+        if self.policy.action_for("DATE") != "replace" and not any(
+            detector_name(d) == "date" for d in self.detectors
+        ):
+            self.detectors += [
+                d for d in default_detectors() if detector_name(d) == "date"
+            ]
+        self._date_check = None
         lock = None
         if store is None:
+            self._date_check = (
+                project_dir(project, rootdir=rootdir) / "date-shift.check"
+            )
             codec = encrypted(self.key) if encrypt else None
             store = local_mapping_store(project, rootdir=rootdir, codec=codec)
             lock = file_lock(project_dir(project, rootdir=rootdir) / ".lock")
@@ -200,14 +233,24 @@ class Pseudonymiser:
             first.get((s.start, s.end), s) if s.detector == "known_values" else s
             for s in replaced
         ]
+        # Quasi-identifier actions (a date shifted, generalised) on the spans the policy
+        # transforms; one the parser cannot read is replaced by a surrogate (fail closed).
+        transformed, unread, inner = self._transform(text, kept, replaced)
+        done = {id(s) for s, _ in transformed} | {id(u.origin) for u in unread}
+        kept = [k for k in kept if id(k) not in done]
+        replaced = [r for r in replaced if id(r) not in inner] + [
+            u.span for u in unread
+        ]
         replacements = self._replacements(replaced)
-        out = apply_replacements(text, replacements)
+        out = apply_replacements(text, replacements + transformed)
         # Stage 2: detectors that run on the pseudonymised text (the model pass seam), in two
         # passes like stage 1, so a value the model reported once is replaced everywhere.
         post_replacements: list[tuple[Span, str]] = []
         if self.post_detectors:
             post_raw = detect_raw(out, self.post_detectors)
             container_names = {detector_name(d) for d in self._containers}
+
+            regex_dates = date_spans(out) if transformed or unread else []
 
             def decide_post():
                 found, kept_here = self._decide(
@@ -216,6 +259,19 @@ class Pseudonymiser:
                     raw=post_raw,
                 )
                 found = [s for s in found if s.detector not in container_names]
+                # a date the model found and the regex did not ("the spring of 2023") cannot
+                # be moved: replaced, not kept (fail closed); one on a moved date is left
+                untouched = [
+                    k
+                    for k in kept_here
+                    if k.entity_type == "DATE"
+                    and self.policy.transforms(k)
+                    and not any(k.overlaps(r) for r in regex_dates)
+                ]
+                if untouched:
+                    ids = {id(k) for k in untouched}
+                    found = resolve_overlaps(found + untouched)
+                    kept_here = [k for k in kept_here if id(k) not in ids]
                 return found, kept_here
 
             post_replaced, _ = decide_post()
@@ -234,9 +290,87 @@ class Pseudonymiser:
             replaced,
             kept,
             replacements,
-            self._report(replaced, kept, post_replacements),
+            self._report(replaced, kept, post_replacements, transformed),
             post_replacements,
+            transformed,
         )
+
+    def _date_offset(self, action: str) -> int:
+        self._check_date_key()
+        return date_offset(
+            self.key,
+            self.quasi_scope,
+            max_days=self.max_shift_days,
+            whole_weeks=action == "shift_weeks",
+        )
+
+    def _check_date_key(self) -> None:
+        """Dates move by an offset derived from the key, so a project's dates must always be
+        moved with the same key: the first shift writes a fingerprint of it next to the
+        mapping, and a different key raises instead of moving dates silently wrong."""
+        if self._date_check is None or getattr(self, "_date_key_ok", False):
+            return
+        import hashlib
+        import hmac
+
+        mark = hmac.new(self.key, b"nyms date shift check", hashlib.sha256).hexdigest()[
+            :16
+        ]
+        path = self._date_check
+        if path.exists():
+            if path.read_text("utf-8").strip() != mark:
+                raise DeidentificationError(
+                    f"project {self.project!r}: its dates were shifted under another key; "
+                    "with this one they would come back wrong"
+                )
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(mark, "utf-8")
+        self._date_key_ok = True
+
+    def _transform(
+        self, text: str, kept: list[Span], replaced: list[Span]
+    ) -> tuple[list[tuple[Span, str]], list[Span], set[int]]:
+        """``(transformed, unread, inner)`` for the kept spans the policy transforms in place.
+
+        *unread* are replaced by a surrogate instead (fail closed): a date the parser cannot
+        read, one without a year, one holding a replaced span (a name inside it), or one that
+        is an end of a range or list ("3.-5. marts"), which is widened to the whole range.
+        *inner* holds the ids of replaced spans absorbed by a widened or tokenised date.
+        """
+        out, unread, inner = [], [], set()
+        others = [*replaced, *kept]
+        for k in kept:
+            if not self.policy.transforms(k):
+                continue
+            s = k
+            parts = range_parts(text, k.start, k.end)
+            if parts:  # the whole range or list becomes one span, replaced
+                start = min(k.start, *(a for a, _ in parts))
+                end = max(k.end, *(b for _, b in parts))
+                wide = Span(
+                    start, end, k.entity_type, text[start:end], k.score, k.detector
+                )
+                if not any(
+                    o is not k and wide.overlaps(o) and not k.contains(o)
+                    for o in others
+                ):
+                    s = wide
+            absorbed = {id(r) for r in replaced if s.contains(r)}
+            if parts or absorbed:
+                inner |= absorbed
+                unread.append(_Same(s, k))
+                continue
+            action = self.policy.action_for(k.entity_type)
+            if action in ("shift", "shift_weeks"):
+                new = shift_date_text(k.text, self._date_offset(action))
+            else:
+                new = generalise_date_text(k.text, action)
+            if new is None:
+                unread.append(_Same(k, k))
+            else:
+                out.append((k, new))
+        return out, unread, inner
 
     def _replacements(self, spans: list[Span]) -> list[tuple[Span, str]]:
         out = []
@@ -254,6 +388,16 @@ class Pseudonymiser:
         the policy split them, then promote accepted spans nested inside kept ones (an
         identifier inside a kept URL)."""
         raw = list(raw) + detect_raw(text, detectors)
+        # four digits a date ends on are its year, not a postcode ("3 March 2023 Hans Jensen"
+        # is not the town "2023 Hans Jensen")
+        dates = [s for s in raw if s.entity_type == "DATE"]
+        if dates:
+            raw = [
+                s
+                for s in raw
+                if s.entity_type != "POSTCODE_CITY"
+                or not any(s.overlaps(d) for d in dates)
+            ]
         winners = resolve_overlaps(raw)
         accepted, rejected = self.policy.split(
             w for w in winners if w.entity_type != SURROGATE_TYPE
@@ -262,7 +406,11 @@ class Pseudonymiser:
             inner = [
                 s
                 for s in raw
-                if (_promotable(s) or s.detector in self._model_names)
+                if (
+                    _promotable(s)
+                    or s.detector in self._model_names
+                    or s.detector in KNOWN_NAME_DETECTORS
+                )
                 and k.contains(s)
                 and s.length < k.length
                 and self.policy.accepts(s)
@@ -273,9 +421,12 @@ class Pseudonymiser:
         return accepted, kept
 
     def reidentify(self, text: str) -> Reidentified:
+        # dates first: the ones in the model's text are all moved ones (or computed from
+        # them); a date a surrogate stands for comes back below, as it was, and stays put
+        text, shifted_back = self._unshift(text)
         records = list(self.mapping.records())
         if not records:
-            return Reidentified(text, 0, _leftover_tokens(text))
+            return Reidentified(text, 0, _leftover_tokens(text), [], shifted_back)
         by_canon = {canon(r.surrogate): r.original for r in records}
         exact = {r.surrogate: r.original for r in records}
         parts = _name_part_index(records)
@@ -308,8 +459,25 @@ class Pseudonymiser:
 
         restored = pattern.sub(sub, text)
         return Reidentified(
-            restored, count, _leftover_tokens(restored), sorted(ambiguous)
+            restored,
+            count,
+            _leftover_tokens(restored),
+            sorted(ambiguous),
+            shifted_back,
         )
+
+    def _unshift(self, text: str) -> tuple[str, int]:
+        """Every date in *text* moved back by the offset, when the policy shifts dates: the
+        dates the model repeated and the ones it computed from them (a deadline)."""
+        action = self.policy.action_for("DATE")
+        if action not in ("shift", "shift_weeks") or not self.policy.wants("DATE"):
+            return text, 0
+        spans = [  # an allow-listed date was sent as it is
+            s
+            for s in date_spans(text)
+            if s.text.casefold().strip() not in self.policy.allow
+        ]
+        return shift_dates(text, -self._date_offset(action), spans=spans)
 
     def check(self, text: str) -> list[str]:
         """Originals from the mapping that occur in *text*: what would leak if it were sent."""
@@ -322,7 +490,11 @@ class Pseudonymiser:
 
     # -- reporting ------------------------------------------------------------
     def _report(
-        self, replaced: list[Span], kept: list[Span], post: list[tuple[Span, str]]
+        self,
+        replaced: list[Span],
+        kept: list[Span],
+        post: list[tuple[Span, str]],
+        transformed: list[tuple[Span, str]] = (),
     ) -> dict:
         by_type: dict[str, int] = {}
         by_detector: dict[str, int] = {}
@@ -335,6 +507,14 @@ class Pseudonymiser:
             "replaced": len(replaced) + len(post),
             "replaced_by_type": dict(sorted(by_type.items())),
             "replaced_by_detector": dict(sorted(by_detector.items())),
+            # quasi-identifiers transformed in place: action -> count
+            "transformed": dict(
+                sorted(
+                    _Counter(
+                        self.policy.action_for(s.entity_type) for s, _ in transformed
+                    ).items()
+                )
+            ),
             "kept": [
                 {
                     "entity_type": s.entity_type,
@@ -354,6 +534,10 @@ class Pseudonymiser:
         }
 
 
+#: Detectors of names the project knows (the parties, its table): exact, so a known name
+#: inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.
+KNOWN_NAME_DETECTORS = frozenset({"known_names", "known_values", "known_components"})
+
 #: Kept types whose spans shield their inside from the stage-2 (model) pass.
 SHIELD_TYPES = frozenset({"URL"})
 
@@ -372,6 +556,14 @@ PROMOTABLE_TYPES = frozenset(
         "ID_NUMBER",
     }  # fmt: skip
 )
+
+
+@dataclass(frozen=True)
+class _Same:
+    """A span to replace (*span*, perhaps widened) and the kept span it came from."""
+
+    span: Span
+    origin: Span
 
 
 def _promotable(span: Span) -> bool:
