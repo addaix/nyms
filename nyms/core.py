@@ -251,8 +251,8 @@ class Pseudonymiser:
         replaced, kept = self._decide(
             text,
             known_values_detectors(
-            self.mapping, extra_names=self.names, token_re=self.token_re
-        ),
+                self.mapping, extra_names=self.names, token_re=self.token_re
+            ),
             raw=raw,
         )
         replaced = [
@@ -454,7 +454,9 @@ class Pseudonymiser:
         text, shifted_back = self._unshift(text)
         records = list(self.mapping.records())
         if not records:
-            return Reidentified(text, 0, _leftover_tokens(text, self.token_re), [], shifted_back)
+            return Reidentified(
+                text, 0, _leftover_tokens(text, self.token_re), [], shifted_back
+            )
         by_canon = {canon(r.surrogate): r.original for r in records}
         exact = {r.surrogate: r.original for r in records}
         parts = _name_part_index(records)

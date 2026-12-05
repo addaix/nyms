@@ -745,5 +745,3 @@ def known_values_detectors(
     for shape in dict.fromkeys((token_re, HASH_TOKEN_RE)):
         out.append(Detector("surrogates", SURROGATE_TYPE, shape, 1.0))
     return out
-
-
