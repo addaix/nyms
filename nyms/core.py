@@ -389,13 +389,14 @@ class Pseudonymiser:
         identifier inside a kept URL)."""
         raw = list(raw) + detect_raw(text, detectors)
         # four digits a date ends on are its year, not a postcode ("3 March 2023 Hans Jensen"
-        # is not the town "2023 Hans Jensen")
+        # is not the town "2023 Hans Jensen"); eight digits grouped like a date
+        # ("2023-03-01", "03.03.2023") are a date, not a phone number
         dates = [s for s in raw if s.entity_type == "DATE"]
         if dates:
             raw = [
                 s
                 for s in raw
-                if s.entity_type != "POSTCODE_CITY"
+                if s.entity_type not in DATE_YIELDING_TYPES
                 or not any(s.overlaps(d) for d in dates)
             ]
         winners = resolve_overlaps(raw)
@@ -537,6 +538,9 @@ class Pseudonymiser:
 #: Detectors of names the project knows (the parties, its table): exact, so a known name
 #: inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.
 KNOWN_NAME_DETECTORS = frozenset({"known_names", "known_values", "known_components"})
+
+#: Types a date beats outright when they overlap it (the date detector is the more specific).
+DATE_YIELDING_TYPES = frozenset({"POSTCODE_CITY", "PHONE"})
 
 #: Kept types whose spans shield their inside from the stage-2 (model) pass.
 SHIELD_TYPES = frozenset({"URL"})
