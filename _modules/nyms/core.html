@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=3bbcec59"></script>
+    <script src="../../_static/documentation_options.js?v=9fc46840"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.12" />
+  <meta name="docsearch:version" content="0.0.13" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -907,6 +907,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="n">lock</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">generation</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="n">project_dir</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">rootdir</span><span class="o">=</span><span class="n">rootdir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"date-shift.check"</span>
@@ -914,8 +915,12 @@ window.runMermaid = runMermaid;</script>
             <span class="n">codec</span> <span class="o">=</span> <span class="n">encrypted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">)</span> <span class="k">if</span> <span class="n">encrypt</span> <span class="k">else</span> <span class="kc">None</span>
             <span class="n">store</span> <span class="o">=</span> <span class="n">local_mapping_store</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">rootdir</span><span class="o">=</span><span class="n">rootdir</span><span class="p">,</span> <span class="n">codec</span><span class="o">=</span><span class="n">codec</span><span class="p">)</span>
             <span class="n">lock</span> <span class="o">=</span> <span class="n">file_lock</span><span class="p">(</span><span class="n">project_dir</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">rootdir</span><span class="o">=</span><span class="n">rootdir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">".lock"</span><span class="p">)</span>
+            <span class="n">generation</span> <span class="o">=</span> <span class="n">project_dir</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">rootdir</span><span class="o">=</span><span class="n">rootdir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"generation"</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span> <span class="o">=</span> <span class="n">MappingStore</span><span class="p">(</span>
-            <span class="n">store</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="n">Counter</span><span class="p">()</span> <span class="k">if</span> <span class="n">strategy</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">strategy</span><span class="p">,</span> <span class="n">lock</span><span class="o">=</span><span class="n">lock</span>
+            <span class="n">store</span><span class="p">,</span>
+            <span class="n">strategy</span><span class="o">=</span><span class="n">Counter</span><span class="p">()</span> <span class="k">if</span> <span class="n">strategy</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">strategy</span><span class="p">,</span>
+            <span class="n">lock</span><span class="o">=</span><span class="n">lock</span><span class="p">,</span>
+            <span class="n">generation</span><span class="o">=</span><span class="n">generation</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="c1"># a model detector that shields tokens by shape learns this strategy's shape</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">detectors</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">post_detectors</span> <span class="o">=</span> <span class="p">(</span>
@@ -941,6 +946,17 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">_token_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">:</span>
         <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">strategy</span><span class="p">,</span> <span class="s2">"token_re"</span><span class="p">,</span> <span class="n">HASH_TOKEN_RE</span><span class="p">)</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_known</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">extra_names</span><span class="o">=</span><span class="p">())</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The known-value detectors, compiled once per table state (the mapping's</span>
+<span class="sd">        :attr:`signature`), not once per pass: rebuilt only when a record is added or changed."""</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">extra_names</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">memo</span><span class="p">(</span>
+            <span class="p">(</span><span class="s2">"known"</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">token_re</span><span class="o">.</span><span class="n">pattern</span><span class="p">),</span>
+            <span class="k">lambda</span><span class="p">:</span> <span class="n">known_values_detectors</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="p">,</span> <span class="n">extra_names</span><span class="o">=</span><span class="n">names</span><span class="p">,</span> <span class="n">token_re</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">token_re</span>
+            <span class="p">),</span>
+        <span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_bind_shape</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">detector</span><span class="p">):</span>
         <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">detector</span><span class="p">,</span> <span class="s2">"token_re"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">is_dataclass</span><span class="p">(</span><span class="n">detector</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="n">detector</span><span class="p">,</span> <span class="n">token_re</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">token_re</span><span class="p">)</span>
@@ -961,9 +977,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">raw</span> <span class="o">=</span> <span class="n">detect_raw</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">detectors</span><span class="p">)</span>
         <span class="c1"># Pass 1: the detectors plus what the project already knows (its values, the name</span>
         <span class="c1"># components of the known parties, its own surrogates); new values enter the mapping.</span>
-        <span class="n">known</span> <span class="o">=</span> <span class="n">known_values_detectors</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="p">,</span> <span class="n">extra_names</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">names</span><span class="p">,</span> <span class="n">token_re</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">token_re</span>
-        <span class="p">)</span>
+        <span class="n">known</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_known</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">names</span><span class="p">)</span>
         <span class="n">replaced</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decide</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">known</span><span class="p">,</span> <span class="n">raw</span><span class="o">=</span><span class="n">raw</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">replaced</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">value</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
@@ -972,9 +986,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">first</span> <span class="o">=</span> <span class="p">{(</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">):</span> <span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">replaced</span><span class="p">}</span>
         <span class="n">replaced</span><span class="p">,</span> <span class="n">kept</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decide</span><span class="p">(</span>
             <span class="n">text</span><span class="p">,</span>
-            <span class="n">known_values_detectors</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="p">,</span> <span class="n">extra_names</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">names</span><span class="p">,</span> <span class="n">token_re</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">token_re</span>
-        <span class="p">),</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_known</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">names</span><span class="p">),</span>
             <span class="n">raw</span><span class="o">=</span><span class="n">raw</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">replaced</span> <span class="o">=</span> <span class="p">[</span>
@@ -1003,8 +1015,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">def</span><span class="w"> </span><span class="nf">decide_post</span><span class="p">():</span>
                 <span class="n">found</span><span class="p">,</span> <span class="n">kept_here</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decide</span><span class="p">(</span>
                     <span class="n">out</span><span class="p">,</span>
-                    <span class="n">known_values_detectors</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="p">,</span> <span class="n">token_re</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">token_re</span><span class="p">)</span>
-                    <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_containers</span><span class="p">,</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_known</span><span class="p">()</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_containers</span><span class="p">,</span>
                     <span class="n">raw</span><span class="o">=</span><span class="n">post_raw</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">detector</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">container_names</span><span class="p">]</span>
@@ -1176,7 +1187,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">text</span><span class="p">,</span> <span class="n">shifted_back</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unshift</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
         <span class="n">records</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">records</span><span class="p">())</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">records</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">Reidentified</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">_leftover_tokens</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">token_re</span><span class="p">),</span> <span class="p">[],</span> <span class="n">shifted_back</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">Reidentified</span><span class="p">(</span>
+                <span class="n">text</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">_leftover_tokens</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">token_re</span><span class="p">),</span> <span class="p">[],</span> <span class="n">shifted_back</span>
+            <span class="p">)</span>
         <span class="n">by_canon</span> <span class="o">=</span> <span class="p">{</span><span class="n">canon</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">surrogate</span><span class="p">):</span> <span class="n">r</span><span class="o">.</span><span class="n">original</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">}</span>
         <span class="n">exact</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="o">.</span><span class="n">surrogate</span><span class="p">:</span> <span class="n">r</span><span class="o">.</span><span class="n">original</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">}</span>
         <span class="n">parts</span> <span class="o">=</span> <span class="n">_name_part_index</span><span class="p">(</span><span class="n">records</span><span class="p">)</span>

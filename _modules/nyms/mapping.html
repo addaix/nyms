@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=3bbcec59"></script>
+    <script src="../../_static/documentation_options.js?v=9fc46840"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.12" />
+  <meta name="docsearch:version" content="0.0.13" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -844,6 +844,9 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="n">_UNSET</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
+
+
 <div class="viewcode-block" id="MappingStore">
 <a class="viewcode-back" href="../../_autosummary/nyms.mapping.html#nyms.MappingStore">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">MappingStore</span><span class="p">:</span>
@@ -855,13 +858,45 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">strategy</span><span class="p">:</span> <span class="n">Strategy</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">lock</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">generation</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
+<span class="w">        </span><span class="sd">"""*generation*: a file every write touches, so another process's change that keeps</span>
+<span class="sd">        the record count (an alias, a relink) still shows: the cached records and compiled</span>
+<span class="sd">        detectors are dropped when it changes. Without it, only a change of size shows."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_generation</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">generation</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Path</span><span class="p">(</span><span class="n">generation</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_fixed_stamp</span> <span class="o">=</span> <span class="n">_UNSET</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">strategy</span><span class="p">:</span> <span class="n">Strategy</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">()</span> <span class="k">if</span> <span class="n">strategy</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">strategy</span>
         <span class="c1"># held around every write: re-read what other writers added, then decide and write,</span>
         <span class="c1"># so two writers never issue one surrogate for two values (see :func:`file_lock`)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span> <span class="o">=</span> <span class="n">lock</span> <span class="k">if</span> <span class="n">lock</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">threading</span><span class="o">.</span><span class="n">RLock</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_version</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_memo</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_reload</span><span class="p">()</span>
+
+<div class="viewcode-block" id="MappingStore.overlay_of">
+<a class="viewcode-back" href="../../_autosummary/nyms.mapping.html#nyms.MappingStore.overlay_of">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">overlay_of</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="n">MappingStore</span><span class="p">,</span> <span class="n">overlay</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]):</span>
+<span class="w">        </span><span class="sd">"""A store over *overlay* (which reads through to *base*'s store and writes aside),</span>
+<span class="sd">        starting from a copy of *base*'s index and derived values instead of re-reading every</span>
+<span class="sd">        record. *overlay* must show exactly *base*'s content when this is called."""</span>
+        <span class="k">with</span> <span class="n">base</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="n">base</span><span class="o">.</span><span class="n">_refresh_if_changed</span><span class="p">()</span>
+            <span class="bp">self</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="fm">__new__</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">strategy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span> <span class="o">=</span> <span class="n">overlay</span><span class="p">,</span> <span class="n">base</span><span class="o">.</span><span class="n">strategy</span><span class="p">,</span> <span class="n">base</span><span class="o">.</span><span class="n">_lock</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_generation</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fixed_stamp</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">_generation_stamp</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_gen_seen</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fixed_stamp</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">_by_value</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_counts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">_counts</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_canons</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">_canons</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_n_loaded</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">overlay</span><span class="p">)</span>
+            <span class="c1"># same content, so the same derived values (compiled detectors) hold until it changes</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_version</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">_version</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_memo</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">_memo</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_reload</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
@@ -870,6 +905,42 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">surrogate</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_index</span><span class="p">(</span><span class="n">Record</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">[</span><span class="n">surrogate</span><span class="p">]))</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_n_loaded</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_gen_seen</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generation_stamp</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_version</span> <span class="o">+=</span> <span class="mi">1</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_generation_stamp</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fixed_stamp</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_UNSET</span><span class="p">:</span>  <span class="c1"># an overlay: the base's stamp when it was copied</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fixed_stamp</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">st</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generation</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generation</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">st</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">(</span><span class="n">st</span><span class="o">.</span><span class="n">st_mtime_ns</span><span class="p">,</span> <span class="n">st</span><span class="o">.</span><span class="n">st_size</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_touch</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Tell other processes the table changed (a write that keeps its size shows only here)."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_version</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generation</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_generation</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time_ns</span><span class="p">()))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_gen_seen</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generation_stamp</span><span class="p">()</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">signature</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Changes whenever the table does: its size (so a record another process wrote</span>
+<span class="sd">        shows) and a counter of this store's own writes (an alias or a relink keeps the size)."""</span>
+        <span class="k">return</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_version</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generation_stamp</span><span class="p">())</span>
+
+<div class="viewcode-block" id="MappingStore.memo">
+<a class="viewcode-back" href="../../_autosummary/nyms.mapping.html#nyms.MappingStore.memo">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">memo</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">factory</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""``factory()`` computed once per table state: the value derived from the records</span>
+<span class="sd">        (a compiled detector, say) is rebuilt only when :attr:`signature` changes."""</span>
+        <span class="n">sig</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">signature</span>
+        <span class="n">held</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_memo</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">held</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">held</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">sig</span><span class="p">:</span>
+            <span class="n">held</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_memo</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">sig</span><span class="p">,</span> <span class="n">factory</span><span class="p">())</span>
+        <span class="k">return</span> <span class="n">held</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span></div>
+
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_index</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rec</span><span class="p">:</span> <span class="n">Record</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="p">[(</span><span class="n">rec</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">rec</span><span class="o">.</span><span class="n">normalised</span><span class="p">)]</span> <span class="o">=</span> <span class="n">rec</span><span class="o">.</span><span class="n">surrogate</span>
@@ -880,7 +951,9 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_refresh_if_changed</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Another process may have written records since we loaded; pick them up on a miss."""</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">)</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n_loaded</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">)</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n_loaded</span> <span class="ow">or</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_generation_stamp</span><span class="p">()</span> <span class="o">!=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_gen_seen"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="p">):</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_reload</span><span class="p">()</span>
 
     <span class="c1"># -- Vault protocol -------------------------------------------------------</span>
@@ -910,9 +983,15 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">surrogate_of</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">normalise</span><span class="p">(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">text</span><span class="p">)))</span>
 
+<div class="viewcode-block" id="MappingStore.records">
+<a class="viewcode-back" href="../../_autosummary/nyms.mapping.html#nyms.MappingStore.records">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">records</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Record</span><span class="p">]:</span>
-        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">):</span>
-            <span class="k">yield</span> <span class="n">Record</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">[</span><span class="n">s</span><span class="p">])</span>
+<span class="w">        </span><span class="sd">"""Every record. Read (and, with an encrypted store, decrypted) once per table</span>
+<span class="sd">        state, not once per call."""</span>
+        <span class="k">yield from</span> <span class="bp">self</span><span class="o">.</span><span class="n">memo</span><span class="p">(</span>
+            <span class="s2">"records"</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="p">[</span><span class="n">Record</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">[</span><span class="n">s</span><span class="p">])</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">)]</span>
+        <span class="p">)</span></div>
+
 
     <span class="c1"># -- the one write path ---------------------------------------------------</span>
 <div class="viewcode-block" id="MappingStore.resolve">
@@ -963,6 +1042,7 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">[</span><span class="n">surrogate</span><span class="p">]</span> <span class="o">=</span> <span class="n">new</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="p">[(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">norm</span><span class="p">)]</span> <span class="o">=</span> <span class="n">surrogate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_touch</span><span class="p">()</span>
 
 <div class="viewcode-block" id="MappingStore.add">
 <a class="viewcode-back" href="../../_autosummary/nyms.mapping.html#nyms.MappingStore.add">[docs]</a>
@@ -990,6 +1070,7 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">[</span><span class="n">surrogate</span><span class="p">]</span> <span class="o">=</span> <span class="n">rec</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_index</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_n_loaded</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_touch</span><span class="p">()</span>
         <span class="k">return</span> <span class="n">surrogate</span></div>
 
 
@@ -1012,6 +1093,7 @@ window.runMermaid = runMermaid;</script>
                     <span class="k">return</span> <span class="kc">False</span>
             <span class="k">for</span> <span class="n">surrogate</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">records</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">[</span><span class="n">surrogate</span><span class="p">]</span> <span class="o">=</span> <span class="n">d</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_touch</span><span class="p">()</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_reload</span><span class="p">()</span>
         <span class="k">return</span> <span class="kc">True</span></div>
 
@@ -1041,7 +1123,8 @@ window.runMermaid = runMermaid;</script>
             <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">({</span><span class="o">*</span><span class="n">rec</span><span class="o">.</span><span class="n">aliases</span><span class="p">,</span> <span class="n">norm</span><span class="p">})),</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">[</span><span class="n">surrogate</span><span class="p">]</span> <span class="o">=</span> <span class="n">new</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="p">[(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">norm</span><span class="p">)]</span> <span class="o">=</span> <span class="n">surrogate</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="p">[(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">norm</span><span class="p">)]</span> <span class="o">=</span> <span class="n">surrogate</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_touch</span><span class="p">()</span></div>
 
 
 <div class="viewcode-block" id="MappingStore.to_dict">

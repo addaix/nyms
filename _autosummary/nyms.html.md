@@ -36,7 +36,7 @@ back into whatever the AI answers.
 | [`Result`](#nyms.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns.                                          |
 | [`Detector`](#nyms.Detector)(name, entity_type, pattern[, ...])       | A regex detector with an optional validator and context words.                        |
 | [`DetectorLike`](#nyms.DetectorLike)(\*args, \*\*kwargs)                  | Anything that turns text into spans.                                                  |
-| [`MappingStore`](#nyms.MappingStore)([store, strategy, lock])             | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.   |
+| [`MappingStore`](#nyms.MappingStore)([store, strategy, lock, generation]) | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.   |
 | [`Policy`](#nyms.Policy)([name, include, exclude, min_score, ...])  | What to do with detected spans.                                                       |
 | [`Span`](#nyms.Span)(start, end, entity_type, text[, score, ...]) | One detected occurrence of an entity in a text.                                       |
 | [`Aliases`](#nyms.Aliases)(aliases[, fallback])                      | The user's own surrogates for some values; *fallback* for the rest.                   |
@@ -137,7 +137,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Keyed hash (HMAC-SHA-256) rendered as readable words. Deterministic under one key.
 
-### *class* nyms.MappingStore(store=None, , strategy=None, lock=None)
+### *class* nyms.MappingStore(store=None, , strategy=None, lock=None, generation=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -164,6 +164,11 @@ Choose the surrogate for a value yourself (before it is first seen).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+#### memo(key, factory)
+
+`factory()` computed once per table state: the value derived from the records
+(a compiled detector, say) is rebuilt only when [`signature`](#nyms.MappingStore.signature) changes.
+
 #### merge(records)
 
 Write *records* (surrogate -> record dict, as an overlay collected them) if none
@@ -171,6 +176,20 @@ conflicts with what the store holds now; `False` (and nothing written) otherwise
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### *classmethod* overlay_of(base, overlay)
+
+A store over *overlay* (which reads through to *base*’s store and writes aside),
+starting from a copy of *base*’s index and derived values instead of re-reading every
+record. *overlay* must show exactly *base*’s content when this is called.
+
+#### records()
+
+Every record. Read (and, with an encrypted store, decrypted) once per table
+state, not once per call.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Record`](nyms.mapping.html.md#nyms.mapping.Record)]
 
 #### resolve(entity_type, text)
 
@@ -183,6 +202,14 @@ record is relinked to it.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### *property* signature *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[int](https://docs.python.org/3/builtins/functions.html#int), [int](https://docs.python.org/3/builtins/functions.html#int)]*
+
+its size (so a record another process wrote
+shows) and a counter of this store’s own writes (an alias or a relink keeps the size).
+
+* **Type:**
+  Changes whenever the table does
 
 #### to_dict()
 

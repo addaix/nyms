@@ -1,4 +1,4 @@
-> built 2026-12-05 21:07 UTC from f941dd8 (main) · nyms 0.0.12. Details: build_info.json
+> built 2026-12-05 21:27 UTC from 272a44d (main) · nyms 0.0.13. Details: build_info.json
 
 # index.html.md
 
@@ -484,7 +484,7 @@ back into whatever the AI answers.
 | [`Result`](_autosummary/nyms.html.md#nyms.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns.                                          |
 | [`Detector`](_autosummary/nyms.html.md#nyms.Detector)(name, entity_type, pattern[, ...])       | A regex detector with an optional validator and context words.                        |
 | [`DetectorLike`](_autosummary/nyms.html.md#nyms.DetectorLike)(\*args, \*\*kwargs)                  | Anything that turns text into spans.                                                  |
-| [`MappingStore`](_autosummary/nyms.html.md#nyms.MappingStore)([store, strategy, lock])             | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.   |
+| [`MappingStore`](_autosummary/nyms.html.md#nyms.MappingStore)([store, strategy, lock, generation]) | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.   |
 | [`Policy`](_autosummary/nyms.html.md#nyms.Policy)([name, include, exclude, min_score, ...])  | What to do with detected spans.                                                       |
 | [`Span`](_autosummary/nyms.html.md#nyms.Span)(start, end, entity_type, text[, score, ...]) | One detected occurrence of an entity in a text.                                       |
 | [`Aliases`](_autosummary/nyms.html.md#nyms.Aliases)(aliases[, fallback])                      | The user's own surrogates for some values; *fallback* for the rest.                   |
@@ -585,7 +585,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Keyed hash (HMAC-SHA-256) rendered as readable words. Deterministic under one key.
 
-### *class* nyms.MappingStore(store=None, , strategy=None, lock=None)
+### *class* nyms.MappingStore(store=None, , strategy=None, lock=None, generation=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -612,6 +612,11 @@ Choose the surrogate for a value yourself (before it is first seen).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+#### memo(key, factory)
+
+`factory()` computed once per table state: the value derived from the records
+(a compiled detector, say) is rebuilt only when [`signature`](_autosummary/nyms.html.md#nyms.MappingStore.signature) changes.
+
 #### merge(records)
 
 Write *records* (surrogate -> record dict, as an overlay collected them) if none
@@ -619,6 +624,20 @@ conflicts with what the store holds now; `False` (and nothing written) otherwise
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### *classmethod* overlay_of(base, overlay)
+
+A store over *overlay* (which reads through to *base*’s store and writes aside),
+starting from a copy of *base*’s index and derived values instead of re-reading every
+record. *overlay* must show exactly *base*’s content when this is called.
+
+#### records()
+
+Every record. Read (and, with an encrypted store, decrypted) once per table
+state, not once per call.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Record`](_autosummary/nyms.mapping.html.md#nyms.mapping.Record)]
 
 #### resolve(entity_type, text)
 
@@ -631,6 +650,14 @@ record is relinked to it.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### *property* signature *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[int](https://docs.python.org/3/builtins/functions.html#int), [int](https://docs.python.org/3/builtins/functions.html#int)]*
+
+its size (so a record another process wrote
+shows) and a counter of this store’s own writes (an alias or a relink keeps the size).
+
+* **Type:**
+  Changes whenever the table does
 
 #### to_dict()
 
@@ -1084,17 +1111,17 @@ True
 
 ### Classes
 
-| [`MappingStore`](_autosummary/nyms.mapping.html.md#nyms.mapping.MappingStore)([store, strategy, lock])         | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.                                                               |
-|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`Record`](_autosummary/nyms.mapping.html.md#nyms.mapping.Record)(surrogate, original, entity_type, ...) | One distinct value and its surrogate.                                                                                                             |
-| [`file_lock`](_autosummary/nyms.mapping.html.md#nyms.mapping.file_lock)(path)                               | A lock held across processes and threads: `flock` on *path* (POSIX), `msvcrt.locking` on its first byte (Windows), plus a re-entrant thread lock. |
+| [`MappingStore`](_autosummary/nyms.mapping.html.md#nyms.mapping.MappingStore)([store, strategy, lock, generation])   | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.                                                               |
+|------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`Record`](_autosummary/nyms.mapping.html.md#nyms.mapping.Record)(surrogate, original, entity_type, ...)       | One distinct value and its surrogate.                                                                                                             |
+| [`file_lock`](_autosummary/nyms.mapping.html.md#nyms.mapping.file_lock)(path)                                     | A lock held across processes and threads: `flock` on *path* (POSIX), `msvcrt.locking` on its first byte (Windows), plus a re-entrant thread lock. |
 
 ### Exceptions
 
 | [`StoreError`](_autosummary/nyms.mapping.html.md#nyms.mapping.StoreError)   | A mapping store could not be opened the way it was created (codec mismatch).   |
 |---------------------------------------------------------------|--------------------------------------------------------------------------------|
 
-### *class* nyms.mapping.MappingStore(store=None, , strategy=None, lock=None)
+### *class* nyms.mapping.MappingStore(store=None, , strategy=None, lock=None, generation=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1121,6 +1148,11 @@ Choose the surrogate for a value yourself (before it is first seen).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+#### memo(key, factory)
+
+`factory()` computed once per table state: the value derived from the records
+(a compiled detector, say) is rebuilt only when [`signature`](_autosummary/nyms.mapping.html.md#nyms.mapping.MappingStore.signature) changes.
+
 #### merge(records)
 
 Write *records* (surrogate -> record dict, as an overlay collected them) if none
@@ -1128,6 +1160,20 @@ conflicts with what the store holds now; `False` (and nothing written) otherwise
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### *classmethod* overlay_of(base, overlay)
+
+A store over *overlay* (which reads through to *base*’s store and writes aside),
+starting from a copy of *base*’s index and derived values instead of re-reading every
+record. *overlay* must show exactly *base*’s content when this is called.
+
+#### records()
+
+Every record. Read (and, with an encrypted store, decrypted) once per table
+state, not once per call.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Record`](_autosummary/nyms.mapping.html.md#nyms.mapping.Record)]
 
 #### resolve(entity_type, text)
 
@@ -1140,6 +1186,14 @@ record is relinked to it.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### *property* signature *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[int](https://docs.python.org/3/builtins/functions.html#int), [int](https://docs.python.org/3/builtins/functions.html#int)]*
+
+its size (so a record another process wrote
+shows) and a counter of this store’s own writes (an alias or a relink keeps the size).
+
+* **Type:**
+  Changes whenever the table does
 
 #### to_dict()
 
@@ -2619,7 +2673,7 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-05 21:07 UTC** from commit <a href="https://github.com/addaix/nyms/commit/f941dd8249236dcf0cfd075b56cf586f4b4d5582"><code>f941dd8</code></a> on branch <code>main</code>, for **nyms 0.0.12** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 21:27 UTC** from commit <a href="https://github.com/addaix/nyms/commit/272a44d1feb912f051c3d85592cd87e447401365"><code>272a44d</code></a> on branch <code>main</code>, for **nyms 0.0.13** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2628,7 +2682,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/f941dd8249236dcf0cfd075b56cf586f4b4d5582"><code>f941dd8249236dcf0cfd075b56cf586f4b4d5582</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/272a44d1feb912f051c3d85592cd87e447401365"><code>272a44d1feb912f051c3d85592cd87e447401365</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -2639,9 +2693,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47569233320">47569233320</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47571155368">47571155368</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>f941dd8249236dcf0cfd075b56cf586f4b4d5582</code> (in the history of the built commit) |
+| Event commit | <code>272a44d1feb912f051c3d85592cd87e447401365</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2666,13 +2720,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.12/">0.0.12</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.13/">0.0.13</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout f941dd8249236dcf0cfd075b56cf586f4b4d5582
+git checkout 272a44d1feb912f051c3d85592cd87e447401365
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
