@@ -374,7 +374,9 @@ class Pseudonymiser:
         )
 
     def _amount_factor(self):
-        self._check_key(self._amount_check, f"nyms amount scale check {self.amount_scale_range}")
+        self._check_key(
+            self._amount_check, f"nyms amount scale check {self.amount_scale_range}"
+        )
         return amount_factor(
             self.key, self.quasi_scope, scale_range=self.amount_scale_range
         )
@@ -565,7 +567,9 @@ class Pseudonymiser:
     def _unscale(self, text: str) -> tuple[str, int]:
         """Every amount in *text* divided by the factor, when the policy scales amounts: the
         amounts the model repeated and the sums it computed from them."""
-        if self.policy.action_for("AMOUNT") != "scale" or not self.policy.wants("AMOUNT"):
+        if self.policy.action_for("AMOUNT") != "scale" or not self.policy.wants(
+            "AMOUNT"
+        ):
             return text, 0
         spans = [  # an allow-listed amount was sent as it is
             s

@@ -448,7 +448,9 @@ def scale_amount_text(
     if len(found) != 1:
         return None
     m = found[0]
-    if re.search(r"[^\W\d_]", _CURRENCY_WORDS.sub("", text[: m.start()] + text[m.end() :])):
+    if re.search(
+        r"[^\W\d_]", _CURRENCY_WORDS.sub("", text[: m.start()] + text[m.end() :])
+    ):
         return None  # a scale word ("mio"): the number is not the whole amount
     parsed = _parse_number(m.group(0))
     if parsed is None:
@@ -456,11 +458,19 @@ def scale_amount_text(
     value, thousands, decimal, places = parsed
     f = Decimal(str(factor))
     new = value / f if divide else value * f
-    return text[: m.start()] + _format_number(new, thousands, decimal, places) + text[m.end() :]
+    return (
+        text[: m.start()]
+        + _format_number(new, thousands, decimal, places)
+        + text[m.end() :]
+    )
 
 
 def scale_amounts(
-    text: str, factor: Decimal | float | str, *, divide: bool = False, spans: Iterable | None = None
+    text: str,
+    factor: Decimal | float | str,
+    *,
+    divide: bool = False,
+    spans: Iterable | None = None,
 ) -> tuple[str, int]:
     """Every amount in *text* scaled: ``(new text, how many)``. *spans* are the AMOUNT spans
     to scale (default: the amount detector's); one that is not read is left as it is.
