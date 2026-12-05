@@ -513,9 +513,35 @@ def test_alias_form_invalidates_the_cache_without_changing_the_size():
 def test_overlay_reads_the_base_index_without_changing_it():
     from nyms.mapping import MappingStore
 
-    base = MappingStore({}, strategy=None)
+    base = MappingStore({})
     base.add("PERSON", "Rasmus Jensen")
-    over = MappingStore({}, index_from=base)
+    over = MappingStore.overlay_of(base, dict(base._store))
     assert over.surrogate_of("PERSON", "Rasmus Jensen") == "[PERSON_1]"
     over.add("PERSON", "Mette Holm")
     assert base.surrogate_of("PERSON", "Mette Holm") is None
+
+
+def test_another_process_relinking_a_record_is_seen(tmp_path):
+    """A write that keeps the record count (a relink) still invalidates the other process's cache."""
+    kw = dict(rootdir=tmp_path, key=b"k" * 32)
+    a = Pseudonymiser("shared", **kw)
+    b = Pseudonymiser("shared", **kw)
+    a.mapping.add("PERSON", "Hollands")
+    assert [r.original for r in a.mapping.records()] == ["Hollands"]  # cached in a
+    known = a._known()
+    b.mapping.resolve("PERSON", "Holland")  # b relinks the genitive record to its base form
+    assert [r.original for r in a.mapping.records()] == ["Holland"]
+    assert a._known() is not known
+
+
+def test_dry_overlay_reuses_the_base_detectors():
+    from nyms.text import _dry
+
+    p = Pseudonymiser(store={}, key=b"k" * 32)
+    p.pseudonymise("Rasmus Jensen ringede.")
+    base_known = p._known(p.names)
+    q, _ = _dry(p)
+    assert q._known(q.names) is base_known
+    q.pseudonymise("Mette Holm ringede.")  # a new record on the overlay only
+    assert p.mapping.surrogate_of("PERSON", "Mette Holm") is None
+    assert p._known(p.names) is base_known

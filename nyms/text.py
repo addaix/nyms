@@ -101,9 +101,7 @@ def _dry(p):
 
     q = copy.copy(p)
     overlay = _Overlay(p.mapping._store)
-    q.mapping = MappingStore(
-        overlay, strategy=p.mapping.strategy, index_from=p.mapping
-    )
+    q.mapping = MappingStore.overlay_of(p.mapping, overlay)
     return q, overlay
 
 

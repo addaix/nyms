@@ -185,6 +185,7 @@ class Pseudonymiser:
             ]
         self._date_check = None
         lock = None
+        generation = None
         if store is None:
             self._date_check = (
                 project_dir(project, rootdir=rootdir) / "date-shift.check"
@@ -192,8 +193,12 @@ class Pseudonymiser:
             codec = encrypted(self.key) if encrypt else None
             store = local_mapping_store(project, rootdir=rootdir, codec=codec)
             lock = file_lock(project_dir(project, rootdir=rootdir) / ".lock")
+            generation = project_dir(project, rootdir=rootdir) / "generation"
         self.mapping = MappingStore(
-            store, strategy=Counter() if strategy is None else strategy, lock=lock
+            store,
+            strategy=Counter() if strategy is None else strategy,
+            lock=lock,
+            generation=generation,
         )
         # a model detector that shields tokens by shape learns this strategy's shape
         self.detectors, self.post_detectors = (
