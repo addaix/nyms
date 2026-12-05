@@ -16,8 +16,9 @@ Four presets:
 
 **Actions.** A type the policy acts on is replaced by a surrogate unless ``actions`` names
 another action for it (:data:`ACTIONS`): ``"shift"`` or ``"shift_weeks"`` (dates moved by the
-keyed offset, reversible), ``"month"`` or ``"year"`` (dates generalised, not reversible), ``"generalise"`` (a postcode
-and town replaced by a coarser place from a hierarchy you pass, not reversible).
+keyed offset, reversible), ``"month"`` or ``"year"`` (dates generalised, not reversible),
+``"generalise"`` (a postcode and town replaced by a coarser place from a hierarchy you pass,
+not reversible), ``"scale"`` (amounts multiplied by one keyed factor, reversible).
 
 Allow and deny lists are matched on the span text, case-insensitively: ``allow`` is never
 replaced (a public institution's name, say), ``deny`` is always replaced (the parties'
@@ -50,6 +51,7 @@ ACTIONS: dict[str, frozenset[str]] = {
     "month": frozenset({"DATE"}),
     "year": frozenset({"DATE"}),
     "generalise": frozenset({"POSTCODE_CITY"}),
+    "scale": frozenset({"AMOUNT"}),
 }
 #: The actions that cannot be undone by :meth:`Pseudonymiser.reidentify` (reported as such).
 IRREVERSIBLE_ACTIONS = frozenset({"month", "year", "generalise"})
