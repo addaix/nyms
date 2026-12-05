@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-05T21:38:48Z",
+  "built_at": "2026-12-05T21:39:57Z",
   "package": {
     "name": "nyms",
-    "version": "0.0.16",
+    "version": "0.0.17",
     "display_name": "nyms",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "79bd8cfa59d07f062791e37a7480c2c0d2da6600",
-    "short_commit": "79bd8cf",
+    "commit": "062944efd5873eb029955d4f8b6cc52feab6d4f4",
+    "short_commit": "062944e",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/nyms",
-    "commit_url": "https://github.com/addaix/nyms/commit/79bd8cfa59d07f062791e37a7480c2c0d2da6600",
+    "commit_url": "https://github.com/addaix/nyms/commit/062944efd5873eb029955d4f8b6cc52feab6d4f4",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/nyms",
-    "sha": "2c40cc9d9b97c143f607ea6556aacdd3db6e1093",
+    "sha": "79bd8cfa59d07f062791e37a7480c2c0d2da6600",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47572230294",
-    "run_url": "https://github.com/addaix/nyms/actions/runs/47572230294",
+    "run_id": "47572329092",
+    "run_url": "https://github.com/addaix/nyms/actions/runs/47572329092",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -61,13 +61,15 @@
   "pypi": {
     "checked": true,
     "latest": "0.0.16",
-    "relation": "same",
+    "relation": "ahead",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout 79bd8cfa59d07f062791e37a7480c2c0d2da6600\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout 062944efd5873eb029955d4f8b6cc52feab6d4f4\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.17) is ahead of the latest release on PyPI (0.0.16): these docs describe unreleased code."
+    ]
   }
 }
