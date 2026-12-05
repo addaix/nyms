@@ -420,3 +420,68 @@ def test_title_case_headings_and_labels_are_not_names(text):
 def test_names_alone_on_a_line_are_still_replaced(text):
     r = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text)
     assert r.text != text and "PERSON" in r.text
+
+
+# --------------------------------------------------------------------------- one token shape
+
+
+def test_custom_hash_template_is_shielded_listed_and_restored():
+    from nyms.surrogates import KeyedHash
+
+    p = Pseudonymiser(store={}, strategy=KeyedHash(b"k" * 32, template="##{digest}##"))
+    first = p.pseudonymise("Rasmus Jensen ringede, tlf 20 12 34 56.")
+    assert "Rasmus" not in first.text and "20 12 34 56" not in first.text
+    # a second document: the issued tokens are not re-detected as phone or CPR numbers
+    assert p.pseudonymise(first.text).text == first.text
+    # re-identification restores them, and a token never issued is listed
+    stranger = "##0123456789##"
+    back = p.reidentify(first.text + " " + stranger)
+    assert "Rasmus Jensen" in back.text and back.unmatched == [stranger]
+
+
+def test_all_digit_digest_is_not_redetected():
+    from nyms.surrogates import KeyedHash
+
+    p = Pseudonymiser(store={}, strategy=KeyedHash(b"k" * 32, template="<{digest}>"))
+    token = "<2012345678>"  # ten digits: a phone-shaped digest
+    assert p.pseudonymise(f"see {token}").text == f"see {token}"
+
+
+def test_token_shape_of_each_strategy():
+    from nyms.surrogates import Counter, KeyedHash, token_shape
+
+    assert Counter().token_re.fullmatch("[PERSON_3]")
+    assert KeyedHash(b"k" * 32).token_re.fullmatch("##EMAIL_3f9a1c2b7d##")
+    assert token_shape("({type}-{n})").fullmatch("(PERSON-4)")
+
+
+def test_model_detector_learns_the_strategy_shape():
+    from nyms.model_detect import JevDetector
+    from nyms.surrogates import KeyedHash
+
+    d = JevDetector(post=lambda payload: {})
+    p = Pseudonymiser(store={}, strategy=KeyedHash(b"k" * 32, template="<{digest}>"), post_detectors=[d])
+    assert p.post_detectors[0].token_re.fullmatch("<3f9a1c2b7d>")
+    assert d.token_re is None  # the caller's detector is not mutated
+
+
+def test_default_keyed_hash_shape_stays_shielded_under_other_strategies():
+    p = Pseudonymiser(store={})
+    token = "##PHONE_2012345678##"  # issued elsewhere, under the default template
+    assert p.pseudonymise(f"see {token}").text == f"see {token}"
+
+
+@pytest.mark.parametrize("template", ["{digest}", "{type}{n}", "{n}"])
+def test_a_template_without_delimiters_is_refused(template):
+    from nyms.surrogates import token_shape
+
+    with pytest.raises(ValueError, match="literal text"):
+        token_shape(template)
+
+
+def test_unmatched_tokens_knows_the_projects_template(tmp_path):
+    from nyms import core as nt
+    from nyms.surrogates import KeyedHash
+
+    p = Pseudonymiser(store={}, strategy=KeyedHash(b"k" * 32, template="<{digest}>"))
+    assert nt._leftover_tokens("x <3f9a1c2b7d> y", p.token_re) == ["<3f9a1c2b7d>"]

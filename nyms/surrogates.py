@@ -39,6 +39,8 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
+import string
 import secrets
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -146,6 +148,45 @@ def keyed_digest(key: bytes, entity_type: str, value: str) -> bytes:
     ).digest()
 
 
+# --------------------------------------------------------------------------- token shape
+
+#: What each template field matches in an issued token.
+_FIELD_SHAPES = {
+    "type": r"[A-Z][A-Z_]*",
+    "n": r"\d+",
+    "digest": r"[0-9a-fA-F]{6,}",
+}
+
+
+def token_shape(template: str) -> re.Pattern:
+    """The regex of the tokens a ``str.format`` *template* issues (``{type}``, ``{n}``,
+    ``{digest}``). The one definition of a strategy's token shape: re-detection shielding,
+    leftover tokens and the model candidate shield all read it.
+
+    A template needs literal text (a delimiter) around its fields: a bare ``{digest}`` or
+    ``{type}{n}`` would match ordinary numbers and codes, so it is refused.
+
+    >>> bool(token_shape("##{digest}##").fullmatch("##3f9a1c2b7d##"))
+    True
+    >>> bool(token_shape("[{type}_{n}]").fullmatch("[PERSON_12]"))
+    True
+    >>> bool(token_shape("{{{digest}}}").fullmatch("{3f9a1c2b7d}"))
+    True
+    """
+    parts = list(string.Formatter().parse(template))
+    out = []
+    for literal, field_name, _spec, _conv in parts:
+        out.append(re.escape(literal))
+        if field_name is not None:
+            out.append(_FIELD_SHAPES.get(field_name, r"\S+?"))
+    if not parts or parts[0][0] == "" or (parts[-1][1] is not None):
+        raise ValueError(
+            f"template {template!r} needs literal text (a delimiter) before its first "
+            "field and after its last, or its tokens cannot be told from ordinary text"
+        )
+    return re.compile("".join(out))
+
+
 # --------------------------------------------------------------------------- strategies
 
 
@@ -154,6 +195,11 @@ class Counter:
     """``[PERSON_1]``-style typed counters, numbered per entity type within the project."""
 
     template: str = "[{type}_{n}]"
+
+    @property
+    def token_re(self) -> re.Pattern:
+        """The shape of the tokens this strategy issues."""
+        return token_shape(self.template)
 
     def __call__(self, entity_type: str, value: str, *, vault: Vault) -> str:
         n = vault.count(entity_type) + 1
@@ -231,6 +277,11 @@ class KeyedHash:
     key: bytes
     n_chars: int = 10
     template: str = DEFAULT_HASH_TEMPLATE
+
+    @property
+    def token_re(self) -> re.Pattern:
+        """The shape of the tokens this strategy issues."""
+        return token_shape(self.template)
 
     def __call__(self, entity_type: str, value: str, *, vault: Vault) -> str:
         from nyms.mapping import normalise  # mapping imports this module

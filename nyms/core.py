@@ -50,10 +50,11 @@ from __future__ import annotations
 import re
 from collections import Counter as _Counter
 from collections.abc import Iterable, MutableMapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, is_dataclass, replace
 from functools import cached_property
 
 from nyms.detect import (
+    HASH_TOKEN_RE,
     DetectorLike,
     default_detectors,
     detect,
@@ -194,6 +195,11 @@ class Pseudonymiser:
         self.mapping = MappingStore(
             store, strategy=Counter() if strategy is None else strategy, lock=lock
         )
+        # a model detector that shields tokens by shape learns this strategy's shape
+        self.detectors, self.post_detectors = (
+            [self._bind_shape(d) for d in ds]
+            for ds in (self.detectors, self.post_detectors)
+        )
         # a model's span inside a kept container (a name in a URL) is replaced: the model was
         # asked about exactly that; only the deterministic heuristics are shielded
         self._model_names = {
@@ -201,6 +207,22 @@ class Pseudonymiser:
             for d in (*self.detectors, *self.post_detectors)
             if getattr(d, "is_model", False)
         }
+
+    @property
+    def token_re(self) -> re.Pattern:
+        """The shape of the tokens the strategy issues: the one definition that shields them
+        from re-detection and lists the leftover ones. A strategy without a fixed shape (random
+        words) falls back to the keyed-hash shape."""
+        return self._token_shape
+
+    @cached_property
+    def _token_shape(self) -> re.Pattern:
+        return getattr(self.mapping.strategy, "token_re", HASH_TOKEN_RE)
+
+    def _bind_shape(self, detector):
+        if getattr(detector, "token_re", False) is None and is_dataclass(detector):
+            return replace(detector, token_re=self.token_re)
+        return detector
 
     @cached_property
     def key(self) -> bytes:
@@ -217,7 +239,9 @@ class Pseudonymiser:
         raw = detect_raw(text, self.detectors)
         # Pass 1: the detectors plus what the project already knows (its values, the name
         # components of the known parties, its own surrogates); new values enter the mapping.
-        known = known_values_detectors(self.mapping, extra_names=self.names)
+        known = known_values_detectors(
+            self.mapping, extra_names=self.names, token_re=self.token_re
+        )
         replaced, _ = self._decide(text, known, raw=raw)
         for s in replaced:
             self.mapping.resolve(s.entity_type, s.value or s.text)
@@ -226,7 +250,9 @@ class Pseudonymiser:
         first = {(s.start, s.end): s for s in replaced}
         replaced, kept = self._decide(
             text,
-            known_values_detectors(self.mapping, extra_names=self.names),
+            known_values_detectors(
+            self.mapping, extra_names=self.names, token_re=self.token_re
+        ),
             raw=raw,
         )
         replaced = [
@@ -255,7 +281,8 @@ class Pseudonymiser:
             def decide_post():
                 found, kept_here = self._decide(
                     out,
-                    known_values_detectors(self.mapping) + self._containers,
+                    known_values_detectors(self.mapping, token_re=self.token_re)
+                    + self._containers,
                     raw=post_raw,
                 )
                 found = [s for s in found if s.detector not in container_names]
@@ -427,7 +454,7 @@ class Pseudonymiser:
         text, shifted_back = self._unshift(text)
         records = list(self.mapping.records())
         if not records:
-            return Reidentified(text, 0, _leftover_tokens(text), [], shifted_back)
+            return Reidentified(text, 0, _leftover_tokens(text, self.token_re), [], shifted_back)
         by_canon = {canon(r.surrogate): r.original for r in records}
         exact = {r.surrogate: r.original for r in records}
         parts = _name_part_index(records)
@@ -462,7 +489,7 @@ class Pseudonymiser:
         return Reidentified(
             restored,
             count,
-            _leftover_tokens(restored),
+            _leftover_tokens(restored, self.token_re),
             sorted(ambiguous),
             shifted_back,
         )
@@ -675,9 +702,13 @@ def _tolerant_pattern(
     return re.compile(r"(?<![\w])(?:" + body + r")")
 
 
-def _leftover_tokens(text: str) -> list[str]:
-    """Bracketed typed tokens still in *text*: ones the model invented or we never issued."""
-    return sorted({m.group(0) for m in _TOKEN_RE.finditer(text)})
+def _leftover_tokens(text: str, token_re: re.Pattern | None = None) -> list[str]:
+    """Tokens still in *text*: ones the model invented or we never issued. The loose
+    bracketed and ``##`` shapes always count; *token_re* adds the strategy's own shape."""
+    found = {m.group(0) for m in _TOKEN_RE.finditer(text)}
+    if token_re is not None:
+        found |= {m.group(0) for m in token_re.finditer(text)}
+    return sorted(found)
 
 
 def _contains_value(text: str, entity_type: str, original: str) -> bool:
