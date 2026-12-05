@@ -23,6 +23,7 @@ from nyms.detect import (
 )
 from nyms.mapping import MappingStore, local_mapping_store, normalise
 from nyms.policy import Policy
+from nyms.probe import QiReport, local_probe, qi_report
 from nyms.spans import Span, apply_replacements, resolve_overlaps
 from nyms.surrogates import (
     Aliases,
@@ -51,6 +52,9 @@ __all__ = [
     "local_mapping_store",
     "normalise",
     "Policy",
+    "QiReport",
+    "local_probe",
+    "qi_report",
     "Span",
     "apply_replacements",
     "resolve_overlaps",
