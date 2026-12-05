@@ -79,10 +79,14 @@ def fake_cloud(task: str, text: str) -> str:
         return " ".join(sentences[:2])
     if task == "deadlines":
         return "\n".join(s.text for s in date_spans(text))
-    first = re.search(r"\[[A-Z_]+_\d+\]|##[A-Z_]+_\w+##|\b[A-Z][a-z]+ [A-Z][a-z]+\b", text)
+    first = re.search(
+        r"\[[A-Z_]+_\d+\]|##[A-Z_]+_\w+##|\b[A-Z][a-z]+ [A-Z][a-z]+\b", text
+    )
     who = first.group(0) if first else "there"
     body = re.sub(r"\s+", " ", text)[:160]
-    return f"Dear {who},\n\nThank you for your message ({body}...). We will reply shortly."
+    return (
+        f"Dear {who},\n\nThank you for your message ({body}...). We will reply shortly."
+    )
 
 
 def aix_cloud(spec: str) -> Cloud:
@@ -166,15 +170,23 @@ def run(
         for _, text in docs:
             first, then = detection_detectors(detection)
             p = Pseudonymiser(
-                store={}, key=KEY, policy=make_policy(), detectors=first, post_detectors=then
+                store={},
+                key=KEY,
+                policy=make_policy(),
+                detectors=first,
+                post_detectors=then,
             )
             res = p.pseudonymise(text)
-            names = [r.original for r in p.mapping.records() if r.entity_type == "PERSON"]
+            names = [
+                r.original for r in p.mapping.records() if r.entity_type == "PERSON"
+            ]
             leaks += bool(p.check(res.text))
             for task in TASKS:
                 back = p.reidentify(cloud(task, res.text))
                 unmatched += len(back.unmatched)
-                for metric, value in score(task, back.text, cloud(task, text), names).items():
+                for metric, value in score(
+                    task, back.text, cloud(task, text), names
+                ).items():
                     acc[metric].append(value)
         row = {k: round(sum(v) / len(v), 3) for k, v in acc.items()}
         row.update(documents=len(docs), leaks=leaks, unmatched=unmatched)
@@ -183,10 +195,20 @@ def run(
 
 
 def markdown(totals: dict) -> str:
-    cols = ["summary", "deadlines", "reply", "kept_names", "leaks", "unmatched", "documents"]
+    cols = [
+        "summary",
+        "deadlines",
+        "reply",
+        "kept_names",
+        "leaks",
+        "unmatched",
+        "documents",
+    ]
     lines = ["| policy | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
     for pname, row in totals.items():
-        lines.append(f"| {pname} | " + " | ".join(str(row.get(c, "")) for c in cols) + " |")
+        lines.append(
+            f"| {pname} | " + " | ".join(str(row.get(c, "")) for c in cols) + " |"
+        )
     return "\n".join(lines)
 
 
@@ -200,7 +222,9 @@ def main(argv=None) -> None:
     # nothing here may touch the user's data dir
     with tempfile.TemporaryDirectory() as root:
         os.environ.update(HOME=root, XDG_DATA_HOME=root, XDG_CONFIG_HOME=root)
-        totals = run(documents(a.limit), cloud=make_cloud(a.cloud), detection=a.detection)
+        totals = run(
+            documents(a.limit), cloud=make_cloud(a.cloud), detection=a.detection
+        )
     print(markdown(totals))
     if a.out:
         a.out.write_text(json.dumps(totals, indent=1), "utf-8")
