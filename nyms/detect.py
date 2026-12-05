@@ -308,6 +308,9 @@ _AMOUNT = re.compile(
     rf"(?<![\w.,]){_CUR}\s?{_NUM}{_SCALE}(?![\d])|(?<![\w.,]){_NUM}{_SCALE}\s?(?:{_CUR_SUFFIX}|,-)(?![{_LC}])"
 )
 
+#: The amount detector's pattern (a currency with a number, or a number with a currency).
+AMOUNT_RE = _AMOUNT
+
 _MONTHS_DA = r"(?:januar|februar|marts|april|maj|juni|juli|august|september|oktober|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|okt|nov|dec)\.?"
 _MONTHS_EN = (
     r"(?:January|February|March|April|May|June|July|August|September|October|November|December|"

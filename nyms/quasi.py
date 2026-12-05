@@ -38,6 +38,7 @@ from __future__ import annotations
 import datetime as dt
 import math
 import re
+from decimal import ROUND_HALF_UP, Decimal
 from collections import Counter
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 
@@ -342,6 +343,145 @@ def date_spans(text: str) -> list:
     dets = [d for d in default_detectors() if d.entity_type in ("DATE", "URL")]
     return [
         s for s in resolve_overlaps(detect_raw(text, dets)) if s.entity_type == "DATE"
+    ]
+
+
+# --------------------------------------------------------------------------- amounts
+
+#: The keyed factor lies in this range. Above 1 on purpose: a rounded amount then comes back
+#: exact (the error of rounding to the written decimals, divided by a factor above 1, is
+#: under half a unit of the last written digit).
+DEFAULT_AMOUNT_SCALE_RANGE = (1.25, 2.5)
+_FACTOR_PLACES = 3
+_NUMBER = re.compile(
+    r"\d{1,3}(?:[.,\s\u00a0\u202f]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"
+)
+_CURRENCY_WORDS = re.compile(r"DKK|kr|EUR|USD|GBP|SEK|NOK|CHF", re.I)
+
+
+def amount_factor(
+    key: bytes,
+    scope: str,
+    *,
+    scale_range: tuple[float, float] = DEFAULT_AMOUNT_SCALE_RANGE,
+) -> Decimal:
+    """The factor every amount in *scope* is multiplied by: from HMAC(*key*, scope), within
+    *scale_range* (never 1), to three decimals. One known amount reveals it, and so all of
+    them: this lowers risk, it does not remove it.
+
+    >>> f = amount_factor(b"k" * 32, "a")
+    >>> f == amount_factor(b"k" * 32, "a") != amount_factor(b"k" * 32, "b")
+    True
+    >>> Decimal("1.25") <= f <= Decimal("2.5")
+    True
+    """
+    low, high = scale_range
+    if not 1 < low < high:
+        raise ValueError("scale_range must satisfy 1 < low < high")
+    n = int.from_bytes(keyed_digest(key, "AMOUNT_SCALE", scope)[:8], "big") / 2**64
+    return Decimal(str(round(low + n * (high - low), _FACTOR_PLACES)))
+
+
+def _parse_number(num: str):
+    """``(value, thousands separator, decimal separator, decimals)`` of a written number.
+    One separator that is followed by exactly three digits is a thousands separator
+    (``12.500`` is twelve thousand five hundred, as in Danish)."""
+    seps = [c for c in num if not c.isdigit()]
+    thousands = decimal = ""
+    if "." in seps and "," in seps:
+        decimal = "." if num.rfind(".") > num.rfind(",") else ","
+        thousands = "," if decimal == "." else "."
+    elif seps:
+        c = seps[-1]
+        if c.isspace() or seps.count(c) > 1:
+            thousands = c
+        else:
+            before, after = num.split(c)
+            if len(after) == 3 and len(before) <= 3:
+                thousands = c
+            else:
+                decimal = c
+        if len(set(seps)) > 1 and not decimal:  # "1 250,5" (space, then a decimal comma)
+            thousands = next(x for x in seps if x != c)
+            decimal = c
+    digits = num.replace(thousands, "") if thousands else num
+    if decimal:
+        digits = digits.replace(decimal, ".")
+    for ws in ("\u00a0", "\u202f", " "):
+        digits = digits.replace(ws, "")
+    places = len(digits.split(".")[1]) if "." in digits else 0
+    return Decimal(digits), thousands, decimal, places
+
+
+def _format_number(value: Decimal, thousands: str, decimal: str, places: int) -> str:
+    q = value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    whole, _, frac = f"{q:f}".partition(".")
+    if thousands:
+        whole = f"{int(whole):,}".replace(",", thousands)
+    return whole + (decimal + frac if places else "")
+
+
+def scale_amount_text(
+    text: str, factor: Decimal | float | str, *, divide: bool = False
+) -> str | None:
+    """*text* (an amount: ``12.500 kr.``, ``DKK 1.250,50``, ``$3,400``) with its number
+    multiplied by *factor* (divided with *divide*), written in the same format: currency,
+    separators and number of decimals as they were. ``None`` when it is not read (more than
+    one number, or a scale word such as ``mio``), so the caller replaces it (fail closed).
+
+    >>> scale_amount_text("12.500 kr.", "1.5")
+    '18.750 kr.'
+    >>> scale_amount_text("DKK 1.250,50", "2")
+    'DKK 2.501,00'
+    >>> scale_amount_text("$3,400", "1.25")
+    '$4,250'
+    >>> scale_amount_text("18.750 kr.", "1.5", divide=True)
+    '12.500 kr.'
+    >>> scale_amount_text("2 mio. kr.", "1.5") is None
+    True
+    """
+    found = list(_NUMBER.finditer(text))
+    if len(found) != 1:
+        return None
+    m = found[0]
+    if re.search(r"[^\W\d_]", _CURRENCY_WORDS.sub("", text[: m.start()] + text[m.end() :])):
+        return None  # a scale word ("mio"): the number is not the whole amount
+    value, thousands, decimal, places = _parse_number(m.group(0))
+    f = Decimal(str(factor))
+    new = value / f if divide else value * f
+    return text[: m.start()] + _format_number(new, thousands, decimal, places) + text[m.end() :]
+
+
+def scale_amounts(
+    text: str, factor: Decimal | float | str, *, divide: bool = False, spans: Iterable | None = None
+) -> tuple[str, int]:
+    """Every amount in *text* scaled: ``(new text, how many)``. *spans* are the AMOUNT spans
+    to scale (default: the amount detector's); one that is not read is left as it is.
+
+    >>> scale_amounts("Pay 12.500 kr. by Friday; 3 % interest.", "2")
+    ('Pay 25.000 kr. by Friday; 3 % interest.', 1)
+    """
+    from nyms.spans import apply_replacements
+
+    if spans is None:
+        spans = amount_spans(text)
+    out = []
+    for s in spans:
+        new = scale_amount_text(s.text, factor, divide=divide)
+        if new is not None:
+            out.append((s, new))
+    return apply_replacements(text, out), len(out)
+
+
+def amount_spans(text: str) -> list:
+    """The AMOUNT spans the deterministic amount detector finds in *text*, minus those inside
+    a URL."""
+    from nyms.detect import default_detectors, detect_raw
+    from nyms.spans import resolve_overlaps
+
+    dets = [d for d in default_detectors() if d.entity_type in ("AMOUNT", "URL")]
+    return [
+        s for s in resolve_overlaps(detect_raw(text, dets)) if s.entity_type == "AMOUNT"
     ]
 
 

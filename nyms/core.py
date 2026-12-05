@@ -77,12 +77,17 @@ from nyms.mapping import (
 from nyms.policy import IRREVERSIBLE_ACTIONS, Policy
 from nyms.errors import DeidentificationError
 from nyms.quasi import (
+    DEFAULT_AMOUNT_SCALE_RANGE,
     DEFAULT_MAX_SHIFT_DAYS,
+    amount_factor,
+    amount_spans,
     date_offset,
     date_spans,
     generalise_date_text,
     generalise_place_text,
     range_parts,
+    scale_amount_text,
+    scale_amounts,
     shift_date_text,
     shift_dates,
 )
@@ -132,6 +137,8 @@ class Reidentified:
     ambiguous: list[str] = field(default_factory=list)
     #: dates moved back by the project's offset (policies that shift dates)
     dates_shifted_back: int = 0
+    #: amounts divided by the project's factor (policies that scale amounts)
+    amounts_scaled_back: int = 0
 
 
 class Pseudonymiser:
@@ -155,11 +162,13 @@ class Pseudonymiser:
         max_shift_days: int = DEFAULT_MAX_SHIFT_DAYS,
         places: Mapping[str, Sequence[str]] | None = None,
         place_level: int = 1,
+        amount_scale_range: tuple[float, float] = DEFAULT_AMOUNT_SCALE_RANGE,
     ):
         self.project = project
         # the scope whose dates share one keyed offset (nyms.quasi): the project by default
         self.quasi_scope = project if quasi_scope is None else quasi_scope
         self.max_shift_days = max_shift_days
+        self.amount_scale_range = amount_scale_range
         self.policy = Policy.default() if policy is None else policy
         # the place hierarchy (postcode or town -> municipality, region, ...): data you pass
         self.places = places
@@ -188,12 +197,13 @@ class Pseudonymiser:
             self.detectors = self.policy.detector_filter(self.detectors)
         # a date action needs the regex date detector in stage 1: re-identification finds the
         # dates to move back with it, so both directions must see the same dates
-        if self.policy.action_for("DATE") != "replace" and not any(
-            detector_name(d) == "date" for d in self.detectors
-        ):
-            self.detectors += [
-                d for d in default_detectors() if detector_name(d) == "date"
-            ]
+        for etype, name in (("DATE", "date"), ("AMOUNT", "amount")):
+            if self.policy.action_for(etype) != "replace" and not any(
+                detector_name(d) == name for d in self.detectors
+            ):
+                self.detectors += [
+                    d for d in default_detectors() if detector_name(d) == name
+                ]
         self._date_check = None
         lock = None
         generation = None
@@ -299,7 +309,11 @@ class Pseudonymiser:
             post_raw = detect_raw(out, self.post_detectors)
             container_names = {detector_name(d) for d in self._containers}
 
-            regex_dates = date_spans(out) if transformed or unread else []
+            moved = transformed or unread
+            regex_found = {
+                "DATE": date_spans(out) if moved else [],
+                "AMOUNT": amount_spans(out) if moved else [],
+            }
 
             def decide_post():
                 found, kept_here = self._decide(
@@ -308,14 +322,15 @@ class Pseudonymiser:
                     raw=post_raw,
                 )
                 found = [s for s in found if s.detector not in container_names]
-                # a date the model found and the regex did not ("the spring of 2023") cannot
-                # be moved: replaced, not kept (fail closed); one on a moved date is left
+                # a date or amount the model found and the regex did not ("the spring of
+                # 2023") cannot be moved: replaced, not kept (fail closed); one on a moved
+                # value is left
                 untouched = [
                     k
                     for k in kept_here
-                    if k.entity_type == "DATE"
+                    if k.entity_type in regex_found
                     and self.policy.transforms(k)
-                    and not any(k.overlaps(r) for r in regex_dates)
+                    and not any(k.overlaps(r) for r in regex_found[k.entity_type])
                 ]
                 if untouched:
                     ids = {id(k) for k in untouched}
@@ -353,9 +368,15 @@ class Pseudonymiser:
             whole_weeks=action == "shift_weeks",
         )
 
+    def _amount_factor(self):
+        self._check_date_key()
+        return amount_factor(
+            self.key, self.quasi_scope, scale_range=self.amount_scale_range
+        )
+
     def _check_date_key(self) -> None:
-        """Dates move by an offset derived from the key, so a project's dates must always be
-        moved with the same key: the first shift writes a fingerprint of it next to the
+        """Dates move by an offset and amounts by a factor derived from the key, so a
+        project's dates and amounts must always be moved with the same key: the first shift writes a fingerprint of it next to the
         mapping, and a different key raises instead of moving dates silently wrong."""
         if self._date_check is None or getattr(self, "_date_key_ok", False):
             return
@@ -369,8 +390,8 @@ class Pseudonymiser:
         if path.exists():
             if path.read_text("utf-8").strip() != mark:
                 raise DeidentificationError(
-                    f"project {self.project!r}: its dates were shifted under another key; "
-                    "with this one they would come back wrong"
+                    f"project {self.project!r}: its dates or amounts were moved under another "
+                    "key; with this one they would come back wrong"
                 )
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -415,6 +436,8 @@ class Pseudonymiser:
             action = self.policy.action_for(k.entity_type)
             if action == "generalise":
                 new = generalise_place_text(k.text, self.places, self.place_level)
+            elif action == "scale":
+                new = scale_amount_text(k.text, self._amount_factor())
             elif action in ("shift", "shift_weeks"):
                 new = shift_date_text(k.text, self._date_offset(action))
             else:
@@ -478,10 +501,16 @@ class Pseudonymiser:
         # dates first: the ones in the model's text are all moved ones (or computed from
         # them); a date a surrogate stands for comes back below, as it was, and stays put
         text, shifted_back = self._unshift(text)
+        text, scaled_back = self._unscale(text)
         records = list(self.mapping.records())
         if not records:
             return Reidentified(
-                text, 0, _leftover_tokens(text, self.token_re), [], shifted_back
+                text,
+                0,
+                _leftover_tokens(text, self.token_re),
+                [],
+                shifted_back,
+                scaled_back,
             )
         by_canon = {canon(r.surrogate): r.original for r in records}
         exact = {r.surrogate: r.original for r in records}
@@ -520,7 +549,20 @@ class Pseudonymiser:
             _leftover_tokens(restored, self.token_re),
             sorted(ambiguous),
             shifted_back,
+            scaled_back,
         )
+
+    def _unscale(self, text: str) -> tuple[str, int]:
+        """Every amount in *text* divided by the factor, when the policy scales amounts: the
+        amounts the model repeated and the sums it computed from them."""
+        if self.policy.action_for("AMOUNT") != "scale" or not self.policy.wants("AMOUNT"):
+            return text, 0
+        spans = [  # an allow-listed amount was sent as it is
+            s
+            for s in amount_spans(text)
+            if s.text.casefold().strip() not in self.policy.allow
+        ]
+        return scale_amounts(text, self._amount_factor(), divide=True, spans=spans)
 
     def _unshift(self, text: str) -> tuple[str, int]:
         """Every date in *text* moved back by the offset, when the policy shifts dates: the
