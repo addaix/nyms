@@ -144,6 +144,9 @@ class MappingStore:
             self._counts = dict(index_from._counts)
             self._canons = dict(index_from._canons)
             self._n_loaded = len(self._store)
+            # same content, so the same derived values (compiled detectors) hold until it changes
+            self._version = index_from._version
+            self._memo = dict(index_from._memo)
         else:
             self._reload()
 
