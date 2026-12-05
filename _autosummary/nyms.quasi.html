@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=544df88d"></script>
+    <script src="../_static/documentation_options.js?v=f0357c94"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.14" />
+  <meta name="docsearch:version" content="0.0.15" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -452,12 +452,21 @@ caller, which tokenises it (fail closed, see <a class="reference internal" href=
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.YEARLESS_REFERENCE_YEAR" title="nyms.quasi.YEARLESS_REFERENCE_YEAR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">YEARLESS_REFERENCE_YEAR</span></code></a></p></td>
 <td><p>a leap year, so &quot;29 February&quot; parses.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.DEFAULT_AMOUNT_SCALE_RANGE" title="nyms.quasi.DEFAULT_AMOUNT_SCALE_RANGE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_AMOUNT_SCALE_RANGE</span></code></a></p></td>
+<td><p>a rounded amount then comes back exact (the error of rounding to the written decimals, divided by a factor above 1, is under half a unit of the last written digit).</p></td>
+</tr>
 </tbody>
 </table>
 </div>
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.amount_factor" title="nyms.quasi.amount_factor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">amount_factor</span></code></a>(key, scope, *[, scale_range])</p></td>
+<td><p>The factor every amount in <em>scope</em> is multiplied by: from HMAC(<em>key</em>, scope), within <em>scale_range</em> (never 1), to three decimals.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.amount_spans" title="nyms.quasi.amount_spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">amount_spans</span></code></a>(text)</p></td>
+<td><p>The AMOUNT spans the deterministic amount detector finds in <em>text</em>, minus those inside a URL or a code (<a class="reference internal" href="#nyms.quasi.looks_like_code" title="nyms.quasi.looks_like_code"><code class="xref py py-func docutils literal notranslate"><span class="pre">looks_like_code()</span></code></a>).</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.bucket" title="nyms.quasi.bucket"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bucket</span></code></a>(x, edges, *[, fmt])</p></td>
 <td><p>The interval of sorted <em>edges</em> that holds <em>x</em>, as text; the ends are open (top and bottom coding), so an outlier is not singled out.</p></td>
 </tr>
@@ -485,27 +494,49 @@ caller, which tokenises it (fail closed, see <a class="reference internal" href=
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.k_anonymity" title="nyms.quasi.k_anonymity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">k_anonymity</span></code></a>(records, quasi)</p></td>
 <td><p>The size of the smallest equivalence class: every record is indistinguishable, on <em>quasi</em>, from at least k-1 others (Sweeney 2002).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.parse_date_text" title="nyms.quasi.parse_date_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_date_text</span></code></a>(text)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.looks_like_code" title="nyms.quasi.looks_like_code"><code class="xref py py-obj docutils literal notranslate"><span class="pre">looks_like_code</span></code></a>(text, span)</p></td>
+<td><p>Whether an amount span follows a letter or digit and a hyphen (<code class="docutils literal notranslate"><span class="pre">ABC-1250</span> <span class="pre">kr</span></code>, <code class="docutils literal notranslate"><span class="pre">2023-500</span> <span class="pre">kr</span></code>): part of a reference, not an amount to scale.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.parse_date_text" title="nyms.quasi.parse_date_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_date_text</span></code></a>(text)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(date,</span> <span class="pre">form)</span></code> for a date written in one of the detector's forms, else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.range_parts" title="nyms.quasi.range_parts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">range_parts</span></code></a>(text, start, end)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.range_parts" title="nyms.quasi.range_parts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">range_parts</span></code></a>(text, start, end)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(start,</span> <span class="pre">end)</span></code> of a bare day number written next to the date at <code class="docutils literal notranslate"><span class="pre">text[start:end]</span></code> as the other end of a range or list (&quot;3-5 March&quot;, &quot;3 and 5 March&quot;, &quot;March 3-5&quot;): it is the same kind of value and must not stay when the date moves.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.render_date" title="nyms.quasi.render_date"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render_date</span></code></a>(d, form, *[, level])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.render_date" title="nyms.quasi.render_date"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render_date</span></code></a>(d, form, *[, level])</p></td>
 <td><p><em>d</em> written the way <em>form</em> (from <a class="reference internal" href="#nyms.quasi.parse_date_text" title="nyms.quasi.parse_date_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">parse_date_text()</span></code></a>) was; <code class="docutils literal notranslate"><span class="pre">None</span></code> if it cannot be (a date with no year asked for at year level).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.shift_date_text" title="nyms.quasi.shift_date_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shift_date_text</span></code></a>(text, days)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.scale_amount_text" title="nyms.quasi.scale_amount_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scale_amount_text</span></code></a>(text, factor, *[, divide])</p></td>
+<td><p><em>text</em> (an amount: <code class="docutils literal notranslate"><span class="pre">12.500</span> <span class="pre">kr.</span></code>, <code class="docutils literal notranslate"><span class="pre">DKK</span> <span class="pre">1.250,50</span></code>, <code class="docutils literal notranslate"><span class="pre">$3,400</span></code>) with its number multiplied by <em>factor</em> (divided with <em>divide</em>), written in the same format: currency, separators and number of decimals as they were.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.scale_amounts" title="nyms.quasi.scale_amounts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scale_amounts</span></code></a>(text, factor, *[, divide, spans])</p></td>
+<td><p>Every amount in <em>text</em> scaled: <code class="docutils literal notranslate"><span class="pre">(new</span> <span class="pre">text,</span> <span class="pre">how</span> <span class="pre">many)</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.shift_date_text" title="nyms.quasi.shift_date_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shift_date_text</span></code></a>(text, days)</p></td>
 <td><p><em>text</em>, a date, moved by <em>days</em> and written the same way; <code class="docutils literal notranslate"><span class="pre">None</span></code> if it is not read, has no year (its year is unknown, so neither the move nor the way back is), or would leave the calendar (<code class="docutils literal notranslate"><span class="pre">31.12.9999</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.shift_dates" title="nyms.quasi.shift_dates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shift_dates</span></code></a>(text, days, *[, spans])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.shift_dates" title="nyms.quasi.shift_dates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shift_dates</span></code></a>(text, days, *[, spans])</p></td>
 <td><p>Every date in <em>text</em> moved by <em>days</em>: <code class="docutils literal notranslate"><span class="pre">(new</span> <span class="pre">text,</span> <span class="pre">how</span> <span class="pre">many</span> <span class="pre">moved)</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.uniqueness" title="nyms.quasi.uniqueness"><code class="xref py py-obj docutils literal notranslate"><span class="pre">uniqueness</span></code></a>(records, quasi)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.uniqueness" title="nyms.quasi.uniqueness"><code class="xref py py-obj docutils literal notranslate"><span class="pre">uniqueness</span></code></a>(records, quasi)</p></td>
 <td><p>The share of records that are unique on <em>quasi</em> (sample uniqueness, not population uniqueness, which needs a model of the population).</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.quasi.DEFAULT_AMOUNT_SCALE_RANGE">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_AMOUNT_SCALE_RANGE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(1.25,</span> <span class="pre">2.5)</span></span><a class="headerlink" href="#nyms.quasi.DEFAULT_AMOUNT_SCALE_RANGE" title="Link to this definition">#</a></dt>
+<dd><p>a rounded amount then comes back
+exact (the error of rounding to the written decimals, divided by a factor above 1, is
+under half a unit of the last written digit).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The keyed factor lies in this range. Above 1 on purpose</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="nyms.quasi.DEFAULT_MAX_SHIFT_DAYS">
 <span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_MAX_SHIFT_DAYS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">400</span></span><a class="headerlink" href="#nyms.quasi.DEFAULT_MAX_SHIFT_DAYS" title="Link to this definition">#</a></dt>
@@ -526,6 +557,38 @@ never moves by a day or two; the year changes for many dates but not for all.</p
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The year assumed for a date written without one</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.amount_factor">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">amount_factor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scope</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">scale_range</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(1.25,</span> <span class="pre">2.5)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#amount_factor"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.amount_factor" title="Link to this definition">#</a></dt>
+<dd><p>The factor every amount in <em>scope</em> is multiplied by: from HMAC(<em>key</em>, scope), within
+<em>scale_range</em> (never 1), to three decimals. One known amount reveals it, and so all of
+them: this lowers risk, it does not remove it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">=</span> <span class="n">amount_factor</span><span class="p">(</span><span class="sa">b</span><span class="s2">"k"</span> <span class="o">*</span> <span class="mi">32</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">f</span> <span class="o">==</span> <span class="n">amount_factor</span><span class="p">(</span><span class="sa">b</span><span class="s2">"k"</span> <span class="o">*</span> <span class="mi">32</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">amount_factor</span><span class="p">(</span><span class="sa">b</span><span class="s2">"k"</span> <span class="o">*</span> <span class="mi">32</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">)</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"1.25"</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">f</span> <span class="o">&lt;=</span> <span class="n">Decimal</span><span class="p">(</span><span class="s2">"2.5"</span><span class="p">)</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/decimal.html#decimal.Decimal" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Decimal</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.amount_spans">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">amount_spans</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#amount_spans"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.amount_spans" title="Link to this definition">#</a></dt>
+<dd><p>The AMOUNT spans the deterministic amount detector finds in <em>text</em>, minus those inside
+a URL or a code (<a class="reference internal" href="#nyms.quasi.looks_like_code" title="nyms.quasi.looks_like_code"><code class="xref py py-func docutils literal notranslate"><span class="pre">looks_like_code()</span></code></a>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -671,6 +734,18 @@ ancestors from nearest to farthest, e.g. municipality, region, country.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.looks_like_code">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">looks_like_code</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">span</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#looks_like_code"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.looks_like_code" title="Link to this definition">#</a></dt>
+<dd><p>Whether an amount span follows a letter or digit and a hyphen (<code class="docutils literal notranslate"><span class="pre">ABC-1250</span> <span class="pre">kr</span></code>,
+<code class="docutils literal notranslate"><span class="pre">2023-500</span> <span class="pre">kr</span></code>): part of a reference, not an amount to scale.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="nyms.quasi.parse_date_text">
 <span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">parse_date_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#parse_date_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.parse_date_text" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">(date,</span> <span class="pre">form)</span></code> for a date written in one of the detector’s forms, else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
@@ -720,6 +795,48 @@ case, ordinal, year or not) so <a class="reference internal" href="#nyms.quasi.r
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.scale_amount_text">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">scale_amount_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">factor</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">divide</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#scale_amount_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.scale_amount_text" title="Link to this definition">#</a></dt>
+<dd><p><em>text</em> (an amount: <code class="docutils literal notranslate"><span class="pre">12.500</span> <span class="pre">kr.</span></code>, <code class="docutils literal notranslate"><span class="pre">DKK</span> <span class="pre">1.250,50</span></code>, <code class="docutils literal notranslate"><span class="pre">$3,400</span></code>) with its number
+multiplied by <em>factor</em> (divided with <em>divide</em>), written in the same format: currency,
+separators and number of decimals as they were. <code class="docutils literal notranslate"><span class="pre">None</span></code> when it is not read (more than
+one number, or a scale word such as <code class="docutils literal notranslate"><span class="pre">mio</span></code>), so the caller replaces it (fail closed).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">scale_amount_text</span><span class="p">(</span><span class="s2">"12.500 kr."</span><span class="p">,</span> <span class="s2">"1.5"</span><span class="p">)</span>
+<span class="go">'18.750 kr.'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">scale_amount_text</span><span class="p">(</span><span class="s2">"DKK 1.250,50"</span><span class="p">,</span> <span class="s2">"2"</span><span class="p">)</span>
+<span class="go">'DKK 2.501,00'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">scale_amount_text</span><span class="p">(</span><span class="s2">"$3,400"</span><span class="p">,</span> <span class="s2">"1.25"</span><span class="p">)</span>
+<span class="go">'$4,250'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">scale_amount_text</span><span class="p">(</span><span class="s2">"18.750 kr."</span><span class="p">,</span> <span class="s2">"1.5"</span><span class="p">,</span> <span class="n">divide</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="go">'12.500 kr.'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">scale_amount_text</span><span class="p">(</span><span class="s2">"2 mio. kr."</span><span class="p">,</span> <span class="s2">"1.5"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.quasi.scale_amounts">
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">scale_amounts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">factor</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">divide</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spans</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#scale_amounts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.scale_amounts" title="Link to this definition">#</a></dt>
+<dd><p>Every amount in <em>text</em> scaled: <code class="docutils literal notranslate"><span class="pre">(new</span> <span class="pre">text,</span> <span class="pre">how</span> <span class="pre">many)</span></code>. <em>spans</em> are the AMOUNT spans
+to scale (default: the amount detector’s); one that is not read is left as it is.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">scale_amounts</span><span class="p">(</span><span class="s2">"Pay 12.500 kr. by Friday; 3 </span><span class="si">% i</span><span class="s2">nterest."</span><span class="p">,</span> <span class="s2">"2"</span><span class="p">)</span>
+<span class="go">('Pay 25.000 kr. by Friday; 3 % interest.', 1)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -819,9 +936,12 @@ uniqueness, which needs a model of the population).</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.DEFAULT_AMOUNT_SCALE_RANGE"><code class="docutils literal notranslate"><span class="pre">DEFAULT_AMOUNT_SCALE_RANGE</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.DEFAULT_MAX_SHIFT_DAYS"><code class="docutils literal notranslate"><span class="pre">DEFAULT_MAX_SHIFT_DAYS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.TWO_DIGIT_YEAR_PIVOT"><code class="docutils literal notranslate"><span class="pre">TWO_DIGIT_YEAR_PIVOT</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.YEARLESS_REFERENCE_YEAR"><code class="docutils literal notranslate"><span class="pre">YEARLESS_REFERENCE_YEAR</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.amount_factor"><code class="docutils literal notranslate"><span class="pre">amount_factor()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.amount_spans"><code class="docutils literal notranslate"><span class="pre">amount_spans()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.bucket"><code class="docutils literal notranslate"><span class="pre">bucket()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.date_offset"><code class="docutils literal notranslate"><span class="pre">date_offset()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.date_spans"><code class="docutils literal notranslate"><span class="pre">date_spans()</span></code></a></li>
@@ -831,9 +951,12 @@ uniqueness, which needs a model of the population).</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.generalise_date_text"><code class="docutils literal notranslate"><span class="pre">generalise_date_text()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.generalise_place_text"><code class="docutils literal notranslate"><span class="pre">generalise_place_text()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.k_anonymity"><code class="docutils literal notranslate"><span class="pre">k_anonymity()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.looks_like_code"><code class="docutils literal notranslate"><span class="pre">looks_like_code()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.parse_date_text"><code class="docutils literal notranslate"><span class="pre">parse_date_text()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.range_parts"><code class="docutils literal notranslate"><span class="pre">range_parts()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.render_date"><code class="docutils literal notranslate"><span class="pre">render_date()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.scale_amount_text"><code class="docutils literal notranslate"><span class="pre">scale_amount_text()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.scale_amounts"><code class="docutils literal notranslate"><span class="pre">scale_amounts()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.shift_date_text"><code class="docutils literal notranslate"><span class="pre">shift_date_text()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.shift_dates"><code class="docutils literal notranslate"><span class="pre">shift_dates()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.quasi.uniqueness"><code class="docutils literal notranslate"><span class="pre">uniqueness()</span></code></a></li>

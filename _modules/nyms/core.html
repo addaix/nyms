@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=544df88d"></script>
+    <script src="../../_static/documentation_options.js?v=f0357c94"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.14" />
+  <meta name="docsearch:version" content="0.0.15" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -791,12 +791,18 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.policy</span><span class="w"> </span><span class="kn">import</span> <span class="n">IRREVERSIBLE_ACTIONS</span><span class="p">,</span> <span class="n">Policy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeidentificationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.quasi</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">DEFAULT_AMOUNT_SCALE_RANGE</span><span class="p">,</span>
     <span class="n">DEFAULT_MAX_SHIFT_DAYS</span><span class="p">,</span>
+    <span class="n">amount_factor</span><span class="p">,</span>
+    <span class="n">amount_spans</span><span class="p">,</span>
     <span class="n">date_offset</span><span class="p">,</span>
     <span class="n">date_spans</span><span class="p">,</span>
     <span class="n">generalise_date_text</span><span class="p">,</span>
     <span class="n">generalise_place_text</span><span class="p">,</span>
+    <span class="n">looks_like_code</span><span class="p">,</span>
     <span class="n">range_parts</span><span class="p">,</span>
+    <span class="n">scale_amount_text</span><span class="p">,</span>
+    <span class="n">scale_amounts</span><span class="p">,</span>
     <span class="n">shift_date_text</span><span class="p">,</span>
     <span class="n">shift_dates</span><span class="p">,</span>
 <span class="p">)</span>
@@ -850,7 +856,9 @@ window.runMermaid = runMermaid;</script>
     <span class="c1">#: name parts a model kept alone ("Mr Zodiac") that fit more than one person: left as is</span>
     <span class="n">ambiguous</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
     <span class="c1">#: dates moved back by the project's offset (policies that shift dates)</span>
-    <span class="n">dates_shifted_back</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span></div>
+    <span class="n">dates_shifted_back</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="c1">#: amounts divided by the project's factor (policies that scale amounts)</span>
+    <span class="n">amounts_scaled_back</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span></div>
 
 
 
@@ -877,11 +885,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">max_shift_days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DEFAULT_MAX_SHIFT_DAYS</span><span class="p">,</span>
         <span class="n">places</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">place_level</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">amount_scale_range</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">DEFAULT_AMOUNT_SCALE_RANGE</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">project</span> <span class="o">=</span> <span class="n">project</span>
         <span class="c1"># the scope whose dates share one keyed offset (nyms.quasi): the project by default</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">quasi_scope</span> <span class="o">=</span> <span class="n">project</span> <span class="k">if</span> <span class="n">quasi_scope</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">quasi_scope</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">max_shift_days</span> <span class="o">=</span> <span class="n">max_shift_days</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">amount_scale_range</span> <span class="o">=</span> <span class="n">amount_scale_range</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">policy</span> <span class="o">=</span> <span class="n">Policy</span><span class="o">.</span><span class="n">default</span><span class="p">()</span> <span class="k">if</span> <span class="n">policy</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">policy</span>
         <span class="c1"># the place hierarchy (postcode or town -&gt; municipality, region, ...): data you pass</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">places</span> <span class="o">=</span> <span class="n">places</span>
@@ -910,18 +920,23 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">detectors</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">detector_filter</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">detectors</span><span class="p">)</span>
         <span class="c1"># a date action needs the regex date detector in stage 1: re-identification finds the</span>
         <span class="c1"># dates to move back with it, so both directions must see the same dates</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="s2">"DATE"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"replace"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span>
-            <span class="n">detector_name</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"date"</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">detectors</span>
-        <span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">detectors</span> <span class="o">+=</span> <span class="p">[</span>
-                <span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">default_detectors</span><span class="p">()</span> <span class="k">if</span> <span class="n">detector_name</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"date"</span>
-            <span class="p">]</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">for</span> <span class="n">etype</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"DATE"</span><span class="p">,</span> <span class="s2">"date"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"AMOUNT"</span><span class="p">,</span> <span class="s2">"amount"</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="n">etype</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"replace"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span>
+                <span class="n">detector_name</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="o">==</span> <span class="n">name</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">detectors</span>
+            <span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">detectors</span> <span class="o">+=</span> <span class="p">[</span>
+                    <span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">default_detectors</span><span class="p">()</span> <span class="k">if</span> <span class="n">detector_name</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="o">==</span> <span class="n">name</span>
+                <span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_amount_check</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_key_ok</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
         <span class="n">lock</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="n">generation</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="n">project_dir</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">rootdir</span><span class="o">=</span><span class="n">rootdir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"date-shift.check"</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_amount_check</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">project_dir</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">rootdir</span><span class="o">=</span><span class="n">rootdir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"amount-scale.check"</span>
             <span class="p">)</span>
             <span class="n">codec</span> <span class="o">=</span> <span class="n">encrypted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">)</span> <span class="k">if</span> <span class="n">encrypt</span> <span class="k">else</span> <span class="kc">None</span>
             <span class="n">store</span> <span class="o">=</span> <span class="n">local_mapping_store</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">rootdir</span><span class="o">=</span><span class="n">rootdir</span><span class="p">,</span> <span class="n">codec</span><span class="o">=</span><span class="n">codec</span><span class="p">)</span>
@@ -1021,7 +1036,11 @@ window.runMermaid = runMermaid;</script>
             <span class="n">post_raw</span> <span class="o">=</span> <span class="n">detect_raw</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">post_detectors</span><span class="p">)</span>
             <span class="n">container_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">detector_name</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_containers</span><span class="p">}</span>
 
-            <span class="n">regex_dates</span> <span class="o">=</span> <span class="n">date_spans</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="k">if</span> <span class="n">transformed</span> <span class="ow">or</span> <span class="n">unread</span> <span class="k">else</span> <span class="p">[]</span>
+            <span class="n">moved</span> <span class="o">=</span> <span class="n">transformed</span> <span class="ow">or</span> <span class="n">unread</span>
+            <span class="n">regex_found</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">"DATE"</span><span class="p">:</span> <span class="n">date_spans</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="k">if</span> <span class="n">moved</span> <span class="k">else</span> <span class="p">[],</span>
+                <span class="s2">"AMOUNT"</span><span class="p">:</span> <span class="n">amount_spans</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="k">if</span> <span class="n">moved</span> <span class="k">else</span> <span class="p">[],</span>
+            <span class="p">}</span>
 
             <span class="k">def</span><span class="w"> </span><span class="nf">decide_post</span><span class="p">():</span>
                 <span class="n">found</span><span class="p">,</span> <span class="n">kept_here</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decide</span><span class="p">(</span>
@@ -1030,14 +1049,15 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">raw</span><span class="o">=</span><span class="n">post_raw</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">detector</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">container_names</span><span class="p">]</span>
-                <span class="c1"># a date the model found and the regex did not ("the spring of 2023") cannot</span>
-                <span class="c1"># be moved: replaced, not kept (fail closed); one on a moved date is left</span>
+                <span class="c1"># a date or amount the model found and the regex did not ("the spring of</span>
+                <span class="c1"># 2023") cannot be moved: replaced, not kept (fail closed); one on a moved</span>
+                <span class="c1"># value is left</span>
                 <span class="n">untouched</span> <span class="o">=</span> <span class="p">[</span>
                     <span class="n">k</span>
                     <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">kept_here</span>
-                    <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">==</span> <span class="s2">"DATE"</span>
+                    <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">entity_type</span> <span class="ow">in</span> <span class="n">regex_found</span>
                     <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">transforms</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
-                    <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">overlaps</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">regex_dates</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">overlaps</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">regex_found</span><span class="p">[</span><span class="n">k</span><span class="o">.</span><span class="n">entity_type</span><span class="p">])</span>
                 <span class="p">]</span>
                 <span class="k">if</span> <span class="n">untouched</span><span class="p">:</span>
                     <span class="n">ids</span> <span class="o">=</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">untouched</span><span class="p">}</span>
@@ -1075,29 +1095,36 @@ window.runMermaid = runMermaid;</script>
             <span class="n">whole_weeks</span><span class="o">=</span><span class="n">action</span> <span class="o">==</span> <span class="s2">"shift_weeks"</span><span class="p">,</span>
         <span class="p">)</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_amount_factor</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_amount_check</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"nyms amount scale check </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">amount_scale_range</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">amount_factor</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">quasi_scope</span><span class="p">,</span> <span class="n">scale_range</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">amount_scale_range</span>
+        <span class="p">)</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_check_date_key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Dates move by an offset derived from the key, so a project's dates must always be</span>
-<span class="sd">        moved with the same key: the first shift writes a fingerprint of it next to the</span>
-<span class="sd">        mapping, and a different key raises instead of moving dates silently wrong."""</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_date_key_ok"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span><span class="p">,</span> <span class="s2">"nyms date shift check"</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_key</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Dates move by an offset and amounts by a factor derived from the key, so what was</span>
+<span class="sd">        moved must always be moved the same way: the first move writes a fingerprint of the</span>
+<span class="sd">        key (and of the settings that change the result) next to the mapping, and a different</span>
+<span class="sd">        one raises instead of moving values silently wrong."""</span>
+        <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">what</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_key_ok</span><span class="p">:</span>
             <span class="k">return</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">hmac</span>
 
-        <span class="n">mark</span> <span class="o">=</span> <span class="n">hmac</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"nyms date shift check"</span><span class="p">,</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[</span>
-            <span class="p">:</span><span class="mi">16</span>
-        <span class="p">]</span>
-        <span class="n">path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span>
+        <span class="n">mark</span> <span class="o">=</span> <span class="n">hmac</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">what</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
             <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">!=</span> <span class="n">mark</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">DeidentificationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"project </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="si">!r}</span><span class="s2">: its dates were shifted under another key; "</span>
-                    <span class="s2">"with this one they would come back wrong"</span>
+                    <span class="sa">f</span><span class="s2">"project </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="si">!r}</span><span class="s2">: its dates or amounts were moved under another "</span>
+                    <span class="s2">"key or setting; with this one they would come back wrong"</span>
                 <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">mark</span><span class="p">,</span> <span class="s2">"utf-8"</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_date_key_ok</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_key_ok</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">what</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_transform</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">kept</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">],</span> <span class="n">replaced</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]</span>
@@ -1137,6 +1164,12 @@ window.runMermaid = runMermaid;</script>
             <span class="n">action</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">entity_type</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"generalise"</span><span class="p">:</span>
                 <span class="n">new</span> <span class="o">=</span> <span class="n">generalise_place_text</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">places</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">place_level</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"scale"</span><span class="p">:</span>
+                <span class="n">new</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="kc">None</span>
+                    <span class="k">if</span> <span class="n">looks_like_code</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+                    <span class="k">else</span> <span class="n">scale_amount_text</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_amount_factor</span><span class="p">())</span>
+                <span class="p">)</span>
             <span class="k">elif</span> <span class="n">action</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"shift"</span><span class="p">,</span> <span class="s2">"shift_weeks"</span><span class="p">):</span>
                 <span class="n">new</span> <span class="o">=</span> <span class="n">shift_date_text</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_date_offset</span><span class="p">(</span><span class="n">action</span><span class="p">))</span>
             <span class="k">else</span><span class="p">:</span>
@@ -1200,10 +1233,16 @@ window.runMermaid = runMermaid;</script>
         <span class="c1"># dates first: the ones in the model's text are all moved ones (or computed from</span>
         <span class="c1"># them); a date a surrogate stands for comes back below, as it was, and stays put</span>
         <span class="n">text</span><span class="p">,</span> <span class="n">shifted_back</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unshift</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="n">text</span><span class="p">,</span> <span class="n">scaled_back</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unscale</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
         <span class="n">records</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">records</span><span class="p">())</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">records</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">Reidentified</span><span class="p">(</span>
-                <span class="n">text</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">_leftover_tokens</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">token_re</span><span class="p">),</span> <span class="p">[],</span> <span class="n">shifted_back</span>
+                <span class="n">text</span><span class="p">,</span>
+                <span class="mi">0</span><span class="p">,</span>
+                <span class="n">_leftover_tokens</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">token_re</span><span class="p">),</span>
+                <span class="p">[],</span>
+                <span class="n">shifted_back</span><span class="p">,</span>
+                <span class="n">scaled_back</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="n">by_canon</span> <span class="o">=</span> <span class="p">{</span><span class="n">canon</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">surrogate</span><span class="p">):</span> <span class="n">r</span><span class="o">.</span><span class="n">original</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">}</span>
         <span class="n">exact</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="o">.</span><span class="n">surrogate</span><span class="p">:</span> <span class="n">r</span><span class="o">.</span><span class="n">original</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span><span class="p">}</span>
@@ -1242,7 +1281,20 @@ window.runMermaid = runMermaid;</script>
             <span class="n">_leftover_tokens</span><span class="p">(</span><span class="n">restored</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">token_re</span><span class="p">),</span>
             <span class="nb">sorted</span><span class="p">(</span><span class="n">ambiguous</span><span class="p">),</span>
             <span class="n">shifted_back</span><span class="p">,</span>
+            <span class="n">scaled_back</span><span class="p">,</span>
         <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_unscale</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Every amount in *text* divided by the factor, when the policy scales amounts: the</span>
+<span class="sd">        amounts the model repeated and the sums it computed from them."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="s2">"AMOUNT"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"scale"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">wants</span><span class="p">(</span><span class="s2">"AMOUNT"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">text</span><span class="p">,</span> <span class="mi">0</span>
+        <span class="n">spans</span> <span class="o">=</span> <span class="p">[</span>  <span class="c1"># an allow-listed amount was sent as it is</span>
+            <span class="n">s</span>
+            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">amount_spans</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">allow</span>
+        <span class="p">]</span>
+        <span class="k">return</span> <span class="n">scale_amounts</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_amount_factor</span><span class="p">(),</span> <span class="n">divide</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">spans</span><span class="o">=</span><span class="n">spans</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_unshift</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Every date in *text* moved back by the offset, when the policy shifts dates: the</span>

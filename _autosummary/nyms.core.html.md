@@ -77,7 +77,7 @@ unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).
 * **Type:**
   Entity types promoted out of a kept container span
 
-### *class* nyms.core.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1)
+### *class* nyms.core.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1, amount_scale_range=(1.25, 2.5))
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -99,7 +99,7 @@ words) falls back to the keyed-hash shape.
 * **Type:**
   The shape of the tokens the strategy issues
 
-### *class* nyms.core.Reidentified(text, restored, unmatched, ambiguous=list(), dates_shifted_back=0)
+### *class* nyms.core.Reidentified(text, restored, unmatched, ambiguous=list(), dates_shifted_back=0, amounts_scaled_back=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -111,6 +111,10 @@ left as is
 
 * **Type:**
   name parts a model kept alone (”Mr Zodiac”) that fit more than one person
+
+#### amounts_scaled_back *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+amounts divided by the project’s factor (policies that scale amounts)
 
 #### dates_shifted_back *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
 

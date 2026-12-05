@@ -18,8 +18,9 @@ Four presets:
 
 **Actions.** A type the policy acts on is replaced by a surrogate unless `actions` names
 another action for it ([`ACTIONS`](#nyms.policy.ACTIONS)): `"shift"` or `"shift_weeks"` (dates moved by the
-keyed offset, reversible), `"month"` or `"year"` (dates generalised, not reversible), `"generalise"` (a postcode
-and town replaced by a coarser place from a hierarchy you pass, not reversible).
+keyed offset, reversible), `"month"` or `"year"` (dates generalised, not reversible),
+`"generalise"` (a postcode and town replaced by a coarser place from a hierarchy you pass,
+not reversible), `"scale"` (amounts multiplied by one keyed factor, reversible).
 
 Allow and deny lists are matched on the span text, case-insensitively: `allow` is never
 replaced (a public institution’s name, say), `deny` is always replaced (the parties’
@@ -48,7 +49,7 @@ True
 | [`Policy`](#nyms.policy.Policy)([name, include, exclude, min_score, ...])   | What to do with detected spans.   |
 |-----------------------------------------------------------------------------------------------------|-----------------------------------|
 
-### nyms.policy.ACTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'generalise': frozenset({'POSTCODE_CITY'}), 'month': frozenset({'DATE'}), 'shift': frozenset({'DATE'}), 'shift_weeks': frozenset({'DATE'}), 'year': frozenset({'DATE'})}*
+### nyms.policy.ACTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'generalise': frozenset({'POSTCODE_CITY'}), 'month': frozenset({'DATE'}), 'scale': frozenset({'AMOUNT'}), 'shift': frozenset({'DATE'}), 'shift_weeks': frozenset({'DATE'}), 'year': frozenset({'DATE'})}*
 
 The actions other than replacing by a surrogate, and the types each applies to.
 

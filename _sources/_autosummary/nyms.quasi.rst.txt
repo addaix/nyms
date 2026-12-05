@@ -11,11 +11,14 @@ nyms.quasi
       DEFAULT_MAX_SHIFT_DAYS
       TWO_DIGIT_YEAR_PIVOT
       YEARLESS_REFERENCE_YEAR
+      DEFAULT_AMOUNT_SCALE_RANGE
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      amount_factor
+      amount_spans
       bucket
       date_offset
       date_spans
@@ -25,9 +28,12 @@ nyms.quasi
       generalise_date_text
       generalise_place_text
       k_anonymity
+      looks_like_code
       parse_date_text
       range_parts
       render_date
+      scale_amount_text
+      scale_amounts
       shift_date_text
       shift_dates
       uniqueness
