@@ -127,13 +127,25 @@ class MappingStore:
         *,
         strategy: Strategy | None = None,
         lock=None,
+        index_from: MappingStore | None = None,
     ):
+        """*index_from*: a store whose in-memory index this one starts from (the same
+        content, e.g. *store* is an overlay of its store), so it is not read record by record."""
         self._store: MutableMapping[str, dict] = {} if store is None else store
         self.strategy: Strategy = Counter() if strategy is None else strategy
         # held around every write: re-read what other writers added, then decide and write,
         # so two writers never issue one surrogate for two values (see :func:`file_lock`)
         self._lock = lock if lock is not None else threading.RLock()
-        self._reload()
+        self._version = 0
+        self._memo: dict = {}
+        if index_from is not None:
+            index_from._refresh_if_changed()
+            self._by_value = dict(index_from._by_value)
+            self._counts = dict(index_from._counts)
+            self._canons = dict(index_from._canons)
+            self._n_loaded = len(self._store)
+        else:
+            self._reload()
 
     def _reload(self) -> None:
         self._by_value: dict[tuple[str, str], str] = {}
@@ -142,6 +154,22 @@ class MappingStore:
         for surrogate in list(self._store):
             self._index(Record.from_dict(self._store[surrogate]))
         self._n_loaded = len(self._store)
+        self._version += 1
+
+    @property
+    def signature(self) -> tuple[int, int]:
+        """Changes whenever the table does: its size (so a record another process wrote
+        shows) and a counter of this store's own writes (an alias or a relink keeps the size)."""
+        return (len(self._store), self._version)
+
+    def memo(self, key, factory):
+        """``factory()`` computed once per table state: the value derived from the records
+        (a compiled detector, say) is rebuilt only when :attr:`signature` changes."""
+        sig = self.signature
+        held = self._memo.get(key)
+        if held is None or held[0] != sig:
+            held = self._memo[key] = (sig, factory())
+        return held[1]
 
     def _index(self, rec: Record) -> None:
         self._by_value[(rec.entity_type, rec.normalised)] = rec.surrogate
@@ -149,6 +177,7 @@ class MappingStore:
             self._by_value.setdefault((rec.entity_type, a), rec.surrogate)
         self._counts[rec.entity_type] = self._counts.get(rec.entity_type, 0) + 1
         self._canons[canon(rec.surrogate)] = rec.surrogate
+        self._version += 1
 
     def _refresh_if_changed(self) -> None:
         """Another process may have written records since we loaded; pick them up on a miss."""
@@ -183,8 +212,11 @@ class MappingStore:
         return self._by_value.get((entity_type, normalise(entity_type, text)))
 
     def records(self) -> Iterator[Record]:
-        for s in list(self._store):
-            yield Record.from_dict(self._store[s])
+        """Every record. Read (and, with an encrypted store, decrypted) once per table
+        state, not once per call."""
+        yield from self.memo(
+            "records", lambda: [Record.from_dict(self._store[s]) for s in list(self._store)]
+        )
 
     # -- the one write path ---------------------------------------------------
     def resolve(self, entity_type: str, text: str) -> tuple[str, str]:
@@ -232,6 +264,7 @@ class MappingStore:
         )
         self._store[surrogate] = new.to_dict()
         self._by_value[(entity_type, norm)] = surrogate
+        self._version += 1
 
     def add(self, entity_type: str, text: str, *, surrogate: str | None = None) -> str:
         """Create a record for a new value (with a given *surrogate*, or one from the strategy)."""
@@ -300,6 +333,7 @@ class MappingStore:
         )
         self._store[surrogate] = new.to_dict()
         self._by_value[(entity_type, norm)] = surrogate
+        self._version += 1
 
     def to_dict(self) -> dict[str, str]:
         """``{surrogate: original}``. This is the sensitive artefact; handle it as such."""

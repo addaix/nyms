@@ -485,3 +485,37 @@ def test_unmatched_tokens_knows_the_projects_template(tmp_path):
 
     p = Pseudonymiser(store={}, strategy=KeyedHash(b"k" * 32, template="<{digest}>"))
     assert nt._leftover_tokens("x <3f9a1c2b7d> y", p.token_re) == ["<3f9a1c2b7d>"]
+
+
+# --------------------------------------------------------------------------- caches
+
+
+def test_known_value_detectors_are_reused_until_the_table_changes():
+    p = Pseudonymiser(store={}, key=b"k" * 32)
+    p.pseudonymise("Rasmus Jensen skrev.")
+    first = p._known()
+    assert p._known() is first
+    p.pseudonymise("Mette Holm skrev også.")  # a new record: rebuilt, and the new name is known
+    assert p._known() is not first
+    assert p.pseudonymise("Mette Holm igen.").text == "[PERSON_2] igen."
+
+
+def test_alias_form_invalidates_the_cache_without_changing_the_size():
+    from nyms.mapping import MappingStore
+
+    m = MappingStore({})
+    s = m.add("PERSON", "Rasmus Jensen")
+    before = m.signature
+    m.add_alias_form(s, "PERSON", "Jensen")
+    assert m.signature != before and len(m) == 1
+
+
+def test_overlay_reads_the_base_index_without_changing_it():
+    from nyms.mapping import MappingStore
+
+    base = MappingStore({}, strategy=None)
+    base.add("PERSON", "Rasmus Jensen")
+    over = MappingStore({}, index_from=base)
+    assert over.surrogate_of("PERSON", "Rasmus Jensen") == "[PERSON_1]"
+    over.add("PERSON", "Mette Holm")
+    assert base.surrogate_of("PERSON", "Mette Holm") is None
