@@ -387,3 +387,10 @@ def test_reidentify_leaves_and_reports_an_ambiguous_name_part():
 def test_reidentify_prefers_the_full_name_after_a_title():
     p, (sur,) = _keyed_project("Rasmus Jensen")
     assert p.reidentify(f"Mr {sur}").text == "Mr Rasmus Jensen"
+
+
+@pytest.mark.parametrize("path", ["2023-03-01", "03.03.2023"])
+def test_date_inside_a_kept_url_is_not_a_phone_number(path):
+    p = Pseudonymiser(store={}, key=b"k" * 32)
+    text = f"see https://example.org/{path}/a"
+    assert p.pseudonymise(text).text == text
