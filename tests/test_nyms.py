@@ -394,3 +394,29 @@ def test_date_inside_a_kept_url_is_not_a_phone_number(path):
     p = Pseudonymiser(store={}, key=b"k" * 32)
     text = f"see https://example.org/{path}/a"
     assert p.pseudonymise(text).text == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Quarterly Review Summary\nTotals follow.",
+        "Medical Record Number: 4411",
+        "Customer Onboarding Form\n",
+        "Notes\nEmployment Contract\nSigned.",
+    ],
+)
+def test_title_case_headings_and_labels_are_not_names(text):
+    assert Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Thanks,\nFionnuala Deasy",
+        "Regards,\nChidera Mbeki",
+        "Best,\nNkechi Adeyemi Okonkwo",
+    ],
+)
+def test_names_alone_on_a_line_are_still_replaced(text):
+    r = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text)
+    assert r.text != text and "PERSON" in r.text

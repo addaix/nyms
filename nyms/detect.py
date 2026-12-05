@@ -383,6 +383,40 @@ NAME_STOPWORDS = frozenset(
 )
 
 
+#: Words of headings and form fields ("Medical Record Number", "Employment Contract"): a
+#: Title Case sequence starting or ending with one is a heading, not a person.
+HEADING_WORDS = frozenset(
+    (
+        "number numbers no name names id form details detail information info summary review "
+        "results result comments comment instructions instruction terms services service "
+        "portal system systems contract certificate notice application record records "
+        "address email phone date reading price issue criteria components component "
+        "section chapter appendix report agreement policy statement order consent "
+        "guardian parent employee customer applicant account routing security social "
+        "medical backup recovery onboarding"
+    ).split()
+)
+
+
+def _is_heading_or_label(m: re.Match, *, min_words: int = 3) -> bool:
+    """The match is a whole line of at least *min_words* words ("Quarterly Review Summary")
+    or a label before a colon ("Medical Record Number: 123"): Title Case, but a heading or a
+    form field, not a name. A two-word line alone may be a signature, so it stays a name."""
+    text, start, end = m.string, m.start("name"), m.end("name")
+    line_start = text.rfind("\n", 0, start) + 1
+    line_end = text.find("\n", end)
+    line_end = len(text) if line_end < 0 else line_end
+    prev = text[:line_start].rstrip()
+    signature = prev.endswith(",")  # "Regards," then the sender's name on its own line
+    whole_line = (
+        not signature
+        and len(m.group("name").split()) >= min_words
+        and not text[line_start:start].strip(" \t#*-•>")
+        and not text[end:line_end].strip()
+    )
+    return whole_line or text[end : end + 1] == ":"
+
+
 def _heuristic_name_validate(m: re.Match):
     words = m.group("name").split()
     if (
@@ -391,6 +425,13 @@ def _heuristic_name_validate(m: re.Match):
     ):
         return False
     if all(w.casefold() in NAME_STOPWORDS for w in words):
+        return False
+    if (
+        words[-1].casefold() in HEADING_WORDS or words[0].casefold() in HEADING_WORDS
+    ) or (
+        _is_heading_or_label(m, min_words=3)
+        and words[0].casefold() not in bundled_first_names()
+    ):
         return False
     before = m.string[: m.start()].rstrip()
     sentence_start = not before or before[-1] in ".!?:\n"
