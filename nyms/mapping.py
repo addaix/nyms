@@ -118,6 +118,9 @@ class Record:
         )
 
 
+_UNSET = object()
+
+
 class MappingStore:
     """Records keyed by surrogate, with an in-memory index by ``(entity_type, normalised)``."""
 
@@ -127,13 +130,42 @@ class MappingStore:
         *,
         strategy: Strategy | None = None,
         lock=None,
+        generation: str | Path | None = None,
     ):
+        """*generation*: a file every write touches, so another process's change that keeps
+        the record count (an alias, a relink) still shows: the cached records and compiled
+        detectors are dropped when it changes. Without it, only a change of size shows."""
+        self._generation = None if generation is None else Path(generation)
+        self._fixed_stamp = _UNSET
         self._store: MutableMapping[str, dict] = {} if store is None else store
         self.strategy: Strategy = Counter() if strategy is None else strategy
         # held around every write: re-read what other writers added, then decide and write,
         # so two writers never issue one surrogate for two values (see :func:`file_lock`)
         self._lock = lock if lock is not None else threading.RLock()
+        self._version = 0
+        self._memo: dict = {}
         self._reload()
+
+    @classmethod
+    def overlay_of(cls, base: MappingStore, overlay: MutableMapping[str, dict]):
+        """A store over *overlay* (which reads through to *base*'s store and writes aside),
+        starting from a copy of *base*'s index and derived values instead of re-reading every
+        record. *overlay* must show exactly *base*'s content when this is called."""
+        with base._lock:
+            base._refresh_if_changed()
+            self = cls.__new__(cls)
+            self._store, self.strategy, self._lock = overlay, base.strategy, base._lock
+            self._generation = None
+            self._fixed_stamp = base._generation_stamp()
+            self._gen_seen = self._fixed_stamp
+            self._by_value = dict(base._by_value)
+            self._counts = dict(base._counts)
+            self._canons = dict(base._canons)
+            self._n_loaded = len(overlay)
+            # same content, so the same derived values (compiled detectors) hold until it changes
+            self._version = base._version
+            self._memo = dict(base._memo)
+        return self
 
     def _reload(self) -> None:
         self._by_value: dict[tuple[str, str], str] = {}
@@ -142,6 +174,39 @@ class MappingStore:
         for surrogate in list(self._store):
             self._index(Record.from_dict(self._store[surrogate]))
         self._n_loaded = len(self._store)
+        self._gen_seen = self._generation_stamp()
+        self._version += 1
+
+    def _generation_stamp(self):
+        if self._fixed_stamp is not _UNSET:  # an overlay: the base's stamp when it was copied
+            return self._fixed_stamp
+        try:
+            st = self._generation.stat() if self._generation is not None else None
+        except OSError:
+            return None
+        return None if st is None else (st.st_mtime_ns, st.st_size)
+
+    def _touch(self) -> None:
+        """Tell other processes the table changed (a write that keeps its size shows only here)."""
+        self._version += 1
+        if self._generation is not None:
+            self._generation.write_text(str(time.time_ns()))
+            self._gen_seen = self._generation_stamp()
+
+    @property
+    def signature(self) -> tuple[int, int]:
+        """Changes whenever the table does: its size (so a record another process wrote
+        shows) and a counter of this store's own writes (an alias or a relink keeps the size)."""
+        return (len(self._store), self._version, self._generation_stamp())
+
+    def memo(self, key, factory):
+        """``factory()`` computed once per table state: the value derived from the records
+        (a compiled detector, say) is rebuilt only when :attr:`signature` changes."""
+        sig = self.signature
+        held = self._memo.get(key)
+        if held is None or held[0] != sig:
+            held = self._memo[key] = (sig, factory())
+        return held[1]
 
     def _index(self, rec: Record) -> None:
         self._by_value[(rec.entity_type, rec.normalised)] = rec.surrogate
@@ -152,7 +217,9 @@ class MappingStore:
 
     def _refresh_if_changed(self) -> None:
         """Another process may have written records since we loaded; pick them up on a miss."""
-        if len(self._store) != self._n_loaded:
+        if len(self._store) != self._n_loaded or (
+            self._generation_stamp() != getattr(self, "_gen_seen", None)
+        ):
             self._reload()
 
     # -- Vault protocol -------------------------------------------------------
@@ -183,8 +250,11 @@ class MappingStore:
         return self._by_value.get((entity_type, normalise(entity_type, text)))
 
     def records(self) -> Iterator[Record]:
-        for s in list(self._store):
-            yield Record.from_dict(self._store[s])
+        """Every record. Read (and, with an encrypted store, decrypted) once per table
+        state, not once per call."""
+        yield from self.memo(
+            "records", lambda: [Record.from_dict(self._store[s]) for s in list(self._store)]
+        )
 
     # -- the one write path ---------------------------------------------------
     def resolve(self, entity_type: str, text: str) -> tuple[str, str]:
@@ -232,6 +302,7 @@ class MappingStore:
         )
         self._store[surrogate] = new.to_dict()
         self._by_value[(entity_type, norm)] = surrogate
+        self._touch()
 
     def add(self, entity_type: str, text: str, *, surrogate: str | None = None) -> str:
         """Create a record for a new value (with a given *surrogate*, or one from the strategy)."""
@@ -257,6 +328,7 @@ class MappingStore:
             self._store[surrogate] = rec.to_dict()
             self._index(rec)
             self._n_loaded = len(self._store)
+            self._touch()
         return surrogate
 
     def merge(self, records: Mapping[str, dict]) -> bool:
@@ -276,6 +348,7 @@ class MappingStore:
                     return False
             for surrogate, d in records.items():
                 self._store[surrogate] = d
+            self._touch()
             self._reload()
         return True
 
@@ -300,6 +373,7 @@ class MappingStore:
         )
         self._store[surrogate] = new.to_dict()
         self._by_value[(entity_type, norm)] = surrogate
+        self._touch()
 
     def to_dict(self) -> dict[str, str]:
         """``{surrogate: original}``. This is the sensitive artefact; handle it as such."""

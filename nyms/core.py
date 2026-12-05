@@ -185,6 +185,7 @@ class Pseudonymiser:
             ]
         self._date_check = None
         lock = None
+        generation = None
         if store is None:
             self._date_check = (
                 project_dir(project, rootdir=rootdir) / "date-shift.check"
@@ -192,8 +193,12 @@ class Pseudonymiser:
             codec = encrypted(self.key) if encrypt else None
             store = local_mapping_store(project, rootdir=rootdir, codec=codec)
             lock = file_lock(project_dir(project, rootdir=rootdir) / ".lock")
+            generation = project_dir(project, rootdir=rootdir) / "generation"
         self.mapping = MappingStore(
-            store, strategy=Counter() if strategy is None else strategy, lock=lock
+            store,
+            strategy=Counter() if strategy is None else strategy,
+            lock=lock,
+            generation=generation,
         )
         # a model detector that shields tokens by shape learns this strategy's shape
         self.detectors, self.post_detectors = (
@@ -219,6 +224,17 @@ class Pseudonymiser:
     def _token_shape(self) -> re.Pattern:
         return getattr(self.mapping.strategy, "token_re", HASH_TOKEN_RE)
 
+    def _known(self, extra_names=()) -> list:
+        """The known-value detectors, compiled once per table state (the mapping's
+        :attr:`signature`), not once per pass: rebuilt only when a record is added or changed."""
+        names = tuple(extra_names)
+        return self.mapping.memo(
+            ("known", names, self.token_re.pattern),
+            lambda: known_values_detectors(
+                self.mapping, extra_names=names, token_re=self.token_re
+            ),
+        )
+
     def _bind_shape(self, detector):
         if getattr(detector, "token_re", False) is None and is_dataclass(detector):
             return replace(detector, token_re=self.token_re)
@@ -239,9 +255,7 @@ class Pseudonymiser:
         raw = detect_raw(text, self.detectors)
         # Pass 1: the detectors plus what the project already knows (its values, the name
         # components of the known parties, its own surrogates); new values enter the mapping.
-        known = known_values_detectors(
-            self.mapping, extra_names=self.names, token_re=self.token_re
-        )
+        known = self._known(self.names)
         replaced, _ = self._decide(text, known, raw=raw)
         for s in replaced:
             self.mapping.resolve(s.entity_type, s.value or s.text)
@@ -250,9 +264,7 @@ class Pseudonymiser:
         first = {(s.start, s.end): s for s in replaced}
         replaced, kept = self._decide(
             text,
-            known_values_detectors(
-                self.mapping, extra_names=self.names, token_re=self.token_re
-            ),
+            self._known(self.names),
             raw=raw,
         )
         replaced = [
@@ -281,8 +293,7 @@ class Pseudonymiser:
             def decide_post():
                 found, kept_here = self._decide(
                     out,
-                    known_values_detectors(self.mapping, token_re=self.token_re)
-                    + self._containers,
+                    self._known() + self._containers,
                     raw=post_raw,
                 )
                 found = [s for s in found if s.detector not in container_names]

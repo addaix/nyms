@@ -485,3 +485,63 @@ def test_unmatched_tokens_knows_the_projects_template(tmp_path):
 
     p = Pseudonymiser(store={}, strategy=KeyedHash(b"k" * 32, template="<{digest}>"))
     assert nt._leftover_tokens("x <3f9a1c2b7d> y", p.token_re) == ["<3f9a1c2b7d>"]
+
+
+# --------------------------------------------------------------------------- caches
+
+
+def test_known_value_detectors_are_reused_until_the_table_changes():
+    p = Pseudonymiser(store={}, key=b"k" * 32)
+    p.pseudonymise("Rasmus Jensen skrev.")
+    first = p._known()
+    assert p._known() is first
+    p.pseudonymise("Mette Holm skrev også.")  # a new record: rebuilt, and the new name is known
+    assert p._known() is not first
+    assert p.pseudonymise("Mette Holm igen.").text == "[PERSON_2] igen."
+
+
+def test_alias_form_invalidates_the_cache_without_changing_the_size():
+    from nyms.mapping import MappingStore
+
+    m = MappingStore({})
+    s = m.add("PERSON", "Rasmus Jensen")
+    before = m.signature
+    m.add_alias_form(s, "PERSON", "Jensen")
+    assert m.signature != before and len(m) == 1
+
+
+def test_overlay_reads_the_base_index_without_changing_it():
+    from nyms.mapping import MappingStore
+
+    base = MappingStore({})
+    base.add("PERSON", "Rasmus Jensen")
+    over = MappingStore.overlay_of(base, dict(base._store))
+    assert over.surrogate_of("PERSON", "Rasmus Jensen") == "[PERSON_1]"
+    over.add("PERSON", "Mette Holm")
+    assert base.surrogate_of("PERSON", "Mette Holm") is None
+
+
+def test_another_process_relinking_a_record_is_seen(tmp_path):
+    """A write that keeps the record count (a relink) still invalidates the other process's cache."""
+    kw = dict(rootdir=tmp_path, key=b"k" * 32)
+    a = Pseudonymiser("shared", **kw)
+    b = Pseudonymiser("shared", **kw)
+    a.mapping.add("PERSON", "Hollands")
+    assert [r.original for r in a.mapping.records()] == ["Hollands"]  # cached in a
+    known = a._known()
+    b.mapping.resolve("PERSON", "Holland")  # b relinks the genitive record to its base form
+    assert [r.original for r in a.mapping.records()] == ["Holland"]
+    assert a._known() is not known
+
+
+def test_dry_overlay_reuses_the_base_detectors(tmp_path):
+    from nyms.text import _dry
+
+    p = Pseudonymiser("dry", rootdir=tmp_path, key=b"k" * 32)  # a file store with a generation
+    p.pseudonymise("Rasmus Jensen ringede.")
+    base_known = p._known(p.names)
+    q, _ = _dry(p)
+    assert q._known(q.names) is base_known
+    q.pseudonymise("Mette Holm ringede.")  # a new record on the overlay only
+    assert p.mapping.surrogate_of("PERSON", "Mette Holm") is None
+    assert p._known(p.names) is base_known
