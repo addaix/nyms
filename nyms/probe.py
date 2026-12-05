@@ -171,7 +171,9 @@ def parse_guesses(reply) -> list[Guess]:
     return _parse(reply)[0]
 
 
-def qi_report(result, *, probe: Complete | None = None, name: str = "probe") -> QiReport:
+def qi_report(
+    result, *, probe: Complete | None = None, name: str = "probe"
+) -> QiReport:
     """The identifying details *result* kept, and with a *probe* what a model infers from them.
 
     Listed: kept quasi-identifiers (dates, postcodes, amounts, organisations) and any direct
@@ -223,9 +225,13 @@ def qi_report(result, *, probe: Complete | None = None, name: str = "probe") -> 
         failure = None
         try:
             reply = probe(PROBE_SYSTEM, PROBE_USER.format(text=out), PROBE_SCHEMA)
-        except Exception as e:  # whatever the backend raised: its message may quote the text
+        except (
+            Exception
+        ) as e:  # whatever the backend raised: its message may quote the text
             failure = f"{name}: the probe call failed ({type(e).__name__})"
-        if failure:  # raised outside the except block, so nothing rides along as context
+        if (
+            failure
+        ):  # raised outside the except block, so nothing rides along as context
             raise DeidentificationError(failure)
         report.guesses, readable = _parse(reply)
         report.probe_unparsed = not readable
@@ -234,14 +240,17 @@ def qi_report(result, *, probe: Complete | None = None, name: str = "probe") -> 
 
 
 def local_probe(
-    model: str = DEFAULT_LOCAL_MODEL, *, url: str | None = None, allow_remote: bool = False
+    model: str = DEFAULT_LOCAL_MODEL,
+    *,
+    url: str | None = None,
+    allow_remote: bool = False,
 ) -> Complete:
     """A probe on a local Ollama model: the text stays on this machine. A server elsewhere
     is refused here, when the probe is made, unless *allow_remote* (then the pseudonymised
     text travels there)."""
     import os
 
-    base = (url or os.environ.get("OLLAMA_HOST") or DEFAULT_OLLAMA_URL)
+    base = url or os.environ.get("OLLAMA_HOST") or DEFAULT_OLLAMA_URL
     if not base.startswith("http"):
         base = "http://" + base
     if not allow_remote and not is_loopback(base):
