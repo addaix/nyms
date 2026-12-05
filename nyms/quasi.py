@@ -383,32 +383,36 @@ def amount_factor(
 
 
 def _parse_number(num: str):
-    """``(value, thousands separator, decimal separator, decimals)`` of a written number.
-    One separator that is followed by exactly three digits is a thousands separator
-    (``12.500`` is twelve thousand five hundred, as in Danish)."""
-    seps = [c for c in num if not c.isdigit()]
-    thousands = decimal = ""
-    if "." in seps and "," in seps:
-        decimal = "." if num.rfind(".") > num.rfind(",") else ","
+    """``(value, thousands separator, decimal separator, decimals)`` of a written number, or
+    ``None`` when it is ambiguous. White space groups thousands (a decimal separator may
+    follow); with one other separator followed by exactly three digits, that is the thousands
+    separator (``12.500`` is twelve thousand five hundred, as in Danish); ``0,125`` is
+    not read."""
+    spaces = [c for c in num if c.isspace()]
+    rest = "".join(c for c in num if not c.isspace())
+    seps = [c for c in rest if c in ".,"]
+    thousands = spaces[0] if spaces else ""
+    decimal = ""
+    if thousands:
+        if len(seps) > 1:
+            return None
+        decimal = seps[0] if seps else ""
+    elif "." in seps and "," in seps:
+        decimal = "." if rest.rfind(".") > rest.rfind(",") else ","
         thousands = "," if decimal == "." else "."
+    elif len(seps) > 1:
+        thousands = seps[0]
     elif seps:
-        c = seps[-1]
-        if c.isspace() or seps.count(c) > 1:
-            thousands = c
+        before, after = rest.split(seps[0])
+        if len(after) == 3 and len(before) <= 3:
+            if before.startswith("0"):
+                return None
+            thousands = seps[0]
         else:
-            before, after = num.split(c)
-            if len(after) == 3 and len(before) <= 3:
-                thousands = c
-            else:
-                decimal = c
-        if len(set(seps)) > 1 and not decimal:  # "1 250,5" (space, then a decimal comma)
-            thousands = next(x for x in seps if x != c)
-            decimal = c
-    digits = num.replace(thousands, "") if thousands else num
+            decimal = seps[0]
+    digits = rest.replace(thousands, "") if thousands and not spaces else rest
     if decimal:
         digits = digits.replace(decimal, ".")
-    for ws in ("\u00a0", "\u202f", " "):
-        digits = digits.replace(ws, "")
     places = len(digits.split(".")[1]) if "." in digits else 0
     return Decimal(digits), thousands, decimal, places
 
@@ -446,7 +450,10 @@ def scale_amount_text(
     m = found[0]
     if re.search(r"[^\W\d_]", _CURRENCY_WORDS.sub("", text[: m.start()] + text[m.end() :])):
         return None  # a scale word ("mio"): the number is not the whole amount
-    value, thousands, decimal, places = _parse_number(m.group(0))
+    parsed = _parse_number(m.group(0))
+    if parsed is None:
+        return None
+    value, thousands, decimal, places = parsed
     f = Decimal(str(factor))
     new = value / f if divide else value * f
     return text[: m.start()] + _format_number(new, thousands, decimal, places) + text[m.end() :]
@@ -473,15 +480,24 @@ def scale_amounts(
     return apply_replacements(text, out), len(out)
 
 
+def looks_like_code(text: str, span) -> bool:
+    """Whether an amount span follows a letter or digit and a hyphen (``ABC-1250 kr``,
+    ``2023-500 kr``): part of a reference, not an amount to scale."""
+    i = span.start
+    return i >= 2 and text[i - 1] == "-" and text[i - 2].isalnum()
+
+
 def amount_spans(text: str) -> list:
     """The AMOUNT spans the deterministic amount detector finds in *text*, minus those inside
-    a URL."""
+    a URL or a code (:func:`looks_like_code`)."""
     from nyms.detect import default_detectors, detect_raw
     from nyms.spans import resolve_overlaps
 
     dets = [d for d in default_detectors() if d.entity_type in ("AMOUNT", "URL")]
     return [
-        s for s in resolve_overlaps(detect_raw(text, dets)) if s.entity_type == "AMOUNT"
+        s
+        for s in resolve_overlaps(detect_raw(text, dets))
+        if s.entity_type == "AMOUNT" and not looks_like_code(text, s)
     ]
 
 

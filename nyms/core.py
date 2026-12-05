@@ -85,6 +85,7 @@ from nyms.quasi import (
     date_spans,
     generalise_date_text,
     generalise_place_text,
+    looks_like_code,
     range_parts,
     scale_amount_text,
     scale_amounts,
@@ -204,12 +205,16 @@ class Pseudonymiser:
                 self.detectors += [
                     d for d in default_detectors() if detector_name(d) == name
                 ]
-        self._date_check = None
+        self._date_check = self._amount_check = None
+        self._key_ok: set[str] = set()
         lock = None
         generation = None
         if store is None:
             self._date_check = (
                 project_dir(project, rootdir=rootdir) / "date-shift.check"
+            )
+            self._amount_check = (
+                project_dir(project, rootdir=rootdir) / "amount-scale.check"
             )
             codec = encrypted(self.key) if encrypt else None
             store = local_mapping_store(project, rootdir=rootdir, codec=codec)
@@ -369,34 +374,35 @@ class Pseudonymiser:
         )
 
     def _amount_factor(self):
-        self._check_date_key()
+        self._check_key(self._amount_check, f"nyms amount scale check {self.amount_scale_range}")
         return amount_factor(
             self.key, self.quasi_scope, scale_range=self.amount_scale_range
         )
 
     def _check_date_key(self) -> None:
-        """Dates move by an offset and amounts by a factor derived from the key, so a
-        project's dates and amounts must always be moved with the same key: the first shift writes a fingerprint of it next to the
-        mapping, and a different key raises instead of moving dates silently wrong."""
-        if self._date_check is None or getattr(self, "_date_key_ok", False):
+        self._check_key(self._date_check, "nyms date shift check")
+
+    def _check_key(self, path, what: str) -> None:
+        """Dates move by an offset and amounts by a factor derived from the key, so what was
+        moved must always be moved the same way: the first move writes a fingerprint of the
+        key (and of the settings that change the result) next to the mapping, and a different
+        one raises instead of moving values silently wrong."""
+        if path is None or what in self._key_ok:
             return
         import hashlib
         import hmac
 
-        mark = hmac.new(self.key, b"nyms date shift check", hashlib.sha256).hexdigest()[
-            :16
-        ]
-        path = self._date_check
+        mark = hmac.new(self.key, what.encode(), hashlib.sha256).hexdigest()[:16]
         if path.exists():
             if path.read_text("utf-8").strip() != mark:
                 raise DeidentificationError(
                     f"project {self.project!r}: its dates or amounts were moved under another "
-                    "key; with this one they would come back wrong"
+                    "key or setting; with this one they would come back wrong"
                 )
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(mark, "utf-8")
-        self._date_key_ok = True
+        self._key_ok.add(what)
 
     def _transform(
         self, text: str, kept: list[Span], replaced: list[Span]
@@ -437,7 +443,11 @@ class Pseudonymiser:
             if action == "generalise":
                 new = generalise_place_text(k.text, self.places, self.place_level)
             elif action == "scale":
-                new = scale_amount_text(k.text, self._amount_factor())
+                new = (
+                    None
+                    if looks_like_code(text, k)
+                    else scale_amount_text(k.text, self._amount_factor())
+                )
             elif action in ("shift", "shift_weeks"):
                 new = shift_date_text(k.text, self._date_offset(action))
             else:
