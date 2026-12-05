@@ -178,7 +178,9 @@ class MappingStore:
         self._version += 1
 
     def _generation_stamp(self):
-        if self._fixed_stamp is not _UNSET:  # an overlay: the base's stamp when it was copied
+        if (
+            self._fixed_stamp is not _UNSET
+        ):  # an overlay: the base's stamp when it was copied
             return self._fixed_stamp
         try:
             st = self._generation.stat() if self._generation is not None else None
@@ -253,7 +255,8 @@ class MappingStore:
         """Every record. Read (and, with an encrypted store, decrypted) once per table
         state, not once per call."""
         yield from self.memo(
-            "records", lambda: [Record.from_dict(self._store[s]) for s in list(self._store)]
+            "records",
+            lambda: [Record.from_dict(self._store[s]) for s in list(self._store)],
         )
 
     # -- the one write path ---------------------------------------------------

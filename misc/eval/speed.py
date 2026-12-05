@@ -32,10 +32,14 @@ def run(n: int, *, messages: int, encrypt: bool) -> dict:
     from nyms import text as nt
 
     with tempfile.TemporaryDirectory() as root:
-        os.environ["HOME"] = os.environ["XDG_DATA_HOME"] = os.environ["XDG_CONFIG_HOME"] = root
+        os.environ["HOME"] = os.environ["XDG_DATA_HOME"] = os.environ[
+            "XDG_CONFIG_HOME"
+        ] = root
         os.environ["NYMS_KEY"] = "k" * 32
         nt._cache.clear()
-        if encrypt:  # the project's own settings decide: write them before the first use
+        if (
+            encrypt
+        ):  # the project's own settings decide: write them before the first use
             from nyms.settings import settings_path
 
             path = settings_path("speed")
