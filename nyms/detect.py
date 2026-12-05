@@ -740,8 +740,10 @@ def known_values_detectors(
                 1.0,
             )
         )
-    # tokens are protected by shape too, issued here or by another machine's store
-    out.append(Detector("surrogates", SURROGATE_TYPE, token_re, 1.0))
+    # tokens are protected by shape too, issued here or by another machine's store: the
+    # strategy's own shape, and the default keyed-hash one (tokens of an earlier template)
+    for shape in dict.fromkeys((token_re, HASH_TOKEN_RE)):
+        out.append(Detector("surrogates", SURROGATE_TYPE, shape, 1.0))
     return out
 
 

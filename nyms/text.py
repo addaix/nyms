@@ -226,12 +226,16 @@ def reidentify_text(text: str, *, project: str = "default") -> str:
     return _guard(project, call)
 
 
-def unmatched_tokens(text: str) -> list[str]:
+def unmatched_tokens(text: str, *, project: str | None = None) -> list[str]:
     """Surrogate-shaped tokens in *text* (``[PERSON_3]``, ``##EMAIL_ab12cd34ef##``): after
-    :func:`reidentify_text`, the ones the project never issued or a model invented."""
+    :func:`reidentify_text`, the ones the project never issued or a model invented. With
+    *project*, the shape of that project's strategy counts too (a custom token template)."""
     from nyms.core import _leftover_tokens
 
-    return _leftover_tokens(text)
+    if project is None:
+        return _leftover_tokens(text)
+    p, lock = _pseudonymiser(project, {})
+    return _leftover_tokens(text, p.token_re)
 
 
 def table(project: str = "default") -> dict[str, str]:

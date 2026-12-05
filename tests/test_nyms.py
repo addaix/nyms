@@ -443,7 +443,7 @@ def test_all_digit_digest_is_not_redetected():
     from nyms.surrogates import KeyedHash
 
     p = Pseudonymiser(store={}, strategy=KeyedHash(b"k" * 32, template="<{digest}>"))
-    token = "<20123456>"
+    token = "<2012345678>"  # ten digits: a phone-shaped digest
     assert p.pseudonymise(f"see {token}").text == f"see {token}"
 
 
@@ -452,7 +452,7 @@ def test_token_shape_of_each_strategy():
 
     assert Counter().token_re.fullmatch("[PERSON_3]")
     assert KeyedHash(b"k" * 32).token_re.fullmatch("##EMAIL_3f9a1c2b7d##")
-    assert token_shape("{type}-{n}").fullmatch("PERSON-4")
+    assert token_shape("({type}-{n})").fullmatch("(PERSON-4)")
 
 
 def test_model_detector_learns_the_strategy_shape():
@@ -463,3 +463,25 @@ def test_model_detector_learns_the_strategy_shape():
     p = Pseudonymiser(store={}, strategy=KeyedHash(b"k" * 32, template="<{digest}>"), post_detectors=[d])
     assert p.post_detectors[0].token_re.fullmatch("<3f9a1c2b7d>")
     assert d.token_re is None  # the caller's detector is not mutated
+
+
+def test_default_keyed_hash_shape_stays_shielded_under_other_strategies():
+    p = Pseudonymiser(store={})
+    token = "##PHONE_2012345678##"  # issued elsewhere, under the default template
+    assert p.pseudonymise(f"see {token}").text == f"see {token}"
+
+
+@pytest.mark.parametrize("template", ["{digest}", "{type}{n}", "{n}"])
+def test_a_template_without_delimiters_is_refused(template):
+    from nyms.surrogates import token_shape
+
+    with pytest.raises(ValueError, match="literal text"):
+        token_shape(template)
+
+
+def test_unmatched_tokens_knows_the_projects_template(tmp_path):
+    from nyms import core as nt
+    from nyms.surrogates import KeyedHash
+
+    p = Pseudonymiser(store={}, strategy=KeyedHash(b"k" * 32, template="<{digest}>"))
+    assert nt._leftover_tokens("x <3f9a1c2b7d> y", p.token_re) == ["<3f9a1c2b7d>"]

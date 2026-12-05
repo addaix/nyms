@@ -467,11 +467,11 @@ def candidate_spans(
     never candidates. *token_re* is the shape of the strategy's tokens (``strategy.token_re``)."""
     from nyms.detect import HASH_TOKEN_RE, default_detectors, detect_raw
 
-    token_re = token_re or HASH_TOKEN_RE
+    shapes = [HASH_TOKEN_RE.pattern] + ([token_re.pattern] if token_re else [])
 
     shielded = [
         (m.start(), m.end())
-        for m in re.finditer(r"\[[A-Z][^\]\n]{0,40}\]|" + token_re.pattern, text)
+        for m in re.finditer("|".join([r"\[[A-Z][^\]\n]{0,40}\]", *shapes]), text)
     ]
 
     def free(a: int, b: int) -> bool:

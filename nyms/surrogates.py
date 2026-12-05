@@ -40,6 +40,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import re
+import string
 import secrets
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -162,17 +163,27 @@ def token_shape(template: str) -> re.Pattern:
     ``{digest}``). The one definition of a strategy's token shape: re-detection shielding,
     leftover tokens and the model candidate shield all read it.
 
+    A template needs literal text (a delimiter) around its fields: a bare ``{digest}`` or
+    ``{type}{n}`` would match ordinary numbers and codes, so it is refused.
+
     >>> bool(token_shape("##{digest}##").fullmatch("##3f9a1c2b7d##"))
     True
     >>> bool(token_shape("[{type}_{n}]").fullmatch("[PERSON_12]"))
     True
+    >>> bool(token_shape("{{{digest}}}").fullmatch("{3f9a1c2b7d}"))
+    True
     """
-    parts = re.split(r"\{(\w+)\}", template)
-    literal = [re.escape(p) for p in parts[0::2]]
-    fields = [_FIELD_SHAPES.get(f, r"\S+?") for f in parts[1::2]]
-    out = [literal[0]]
-    for f, lit in zip(fields, literal[1:]):
-        out += [f, lit]
+    parts = list(string.Formatter().parse(template))
+    out = []
+    for literal, field_name, _spec, _conv in parts:
+        out.append(re.escape(literal))
+        if field_name is not None:
+            out.append(_FIELD_SHAPES.get(field_name, r"\S+?"))
+    if not parts or parts[0][0] == "" or (parts[-1][1] is not None):
+        raise ValueError(
+            f"template {template!r} needs literal text (a delimiter) before its first "
+            "field and after its last, or its tokens cannot be told from ordinary text"
+        )
     return re.compile("".join(out))
 
 

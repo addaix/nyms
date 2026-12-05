@@ -213,6 +213,10 @@ class Pseudonymiser:
         """The shape of the tokens the strategy issues: the one definition that shields them
         from re-detection and lists the leftover ones. A strategy without a fixed shape (random
         words) falls back to the keyed-hash shape."""
+        return self._token_shape
+
+    @cached_property
+    def _token_shape(self) -> re.Pattern:
         return getattr(self.mapping.strategy, "token_re", HASH_TOKEN_RE)
 
     def _bind_shape(self, detector):
