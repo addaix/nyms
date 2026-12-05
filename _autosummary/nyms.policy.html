@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=9fc46840"></script>
+    <script src="../_static/documentation_options.js?v=544df88d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.13" />
+  <meta name="docsearch:version" content="0.0.14" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -423,7 +423,8 @@ offset (<a class="reference internal" href="nyms.quasi.html#module-nyms.quasi" t
 </ul>
 <p><strong>Actions.</strong> A type the policy acts on is replaced by a surrogate unless <code class="docutils literal notranslate"><span class="pre">actions</span></code> names
 another action for it (<a class="reference internal" href="#nyms.policy.ACTIONS" title="nyms.policy.ACTIONS"><code class="xref py py-data docutils literal notranslate"><span class="pre">ACTIONS</span></code></a>): <code class="docutils literal notranslate"><span class="pre">&quot;shift&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;shift_weeks&quot;</span></code> (dates moved by the
-keyed offset, reversible), <code class="docutils literal notranslate"><span class="pre">&quot;month&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;year&quot;</span></code> (dates generalised, not reversible).</p>
+keyed offset, reversible), <code class="docutils literal notranslate"><span class="pre">&quot;month&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;year&quot;</span></code> (dates generalised, not reversible), <code class="docutils literal notranslate"><span class="pre">&quot;generalise&quot;</span></code> (a postcode
+and town replaced by a coarser place from a hierarchy you pass, not reversible).</p>
 <p>Allow and deny lists are matched on the span text, case-insensitively: <code class="docutils literal notranslate"><span class="pre">allow</span></code> is never
 replaced (a public institution’s name, say), <code class="docutils literal notranslate"><span class="pre">deny</span></code> is always replaced (the parties’
 names, which no detector may know). A policy is a plain dataclass, so it serialises to and
@@ -444,6 +445,9 @@ from a dict (<code class="xref py py-meth docutils literal notranslate"><span cl
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.policy.ACTIONS" title="nyms.policy.ACTIONS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ACTIONS</span></code></a></p></td>
 <td><p>The actions other than replacing by a surrogate, and the types each applies to.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.policy.IRREVERSIBLE_ACTIONS" title="nyms.policy.IRREVERSIBLE_ACTIONS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IRREVERSIBLE_ACTIONS</span></code></a></p></td>
+<td><p>The actions that cannot be undone by <code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.reidentify()</span></code> (reported as such).</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -458,8 +462,14 @@ from a dict (<code class="xref py py-meth docutils literal notranslate"><span cl
 </div>
 <dl class="py data">
 <dt class="sig sig-object py" id="nyms.policy.ACTIONS">
-<span class="sig-prename descclassname"><span class="pre">nyms.policy.</span></span><span class="sig-name descname"><span class="pre">ACTIONS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><span class="pre">frozenset</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'month':</span> <span class="pre">frozenset({'DATE'}),</span> <span class="pre">'shift':</span> <span class="pre">frozenset({'DATE'}),</span> <span class="pre">'shift_weeks':</span> <span class="pre">frozenset({'DATE'}),</span> <span class="pre">'year':</span> <span class="pre">frozenset({'DATE'})}</span></span><a class="headerlink" href="#nyms.policy.ACTIONS" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.policy.</span></span><span class="sig-name descname"><span class="pre">ACTIONS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><span class="pre">frozenset</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'generalise':</span> <span class="pre">frozenset({'POSTCODE_CITY'}),</span> <span class="pre">'month':</span> <span class="pre">frozenset({'DATE'}),</span> <span class="pre">'shift':</span> <span class="pre">frozenset({'DATE'}),</span> <span class="pre">'shift_weeks':</span> <span class="pre">frozenset({'DATE'}),</span> <span class="pre">'year':</span> <span class="pre">frozenset({'DATE'})}</span></span><a class="headerlink" href="#nyms.policy.ACTIONS" title="Link to this definition">#</a></dt>
 <dd><p>The actions other than replacing by a surrogate, and the types each applies to.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.policy.IRREVERSIBLE_ACTIONS">
+<span class="sig-prename descclassname"><span class="pre">nyms.policy.</span></span><span class="sig-name descname"><span class="pre">IRREVERSIBLE_ACTIONS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'generalise',</span> <span class="pre">'month',</span> <span class="pre">'year'})</span></span><a class="headerlink" href="#nyms.policy.IRREVERSIBLE_ACTIONS" title="Link to this definition">#</a></dt>
+<dd><p>The actions that cannot be undone by <code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.reidentify()</span></code> (reported as such).</p>
 </dd></dl>
 
 <dl class="py class">
@@ -622,6 +632,7 @@ and the <code class="docutils literal notranslate"><span class="pre">keep</span>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.policy.ACTIONS"><code class="docutils literal notranslate"><span class="pre">ACTIONS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.policy.IRREVERSIBLE_ACTIONS"><code class="docutils literal notranslate"><span class="pre">IRREVERSIBLE_ACTIONS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.policy.Policy"><code class="docutils literal notranslate"><span class="pre">Policy</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.policy.Policy.accepts"><code class="docutils literal notranslate"><span class="pre">Policy.accepts()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.policy.Policy.action_for"><code class="docutils literal notranslate"><span class="pre">Policy.action_for()</span></code></a></li>

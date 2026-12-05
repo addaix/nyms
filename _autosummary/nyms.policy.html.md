@@ -18,7 +18,8 @@ Four presets:
 
 **Actions.** A type the policy acts on is replaced by a surrogate unless `actions` names
 another action for it ([`ACTIONS`](#nyms.policy.ACTIONS)): `"shift"` or `"shift_weeks"` (dates moved by the
-keyed offset, reversible), `"month"` or `"year"` (dates generalised, not reversible).
+keyed offset, reversible), `"month"` or `"year"` (dates generalised, not reversible), `"generalise"` (a postcode
+and town replaced by a coarser place from a hierarchy you pass, not reversible).
 
 Allow and deny lists are matched on the span text, case-insensitively: `allow` is never
 replaced (a public institution’s name, say), `deny` is always replaced (the parties’
@@ -38,17 +39,22 @@ True
 
 ### Module Attributes
 
-| [`ACTIONS`](#nyms.policy.ACTIONS)   | The actions other than replacing by a surrogate, and the types each applies to.   |
-|------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`ACTIONS`](#nyms.policy.ACTIONS)              | The actions other than replacing by a surrogate, and the types each applies to.       |
+|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`IRREVERSIBLE_ACTIONS`](#nyms.policy.IRREVERSIBLE_ACTIONS) | The actions that cannot be undone by `Pseudonymiser.reidentify()` (reported as such). |
 
 ### Classes
 
 | [`Policy`](#nyms.policy.Policy)([name, include, exclude, min_score, ...])   | What to do with detected spans.   |
 |-----------------------------------------------------------------------------------------------------|-----------------------------------|
 
-### nyms.policy.ACTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'month': frozenset({'DATE'}), 'shift': frozenset({'DATE'}), 'shift_weeks': frozenset({'DATE'}), 'year': frozenset({'DATE'})}*
+### nyms.policy.ACTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'generalise': frozenset({'POSTCODE_CITY'}), 'month': frozenset({'DATE'}), 'shift': frozenset({'DATE'}), 'shift_weeks': frozenset({'DATE'}), 'year': frozenset({'DATE'})}*
 
 The actions other than replacing by a surrogate, and the types each applies to.
+
+### nyms.policy.IRREVERSIBLE_ACTIONS *= frozenset({'generalise', 'month', 'year'})*
+
+The actions that cannot be undone by `Pseudonymiser.reidentify()` (reported as such).
 
 ### *class* nyms.policy.Policy(name='default', include=None, exclude=frozenset({}), min_score=0.5, min_score_by_type=dict(), allow=frozenset({}), deny=frozenset({}), keep=None, actions=dict())
 

@@ -9,6 +9,7 @@ nyms.policy
    .. autosummary::
    
       ACTIONS
+      IRREVERSIBLE_ACTIONS
    
    .. rubric:: Classes
 

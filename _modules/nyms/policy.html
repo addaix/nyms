@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=9fc46840"></script>
+    <script src="../../_static/documentation_options.js?v=544df88d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.13" />
+  <meta name="docsearch:version" content="0.0.14" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -730,7 +730,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">**Actions.** A type the policy acts on is replaced by a surrogate unless ``actions`` names</span>
 <span class="sd">another action for it (:data:`ACTIONS`): ``"shift"`` or ``"shift_weeks"`` (dates moved by the</span>
-<span class="sd">keyed offset, reversible), ``"month"`` or ``"year"`` (dates generalised, not reversible).</span>
+<span class="sd">keyed offset, reversible), ``"month"`` or ``"year"`` (dates generalised, not reversible), ``"generalise"`` (a postcode</span>
+<span class="sd">and town replaced by a coarser place from a hierarchy you pass, not reversible).</span>
 
 <span class="sd">Allow and deny lists are matched on the span text, case-insensitively: ``allow`` is never</span>
 <span class="sd">replaced (a public institution's name, say), ``deny`` is always replaced (the parties'</span>
@@ -762,7 +763,10 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"shift_weeks"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"DATE"</span><span class="p">}),</span>
     <span class="s2">"month"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"DATE"</span><span class="p">}),</span>
     <span class="s2">"year"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"DATE"</span><span class="p">}),</span>
+    <span class="s2">"generalise"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"POSTCODE_CITY"</span><span class="p">}),</span>
 <span class="p">}</span>
+<span class="c1">#: The actions that cannot be undone by :meth:`Pseudonymiser.reidentify` (reported as such).</span>
+<span class="n">IRREVERSIBLE_ACTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"month"</span><span class="p">,</span> <span class="s2">"year"</span><span class="p">,</span> <span class="s2">"generalise"</span><span class="p">})</span>
 <span class="n">_ALWAYS_TIERS</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
 <span class="n">_DEFAULT_EXTRA_TYPES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"CVR"</span><span class="p">,</span> <span class="s2">"ORG"</span><span class="p">,</span> <span class="s2">"AMOUNT"</span><span class="p">)</span>
 

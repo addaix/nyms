@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=9fc46840"></script>
+    <script src="../../_static/documentation_options.js?v=544df88d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.13" />
+  <meta name="docsearch:version" content="0.0.14" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -763,7 +763,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span> <span class="k">as</span> <span class="n">_Counter</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">MutableMapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">is_dataclass</span><span class="p">,</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">cached_property</span>
 
@@ -788,13 +788,14 @@ window.runMermaid = runMermaid;</script>
     <span class="n">file_lock</span><span class="p">,</span>
     <span class="n">project_dir</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.policy</span><span class="w"> </span><span class="kn">import</span> <span class="n">Policy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.policy</span><span class="w"> </span><span class="kn">import</span> <span class="n">IRREVERSIBLE_ACTIONS</span><span class="p">,</span> <span class="n">Policy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeidentificationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.quasi</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DEFAULT_MAX_SHIFT_DAYS</span><span class="p">,</span>
     <span class="n">date_offset</span><span class="p">,</span>
     <span class="n">date_spans</span><span class="p">,</span>
     <span class="n">generalise_date_text</span><span class="p">,</span>
+    <span class="n">generalise_place_text</span><span class="p">,</span>
     <span class="n">range_parts</span><span class="p">,</span>
     <span class="n">shift_date_text</span><span class="p">,</span>
     <span class="n">shift_dates</span><span class="p">,</span>
@@ -874,12 +875,22 @@ window.runMermaid = runMermaid;</script>
         <span class="n">prefilter</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">quasi_scope</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">max_shift_days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DEFAULT_MAX_SHIFT_DAYS</span><span class="p">,</span>
+        <span class="n">places</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">place_level</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">project</span> <span class="o">=</span> <span class="n">project</span>
         <span class="c1"># the scope whose dates share one keyed offset (nyms.quasi): the project by default</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">quasi_scope</span> <span class="o">=</span> <span class="n">project</span> <span class="k">if</span> <span class="n">quasi_scope</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">quasi_scope</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">max_shift_days</span> <span class="o">=</span> <span class="n">max_shift_days</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">policy</span> <span class="o">=</span> <span class="n">Policy</span><span class="o">.</span><span class="n">default</span><span class="p">()</span> <span class="k">if</span> <span class="n">policy</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">policy</span>
+        <span class="c1"># the place hierarchy (postcode or town -&gt; municipality, region, ...): data you pass</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">places</span> <span class="o">=</span> <span class="n">places</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">place_level</span> <span class="o">=</span> <span class="n">place_level</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="s2">"POSTCODE_CITY"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"generalise"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">places</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"the 'generalise' action on POSTCODE_CITY needs places=, a mapping from a "</span>
+                <span class="s2">"postcode or town to its ancestors (nearest first)"</span>
+            <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_key</span> <span class="o">=</span> <span class="n">key</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">and</span> <span class="n">n</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">detectors</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
@@ -1104,7 +1115,9 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">transforms</span><span class="p">(</span><span class="n">k</span><span class="p">):</span>
                 <span class="k">continue</span>
             <span class="n">s</span> <span class="o">=</span> <span class="n">k</span>
-            <span class="n">parts</span> <span class="o">=</span> <span class="n">range_parts</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">k</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">k</span><span class="o">.</span><span class="n">end</span><span class="p">)</span>
+            <span class="n">parts</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">range_parts</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">k</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">k</span><span class="o">.</span><span class="n">end</span><span class="p">)</span> <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">==</span> <span class="s2">"DATE"</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="p">)</span>
             <span class="k">if</span> <span class="n">parts</span><span class="p">:</span>  <span class="c1"># the whole range or list becomes one span, replaced</span>
                 <span class="n">start</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">))</span>
                 <span class="n">end</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">b</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">))</span>
@@ -1122,7 +1135,9 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">unread</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_Same</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">k</span><span class="p">))</span>
                 <span class="k">continue</span>
             <span class="n">action</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">entity_type</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">action</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"shift"</span><span class="p">,</span> <span class="s2">"shift_weeks"</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"generalise"</span><span class="p">:</span>
+                <span class="n">new</span> <span class="o">=</span> <span class="n">generalise_place_text</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">places</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">place_level</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">action</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"shift"</span><span class="p">,</span> <span class="s2">"shift_weeks"</span><span class="p">):</span>
                 <span class="n">new</span> <span class="o">=</span> <span class="n">shift_date_text</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_date_offset</span><span class="p">(</span><span class="n">action</span><span class="p">))</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">new</span> <span class="o">=</span> <span class="n">generalise_date_text</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="n">action</span><span class="p">)</span>
@@ -1280,6 +1295,11 @@ window.runMermaid = runMermaid;</script>
                         <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">entity_type</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">transformed</span>
                     <span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
                 <span class="p">)</span>
+            <span class="p">),</span>
+            <span class="c1"># actions in this run that reidentify cannot undo</span>
+            <span class="s2">"irreversible"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span>
+                <span class="p">{</span><span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">entity_type</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">transformed</span><span class="p">}</span>
+                <span class="o">&amp;</span> <span class="n">IRREVERSIBLE_ACTIONS</span>
             <span class="p">),</span>
             <span class="s2">"kept"</span><span class="p">:</span> <span class="p">[</span>
                 <span class="p">{</span>

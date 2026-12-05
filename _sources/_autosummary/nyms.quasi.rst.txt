@@ -23,6 +23,7 @@ nyms.quasi
       expected_candidates
       generalise
       generalise_date_text
+      generalise_place_text
       k_anonymity
       parse_date_text
       range_parts

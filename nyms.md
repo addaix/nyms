@@ -1,4 +1,4 @@
-> built 2026-12-05 21:27 UTC from 272a44d (main) · nyms 0.0.13. Details: build_info.json
+> built 2026-12-05 21:32 UTC from f0c5b8b (main) · nyms 0.0.14. Details: build_info.json
 
 # index.html.md
 
@@ -256,7 +256,7 @@ unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).
 * **Type:**
   Entity types promoted out of a kept container span
 
-### *class* nyms.core.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400)
+### *class* nyms.core.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -743,7 +743,7 @@ True
 * **Return type:**
   [`Policy`](_autosummary/nyms.policy.html.md#nyms.policy.Policy)
 
-### *class* nyms.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400)
+### *class* nyms.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1510,7 +1510,8 @@ Four presets:
 
 **Actions.** A type the policy acts on is replaced by a surrogate unless `actions` names
 another action for it ([`ACTIONS`](_autosummary/nyms.policy.html.md#nyms.policy.ACTIONS)): `"shift"` or `"shift_weeks"` (dates moved by the
-keyed offset, reversible), `"month"` or `"year"` (dates generalised, not reversible).
+keyed offset, reversible), `"month"` or `"year"` (dates generalised, not reversible), `"generalise"` (a postcode
+and town replaced by a coarser place from a hierarchy you pass, not reversible).
 
 Allow and deny lists are matched on the span text, case-insensitively: `allow` is never
 replaced (a public institution’s name, say), `deny` is always replaced (the parties’
@@ -1530,17 +1531,22 @@ True
 
 ### Module Attributes
 
-| [`ACTIONS`](_autosummary/nyms.policy.html.md#nyms.policy.ACTIONS)   | The actions other than replacing by a surrogate, and the types each applies to.   |
-|------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`ACTIONS`](_autosummary/nyms.policy.html.md#nyms.policy.ACTIONS)              | The actions other than replacing by a surrogate, and the types each applies to.       |
+|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`IRREVERSIBLE_ACTIONS`](_autosummary/nyms.policy.html.md#nyms.policy.IRREVERSIBLE_ACTIONS) | The actions that cannot be undone by `Pseudonymiser.reidentify()` (reported as such). |
 
 ### Classes
 
 | [`Policy`](_autosummary/nyms.policy.html.md#nyms.policy.Policy)([name, include, exclude, min_score, ...])   | What to do with detected spans.   |
 |-----------------------------------------------------------------------------------------------------|-----------------------------------|
 
-### nyms.policy.ACTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'month': frozenset({'DATE'}), 'shift': frozenset({'DATE'}), 'shift_weeks': frozenset({'DATE'}), 'year': frozenset({'DATE'})}*
+### nyms.policy.ACTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'generalise': frozenset({'POSTCODE_CITY'}), 'month': frozenset({'DATE'}), 'shift': frozenset({'DATE'}), 'shift_weeks': frozenset({'DATE'}), 'year': frozenset({'DATE'})}*
 
 The actions other than replacing by a surrogate, and the types each applies to.
+
+### nyms.policy.IRREVERSIBLE_ACTIONS *= frozenset({'generalise', 'month', 'year'})*
+
+The actions that cannot be undone by `Pseudonymiser.reidentify()` (reported as such).
 
 ### *class* nyms.policy.Policy(name='default', include=None, exclude=frozenset({}), min_score=0.5, min_score_by_type=dict(), allow=frozenset({}), deny=frozenset({}), keep=None, actions=dict())
 
@@ -1669,21 +1675,22 @@ caller, which tokenises it (fail closed, see [`nyms.core.Pseudonymiser`](_autosu
 
 ### Functions
 
-| [`bucket`](_autosummary/nyms.quasi.html.md#nyms.quasi.bucket)(x, edges, \*[, fmt])                  | The interval of sorted *edges* that holds *x*, as text; the ends are open (top and bottom coding), so an outlier is not singled out.                                                                                                   |
-|-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`date_offset`](_autosummary/nyms.quasi.html.md#nyms.quasi.date_offset)(key, scope, \*[, max_days, ...]) | The number of days every date in *scope* moves: from HMAC(*key*, scope), between a quarter of *max_days* and *max_days*, either way (never a day or two).                                                                              |
-| [`date_spans`](_autosummary/nyms.quasi.html.md#nyms.quasi.date_spans)(text)                             | The DATE spans the deterministic date detector finds in *text*, minus those inside a URL (a link keeps its date).                                                                                                                      |
-| [`equivalence_classes`](_autosummary/nyms.quasi.html.md#nyms.quasi.equivalence_classes)(records, quasi)          | How many *records* share each combination of the *quasi* fields.                                                                                                                                                                       |
-| [`expected_candidates`](_autosummary/nyms.quasi.html.md#nyms.quasi.expected_candidates)(shares, population)      | People in a *population* expected to match every kept quasi-identifier, given each one's share of the population: `population * product(shares)`.                                                                                      |
-| [`generalise`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise)(value, hierarchy, level)          | *value* replaced by its ancestor *level* steps up *hierarchy* (value -> ancestors from nearest to farthest); level 0 is the value itself, and a level beyond the top gives the top.                                                    |
-| [`generalise_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise_date_text)(text, level)            | *text*, a date, written at *level* (`"month"` or `"year"`); `None` if not read or not possible (no year to keep).                                                                                                                      |
-| [`k_anonymity`](_autosummary/nyms.quasi.html.md#nyms.quasi.k_anonymity)(records, quasi)                  | The size of the smallest equivalence class: every record is indistinguishable, on *quasi*, from at least k-1 others (Sweeney 2002).                                                                                                    |
-| [`parse_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.parse_date_text)(text)                        | `(date, form)` for a date written in one of the detector's forms, else `None`.                                                                                                                                                         |
-| [`range_parts`](_autosummary/nyms.quasi.html.md#nyms.quasi.range_parts)(text, start, end)                | `(start, end)` of a bare day number written next to the date at `text[start:end]` as the other end of a range or list ("3-5 March", "3 and 5 March", "March 3-5"): it is the same kind of value and must not stay when the date moves. |
-| [`render_date`](_autosummary/nyms.quasi.html.md#nyms.quasi.render_date)(d, form, \*[, level])            | *d* written the way *form* (from [`parse_date_text()`](_autosummary/nyms.quasi.html.md#nyms.quasi.parse_date_text)) was; `None` if it cannot be (a date with no year asked for at year level).                                                        |
-| [`shift_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.shift_date_text)(text, days)                  | *text*, a date, moved by *days* and written the same way; `None` if it is not read, has no year (its year is unknown, so neither the move nor the way back is), or would leave the calendar (`31.12.9999`).                            |
-| [`shift_dates`](_autosummary/nyms.quasi.html.md#nyms.quasi.shift_dates)(text, days, \*[, spans])         | Every date in *text* moved by *days*: `(new text, how many moved)`.                                                                                                                                                                    |
-| [`uniqueness`](_autosummary/nyms.quasi.html.md#nyms.quasi.uniqueness)(records, quasi)                   | The share of records that are unique on *quasi* (sample uniqueness, not population uniqueness, which needs a model of the population).                                                                                                 |
+| [`bucket`](_autosummary/nyms.quasi.html.md#nyms.quasi.bucket)(x, edges, \*[, fmt])                     | The interval of sorted *edges* that holds *x*, as text; the ends are open (top and bottom coding), so an outlier is not singled out.                                                                                                   |
+|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`date_offset`](_autosummary/nyms.quasi.html.md#nyms.quasi.date_offset)(key, scope, \*[, max_days, ...])    | The number of days every date in *scope* moves: from HMAC(*key*, scope), between a quarter of *max_days* and *max_days*, either way (never a day or two).                                                                              |
+| [`date_spans`](_autosummary/nyms.quasi.html.md#nyms.quasi.date_spans)(text)                                | The DATE spans the deterministic date detector finds in *text*, minus those inside a URL (a link keeps its date).                                                                                                                      |
+| [`equivalence_classes`](_autosummary/nyms.quasi.html.md#nyms.quasi.equivalence_classes)(records, quasi)             | How many *records* share each combination of the *quasi* fields.                                                                                                                                                                       |
+| [`expected_candidates`](_autosummary/nyms.quasi.html.md#nyms.quasi.expected_candidates)(shares, population)         | People in a *population* expected to match every kept quasi-identifier, given each one's share of the population: `population * product(shares)`.                                                                                      |
+| [`generalise`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise)(value, hierarchy, level)             | *value* replaced by its ancestor *level* steps up *hierarchy* (value -> ancestors from nearest to farthest); level 0 is the value itself, and a level beyond the top gives the top.                                                    |
+| [`generalise_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise_date_text)(text, level)               | *text*, a date, written at *level* (`"month"` or `"year"`); `None` if not read or not possible (no year to keep).                                                                                                                      |
+| [`generalise_place_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise_place_text)(text, hierarchy[, level]) | *text*, a postcode and town, replaced by its ancestor *level* steps up *hierarchy*; `None` when the place is not in the hierarchy (an unknown place is the rare one: the caller replaces it).                                          |
+| [`k_anonymity`](_autosummary/nyms.quasi.html.md#nyms.quasi.k_anonymity)(records, quasi)                     | The size of the smallest equivalence class: every record is indistinguishable, on *quasi*, from at least k-1 others (Sweeney 2002).                                                                                                    |
+| [`parse_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.parse_date_text)(text)                           | `(date, form)` for a date written in one of the detector's forms, else `None`.                                                                                                                                                         |
+| [`range_parts`](_autosummary/nyms.quasi.html.md#nyms.quasi.range_parts)(text, start, end)                   | `(start, end)` of a bare day number written next to the date at `text[start:end]` as the other end of a range or list ("3-5 March", "3 and 5 March", "March 3-5"): it is the same kind of value and must not stay when the date moves. |
+| [`render_date`](_autosummary/nyms.quasi.html.md#nyms.quasi.render_date)(d, form, \*[, level])               | *d* written the way *form* (from [`parse_date_text()`](_autosummary/nyms.quasi.html.md#nyms.quasi.parse_date_text)) was; `None` if it cannot be (a date with no year asked for at year level).                                                        |
+| [`shift_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.shift_date_text)(text, days)                     | *text*, a date, moved by *days* and written the same way; `None` if it is not read, has no year (its year is unknown, so neither the move nor the way back is), or would leave the calendar (`31.12.9999`).                            |
+| [`shift_dates`](_autosummary/nyms.quasi.html.md#nyms.quasi.shift_dates)(text, days, \*[, spans])            | Every date in *text* moved by *days*: `(new text, how many moved)`.                                                                                                                                                                    |
+| [`uniqueness`](_autosummary/nyms.quasi.html.md#nyms.quasi.uniqueness)(records, quasi)                      | The share of records that are unique on *quasi* (sample uniqueness, not population uniqueness, which needs a model of the population).                                                                                                 |
 
 ### nyms.quasi.DEFAULT_MAX_SHIFT_DAYS *= 400*
 
@@ -1781,6 +1788,24 @@ rare one.
 
 *text*, a date, written at *level* (`"month"` or `"year"`); `None` if not read
 or not possible (no year to keep).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### nyms.quasi.generalise_place_text(text, hierarchy, level=1)
+
+*text*, a postcode and town, replaced by its ancestor *level* steps up *hierarchy*;
+`None` when the place is not in the hierarchy (an unknown place is the rare one:
+the caller replaces it). The hierarchy maps a postcode (`"2200"`) or a town to its
+ancestors from nearest to farthest, e.g. municipality, region, country.
+
+```pycon
+>>> h = {"2200": ["Copenhagen", "Capital Region", "Denmark"]}
+>>> generalise_place_text("2200 København N", h), generalise_place_text("2200 København N", h, 2)
+('Copenhagen', 'Capital Region')
+>>> generalise_place_text("9999 Nowhere", h) is None
+True
+```
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -2673,16 +2698,18 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-05 21:27 UTC** from commit <a href="https://github.com/addaix/nyms/commit/272a44d1feb912f051c3d85592cd87e447401365"><code>272a44d</code></a> on branch <code>main</code>, for **nyms 0.0.13** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 21:32 UTC** from commit <a href="https://github.com/addaix/nyms/commit/f0c5b8b3494379842010893c651ac78a6d2112d1"><code>f0c5b8b</code></a> on branch <code>main</code>, for **nyms 0.0.14** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.14) is behind the latest release on PyPI (0.0.15): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/272a44d1feb912f051c3d85592cd87e447401365"><code>272a44d1feb912f051c3d85592cd87e447401365</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/f0c5b8b3494379842010893c651ac78a6d2112d1"><code>f0c5b8b3494379842010893c651ac78a6d2112d1</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -2693,9 +2720,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47571155368">47571155368</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47571633131">47571633131</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>272a44d1feb912f051c3d85592cd87e447401365</code> (in the history of the built commit) |
+| Event commit | <code>f0c5b8b3494379842010893c651ac78a6d2112d1</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2720,13 +2747,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.13/">0.0.13</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.15/">0.0.15</a>, newer than the documented version (0.0.14).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 272a44d1feb912f051c3d85592cd87e447401365
+git checkout f0c5b8b3494379842010893c651ac78a6d2112d1
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

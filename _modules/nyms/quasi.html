@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=9fc46840"></script>
+    <script src="../../_static/documentation_options.js?v=544df88d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.13" />
+  <meta name="docsearch:version" content="0.0.14" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1130,6 +1130,36 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">value</span>
     <span class="n">chain</span> <span class="o">=</span> <span class="n">hierarchy</span><span class="p">[</span><span class="n">value</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">chain</span><span class="p">[</span><span class="nb">min</span><span class="p">(</span><span class="n">level</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">chain</span><span class="p">))</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span></div>
+
+
+
+<div class="viewcode-block" id="generalise_place_text">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.generalise_place_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">generalise_place_text</span><span class="p">(</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">hierarchy</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="n">level</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*text*, a postcode and town, replaced by its ancestor *level* steps up *hierarchy*;</span>
+<span class="sd">    ``None`` when the place is not in the hierarchy (an unknown place is the rare one:</span>
+<span class="sd">    the caller replaces it). The hierarchy maps a postcode (``"2200"``) or a town to its</span>
+<span class="sd">    ancestors from nearest to farthest, e.g. municipality, region, country.</span>
+
+<span class="sd">    &gt;&gt;&gt; h = {"2200": ["Copenhagen", "Capital Region", "Denmark"]}</span>
+<span class="sd">    &gt;&gt;&gt; generalise_place_text("2200 København N", h), generalise_place_text("2200 København N", h, 2)</span>
+<span class="sd">    ('Copenhagen', 'Capital Region')</span>
+<span class="sd">    &gt;&gt;&gt; generalise_place_text("9999 Nowhere", h) is None</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="n">norm</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="n">norm</span><span class="p">,</span> <span class="n">norm</span><span class="o">.</span><span class="n">casefold</span><span class="p">()]</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(\d</span><span class="si">{4}</span><span class="s2">)\b\s*(.*)"</span><span class="p">,</span> <span class="n">norm</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
+        <span class="n">keys</span> <span class="o">+=</span> <span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">casefold</span><span class="p">()]</span>
+    <span class="n">lowered</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="o">.</span><span class="n">casefold</span><span class="p">():</span> <span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">hierarchy</span><span class="p">}</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">:</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">key</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">hierarchy</span> <span class="k">else</span> <span class="n">lowered</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">casefold</span><span class="p">())</span>
+        <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">generalise</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">hierarchy</span><span class="p">,</span> <span class="n">level</span><span class="p">))</span>
+    <span class="k">return</span> <span class="kc">None</span></div>
 
 
 

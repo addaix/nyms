@@ -45,21 +45,22 @@ caller, which tokenises it (fail closed, see [`nyms.core.Pseudonymiser`](nyms.co
 
 ### Functions
 
-| [`bucket`](#nyms.quasi.bucket)(x, edges, \*[, fmt])                  | The interval of sorted *edges* that holds *x*, as text; the ends are open (top and bottom coding), so an outlier is not singled out.                                                                                                   |
-|-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`date_offset`](#nyms.quasi.date_offset)(key, scope, \*[, max_days, ...]) | The number of days every date in *scope* moves: from HMAC(*key*, scope), between a quarter of *max_days* and *max_days*, either way (never a day or two).                                                                              |
-| [`date_spans`](#nyms.quasi.date_spans)(text)                             | The DATE spans the deterministic date detector finds in *text*, minus those inside a URL (a link keeps its date).                                                                                                                      |
-| [`equivalence_classes`](#nyms.quasi.equivalence_classes)(records, quasi)          | How many *records* share each combination of the *quasi* fields.                                                                                                                                                                       |
-| [`expected_candidates`](#nyms.quasi.expected_candidates)(shares, population)      | People in a *population* expected to match every kept quasi-identifier, given each one's share of the population: `population * product(shares)`.                                                                                      |
-| [`generalise`](#nyms.quasi.generalise)(value, hierarchy, level)          | *value* replaced by its ancestor *level* steps up *hierarchy* (value -> ancestors from nearest to farthest); level 0 is the value itself, and a level beyond the top gives the top.                                                    |
-| [`generalise_date_text`](#nyms.quasi.generalise_date_text)(text, level)            | *text*, a date, written at *level* (`"month"` or `"year"`); `None` if not read or not possible (no year to keep).                                                                                                                      |
-| [`k_anonymity`](#nyms.quasi.k_anonymity)(records, quasi)                  | The size of the smallest equivalence class: every record is indistinguishable, on *quasi*, from at least k-1 others (Sweeney 2002).                                                                                                    |
-| [`parse_date_text`](#nyms.quasi.parse_date_text)(text)                        | `(date, form)` for a date written in one of the detector's forms, else `None`.                                                                                                                                                         |
-| [`range_parts`](#nyms.quasi.range_parts)(text, start, end)                | `(start, end)` of a bare day number written next to the date at `text[start:end]` as the other end of a range or list ("3-5 March", "3 and 5 March", "March 3-5"): it is the same kind of value and must not stay when the date moves. |
-| [`render_date`](#nyms.quasi.render_date)(d, form, \*[, level])            | *d* written the way *form* (from [`parse_date_text()`](#nyms.quasi.parse_date_text)) was; `None` if it cannot be (a date with no year asked for at year level).                                                        |
-| [`shift_date_text`](#nyms.quasi.shift_date_text)(text, days)                  | *text*, a date, moved by *days* and written the same way; `None` if it is not read, has no year (its year is unknown, so neither the move nor the way back is), or would leave the calendar (`31.12.9999`).                            |
-| [`shift_dates`](#nyms.quasi.shift_dates)(text, days, \*[, spans])         | Every date in *text* moved by *days*: `(new text, how many moved)`.                                                                                                                                                                    |
-| [`uniqueness`](#nyms.quasi.uniqueness)(records, quasi)                   | The share of records that are unique on *quasi* (sample uniqueness, not population uniqueness, which needs a model of the population).                                                                                                 |
+| [`bucket`](#nyms.quasi.bucket)(x, edges, \*[, fmt])                     | The interval of sorted *edges* that holds *x*, as text; the ends are open (top and bottom coding), so an outlier is not singled out.                                                                                                   |
+|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`date_offset`](#nyms.quasi.date_offset)(key, scope, \*[, max_days, ...])    | The number of days every date in *scope* moves: from HMAC(*key*, scope), between a quarter of *max_days* and *max_days*, either way (never a day or two).                                                                              |
+| [`date_spans`](#nyms.quasi.date_spans)(text)                                | The DATE spans the deterministic date detector finds in *text*, minus those inside a URL (a link keeps its date).                                                                                                                      |
+| [`equivalence_classes`](#nyms.quasi.equivalence_classes)(records, quasi)             | How many *records* share each combination of the *quasi* fields.                                                                                                                                                                       |
+| [`expected_candidates`](#nyms.quasi.expected_candidates)(shares, population)         | People in a *population* expected to match every kept quasi-identifier, given each one's share of the population: `population * product(shares)`.                                                                                      |
+| [`generalise`](#nyms.quasi.generalise)(value, hierarchy, level)             | *value* replaced by its ancestor *level* steps up *hierarchy* (value -> ancestors from nearest to farthest); level 0 is the value itself, and a level beyond the top gives the top.                                                    |
+| [`generalise_date_text`](#nyms.quasi.generalise_date_text)(text, level)               | *text*, a date, written at *level* (`"month"` or `"year"`); `None` if not read or not possible (no year to keep).                                                                                                                      |
+| [`generalise_place_text`](#nyms.quasi.generalise_place_text)(text, hierarchy[, level]) | *text*, a postcode and town, replaced by its ancestor *level* steps up *hierarchy*; `None` when the place is not in the hierarchy (an unknown place is the rare one: the caller replaces it).                                          |
+| [`k_anonymity`](#nyms.quasi.k_anonymity)(records, quasi)                     | The size of the smallest equivalence class: every record is indistinguishable, on *quasi*, from at least k-1 others (Sweeney 2002).                                                                                                    |
+| [`parse_date_text`](#nyms.quasi.parse_date_text)(text)                           | `(date, form)` for a date written in one of the detector's forms, else `None`.                                                                                                                                                         |
+| [`range_parts`](#nyms.quasi.range_parts)(text, start, end)                   | `(start, end)` of a bare day number written next to the date at `text[start:end]` as the other end of a range or list ("3-5 March", "3 and 5 March", "March 3-5"): it is the same kind of value and must not stay when the date moves. |
+| [`render_date`](#nyms.quasi.render_date)(d, form, \*[, level])               | *d* written the way *form* (from [`parse_date_text()`](#nyms.quasi.parse_date_text)) was; `None` if it cannot be (a date with no year asked for at year level).                                                        |
+| [`shift_date_text`](#nyms.quasi.shift_date_text)(text, days)                     | *text*, a date, moved by *days* and written the same way; `None` if it is not read, has no year (its year is unknown, so neither the move nor the way back is), or would leave the calendar (`31.12.9999`).                            |
+| [`shift_dates`](#nyms.quasi.shift_dates)(text, days, \*[, spans])            | Every date in *text* moved by *days*: `(new text, how many moved)`.                                                                                                                                                                    |
+| [`uniqueness`](#nyms.quasi.uniqueness)(records, quasi)                      | The share of records that are unique on *quasi* (sample uniqueness, not population uniqueness, which needs a model of the population).                                                                                                 |
 
 ### nyms.quasi.DEFAULT_MAX_SHIFT_DAYS *= 400*
 
@@ -157,6 +158,24 @@ rare one.
 
 *text*, a date, written at *level* (`"month"` or `"year"`); `None` if not read
 or not possible (no year to keep).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### nyms.quasi.generalise_place_text(text, hierarchy, level=1)
+
+*text*, a postcode and town, replaced by its ancestor *level* steps up *hierarchy*;
+`None` when the place is not in the hierarchy (an unknown place is the rare one:
+the caller replaces it). The hierarchy maps a postcode (`"2200"`) or a town to its
+ancestors from nearest to farthest, e.g. municipality, region, country.
+
+```pycon
+>>> h = {"2200": ["Copenhagen", "Capital Region", "Denmark"]}
+>>> generalise_place_text("2200 København N", h), generalise_place_text("2200 København N", h, 2)
+('Copenhagen', 'Capital Region')
+>>> generalise_place_text("9999 Nowhere", h) is None
+True
+```
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
