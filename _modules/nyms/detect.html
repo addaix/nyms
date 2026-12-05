@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=a83ce22a"></script>
+    <script src="../../_static/documentation_options.js?v=0c446633"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.10" />
+  <meta name="docsearch:version" content="0.0.11" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1106,6 +1106,40 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 
+<span class="c1">#: Words of headings and form fields ("Medical Record Number", "Employment Contract"): a</span>
+<span class="c1">#: Title Case sequence starting or ending with one is a heading, not a person.</span>
+<span class="n">HEADING_WORDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">(</span>
+        <span class="s2">"number numbers no name names id form details detail information info summary review "</span>
+        <span class="s2">"results result comments comment instructions instruction terms services service "</span>
+        <span class="s2">"portal system systems contract certificate notice application record records "</span>
+        <span class="s2">"address email phone date reading price issue criteria components component "</span>
+        <span class="s2">"section chapter appendix report agreement policy statement order consent "</span>
+        <span class="s2">"guardian parent employee customer applicant account routing security social "</span>
+        <span class="s2">"medical backup recovery onboarding"</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_heading_or_label</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">min_words</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The match is a whole line of at least *min_words* words ("Quarterly Review Summary")</span>
+<span class="sd">    or a label before a colon ("Medical Record Number: 123"): Title Case, but a heading or a</span>
+<span class="sd">    form field, not a name. A two-word line alone may be a signature, so it stays a name."""</span>
+    <span class="n">text</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">string</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="s2">"name"</span><span class="p">),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span>
+    <span class="n">line_start</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">rfind</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">start</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="n">line_end</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">end</span><span class="p">)</span>
+    <span class="n">line_end</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">line_end</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">line_end</span>
+    <span class="n">prev</span> <span class="o">=</span> <span class="n">text</span><span class="p">[:</span><span class="n">line_start</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span>
+    <span class="n">signature</span> <span class="o">=</span> <span class="n">prev</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">","</span><span class="p">)</span>  <span class="c1"># "Regards," then the sender's name on its own line</span>
+    <span class="n">whole_line</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="ow">not</span> <span class="n">signature</span>
+        <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">&gt;=</span> <span class="n">min_words</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">text</span><span class="p">[</span><span class="n">line_start</span><span class="p">:</span><span class="n">start</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" </span><span class="se">\t</span><span class="s2">#*-•&gt;"</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">text</span><span class="p">[</span><span class="n">end</span><span class="p">:</span><span class="n">line_end</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">whole_line</span> <span class="ow">or</span> <span class="n">text</span><span class="p">[</span><span class="n">end</span> <span class="p">:</span> <span class="n">end</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">":"</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_heuristic_name_validate</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">):</span>
     <span class="n">words</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
     <span class="k">if</span> <span class="p">(</span>
@@ -1114,6 +1148,13 @@ window.runMermaid = runMermaid;</script>
     <span class="p">):</span>
         <span class="k">return</span> <span class="kc">False</span>
     <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">in</span> <span class="n">NAME_STOPWORDS</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">words</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">in</span> <span class="n">HEADING_WORDS</span> <span class="ow">or</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">in</span> <span class="n">HEADING_WORDS</span>
+    <span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
+        <span class="n">_is_heading_or_label</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">min_words</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">bundled_first_names</span><span class="p">()</span>
+    <span class="p">):</span>
         <span class="k">return</span> <span class="kc">False</span>
     <span class="n">before</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">string</span><span class="p">[:</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span>
     <span class="n">sentence_start</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">before</span> <span class="ow">or</span> <span class="n">before</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="s2">".!?:</span><span class="se">\n</span><span class="s2">"</span>
