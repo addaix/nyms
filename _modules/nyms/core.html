@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=f0357c94"></script>
+    <script src="../../_static/documentation_options.js?v=c7cdf6fe"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.15" />
+  <meta name="docsearch:version" content="0.0.16" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1096,7 +1096,9 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_amount_factor</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_check_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_amount_check</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"nyms amount scale check </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">amount_scale_range</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_key</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_amount_check</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"nyms amount scale check </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">amount_scale_range</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="n">amount_factor</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">quasi_scope</span><span class="p">,</span> <span class="n">scale_range</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">amount_scale_range</span>
         <span class="p">)</span>
@@ -1287,7 +1289,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="nf">_unscale</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Every amount in *text* divided by the factor, when the policy scales amounts: the</span>
 <span class="sd">        amounts the model repeated and the sums it computed from them."""</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="s2">"AMOUNT"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"scale"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">wants</span><span class="p">(</span><span class="s2">"AMOUNT"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="s2">"AMOUNT"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"scale"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">wants</span><span class="p">(</span>
+            <span class="s2">"AMOUNT"</span>
+        <span class="p">):</span>
             <span class="k">return</span> <span class="n">text</span><span class="p">,</span> <span class="mi">0</span>
         <span class="n">spans</span> <span class="o">=</span> <span class="p">[</span>  <span class="c1"># an allow-listed amount was sent as it is</span>
             <span class="n">s</span>

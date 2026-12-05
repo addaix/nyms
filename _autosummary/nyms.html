@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=f0357c94"></script>
+    <script src="../_static/documentation_options.js?v=c7cdf6fe"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.15" />
+  <meta name="docsearch:version" content="0.0.16" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -332,6 +332,7 @@
 <li class="toctree-l2"><a class="reference internal" href="nyms.mapping.html">nyms.mapping</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.model_detect.html">nyms.model_detect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.policy.html">nyms.policy</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.probe.html">nyms.probe</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.quasi.html">nyms.quasi</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.routes.html">nyms.routes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.settings.html">nyms.settings</a></li>
@@ -436,6 +437,12 @@ back into whatever the AI answers.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.normalise" title="nyms.normalise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">normalise</span></code></a>(entity_type, text)</p></td>
 <td><p>The identity of a value for the purpose of &quot;same surrogate&quot;.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.local_probe" title="nyms.local_probe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">local_probe</span></code></a>([model, url, allow_remote])</p></td>
+<td><p>A probe on a local Ollama model: the text stays on this machine.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.qi_report" title="nyms.qi_report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">qi_report</span></code></a>(result, *[, probe, name])</p></td>
+<td><p>The identifying details <em>result</em> kept, and with a <em>probe</em> what a model infers from them.</p></td>
+</tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.apply_replacements" title="nyms.apply_replacements"><code class="xref py py-obj docutils literal notranslate"><span class="pre">apply_replacements</span></code></a>(text, replacements)</p></td>
 <td><p>Rebuild <em>text</em> with each span replaced by its string.</p></td>
 </tr>
@@ -475,25 +482,28 @@ back into whatever the AI answers.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.Policy" title="nyms.Policy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Policy</span></code></a>([name, include, exclude, min_score, ...])</p></td>
 <td><p>What to do with detected spans.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.Span" title="nyms.Span"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Span</span></code></a>(start, end, entity_type, text[, score, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.QiReport" title="nyms.QiReport"><code class="xref py py-obj docutils literal notranslate"><span class="pre">QiReport</span></code></a>([kept_by_type, per_person, ...])</p></td>
+<td><p>What <a class="reference internal" href="#nyms.qi_report" title="nyms.qi_report"><code class="xref py py-func docutils literal notranslate"><span class="pre">qi_report()</span></code></a> returns.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.Span" title="nyms.Span"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Span</span></code></a>(start, end, entity_type, text[, score, ...])</p></td>
 <td><p>One detected occurrence of an entity in a text.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.Aliases" title="nyms.Aliases"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Aliases</span></code></a>(aliases[, fallback])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.Aliases" title="nyms.Aliases"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Aliases</span></code></a>(aliases[, fallback])</p></td>
 <td><p>The user's own surrogates for some values; <em>fallback</em> for the rest.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.Counter" title="nyms.Counter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Counter</span></code></a>([template])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.Counter" title="nyms.Counter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Counter</span></code></a>([template])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">[PERSON_1]</span></code>-style typed counters, numbered per entity type within the project.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.KeyedHash" title="nyms.KeyedHash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KeyedHash</span></code></a>(key[, n_chars, template])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.KeyedHash" title="nyms.KeyedHash"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KeyedHash</span></code></a>(key[, n_chars, template])</p></td>
 <td><p>HMAC-SHA-256 of the normalised value under <em>key</em>, as a delimited hex token.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.KeyedWords" title="nyms.KeyedWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KeyedWords</span></code></a>(key[, n_words, wordlist, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.KeyedWords" title="nyms.KeyedWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KeyedWords</span></code></a>(key[, n_words, wordlist, ...])</p></td>
 <td><p>Keyed hash (HMAC-SHA-256) rendered as readable words.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.RandomWords" title="nyms.RandomWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RandomWords</span></code></a>([n_words, wordlist, templates, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.RandomWords" title="nyms.RandomWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RandomWords</span></code></a>([n_words, wordlist, templates, ...])</p></td>
 <td><p>Random readable words (a tokenisation vault): no key, no information about the value.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.EntityType" title="nyms.EntityType"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EntityType</span></code></a>(name, identifier_class, tier[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.EntityType" title="nyms.EntityType"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EntityType</span></code></a>(name, identifier_class, tier[, ...])</p></td>
 <td><p>One entity type and its place in the taxonomy.</p></td>
 </tr>
 </tbody>
@@ -878,6 +888,62 @@ words) falls back to the keyed-hash shape.</p>
 </dd></dl>
 
 <dl class="py class">
+<dt class="sig sig-object py" id="nyms.QiReport">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">QiReport</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kept_by_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">per_person</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">guesses</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">probe</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">probe_unparsed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unplaced</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/probe.html#QiReport"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.QiReport" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>What <a class="reference internal" href="#nyms.qi_report" title="nyms.qi_report"><code class="xref py py-func docutils literal notranslate"><span class="pre">qi_report()</span></code></a> returns.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="nyms.QiReport.guesses">
+<span class="sig-name descname"><span class="pre">guesses</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="nyms.probe.html#nyms.probe.Guess" title="nyms.probe.Guess"><span class="pre">Guess</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#nyms.QiReport.guesses" title="Link to this definition">#</a></dt>
+<dd><p>what the probe inferred (empty without a probe)</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="nyms.QiReport.kept_by_type">
+<span class="sig-name descname"><span class="pre">kept_by_type</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#nyms.QiReport.kept_by_type" title="Link to this definition">#</a></dt>
+<dd><p>kept quasi-identifier texts by entity type</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="nyms.QiReport.per_person">
+<span class="sig-name descname"><span class="pre">per_person</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#nyms.QiReport.per_person" title="Link to this definition">#</a></dt>
+<dd><p>the kept quasi-identifiers in the paragraphs it appears in</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>for each person surrogate</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="nyms.QiReport.probe">
+<span class="sig-name descname"><span class="pre">probe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#nyms.QiReport.probe" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">None</span></code> when no probe ran</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="nyms.QiReport.probe_unparsed">
+<span class="sig-name descname"><span class="pre">probe_unparsed</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#nyms.QiReport.probe_unparsed" title="Link to this definition">#</a></dt>
+<dd><p>“no guesses” would mislead</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>the probe answered, but not in a form that could be read</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="nyms.QiReport.unplaced">
+<span class="sig-name descname"><span class="pre">unplaced</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#nyms.QiReport.unplaced" title="Link to this definition">#</a></dt>
+<dd><p>kept spans left out because their text is not in the output as written (one held a
+replaced value, or a stage-2 detector rewrote inside it): listing them would leak</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
 <dt class="sig sig-object py" id="nyms.RandomWords">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">RandomWords</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n_words</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">wordlist</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">templates</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_template</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'[{type}:{words}]'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/surrogates.html#RandomWords"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.RandomWords" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
@@ -1068,6 +1134,19 @@ codec the store was created with; a mismatch raises <code class="xref py py-clas
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="nyms.local_probe">
+<span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">local_probe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'qwen3.6:35b-a3b-coding'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">allow_remote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/probe.html#local_probe"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.local_probe" title="Link to this definition">#</a></dt>
+<dd><p>A probe on a local Ollama model: the text stays on this machine. A server elsewhere
+is refused here, when the probe is made, unless <em>allow_remote</em> (then the pseudonymised
+text travels there).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="nyms.normalise">
 <span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">normalise</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity_type</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/mapping.html#normalise"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.normalise" title="Link to this definition">#</a></dt>
 <dd><p>The identity of a value for the purpose of “same surrogate”.</p>
@@ -1078,6 +1157,27 @@ codec the store was created with; a mismatch raises <code class="xref py py-clas
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.qi_report">
+<span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">qi_report</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">probe</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'probe'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/probe.html#qi_report"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.qi_report" title="Link to this definition">#</a></dt>
+<dd><p>The identifying details <em>result</em> kept, and with a <em>probe</em> what a model infers from them.</p>
+<p>Listed: kept quasi-identifiers (dates, postcodes, amounts, organisations) and any direct
+identifier a policy chose to keep. Only a span whose text is in the output exactly as
+written is listed (<a class="reference internal" href="#nyms.QiReport.unplaced" title="nyms.QiReport.unplaced"><code class="xref py py-attr docutils literal notranslate"><span class="pre">QiReport.unplaced</span></code></a> counts the others), so the report never
+carries an original value a replacement removed from inside a kept span.</p>
+<p>Per person means: the details in the paragraphs where the person’s surrogate appears,
+stage-2 people included (a text does not say which detail belongs to whom; proximity
+does). A text without blank lines is one paragraph, so every person gets every detail.</p>
+<p>The probe is given <code class="docutils literal notranslate"><span class="pre">result.text</span></code>, the pseudonymised text, never the original. A probe
+failure raises <a class="reference internal" href="nyms.errors.html#nyms.errors.DeidentificationError" title="nyms.errors.DeidentificationError"><code class="xref py py-class docutils literal notranslate"><span class="pre">DeidentificationError</span></code></a> naming no text, whatever the
+backend said. A reply that cannot be read sets <a class="reference internal" href="#nyms.QiReport.probe_unparsed" title="nyms.QiReport.probe_unparsed"><code class="xref py py-attr docutils literal notranslate"><span class="pre">QiReport.probe_unparsed</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="nyms.probe.html#nyms.probe.QiReport" title="nyms.probe.QiReport"><code class="xref py py-class docutils literal notranslate"><span class="pre">QiReport</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1160,28 +1260,31 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="nyms.policy.html#module-nyms.policy" title="nyms.policy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policy</span></code></a></p></td>
 <td><p>The sensitivity policy: which detected spans get replaced, which are kept and reported.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="nyms.quasi.html#module-nyms.quasi" title="nyms.quasi"><code class="xref py py-obj docutils literal notranslate"><span class="pre">quasi</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.probe.html#module-nyms.probe" title="nyms.probe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">probe</span></code></a></p></td>
+<td><p>How identifying the text remains: the quasi-identifiers a run kept, and an optional model's guesses.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.quasi.html#module-nyms.quasi" title="nyms.quasi"><code class="xref py py-obj docutils literal notranslate"><span class="pre">quasi</span></code></a></p></td>
 <td><p>Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="nyms.routes.html#module-nyms.routes" title="nyms.routes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">routes</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.routes.html#module-nyms.routes" title="nyms.routes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">routes</span></code></a></p></td>
 <td><p>Model routes by data class: which kind of model may see which data, and on what terms.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="nyms.settings.html#module-nyms.settings" title="nyms.settings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.settings.html#module-nyms.settings" title="nyms.settings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings</span></code></a></p></td>
 <td><p>Per-project settings: how a project pseudonymises when the caller says nothing more.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="nyms.spans.html#module-nyms.spans" title="nyms.spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spans</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.spans.html#module-nyms.spans" title="nyms.spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spans</span></code></a></p></td>
 <td><p>Spans: where a detector found something, and how findings are merged and applied.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="nyms.surrogates.html#module-nyms.surrogates" title="nyms.surrogates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">surrogates</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.surrogates.html#module-nyms.surrogates" title="nyms.surrogates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">surrogates</span></code></a></p></td>
 <td><p>Surrogate (pseudonym) generation: what replaces a detected value.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="nyms.taxonomy.html#module-nyms.taxonomy" title="nyms.taxonomy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">taxonomy</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.taxonomy.html#module-nyms.taxonomy" title="nyms.taxonomy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">taxonomy</span></code></a></p></td>
 <td><p>The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="nyms.text.html#module-nyms.text" title="nyms.text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">text</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.text.html#module-nyms.text" title="nyms.text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">text</span></code></a></p></td>
 <td><p>The functions other programs call: text in, text out, one function per direction.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="nyms.tools.html#module-nyms.tools" title="nyms.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.tools.html#module-nyms.tools" title="nyms.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
 <td><p>The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.</p></td>
 </tr>
 </tbody>
@@ -1279,6 +1382,15 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Pseudonymiser.token_re"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.token_re</span></code></a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.QiReport"><code class="docutils literal notranslate"><span class="pre">QiReport</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.QiReport.guesses"><code class="docutils literal notranslate"><span class="pre">QiReport.guesses</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.QiReport.kept_by_type"><code class="docutils literal notranslate"><span class="pre">QiReport.kept_by_type</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.QiReport.per_person"><code class="docutils literal notranslate"><span class="pre">QiReport.per_person</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.QiReport.probe"><code class="docutils literal notranslate"><span class="pre">QiReport.probe</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.QiReport.probe_unparsed"><code class="docutils literal notranslate"><span class="pre">QiReport.probe_unparsed</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.QiReport.unplaced"><code class="docutils literal notranslate"><span class="pre">QiReport.unplaced</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.RandomWords"><code class="docutils literal notranslate"><span class="pre">RandomWords</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Reidentified"><code class="docutils literal notranslate"><span class="pre">Reidentified</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Reidentified.ambiguous"><code class="docutils literal notranslate"><span class="pre">Reidentified.ambiguous</span></code></a></li>
@@ -1302,7 +1414,9 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.gazetteer_detector"><code class="docutils literal notranslate"><span class="pre">gazetteer_detector()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.known_values_detectors"><code class="docutils literal notranslate"><span class="pre">known_values_detectors()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.local_mapping_store"><code class="docutils literal notranslate"><span class="pre">local_mapping_store()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.local_probe"><code class="docutils literal notranslate"><span class="pre">local_probe()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.normalise"><code class="docutils literal notranslate"><span class="pre">normalise()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.qi_report"><code class="docutils literal notranslate"><span class="pre">qi_report()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.readable"><code class="docutils literal notranslate"><span class="pre">readable()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.resolve_overlaps"><code class="docutils literal notranslate"><span class="pre">resolve_overlaps()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.words_from_bytes"><code class="docutils literal notranslate"><span class="pre">words_from_bytes()</span></code></a></li>

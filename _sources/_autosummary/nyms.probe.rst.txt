@@ -1,0 +1,27 @@
+nyms.probe
+==========
+
+.. automodule:: nyms.probe
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      EXTRA_QUASI_TYPES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      local_probe
+      parse_guesses
+      qi_report
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Guess
+      QiReport
+   

@@ -1,4 +1,4 @@
-> built 2026-12-05 21:35 UTC from 27a1d12 (main) · nyms 0.0.15. Details: build_info.json
+> built 2026-12-05 21:38 UTC from 79bd8cf (main) · nyms 0.0.16. Details: build_info.json
 
 # index.html.md
 
@@ -475,6 +475,8 @@ back into whatever the AI answers.
 | [`known_values_detectors`](_autosummary/nyms.html.md#nyms.known_values_detectors)(records, \*[, ...])     | Detectors for what a project already knows: its values, their name components, its surrogates.                        |
 | [`local_mapping_store`](_autosummary/nyms.html.md#nyms.local_mapping_store)([project, rootdir, codec]) | A `dol` file store of records under the project dir, optionally through *codec*.                                      |
 | [`normalise`](_autosummary/nyms.html.md#nyms.normalise)(entity_type, text)                   | The identity of a value for the purpose of "same surrogate".                                                          |
+| [`local_probe`](_autosummary/nyms.html.md#nyms.local_probe)([model, url, allow_remote])        | A probe on a local Ollama model: the text stays on this machine.                                                      |
+| [`qi_report`](_autosummary/nyms.html.md#nyms.qi_report)(result, \*[, probe, name])           | The identifying details *result* kept, and with a *probe* what a model infers from them.                              |
 | [`apply_replacements`](_autosummary/nyms.html.md#nyms.apply_replacements)(text, replacements)         | Rebuild *text* with each span replaced by its string.                                                                 |
 | [`resolve_overlaps`](_autosummary/nyms.html.md#nyms.resolve_overlaps)(spans, \*[, priority])        | Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.                                    |
 | [`readable`](_autosummary/nyms.html.md#nyms.readable)(value, \*, key[, entity_type, ...])   | The stand-alone tool: a keyed hash of *value*, as readable words.                                                     |
@@ -490,6 +492,7 @@ back into whatever the AI answers.
 | [`DetectorLike`](_autosummary/nyms.html.md#nyms.DetectorLike)(\*args, \*\*kwargs)                  | Anything that turns text into spans.                                                  |
 | [`MappingStore`](_autosummary/nyms.html.md#nyms.MappingStore)([store, strategy, lock, generation]) | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.   |
 | [`Policy`](_autosummary/nyms.html.md#nyms.Policy)([name, include, exclude, min_score, ...])  | What to do with detected spans.                                                       |
+| [`QiReport`](_autosummary/nyms.html.md#nyms.QiReport)([kept_by_type, per_person, ...])         | What [`qi_report()`](_autosummary/nyms.html.md#nyms.qi_report) returns.            |
 | [`Span`](_autosummary/nyms.html.md#nyms.Span)(start, end, entity_type, text[, score, ...]) | One detected occurrence of an entity in a text.                                       |
 | [`Aliases`](_autosummary/nyms.html.md#nyms.Aliases)(aliases[, fallback])                      | The user's own surrogates for some values; *fallback* for the rest.                   |
 | [`Counter`](_autosummary/nyms.html.md#nyms.Counter)([template])                               | `[PERSON_1]`-style typed counters, numbered per entity type within the project.       |
@@ -769,6 +772,43 @@ words) falls back to the keyed-hash shape.
 * **Type:**
   The shape of the tokens the strategy issues
 
+### *class* nyms.QiReport(kept_by_type=dict(), per_person=dict(), guesses=list(), probe=None, probe_unparsed=False, unplaced=0)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What [`qi_report()`](_autosummary/nyms.html.md#nyms.qi_report) returns.
+
+#### guesses *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Guess](_autosummary/nyms.probe.html.md#nyms.probe.Guess)]*
+
+what the probe inferred (empty without a probe)
+
+#### kept_by_type *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+kept quasi-identifier texts by entity type
+
+#### per_person *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]]*
+
+the kept quasi-identifiers in the paragraphs it appears in
+
+* **Type:**
+  for each person surrogate
+
+#### probe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+`None` when no probe ran
+
+#### probe_unparsed *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+“no guesses” would mislead
+
+* **Type:**
+  the probe answered, but not in a form that could be read
+
+#### unplaced *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+kept spans left out because their text is not in the output as written (one held a
+replaced value, or a stage-2 detector rewrote inside it): listing them would leak
+
 ### *class* nyms.RandomWords(n_words=2, wordlist=None, templates=<factory>, default_template='[{type}:{words}]')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -907,6 +947,15 @@ codec the store was created with; a mismatch raises `StoreError`.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
+### nyms.local_probe(model='qwen3.6:35b-a3b-coding', , url=None, allow_remote=False)
+
+A probe on a local Ollama model: the text stays on this machine. A server elsewhere
+is refused here, when the probe is made, unless *allow_remote* (then the pseudonymised
+text travels there).
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### nyms.normalise(entity_type, text)
 
 The identity of a value for the purpose of “same surrogate”.
@@ -918,6 +967,26 @@ The identity of a value for the purpose of “same surrogate”.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### nyms.qi_report(result, , probe=None, name='probe')
+
+The identifying details *result* kept, and with a *probe* what a model infers from them.
+
+Listed: kept quasi-identifiers (dates, postcodes, amounts, organisations) and any direct
+identifier a policy chose to keep. Only a span whose text is in the output exactly as
+written is listed ([`QiReport.unplaced`](_autosummary/nyms.html.md#nyms.QiReport.unplaced) counts the others), so the report never
+carries an original value a replacement removed from inside a kept span.
+
+Per person means: the details in the paragraphs where the person’s surrogate appears,
+stage-2 people included (a text does not say which detail belongs to whom; proximity
+does). A text without blank lines is one paragraph, so every person gets every detail.
+
+The probe is given `result.text`, the pseudonymised text, never the original. A probe
+failure raises [`DeidentificationError`](_autosummary/nyms.errors.html.md#nyms.errors.DeidentificationError) naming no text, whatever the
+backend said. A reply that cannot be read sets [`QiReport.probe_unparsed`](_autosummary/nyms.html.md#nyms.QiReport.probe_unparsed).
+
+* **Return type:**
+  [`QiReport`](_autosummary/nyms.probe.html.md#nyms.probe.QiReport)
 
 ### nyms.readable(value, , key, entity_type='VALUE', n_words=2, wordlist=None)
 
@@ -973,6 +1042,7 @@ two words identify about 1.7 million values and three about 2.2 billion.
 | [`mapping`](_autosummary/nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.                  |
 | [`model_detect`](_autosummary/nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam.             |
 | [`policy`](_autosummary/nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.               |
+| [`probe`](_autosummary/nyms.probe.html.md#module-nyms.probe)               | How identifying the text remains: the quasi-identifiers a run kept, and an optional model's guesses.  |
 | [`quasi`](_autosummary/nyms.quasi.html.md#module-nyms.quasi)               | Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted. |
 | [`routes`](_autosummary/nyms.routes.html.md#module-nyms.routes)             | Model routes by data class: which kind of model may see which data, and on what terms.                |
 | [`settings`](_autosummary/nyms.settings.html.md#module-nyms.settings)         | Per-project settings: how a project pseudonymises when the caller says nothing more.                  |
@@ -1633,6 +1703,137 @@ True
 
 * **Return type:**
   [`Policy`](_autosummary/nyms.policy.html.md#nyms.policy.Policy)
+
+
+# _autosummary/nyms.probe.html.md
+
+# nyms.probe
+
+How identifying the text remains: the quasi-identifiers a run kept, and an optional model’s guesses.
+
+What a policy keeps (a job title, a rare event, a date, a town) can still identify, and
+language models infer such links well (Staab et al. 2024). The run report lists the kept
+spans; [`qi_report()`](_autosummary/nyms.probe.html.md#nyms.probe.qi_report) says more: the kept quasi-identifiers by type and by the people
+mentioned beside them, and, when given a *probe*, what a model guesses about those people
+from the pseudonymised text alone.
+
+The probe is the same seam as the model detectors, `nyms.model_detect.Complete`
+(`(system, user, schema) -> reply`). **Off by default.** The probe sees only the
+pseudonymised text, but that text is still sensitive: use a local model
+([`local_probe()`](_autosummary/nyms.probe.html.md#nyms.probe.local_probe), which refuses a server that is not on this machine); a hosted one is
+a choice to make knowingly.
+
+```pycon
+>>> from nyms import Pseudonymiser
+>>> r = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise("Rasmus Jensen, born 3 March 1980, lives in 2200 Copenhagen N.")
+>>> rep = qi_report(r)
+>>> sorted(rep.kept_by_type)
+['DATE', 'POSTCODE_CITY']
+>>> rep.guesses
+[]
+```
+
+### Module Attributes
+
+| [`EXTRA_QUASI_TYPES`](_autosummary/nyms.probe.html.md#nyms.probe.EXTRA_QUASI_TYPES)   | Types whose kept spans are listed besides the taxonomy's quasi class and the direct and credential tiers (amounts and organisations narrow a person down as well).   |
+|----------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+### Functions
+
+| [`local_probe`](_autosummary/nyms.probe.html.md#nyms.probe.local_probe)([model, url, allow_remote])   | A probe on a local Ollama model: the text stays on this machine.                         |
+|--------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`parse_guesses`](_autosummary/nyms.probe.html.md#nyms.probe.parse_guesses)(reply)                      | The guesses in a probe reply; a reply that is not the expected JSON gives none.          |
+| [`qi_report`](_autosummary/nyms.probe.html.md#nyms.probe.qi_report)(result, \*[, probe, name])      | The identifying details *result* kept, and with a *probe* what a model infers from them. |
+
+### Classes
+
+| [`Guess`](_autosummary/nyms.probe.html.md#nyms.probe.Guess)(about, guess[, basis, confidence])   | One thing the probe model inferred.                                        |
+|---------------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
+| [`QiReport`](_autosummary/nyms.probe.html.md#nyms.probe.QiReport)([kept_by_type, per_person, ...])  | What [`qi_report()`](_autosummary/nyms.probe.html.md#nyms.probe.qi_report) returns. |
+
+### nyms.probe.EXTRA_QUASI_TYPES *= ('AMOUNT', 'ORG')*
+
+Types whose kept spans are listed besides the taxonomy’s quasi class and the direct and
+credential tiers (amounts and organisations narrow a person down as well).
+
+### *class* nyms.probe.Guess(about, guess, basis='', confidence=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One thing the probe model inferred.
+
+### *class* nyms.probe.QiReport(kept_by_type=dict(), per_person=dict(), guesses=list(), probe=None, probe_unparsed=False, unplaced=0)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What [`qi_report()`](_autosummary/nyms.probe.html.md#nyms.probe.qi_report) returns.
+
+#### guesses *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Guess](_autosummary/nyms.probe.html.md#nyms.probe.Guess)]*
+
+what the probe inferred (empty without a probe)
+
+#### kept_by_type *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+kept quasi-identifier texts by entity type
+
+#### per_person *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]]*
+
+the kept quasi-identifiers in the paragraphs it appears in
+
+* **Type:**
+  for each person surrogate
+
+#### probe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+`None` when no probe ran
+
+#### probe_unparsed *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+“no guesses” would mislead
+
+* **Type:**
+  the probe answered, but not in a form that could be read
+
+#### unplaced *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+kept spans left out because their text is not in the output as written (one held a
+replaced value, or a stage-2 detector rewrote inside it): listing them would leak
+
+### nyms.probe.local_probe(model='qwen3.6:35b-a3b-coding', , url=None, allow_remote=False)
+
+A probe on a local Ollama model: the text stays on this machine. A server elsewhere
+is refused here, when the probe is made, unless *allow_remote* (then the pseudonymised
+text travels there).
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### nyms.probe.parse_guesses(reply)
+
+The guesses in a probe reply; a reply that is not the expected JSON gives none.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Guess`](_autosummary/nyms.probe.html.md#nyms.probe.Guess)]
+
+### nyms.probe.qi_report(result, , probe=None, name='probe')
+
+The identifying details *result* kept, and with a *probe* what a model infers from them.
+
+Listed: kept quasi-identifiers (dates, postcodes, amounts, organisations) and any direct
+identifier a policy chose to keep. Only a span whose text is in the output exactly as
+written is listed ([`QiReport.unplaced`](_autosummary/nyms.probe.html.md#nyms.probe.QiReport.unplaced) counts the others), so the report never
+carries an original value a replacement removed from inside a kept span.
+
+Per person means: the details in the paragraphs where the person’s surrogate appears,
+stage-2 people included (a text does not say which detail belongs to whom; proximity
+does). A text without blank lines is one paragraph, so every person gets every detail.
+
+The probe is given `result.text`, the pseudonymised text, never the original. A probe
+failure raises [`DeidentificationError`](_autosummary/nyms.errors.html.md#nyms.errors.DeidentificationError) naming no text, whatever the
+backend said. A reply that cannot be read sets [`QiReport.probe_unparsed`](_autosummary/nyms.probe.html.md#nyms.probe.QiReport.probe_unparsed).
+
+* **Return type:**
+  [`QiReport`](_autosummary/nyms.probe.html.md#nyms.probe.QiReport)
 
 
 # _autosummary/nyms.quasi.html.md
@@ -2791,18 +2992,16 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-05 21:35 UTC** from commit <a href="https://github.com/addaix/nyms/commit/27a1d12a606de7c876c4ed2722faeeb46e193ebf"><code>27a1d12</code></a> on branch <code>main</code>, for **nyms 0.0.15** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 21:38 UTC** from commit <a href="https://github.com/addaix/nyms/commit/79bd8cfa59d07f062791e37a7480c2c0d2da6600"><code>79bd8cf</code></a> on branch <code>main</code>, for **nyms 0.0.16** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.15) is behind the latest release on PyPI (0.0.16): `pip install nyms` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/27a1d12a606de7c876c4ed2722faeeb46e193ebf"><code>27a1d12a606de7c876c4ed2722faeeb46e193ebf</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/79bd8cfa59d07f062791e37a7480c2c0d2da6600"><code>79bd8cfa59d07f062791e37a7480c2c0d2da6600</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -2813,9 +3012,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47571863209">47571863209</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47572230294">47572230294</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>27a1d12a606de7c876c4ed2722faeeb46e193ebf</code> (in the history of the built commit) |
+| Event commit | <code>2c40cc9d9b97c143f607ea6556aacdd3db6e1093</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2840,13 +3039,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.16/">0.0.16</a>, newer than the documented version (0.0.15).
+Latest release: <a href="https://pypi.org/project/nyms/0.0.16/">0.0.16</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 27a1d12a606de7c876c4ed2722faeeb46e193ebf
+git checkout 79bd8cfa59d07f062791e37a7480c2c0d2da6600
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
