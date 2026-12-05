@@ -25,3 +25,7 @@ ADR 0002 gave the policy two actions, replace and keep, and deferred the rest. Q
 - Re-identification restores the same calendar date; the zero-padding of a numeric date comes back as the date showed it, and a date like `12.11.2023` that shows neither is padded. "May" is both the full and the short English name, so "Jul 3" moved onto May comes back as "July 3".
 - Month words are written in the date's language: lower case is Danish (as Danish writes months), so "3 jul 2023" stays Danish.
 - Keyed amount scaling, place generalisation at the policy seam, and an adversarial probe through a local model are follow-ups, filed as issues.
+
+## Amendment: places generalised over a hierarchy you pass (issue 28)
+
+`Policy(actions={"POSTCODE_CITY": "generalise"})` with `Pseudonymiser(places=..., place_level=1)` replaces a postcode and town by its ancestor `place_level` steps up a hierarchy given as data (a postcode or a town maps to its municipality, region, country, nearest first; `nyms.quasi.generalise_place_text`). Decided as recommended (owner, 4 Dec): no table is bundled, since a sourced and licensed postcode-to-municipality table was not at hand (a postcode may also span municipalities, so the caller's hierarchy decides which is right); the action without `places=` raises. A place missing from the hierarchy is replaced by a surrogate (fail closed). The action is not reversible: `report["irreversible"]` lists it. The town part of a street `ADDRESS` is still replaced whole.

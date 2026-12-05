@@ -389,6 +389,33 @@ def generalise(
     return chain[min(level, len(chain)) - 1]
 
 
+def generalise_place_text(
+    text: str, hierarchy: Mapping[str, Sequence[str]], level: int = 1
+) -> str | None:
+    """*text*, a postcode and town, replaced by its ancestor *level* steps up *hierarchy*;
+    ``None`` when the place is not in the hierarchy (an unknown place is the rare one:
+    the caller replaces it). The hierarchy maps a postcode (``"2200"``) or a town to its
+    ancestors from nearest to farthest, e.g. municipality, region, country.
+
+    >>> h = {"2200": ["Copenhagen", "Capital Region", "Denmark"]}
+    >>> generalise_place_text("2200 København N", h), generalise_place_text("2200 København N", h, 2)
+    ('Copenhagen', 'Capital Region')
+    >>> generalise_place_text("9999 Nowhere", h) is None
+    True
+    """
+    norm = " ".join(text.split())
+    keys = [norm, norm.casefold()]
+    m = re.match(r"(\d{4})\b\s*(.*)", norm)
+    if m:
+        keys += [m.group(1), m.group(2), m.group(2).casefold()]
+    lowered = {k.casefold(): k for k in hierarchy}
+    for key in keys:
+        found = key if key in hierarchy else lowered.get(key.casefold())
+        if found is not None:
+            return str(generalise(found, hierarchy, level))
+    return None
+
+
 # --------------------------------------------------------------------------- risk on records
 
 

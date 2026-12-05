@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter as _Counter
-from collections.abc import Iterable, MutableMapping
+from collections.abc import Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, is_dataclass, replace
 from functools import cached_property
 
@@ -74,13 +74,14 @@ from nyms.mapping import (
     file_lock,
     project_dir,
 )
-from nyms.policy import Policy
+from nyms.policy import IRREVERSIBLE_ACTIONS, Policy
 from nyms.errors import DeidentificationError
 from nyms.quasi import (
     DEFAULT_MAX_SHIFT_DAYS,
     date_offset,
     date_spans,
     generalise_date_text,
+    generalise_place_text,
     range_parts,
     shift_date_text,
     shift_dates,
@@ -152,12 +153,22 @@ class Pseudonymiser:
         prefilter: bool = False,
         quasi_scope: str | None = None,
         max_shift_days: int = DEFAULT_MAX_SHIFT_DAYS,
+        places: Mapping[str, Sequence[str]] | None = None,
+        place_level: int = 1,
     ):
         self.project = project
         # the scope whose dates share one keyed offset (nyms.quasi): the project by default
         self.quasi_scope = project if quasi_scope is None else quasi_scope
         self.max_shift_days = max_shift_days
         self.policy = Policy.default() if policy is None else policy
+        # the place hierarchy (postcode or town -> municipality, region, ...): data you pass
+        self.places = places
+        self.place_level = place_level
+        if self.policy.action_for("POSTCODE_CITY") == "generalise" and not places:
+            raise ValueError(
+                "the 'generalise' action on POSTCODE_CITY needs places=, a mapping from a "
+                "postcode or town to its ancestors (nearest first)"
+            )
         self._key = key
         self.names = [n for n in names if n and n.strip()]
         self.detectors = list(
@@ -382,7 +393,9 @@ class Pseudonymiser:
             if not self.policy.transforms(k):
                 continue
             s = k
-            parts = range_parts(text, k.start, k.end)
+            parts = (
+                range_parts(text, k.start, k.end) if k.entity_type == "DATE" else None
+            )
             if parts:  # the whole range or list becomes one span, replaced
                 start = min(k.start, *(a for a, _ in parts))
                 end = max(k.end, *(b for _, b in parts))
@@ -400,7 +413,9 @@ class Pseudonymiser:
                 unread.append(_Same(s, k))
                 continue
             action = self.policy.action_for(k.entity_type)
-            if action in ("shift", "shift_weeks"):
+            if action == "generalise":
+                new = generalise_place_text(k.text, self.places, self.place_level)
+            elif action in ("shift", "shift_weeks"):
                 new = shift_date_text(k.text, self._date_offset(action))
             else:
                 new = generalise_date_text(k.text, action)
@@ -555,6 +570,11 @@ class Pseudonymiser:
                         self.policy.action_for(s.entity_type) for s, _ in transformed
                     ).items()
                 )
+            ),
+            # actions in this run that reidentify cannot undo
+            "irreversible": sorted(
+                {self.policy.action_for(s.entity_type) for s, _ in transformed}
+                & IRREVERSIBLE_ACTIONS
             ),
             "kept": [
                 {

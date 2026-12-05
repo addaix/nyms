@@ -413,3 +413,47 @@ def test_a_known_name_after_a_year_is_replaced(text):
         assert "Hans Jensen" not in out
         if policy is not None and "March" in text:
             assert "3 March 2023" not in out
+
+
+# --------------------------------------------------------------------------- places
+
+PLACES = {
+    "2200": ["Copenhagen", "Capital Region", "Denmark"],
+    "8000": ["Aarhus", "Central Denmark Region", "Denmark"],
+    "Odense": ["Odense", "Region of Southern Denmark", "Denmark"],
+}
+
+
+def _places(**kw):
+    return Pseudonymiser(
+        store={}, key=b"k" * 32, places=PLACES, policy=Policy.default(actions={"POSTCODE_CITY": "generalise"}), **kw
+    )
+
+
+def test_a_postcode_and_town_is_generalised_to_its_municipality_and_reported_irreversible():
+    r = _places().pseudonymise("Bor i 2200 København N og 8000 Aarhus C.")
+    assert "2200" not in r.text and "8000" not in r.text
+    assert r.text.count("Copenhagen") == 1 and r.text.count("Aarhus") >= 1
+    assert r.report["transformed"] == {"generalise": 2}
+    assert r.report["irreversible"] == ["generalise"]
+
+
+def test_the_level_goes_up_the_hierarchy():
+    r = _places(place_level=2).pseudonymise("Kontor: 2200 København N.")
+    assert "Capital Region" in r.text and "2200" not in r.text
+
+
+def test_a_town_key_works_and_an_unknown_place_is_replaced_by_a_surrogate():
+    r = _places().pseudonymise("Lager: 5000 Odense C. Ukendt: 7777 Ingenstedsby.")
+    assert "Odense" in r.text and "5000" not in r.text
+    assert "7777" not in r.text and "Ingenstedsby" not in r.text
+
+
+def test_generalise_needs_a_hierarchy():
+    with pytest.raises(ValueError, match="places="):
+        Pseudonymiser(store={}, policy=Policy.default(actions={"POSTCODE_CITY": "generalise"}))
+
+
+def test_generalise_applies_to_places_only():
+    with pytest.raises(ValueError):
+        Policy.default(actions={"DATE": "generalise"})
