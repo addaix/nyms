@@ -459,15 +459,19 @@ _HANDLE_RE = re.compile(r"(?<![\w])@[\w.\-]{2,}")
 _LONG_NUMBER_RE = re.compile(r"(?<![\w])\+?\d[\d \-./]{4,}\d(?![\w])")
 
 
-def candidate_spans(text: str, *, detectors=None) -> list[Span]:
+def candidate_spans(
+    text: str, *, detectors=None, token_re: re.Pattern | None = None
+) -> list[Span]:
     """Broad, cheap candidates for a judging model: every deterministic span at any score,
     every capitalised word sequence, every @handle and every long number. Placeholders are
-    never candidates."""
-    from nyms.detect import default_detectors, detect_raw, HASH_TOKEN_RE
+    never candidates. *token_re* is the shape of the strategy's tokens (``strategy.token_re``)."""
+    from nyms.detect import HASH_TOKEN_RE, default_detectors, detect_raw
+
+    token_re = token_re or HASH_TOKEN_RE
 
     shielded = [
         (m.start(), m.end())
-        for m in re.finditer(r"\[[A-Z][^\]\n]{0,40}\]|" + HASH_TOKEN_RE.pattern, text)
+        for m in re.finditer(r"\[[A-Z][^\]\n]{0,40}\]|" + token_re.pattern, text)
     ]
 
     def free(a: int, b: int) -> bool:
@@ -534,7 +538,10 @@ class JevDetector:
     max_chars: int = DEFAULT_MAX_CHARS
     context_chars: int = 60
     score: float = DEFAULT_SCORE
-    candidates: Callable[[str], list[Span]] = candidate_spans
+    candidates: Callable[[str], list[Span]] | None = None
+    #: the shape of the pseudonymiser's tokens, which are never candidates; a
+    #: :class:`nyms.core.Pseudonymiser` binds its strategy's shape here when left ``None``
+    token_re: re.Pattern | None = None
 
     def _criteria(self) -> dict:
         crit = {t.lower(): MODEL_TYPES.get(t, t) for t in self.types}
@@ -547,7 +554,11 @@ class JevDetector:
     def __call__(self, text: str) -> list[Span]:
         out: dict[tuple[int, int], Span] = {}
         for offset, piece in chunks(text, self.max_chars):
-            cands = self.candidates(piece)
+            cands = (
+                self.candidates(piece)
+                if self.candidates is not None
+                else candidate_spans(piece, token_re=self.token_re)
+            )
             for i in range(0, len(cands), self.batch):
                 for s in self._judge(piece, cands[i : i + self.batch]):
                     key = (s.start + offset, s.end + offset)

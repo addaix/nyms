@@ -663,8 +663,16 @@ def name_components(full_names: Iterable[str]) -> dict[str, str]:
     return {k: next(iter(v)) for k, v in owners.items() if len(v) == 1}
 
 
+#: The shape of a :class:`nyms.surrogates.KeyedHash` token (default template).
+HASH_TOKEN_RE = re.compile(r"##[A-Z][A-Z_]*_[0-9a-f]{6,}##")
+
+
 def known_values_detectors(
-    records: Iterable, *, extra_names: Iterable[str] = (), score: float = 1.0
+    records: Iterable,
+    *,
+    extra_names: Iterable[str] = (),
+    score: float = 1.0,
+    token_re: re.Pattern = HASH_TOKEN_RE,
 ) -> list[Detector]:
     """Detectors for what a project already knows: its values, their name components, its surrogates.
 
@@ -675,6 +683,8 @@ def known_values_detectors(
       the bundled list so the known person wins;
     - every surrogate already issued, as :data:`SURROGATE_TYPE`, so the project's own
       surrogates are never re-detected as names when pseudonymised text is processed again.
+      *token_re* is the shape of the tokens the project's strategy issues
+      (``strategy.token_re``), so tokens issued elsewhere are protected too.
     """
     recs = list(getattr(records, "records", lambda: records)())
     by_type: dict[str, set[str]] = {}
@@ -730,10 +740,8 @@ def known_values_detectors(
                 1.0,
             )
         )
-    # keyed-hash tokens are protected by shape too, issued here or by another machine's store
-    out.append(Detector("surrogates", SURROGATE_TYPE, HASH_TOKEN_RE, 1.0))
+    # tokens are protected by shape too, issued here or by another machine's store
+    out.append(Detector("surrogates", SURROGATE_TYPE, token_re, 1.0))
     return out
 
 
-#: The shape of a :class:`nyms.surrogates.KeyedHash` token (default template).
-HASH_TOKEN_RE = re.compile(r"##[A-Z][A-Z_]*_[0-9a-f]{6,}##")

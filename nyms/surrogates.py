@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -146,6 +147,35 @@ def keyed_digest(key: bytes, entity_type: str, value: str) -> bytes:
     ).digest()
 
 
+# --------------------------------------------------------------------------- token shape
+
+#: What each template field matches in an issued token.
+_FIELD_SHAPES = {
+    "type": r"[A-Z][A-Z_]*",
+    "n": r"\d+",
+    "digest": r"[0-9a-fA-F]{6,}",
+}
+
+
+def token_shape(template: str) -> re.Pattern:
+    """The regex of the tokens a ``str.format`` *template* issues (``{type}``, ``{n}``,
+    ``{digest}``). The one definition of a strategy's token shape: re-detection shielding,
+    leftover tokens and the model candidate shield all read it.
+
+    >>> bool(token_shape("##{digest}##").fullmatch("##3f9a1c2b7d##"))
+    True
+    >>> bool(token_shape("[{type}_{n}]").fullmatch("[PERSON_12]"))
+    True
+    """
+    parts = re.split(r"\{(\w+)\}", template)
+    literal = [re.escape(p) for p in parts[0::2]]
+    fields = [_FIELD_SHAPES.get(f, r"\S+?") for f in parts[1::2]]
+    out = [literal[0]]
+    for f, lit in zip(fields, literal[1:]):
+        out += [f, lit]
+    return re.compile("".join(out))
+
+
 # --------------------------------------------------------------------------- strategies
 
 
@@ -154,6 +184,11 @@ class Counter:
     """``[PERSON_1]``-style typed counters, numbered per entity type within the project."""
 
     template: str = "[{type}_{n}]"
+
+    @property
+    def token_re(self) -> re.Pattern:
+        """The shape of the tokens this strategy issues."""
+        return token_shape(self.template)
 
     def __call__(self, entity_type: str, value: str, *, vault: Vault) -> str:
         n = vault.count(entity_type) + 1
@@ -231,6 +266,11 @@ class KeyedHash:
     key: bytes
     n_chars: int = 10
     template: str = DEFAULT_HASH_TEMPLATE
+
+    @property
+    def token_re(self) -> re.Pattern:
+        """The shape of the tokens this strategy issues."""
+        return token_shape(self.template)
 
     def __call__(self, entity_type: str, value: str, *, vault: Vault) -> str:
         from nyms.mapping import normalise  # mapping imports this module
