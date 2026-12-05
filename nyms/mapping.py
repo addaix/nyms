@@ -118,6 +118,9 @@ class Record:
         )
 
 
+_UNSET = object()
+
+
 class MappingStore:
     """Records keyed by surrogate, with an in-memory index by ``(entity_type, normalised)``."""
 
@@ -133,6 +136,7 @@ class MappingStore:
         the record count (an alias, a relink) still shows: the cached records and compiled
         detectors are dropped when it changes. Without it, only a change of size shows."""
         self._generation = None if generation is None else Path(generation)
+        self._fixed_stamp = _UNSET
         self._store: MutableMapping[str, dict] = {} if store is None else store
         self.strategy: Strategy = Counter() if strategy is None else strategy
         # held around every write: re-read what other writers added, then decide and write,
@@ -152,6 +156,8 @@ class MappingStore:
             self = cls.__new__(cls)
             self._store, self.strategy, self._lock = overlay, base.strategy, base._lock
             self._generation = None
+            self._fixed_stamp = base._generation_stamp()
+            self._gen_seen = self._fixed_stamp
             self._by_value = dict(base._by_value)
             self._counts = dict(base._counts)
             self._canons = dict(base._canons)
@@ -172,6 +178,8 @@ class MappingStore:
         self._version += 1
 
     def _generation_stamp(self):
+        if self._fixed_stamp is not _UNSET:  # an overlay: the base's stamp when it was copied
+            return self._fixed_stamp
         try:
             st = self._generation.stat() if self._generation is not None else None
         except OSError:

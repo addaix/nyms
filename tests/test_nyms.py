@@ -534,10 +534,10 @@ def test_another_process_relinking_a_record_is_seen(tmp_path):
     assert a._known() is not known
 
 
-def test_dry_overlay_reuses_the_base_detectors():
+def test_dry_overlay_reuses_the_base_detectors(tmp_path):
     from nyms.text import _dry
 
-    p = Pseudonymiser(store={}, key=b"k" * 32)
+    p = Pseudonymiser("dry", rootdir=tmp_path, key=b"k" * 32)  # a file store with a generation
     p.pseudonymise("Rasmus Jensen ringede.")
     base_known = p._known(p.names)
     q, _ = _dry(p)
