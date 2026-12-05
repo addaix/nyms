@@ -71,6 +71,10 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 `[PERSON_1]`-style typed counters, numbered per entity type within the project.
 
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+The shape of the tokens this strategy issues.
+
 ### *exception* nyms.DeidentificationError
 
 Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
@@ -122,6 +126,10 @@ True
 >>> t == k('EMAIL', ' a@b.dk ', vault=_EmptyVault())
 True
 ```
+
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+The shape of the tokens this strategy issues.
 
 ### *class* nyms.KeyedWords(key, n_words=2, wordlist=None, templates=<factory>, default_template='[{type}:{words}]')
 
@@ -273,6 +281,15 @@ Originals from the mapping that occur in *text*: what would leak if it were sent
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+the one definition that shields them
+from re-detection and lists the leftover ones. A strategy without a fixed shape (random
+words) falls back to the keyed-hash shape.
+
+* **Type:**
+  The shape of the tokens the strategy issues
+
 ### *class* nyms.RandomWords(n_words=2, wordlist=None, templates=<factory>, default_template='[{type}:{words}]')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -379,7 +396,7 @@ canonical value it stands for (a surname to the full name).
 * **Return type:**
   [`Detector`](#nyms.Detector)
 
-### nyms.known_values_detectors(records, , extra_names=(), score=1.0)
+### nyms.known_values_detectors(records, , extra_names=(), score=1.0, token_re=re.compile('##[A-Z][A-Z_]\*_[0-9a-f]{6,}##'))
 
 Detectors for what a project already knows: its values, their name components, its surrogates.
 
@@ -390,6 +407,8 @@ Detectors for what a project already knows: its values, their name components, i
   the bundled list so the known person wins;
 - every surrogate already issued, as `SURROGATE_TYPE`, so the project’s own
   surrogates are never re-detected as names when pseudonymised text is processed again.
+  *token_re* is the shape of the tokens the project’s strategy issues
+  (`strategy.token_re`), so tokens issued elsewhere are protected too.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Detector`](#nyms.Detector)]

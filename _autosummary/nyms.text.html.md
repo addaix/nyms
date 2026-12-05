@@ -37,7 +37,7 @@ Every failure raises [`nyms.errors.DeidentificationError`](nyms.errors.html.md#n
 | [`reidentify_text`](#nyms.text.reidentify_text)(text, \*[, project])                 | *text* with the project's surrogates replaced by their originals.                                                                                                                                          |
 | [`restore`](#nyms.text.restore)(text, table)                                 | Plain find-and-replace of every surrogate in *table* by its original, longest first, in one pass (no replaced text is searched again).                                                                     |
 | [`table`](#nyms.text.table)([project])                                     | The project's `{surrogate: original}` table.                                                                                                                                                               |
-| [`unmatched_tokens`](#nyms.text.unmatched_tokens)(text)                               | Surrogate-shaped tokens in *text* (`[PERSON_3]`, `##EMAIL_ab12cd34ef##`): after [`reidentify_text()`](#nyms.text.reidentify_text), the ones the project never issued or a model invented. |
+| [`unmatched_tokens`](#nyms.text.unmatched_tokens)(text, \*[, project])                | Surrogate-shaped tokens in *text* (`[PERSON_3]`, `##EMAIL_ab12cd34ef##`): after [`reidentify_text()`](#nyms.text.reidentify_text), the ones the project never issued or a model invented. |
 
 ### nyms.text.BATCH_SEPARATOR *= '\\n\\n~~~~ nyms record break ~~~~\\n\\n'*
 
@@ -101,10 +101,11 @@ The project’s `{surrogate: original}` table. Sensitive: it is the key to the t
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### nyms.text.unmatched_tokens(text)
+### nyms.text.unmatched_tokens(text, , project=None)
 
 Surrogate-shaped tokens in *text* (`[PERSON_3]`, `##EMAIL_ab12cd34ef##`): after
-[`reidentify_text()`](#nyms.text.reidentify_text), the ones the project never issued or a model invented.
+[`reidentify_text()`](#nyms.text.reidentify_text), the ones the project never issued or a model invented. With
+*project*, the shape of that project’s strategy counts too (a custom token template).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=0c446633"></script>
+    <script src="../_static/documentation_options.js?v=3bbcec59"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.11" />
+  <meta name="docsearch:version" content="0.0.12" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -530,6 +530,12 @@ back into whatever the AI answers.</p>
 <p><code class="docutils literal notranslate"><span class="pre">[PERSON_1]</span></code>-style typed counters, numbered per entity type within the project.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="nyms.Counter.token_re">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">token_re</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/re.html#re.Pattern" title="(in Python v3.15)"><span class="pre">Pattern</span></a></span><a class="headerlink" href="#nyms.Counter.token_re" title="Link to this definition">#</a></dt>
+<dd><p>The shape of the tokens this strategy issues.</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py exception">
@@ -590,6 +596,12 @@ collision with a token already issued. <code class="docutils literal notranslate
 </div>
 <dl class="field-list simple">
 </dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="nyms.KeyedHash.token_re">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">token_re</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/re.html#re.Pattern" title="(in Python v3.15)"><span class="pre">Pattern</span></a></span><a class="headerlink" href="#nyms.KeyedHash.token_re" title="Link to this definition">#</a></dt>
+<dd><p>The shape of the tokens this strategy issues.</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
@@ -809,6 +821,19 @@ and the <code class="docutils literal notranslate"><span class="pre">keep</span>
 </dl>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="nyms.Pseudonymiser.token_re">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">token_re</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/re.html#re.Pattern" title="(in Python v3.15)"><span class="pre">Pattern</span></a></span><a class="headerlink" href="#nyms.Pseudonymiser.token_re" title="Link to this definition">#</a></dt>
+<dd><p>the one definition that shields them
+from re-detection and lists the leftover ones. A strategy without a fixed shape (random
+words) falls back to the keyed-hash shape.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The shape of the tokens the strategy issues</p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
@@ -961,7 +986,7 @@ canonical value it stands for (a surname to the full name).</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.known_values_detectors">
-<span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">known_values_detectors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">extra_names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/detect.html#known_values_detectors"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.known_values_detectors" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">known_values_detectors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">extra_names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">token_re</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">re.compile('##[A-Z][A-Z_]*_[0-9a-f]{6,}##')</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/detect.html#known_values_detectors"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.known_values_detectors" title="Link to this definition">#</a></dt>
 <dd><p>Detectors for what a project already knows: its values, their name components, its surrogates.</p>
 <ul class="simple">
 <li><p>every original in the mapping, by type: names through <a class="reference internal" href="#nyms.gazetteer_detector" title="nyms.gazetteer_detector"><code class="xref py py-func docutils literal notranslate"><span class="pre">gazetteer_detector()</span></code></a> (word
@@ -970,7 +995,9 @@ boundaries, genitive), everything else literally;</p></li>
 person, standing for the full name (<code class="docutils literal notranslate"><span class="pre">Span.value</span></code>), scored above a lone first name from
 the bundled list so the known person wins;</p></li>
 <li><p>every surrogate already issued, as <code class="xref py py-data docutils literal notranslate"><span class="pre">SURROGATE_TYPE</span></code>, so the project’s own
-surrogates are never re-detected as names when pseudonymised text is processed again.</p></li>
+surrogates are never re-detected as names when pseudonymised text is processed again.
+<em>token_re</em> is the shape of the tokens the project’s strategy issues
+(<code class="docutils literal notranslate"><span class="pre">strategy.token_re</span></code>), so tokens issued elsewhere are protected too.</p></li>
 </ul>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -1163,12 +1190,18 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Aliases"><code class="docutils literal notranslate"><span class="pre">Aliases</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Counter"><code class="docutils literal notranslate"><span class="pre">Counter</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Counter"><code class="docutils literal notranslate"><span class="pre">Counter</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Counter.token_re"><code class="docutils literal notranslate"><span class="pre">Counter.token_re</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.DeidentificationError"><code class="docutils literal notranslate"><span class="pre">DeidentificationError</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Detector"><code class="docutils literal notranslate"><span class="pre">Detector</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.DetectorLike"><code class="docutils literal notranslate"><span class="pre">DetectorLike</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.EntityType"><code class="docutils literal notranslate"><span class="pre">EntityType</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.KeyedHash"><code class="docutils literal notranslate"><span class="pre">KeyedHash</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.KeyedHash"><code class="docutils literal notranslate"><span class="pre">KeyedHash</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.KeyedHash.token_re"><code class="docutils literal notranslate"><span class="pre">KeyedHash.token_re</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.KeyedWords"><code class="docutils literal notranslate"><span class="pre">KeyedWords</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore"><code class="docutils literal notranslate"><span class="pre">MappingStore</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.add"><code class="docutils literal notranslate"><span class="pre">MappingStore.add()</span></code></a></li>
@@ -1192,6 +1225,7 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Pseudonymiser"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Pseudonymiser.check"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.check()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Pseudonymiser.token_re"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.token_re</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.RandomWords"><code class="docutils literal notranslate"><span class="pre">RandomWords</span></code></a></li>

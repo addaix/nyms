@@ -19,6 +19,7 @@ nyms.surrogates
       keyed_digest
       readable
       syllables_from_bytes
+      token_shape
       words_from_bytes
    
    .. rubric:: Classes

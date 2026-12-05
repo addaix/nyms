@@ -51,6 +51,7 @@ letters that is actually readable”). It also stands alone:
 | [`keyed_digest`](#nyms.surrogates.keyed_digest)(key, entity_type, value)        | HMAC-SHA-256 of `entity_type || NUL || value` under *key*.                              |
 | [`readable`](#nyms.surrogates.readable)(value, \*, key[, entity_type, ...]) | The stand-alone tool: a keyed hash of *value*, as readable words.                       |
 | [`syllables_from_bytes`](#nyms.surrogates.syllables_from_bytes)(data, \*[, n])          | Render *data* as a pronounceable made-up word of *n* consonant-vowel syllables.         |
+| [`token_shape`](#nyms.surrogates.token_shape)(template)                        | The regex of the tokens a `str.format` *template* issues (`{type}`, `{n}`, `{digest}`). |
 | [`words_from_bytes`](#nyms.surrogates.words_from_bytes)(data, \*[, n, wordlist])    | Render *data* as *n* words from *wordlist* (default: the EFF short list).               |
 
 ### Classes
@@ -82,6 +83,10 @@ Keys are compared casefolded and whitespace-collapsed.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 `[PERSON_1]`-style typed counters, numbered per entity type within the project.
+
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+The shape of the tokens this strategy issues.
 
 ### nyms.surrogates.DEFAULT_HASH_TEMPLATE *= '##{type}_{digest}##'*
 
@@ -117,6 +122,10 @@ True
 >>> t == k('EMAIL', ' a@b.dk ', vault=_EmptyVault())
 True
 ```
+
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+The shape of the tokens this strategy issues.
 
 ### *class* nyms.surrogates.KeyedWords(key, n_words=2, wordlist=None, templates=<factory>, default_template='[{type}:{words}]')
 
@@ -187,6 +196,27 @@ invented. 70 syllables, about 6.1 bits each.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### nyms.surrogates.token_shape(template)
+
+The regex of the tokens a `str.format` *template* issues (`{type}`, `{n}`,
+`{digest}`). The one definition of a strategy’s token shape: re-detection shielding,
+leftover tokens and the model candidate shield all read it.
+
+A template needs literal text (a delimiter) around its fields: a bare `{digest}` or
+`{type}{n}` would match ordinary numbers and codes, so it is refused.
+
+```pycon
+>>> bool(token_shape("##{digest}##").fullmatch("##3f9a1c2b7d##"))
+True
+>>> bool(token_shape("[{type}_{n}]").fullmatch("[PERSON_12]"))
+True
+>>> bool(token_shape("{{{digest}}}").fullmatch("{3f9a1c2b7d}"))
+True
+```
+
+* **Return type:**
+  [`Pattern`](https://docs.python.org/3/library/re.html#re.Pattern)
 
 ### nyms.surrogates.words_from_bytes(data, , n=2, wordlist=None)
 

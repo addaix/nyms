@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=0c446633"></script>
+    <script src="../_static/documentation_options.js?v=3bbcec59"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.11" />
+  <meta name="docsearch:version" content="0.0.12" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -528,6 +528,19 @@ unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).
 </dl>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="nyms.core.Pseudonymiser.token_re">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">token_re</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/re.html#re.Pattern" title="(in Python v3.15)"><span class="pre">Pattern</span></a></span><a class="headerlink" href="#nyms.core.Pseudonymiser.token_re" title="Link to this definition">#</a></dt>
+<dd><p>the one definition that shields them
+from re-detection and lists the leftover ones. A strategy without a fixed shape (random
+words) falls back to the keyed-hash shape.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The shape of the tokens the strategy issues</p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
@@ -650,6 +663,7 @@ Not surrogates, so not in <a class="reference internal" href="#nyms.core.Result.
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.PROMOTABLE_TYPES"><code class="docutils literal notranslate"><span class="pre">PROMOTABLE_TYPES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.check"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.check()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.token_re"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.token_re</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Reidentified"><code class="docutils literal notranslate"><span class="pre">Reidentified</span></code></a><ul class="nav section-nav flex-column">

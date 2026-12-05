@@ -1,4 +1,4 @@
-> built 2026-12-05 21:04 UTC from 6663ab9 (main) · nyms 0.0.11. Details: build_info.json
+> built 2026-12-05 21:07 UTC from f941dd8 (main) · nyms 0.0.12. Details: build_info.json
 
 # index.html.md
 
@@ -269,6 +269,15 @@ Originals from the mapping that occur in *text*: what would leak if it were sent
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+the one definition that shields them
+from re-detection and lists the leftover ones. A strategy without a fixed shape (random
+words) falls back to the keyed-hash shape.
+
+* **Type:**
+  The shape of the tokens the strategy issues
+
 ### *class* nyms.core.Reidentified(text, restored, unmatched, ambiguous=list(), dates_shifted_back=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -510,6 +519,10 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 `[PERSON_1]`-style typed counters, numbered per entity type within the project.
 
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+The shape of the tokens this strategy issues.
+
 ### *exception* nyms.DeidentificationError
 
 Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
@@ -561,6 +574,10 @@ True
 >>> t == k('EMAIL', ' a@b.dk ', vault=_EmptyVault())
 True
 ```
+
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+The shape of the tokens this strategy issues.
 
 ### *class* nyms.KeyedWords(key, n_words=2, wordlist=None, templates=<factory>, default_template='[{type}:{words}]')
 
@@ -712,6 +729,15 @@ Originals from the mapping that occur in *text*: what would leak if it were sent
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+the one definition that shields them
+from re-detection and lists the leftover ones. A strategy without a fixed shape (random
+words) falls back to the keyed-hash shape.
+
+* **Type:**
+  The shape of the tokens the strategy issues
+
 ### *class* nyms.RandomWords(n_words=2, wordlist=None, templates=<factory>, default_template='[{type}:{words}]')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -818,7 +844,7 @@ canonical value it stands for (a surname to the full name).
 * **Return type:**
   [`Detector`](_autosummary/nyms.html.md#nyms.Detector)
 
-### nyms.known_values_detectors(records, , extra_names=(), score=1.0)
+### nyms.known_values_detectors(records, , extra_names=(), score=1.0, token_re=re.compile('##[A-Z][A-Z_]\*_[0-9a-f]{6,}##'))
 
 Detectors for what a project already knows: its values, their name components, its surrogates.
 
@@ -829,6 +855,8 @@ Detectors for what a project already knows: its values, their name components, i
   the bundled list so the known person wins;
 - every surrogate already issued, as `SURROGATE_TYPE`, so the project’s own
   surrogates are never re-detected as names when pseudonymised text is processed again.
+  *token_re* is the shape of the tokens the project’s strategy issues
+  (`strategy.token_re`), so tokens issued elsewhere are protected too.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Detector`](_autosummary/nyms.html.md#nyms.Detector)]
@@ -1235,7 +1263,7 @@ silent miss is a leak. Error messages never quote the text.
 
 ### Functions
 
-| [`candidate_spans`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.candidate_spans)(text, \*[, detectors])             | Broad, cheap candidates for a judging model: every deterministic span at any score, every capitalised word sequence, every @handle and every long number.                                                                                              |
+| [`candidate_spans`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.candidate_spans)(text, \*[, detectors, token_re])   | Broad, cheap candidates for a judging model: every deterministic span at any score, every capitalised word sequence, every @handle and every long number.                                                                                              |
 |-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`chunks`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.chunks)(text[, max_chars, overlap])                 | `(offset, piece)` pieces of at most about *max_chars*, cut at a blank line, else a line, else whitespace, and overlapping the previous piece by about *overlap* characters (so a name across a cut is whole in one of them; the caller dedupes spans). |
 | [`claude_complete`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.claude_complete)([model, timeout, runner])          | Claude through the Claude Code CLI on the subscription (`claude -p`), via `aix`.                                                                                                                                                                       |
@@ -1254,7 +1282,7 @@ silent miss is a leak. Error messages never quote the text.
 |-------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
 | [`ModelDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ModelDetector)(complete[, name, types, ...])    | A generative model as a detector: `text -> spans`.                           |
 
-### *class* nyms.model_detect.JevDetector(post=jev_post(), model='jev-1.14.0', name='jev', types=('PERSON', 'ORG', 'EMAIL', 'PHONE', 'ADDRESS', 'ID_NUMBER', 'IBAN', 'CREDENTIAL', 'AMOUNT'), threshold=0.5, batch=48, max_chars=6000, context_chars=60, score=0.85, candidates=<function candidate_spans>)
+### *class* nyms.model_detect.JevDetector(post=jev_post(), model='jev-1.14.0', name='jev', types=('PERSON', 'ORG', 'EMAIL', 'PHONE', 'ADDRESS', 'ID_NUMBER', 'IBAN', 'CREDENTIAL', 'AMOUNT'), threshold=0.5, batch=48, max_chars=6000, context_chars=60, score=0.85, candidates=None, token_re=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1263,14 +1291,10 @@ Jev judges candidate spans: one Choice question per candidate, in batches.
 A candidate is replaced when Jev’s choice is a sensitive type with probability at least
 *threshold* summed over the sensitive options (that is, `1 - P(none)`).
 
-#### candidates(, detectors=None)
+#### token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Broad, cheap candidates for a judging model: every deterministic span at any score,
-every capitalised word sequence, every @handle and every long number. Placeholders are
-never candidates.
-
-* **Return type:**
-  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)]
+the shape of the pseudonymiser’s tokens, which are never candidates; a
+[`nyms.core.Pseudonymiser`](_autosummary/nyms.core.html.md#nyms.core.Pseudonymiser) binds its strategy’s shape here when left `None`
 
 ### nyms.model_detect.MODEL_TYPES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'ADDRESS': 'a street address or a precise location of a person or a home', 'AMOUNT': 'a sum of money', 'CREDENTIAL': 'a password, API key, token or secret', 'DATE': "a date that is someone's birthday or another personal date", 'EMAIL': 'an e-mail address', 'IBAN': 'a bank account or IBAN number', 'ID_NUMBER': 'an identifier of a person or an account: national ID, passport, customer, account, membership, policy, case or tax number', 'ORG': 'the name of a company, organisation, school or institution', 'PERSON': "a person's name, full or partial (first name, surname, nickname, @handle)", 'PHONE': 'a telephone number', 'URL': 'a web address that points at a person or a private resource'}*
 
@@ -1293,11 +1317,11 @@ chunks of about *max_chars*, one call each.
 * **Type:**
   4 is reasonable; a local one
 
-### nyms.model_detect.candidate_spans(text, , detectors=None)
+### nyms.model_detect.candidate_spans(text, , detectors=None, token_re=None)
 
 Broad, cheap candidates for a judging model: every deterministic span at any score,
 every capitalised word sequence, every @handle and every long number. Placeholders are
-never candidates.
+never candidates. *token_re* is the shape of the strategy’s tokens (`strategy.token_re`).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)]
@@ -2101,6 +2125,7 @@ letters that is actually readable”). It also stands alone:
 | [`keyed_digest`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.keyed_digest)(key, entity_type, value)        | HMAC-SHA-256 of `entity_type || NUL || value` under *key*.                              |
 | [`readable`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.readable)(value, \*, key[, entity_type, ...]) | The stand-alone tool: a keyed hash of *value*, as readable words.                       |
 | [`syllables_from_bytes`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.syllables_from_bytes)(data, \*[, n])          | Render *data* as a pronounceable made-up word of *n* consonant-vowel syllables.         |
+| [`token_shape`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.token_shape)(template)                        | The regex of the tokens a `str.format` *template* issues (`{type}`, `{n}`, `{digest}`). |
 | [`words_from_bytes`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.words_from_bytes)(data, \*[, n, wordlist])    | Render *data* as *n* words from *wordlist* (default: the EFF short list).               |
 
 ### Classes
@@ -2132,6 +2157,10 @@ Keys are compared casefolded and whitespace-collapsed.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 `[PERSON_1]`-style typed counters, numbered per entity type within the project.
+
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+The shape of the tokens this strategy issues.
 
 ### nyms.surrogates.DEFAULT_HASH_TEMPLATE *= '##{type}_{digest}##'*
 
@@ -2167,6 +2196,10 @@ True
 >>> t == k('EMAIL', ' a@b.dk ', vault=_EmptyVault())
 True
 ```
+
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+The shape of the tokens this strategy issues.
 
 ### *class* nyms.surrogates.KeyedWords(key, n_words=2, wordlist=None, templates=<factory>, default_template='[{type}:{words}]')
 
@@ -2237,6 +2270,27 @@ invented. 70 syllables, about 6.1 bits each.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### nyms.surrogates.token_shape(template)
+
+The regex of the tokens a `str.format` *template* issues (`{type}`, `{n}`,
+`{digest}`). The one definition of a strategy’s token shape: re-detection shielding,
+leftover tokens and the model candidate shield all read it.
+
+A template needs literal text (a delimiter) around its fields: a bare `{digest}` or
+`{type}{n}` would match ordinary numbers and codes, so it is refused.
+
+```pycon
+>>> bool(token_shape("##{digest}##").fullmatch("##3f9a1c2b7d##"))
+True
+>>> bool(token_shape("[{type}_{n}]").fullmatch("[PERSON_12]"))
+True
+>>> bool(token_shape("{{{digest}}}").fullmatch("{3f9a1c2b7d}"))
+True
+```
+
+* **Return type:**
+  [`Pattern`](https://docs.python.org/3/library/re.html#re.Pattern)
 
 ### nyms.surrogates.words_from_bytes(data, , n=2, wordlist=None)
 
@@ -2365,7 +2419,7 @@ Every failure raises [`nyms.errors.DeidentificationError`](_autosummary/nyms.err
 | [`reidentify_text`](_autosummary/nyms.text.html.md#nyms.text.reidentify_text)(text, \*[, project])                 | *text* with the project's surrogates replaced by their originals.                                                                                                                                          |
 | [`restore`](_autosummary/nyms.text.html.md#nyms.text.restore)(text, table)                                 | Plain find-and-replace of every surrogate in *table* by its original, longest first, in one pass (no replaced text is searched again).                                                                     |
 | [`table`](_autosummary/nyms.text.html.md#nyms.text.table)([project])                                     | The project's `{surrogate: original}` table.                                                                                                                                                               |
-| [`unmatched_tokens`](_autosummary/nyms.text.html.md#nyms.text.unmatched_tokens)(text)                               | Surrogate-shaped tokens in *text* (`[PERSON_3]`, `##EMAIL_ab12cd34ef##`): after [`reidentify_text()`](_autosummary/nyms.text.html.md#nyms.text.reidentify_text), the ones the project never issued or a model invented. |
+| [`unmatched_tokens`](_autosummary/nyms.text.html.md#nyms.text.unmatched_tokens)(text, \*[, project])                | Surrogate-shaped tokens in *text* (`[PERSON_3]`, `##EMAIL_ab12cd34ef##`): after [`reidentify_text()`](_autosummary/nyms.text.html.md#nyms.text.reidentify_text), the ones the project never issued or a model invented. |
 
 ### nyms.text.BATCH_SEPARATOR *= '\\n\\n~~~~ nyms record break ~~~~\\n\\n'*
 
@@ -2429,10 +2483,11 @@ The project’s `{surrogate: original}` table. Sensitive: it is the key to the t
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### nyms.text.unmatched_tokens(text)
+### nyms.text.unmatched_tokens(text, , project=None)
 
 Surrogate-shaped tokens in *text* (`[PERSON_3]`, `##EMAIL_ab12cd34ef##`): after
-[`reidentify_text()`](_autosummary/nyms.text.html.md#nyms.text.reidentify_text), the ones the project never issued or a model invented.
+[`reidentify_text()`](_autosummary/nyms.text.html.md#nyms.text.reidentify_text), the ones the project never issued or a model invented. With
+*project*, the shape of that project’s strategy counts too (a custom token template).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
@@ -2564,7 +2619,7 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-05 21:04 UTC** from commit <a href="https://github.com/addaix/nyms/commit/6663ab90325691821213d32fc924ff37004ea202"><code>6663ab9</code></a> on branch <code>main</code>, for **nyms 0.0.11** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 21:07 UTC** from commit <a href="https://github.com/addaix/nyms/commit/f941dd8249236dcf0cfd075b56cf586f4b4d5582"><code>f941dd8</code></a> on branch <code>main</code>, for **nyms 0.0.12** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2573,7 +2628,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/6663ab90325691821213d32fc924ff37004ea202"><code>6663ab90325691821213d32fc924ff37004ea202</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/f941dd8249236dcf0cfd075b56cf586f4b4d5582"><code>f941dd8249236dcf0cfd075b56cf586f4b4d5582</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -2584,9 +2639,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47568939494">47568939494</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47569233320">47569233320</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>6663ab90325691821213d32fc924ff37004ea202</code> (in the history of the built commit) |
+| Event commit | <code>f941dd8249236dcf0cfd075b56cf586f4b4d5582</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2611,13 +2666,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.11/">0.0.11</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.12/">0.0.12</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 6663ab90325691821213d32fc924ff37004ea202
+git checkout f941dd8249236dcf0cfd075b56cf586f4b4d5582
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

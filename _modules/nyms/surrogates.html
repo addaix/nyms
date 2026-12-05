@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=0c446633"></script>
+    <script src="../../_static/documentation_options.js?v=3bbcec59"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.11" />
+  <meta name="docsearch:version" content="0.0.12" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -753,6 +753,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">hmac</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">string</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">secrets</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
@@ -875,6 +877,48 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="c1"># --------------------------------------------------------------------------- token shape</span>
+
+<span class="c1">#: What each template field matches in an issued token.</span>
+<span class="n">_FIELD_SHAPES</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"type"</span><span class="p">:</span> <span class="sa">r</span><span class="s2">"[A-Z][A-Z_]*"</span><span class="p">,</span>
+    <span class="s2">"n"</span><span class="p">:</span> <span class="sa">r</span><span class="s2">"\d+"</span><span class="p">,</span>
+    <span class="s2">"digest"</span><span class="p">:</span> <span class="sa">r</span><span class="s2">"[0-9a-fA-F]{6,}"</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<div class="viewcode-block" id="token_shape">
+<a class="viewcode-back" href="../../_autosummary/nyms.surrogates.html#nyms.token_shape">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">token_shape</span><span class="p">(</span><span class="n">template</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The regex of the tokens a ``str.format`` *template* issues (``{type}``, ``{n}``,</span>
+<span class="sd">    ``{digest}``). The one definition of a strategy's token shape: re-detection shielding,</span>
+<span class="sd">    leftover tokens and the model candidate shield all read it.</span>
+
+<span class="sd">    A template needs literal text (a delimiter) around its fields: a bare ``{digest}`` or</span>
+<span class="sd">    ``{type}{n}`` would match ordinary numbers and codes, so it is refused.</span>
+
+<span class="sd">    &gt;&gt;&gt; bool(token_shape("##{digest}##").fullmatch("##3f9a1c2b7d##"))</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; bool(token_shape("[{type}_{n}]").fullmatch("[PERSON_12]"))</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; bool(token_shape("{{{digest}}}").fullmatch("{3f9a1c2b7d}"))</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">string</span><span class="o">.</span><span class="n">Formatter</span><span class="p">()</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">template</span><span class="p">))</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">literal</span><span class="p">,</span> <span class="n">field_name</span><span class="p">,</span> <span class="n">_spec</span><span class="p">,</span> <span class="n">_conv</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">:</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">literal</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">field_name</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_FIELD_SHAPES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">field_name</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"\S+?"</span><span class="p">))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">parts</span> <span class="ow">or</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">""</span> <span class="ow">or</span> <span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"template </span><span class="si">{</span><span class="n">template</span><span class="si">!r}</span><span class="s2"> needs literal text (a delimiter) before its first "</span>
+            <span class="s2">"field and after its last, or its tokens cannot be told from ordinary text"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">))</span></div>
+
+
+
 <span class="c1"># --------------------------------------------------------------------------- strategies</span>
 
 
@@ -885,6 +929,11 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""``[PERSON_1]``-style typed counters, numbered per entity type within the project."""</span>
 
     <span class="n">template</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"[</span><span class="si">{type}</span><span class="s2">_</span><span class="si">{n}</span><span class="s2">]"</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">token_re</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The shape of the tokens this strategy issues."""</span>
+        <span class="k">return</span> <span class="n">token_shape</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">template</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">vault</span><span class="p">:</span> <span class="n">Vault</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="n">n</span> <span class="o">=</span> <span class="n">vault</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">entity_type</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
@@ -968,6 +1017,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span>
     <span class="n">n_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span>
     <span class="n">template</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_HASH_TEMPLATE</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">token_re</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The shape of the tokens this strategy issues."""</span>
+        <span class="k">return</span> <span class="n">token_shape</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">template</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">vault</span><span class="p">:</span> <span class="n">Vault</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.mapping</span><span class="w"> </span><span class="kn">import</span> <span class="n">normalise</span>  <span class="c1"># mapping imports this module</span>

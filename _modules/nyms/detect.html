@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=0c446633"></script>
+    <script src="../../_static/documentation_options.js?v=3bbcec59"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.11" />
+  <meta name="docsearch:version" content="0.0.12" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1392,10 +1392,18 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">v</span><span class="p">))</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">owners</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">}</span>
 
 
+<span class="c1">#: The shape of a :class:`nyms.surrogates.KeyedHash` token (default template).</span>
+<span class="n">HASH_TOKEN_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"##[A-Z][A-Z_]*_[0-9a-f]{6,}##"</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="known_values_detectors">
 <a class="viewcode-back" href="../../_autosummary/nyms.html#nyms.known_values_detectors">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">known_values_detectors</span><span class="p">(</span>
-    <span class="n">records</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">extra_names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span> <span class="n">score</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span>
+    <span class="n">records</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">extra_names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">score</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
+    <span class="n">token_re</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">=</span> <span class="n">HASH_TOKEN_RE</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Detector</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Detectors for what a project already knows: its values, their name components, its surrogates.</span>
 
@@ -1406,6 +1414,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">      the bundled list so the known person wins;</span>
 <span class="sd">    - every surrogate already issued, as :data:`SURROGATE_TYPE`, so the project's own</span>
 <span class="sd">      surrogates are never re-detected as names when pseudonymised text is processed again.</span>
+<span class="sd">      *token_re* is the shape of the tokens the project's strategy issues</span>
+<span class="sd">      (``strategy.token_re``), so tokens issued elsewhere are protected too.</span>
 <span class="sd">    """</span>
     <span class="n">recs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="s2">"records"</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">records</span><span class="p">)())</span>
     <span class="n">by_type</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
@@ -1461,14 +1471,14 @@ window.runMermaid = runMermaid;</script>
                 <span class="mf">1.0</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">)</span>
-    <span class="c1"># keyed-hash tokens are protected by shape too, issued here or by another machine's store</span>
-    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Detector</span><span class="p">(</span><span class="s2">"surrogates"</span><span class="p">,</span> <span class="n">SURROGATE_TYPE</span><span class="p">,</span> <span class="n">HASH_TOKEN_RE</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
+    <span class="c1"># tokens are protected by shape too, issued here or by another machine's store: the</span>
+    <span class="c1"># strategy's own shape, and the default keyed-hash one (tokens of an earlier template)</span>
+    <span class="k">for</span> <span class="n">shape</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="n">token_re</span><span class="p">,</span> <span class="n">HASH_TOKEN_RE</span><span class="p">)):</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Detector</span><span class="p">(</span><span class="s2">"surrogates"</span><span class="p">,</span> <span class="n">SURROGATE_TYPE</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">out</span></div>
 
 
 
-<span class="c1">#: The shape of a :class:`nyms.surrogates.KeyedHash` token (default template).</span>
-<span class="n">HASH_TOKEN_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"##[A-Z][A-Z_]*_[0-9a-f]{6,}##"</span><span class="p">)</span>
 </pre></div>
 
                 </article>

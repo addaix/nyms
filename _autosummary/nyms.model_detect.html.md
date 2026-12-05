@@ -42,7 +42,7 @@ silent miss is a leak. Error messages never quote the text.
 
 ### Functions
 
-| [`candidate_spans`](#nyms.model_detect.candidate_spans)(text, \*[, detectors])             | Broad, cheap candidates for a judging model: every deterministic span at any score, every capitalised word sequence, every @handle and every long number.                                                                                              |
+| [`candidate_spans`](#nyms.model_detect.candidate_spans)(text, \*[, detectors, token_re])   | Broad, cheap candidates for a judging model: every deterministic span at any score, every capitalised word sequence, every @handle and every long number.                                                                                              |
 |-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`chunks`](#nyms.model_detect.chunks)(text[, max_chars, overlap])                 | `(offset, piece)` pieces of at most about *max_chars*, cut at a blank line, else a line, else whitespace, and overlapping the previous piece by about *overlap* characters (so a name across a cut is whole in one of them; the caller dedupes spans). |
 | [`claude_complete`](#nyms.model_detect.claude_complete)([model, timeout, runner])          | Claude through the Claude Code CLI on the subscription (`claude -p`), via `aix`.                                                                                                                                                                       |
@@ -61,7 +61,7 @@ silent miss is a leak. Error messages never quote the text.
 |-------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
 | [`ModelDetector`](#nyms.model_detect.ModelDetector)(complete[, name, types, ...])    | A generative model as a detector: `text -> spans`.                           |
 
-### *class* nyms.model_detect.JevDetector(post=jev_post(), model='jev-1.14.0', name='jev', types=('PERSON', 'ORG', 'EMAIL', 'PHONE', 'ADDRESS', 'ID_NUMBER', 'IBAN', 'CREDENTIAL', 'AMOUNT'), threshold=0.5, batch=48, max_chars=6000, context_chars=60, score=0.85, candidates=<function candidate_spans>)
+### *class* nyms.model_detect.JevDetector(post=jev_post(), model='jev-1.14.0', name='jev', types=('PERSON', 'ORG', 'EMAIL', 'PHONE', 'ADDRESS', 'ID_NUMBER', 'IBAN', 'CREDENTIAL', 'AMOUNT'), threshold=0.5, batch=48, max_chars=6000, context_chars=60, score=0.85, candidates=None, token_re=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -70,14 +70,10 @@ Jev judges candidate spans: one Choice question per candidate, in batches.
 A candidate is replaced when Jev’s choice is a sensitive type with probability at least
 *threshold* summed over the sensitive options (that is, `1 - P(none)`).
 
-#### candidates(, detectors=None)
+#### token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Broad, cheap candidates for a judging model: every deterministic span at any score,
-every capitalised word sequence, every @handle and every long number. Placeholders are
-never candidates.
-
-* **Return type:**
-  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)]
+the shape of the pseudonymiser’s tokens, which are never candidates; a
+[`nyms.core.Pseudonymiser`](nyms.core.html.md#nyms.core.Pseudonymiser) binds its strategy’s shape here when left `None`
 
 ### nyms.model_detect.MODEL_TYPES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'ADDRESS': 'a street address or a precise location of a person or a home', 'AMOUNT': 'a sum of money', 'CREDENTIAL': 'a password, API key, token or secret', 'DATE': "a date that is someone's birthday or another personal date", 'EMAIL': 'an e-mail address', 'IBAN': 'a bank account or IBAN number', 'ID_NUMBER': 'an identifier of a person or an account: national ID, passport, customer, account, membership, policy, case or tax number', 'ORG': 'the name of a company, organisation, school or institution', 'PERSON': "a person's name, full or partial (first name, surname, nickname, @handle)", 'PHONE': 'a telephone number', 'URL': 'a web address that points at a person or a private resource'}*
 
@@ -100,11 +96,11 @@ chunks of about *max_chars*, one call each.
 * **Type:**
   4 is reasonable; a local one
 
-### nyms.model_detect.candidate_spans(text, , detectors=None)
+### nyms.model_detect.candidate_spans(text, , detectors=None, token_re=None)
 
 Broad, cheap candidates for a judging model: every deterministic span at any score,
 every capitalised word sequence, every @handle and every long number. Placeholders are
-never candidates.
+never candidates. *token_re* is the shape of the strategy’s tokens (`strategy.token_re`).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)]

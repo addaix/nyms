@@ -90,6 +90,15 @@ Originals from the mapping that occur in *text*: what would leak if it were sent
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+the one definition that shields them
+from re-detection and lists the leftover ones. A strategy without a fixed shape (random
+words) falls back to the keyed-hash shape.
+
+* **Type:**
+  The shape of the tokens the strategy issues
+
 ### *class* nyms.core.Reidentified(text, restored, unmatched, ambiguous=list(), dates_shifted_back=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
