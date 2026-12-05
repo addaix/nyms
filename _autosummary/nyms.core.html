@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=f7cdbf68"></script>
+    <script src="../_static/documentation_options.js?v=a83ce22a"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.9" />
+  <meta name="docsearch:version" content="0.0.10" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -444,13 +444,16 @@ is replaced and added to the mapping too.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.KNOWN_NAME_DETECTORS" title="nyms.core.KNOWN_NAME_DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KNOWN_NAME_DETECTORS</span></code></a></p></td>
 <td><p>exact, so a known name inside a kept span (&quot;2023 Hans Jensen&quot; read as a postcode and town) is still replaced.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.core.SHIELD_TYPES" title="nyms.core.SHIELD_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHIELD_TYPES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.core.DATE_YIELDING_TYPES" title="nyms.core.DATE_YIELDING_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DATE_YIELDING_TYPES</span></code></a></p></td>
+<td><p>Types a date beats outright when they overlap it (the date detector is the more specific).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.SHIELD_TYPES" title="nyms.core.SHIELD_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHIELD_TYPES</span></code></a></p></td>
 <td><p>Kept types whose spans shield their inside from the stage-2 (model) pass.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.PROMOTABLE_TYPES" title="nyms.core.PROMOTABLE_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROMOTABLE_TYPES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.core.PROMOTABLE_TYPES" title="nyms.core.PROMOTABLE_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROMOTABLE_TYPES</span></code></a></p></td>
 <td><p>structured identifiers, whose match is unambiguous.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.core.NAME_TITLES" title="nyms.core.NAME_TITLES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NAME_TITLES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.NAME_TITLES" title="nyms.core.NAME_TITLES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NAME_TITLES</span></code></a></p></td>
 <td><p>titles after which a model may keep one part of a person's name (&quot;Mr Zodiac&quot;)</p></td>
 </tr>
 </tbody>
@@ -471,6 +474,12 @@ is replaced and added to the mapping too.</p>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.core.DATE_YIELDING_TYPES">
+<span class="sig-prename descclassname"><span class="pre">nyms.core.</span></span><span class="sig-name descname"><span class="pre">DATE_YIELDING_TYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'PHONE',</span> <span class="pre">'POSTCODE_CITY'})</span></span><a class="headerlink" href="#nyms.core.DATE_YIELDING_TYPES" title="Link to this definition">#</a></dt>
+<dd><p>Types a date beats outright when they overlap it (the date detector is the more specific).</p>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="nyms.core.KNOWN_NAME_DETECTORS">
 <span class="sig-prename descclassname"><span class="pre">nyms.core.</span></span><span class="sig-name descname"><span class="pre">KNOWN_NAME_DETECTORS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'known_components',</span> <span class="pre">'known_names',</span> <span class="pre">'known_values'})</span></span><a class="headerlink" href="#nyms.core.KNOWN_NAME_DETECTORS" title="Link to this definition">#</a></dt>
@@ -635,6 +644,7 @@ Not surrogates, so not in <a class="reference internal" href="#nyms.core.Result.
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.DATE_YIELDING_TYPES"><code class="docutils literal notranslate"><span class="pre">DATE_YIELDING_TYPES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.KNOWN_NAME_DETECTORS"><code class="docutils literal notranslate"><span class="pre">KNOWN_NAME_DETECTORS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.NAME_TITLES"><code class="docutils literal notranslate"><span class="pre">NAME_TITLES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.PROMOTABLE_TYPES"><code class="docutils literal notranslate"><span class="pre">PROMOTABLE_TYPES</span></code></a></li>

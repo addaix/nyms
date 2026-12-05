@@ -41,6 +41,7 @@ True
 
 | [`KNOWN_NAME_DETECTORS`](#nyms.core.KNOWN_NAME_DETECTORS)   | exact, so a known name inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.   |
 |-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| [`DATE_YIELDING_TYPES`](#nyms.core.DATE_YIELDING_TYPES)    | Types a date beats outright when they overlap it (the date detector is the more specific).                      |
 | [`SHIELD_TYPES`](#nyms.core.SHIELD_TYPES)           | Kept types whose spans shield their inside from the stage-2 (model) pass.                                       |
 | [`PROMOTABLE_TYPES`](#nyms.core.PROMOTABLE_TYPES)       | structured identifiers, whose match is unambiguous.                                                             |
 | [`NAME_TITLES`](#nyms.core.NAME_TITLES)            | titles after which a model may keep one part of a person's name ("Mr Zodiac")                                   |
@@ -51,6 +52,10 @@ True
 |----------------------------------------------------------------------------------------------------|----------------------------------------------|
 | [`Reidentified`](#nyms.core.Reidentified)(text, restored, unmatched[, ...])    | What `Pseudonymiser.reidentify()` returns.   |
 | [`Result`](#nyms.core.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns. |
+
+### nyms.core.DATE_YIELDING_TYPES *= frozenset({'PHONE', 'POSTCODE_CITY'})*
+
+Types a date beats outright when they overlap it (the date detector is the more specific).
 
 ### nyms.core.KNOWN_NAME_DETECTORS *= frozenset({'known_components', 'known_names', 'known_values'})*
 

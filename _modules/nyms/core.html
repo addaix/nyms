@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=f7cdbf68"></script>
+    <script src="../../_static/documentation_options.js?v=a83ce22a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.9" />
+  <meta name="docsearch:version" content="0.0.10" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1111,13 +1111,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        identifier inside a kept URL)."""</span>
         <span class="n">raw</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="o">+</span> <span class="n">detect_raw</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">detectors</span><span class="p">)</span>
         <span class="c1"># four digits a date ends on are its year, not a postcode ("3 March 2023 Hans Jensen"</span>
-        <span class="c1"># is not the town "2023 Hans Jensen")</span>
+        <span class="c1"># is not the town "2023 Hans Jensen"); eight digits grouped like a date</span>
+        <span class="c1"># ("2023-03-01", "03.03.2023") are a date, not a phone number</span>
         <span class="n">dates</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">raw</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">==</span> <span class="s2">"DATE"</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">dates</span><span class="p">:</span>
             <span class="n">raw</span> <span class="o">=</span> <span class="p">[</span>
                 <span class="n">s</span>
                 <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">raw</span>
-                <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">!=</span> <span class="s2">"POSTCODE_CITY"</span>
+                <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">entity_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">DATE_YIELDING_TYPES</span>
                 <span class="ow">or</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">overlaps</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">dates</span><span class="p">)</span>
             <span class="p">]</span>
         <span class="n">winners</span> <span class="o">=</span> <span class="n">resolve_overlaps</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
@@ -1263,6 +1264,9 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: Detectors of names the project knows (the parties, its table): exact, so a known name</span>
 <span class="c1">#: inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.</span>
 <span class="n">KNOWN_NAME_DETECTORS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"known_names"</span><span class="p">,</span> <span class="s2">"known_values"</span><span class="p">,</span> <span class="s2">"known_components"</span><span class="p">})</span>
+
+<span class="c1">#: Types a date beats outright when they overlap it (the date detector is the more specific).</span>
+<span class="n">DATE_YIELDING_TYPES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"POSTCODE_CITY"</span><span class="p">,</span> <span class="s2">"PHONE"</span><span class="p">})</span>
 
 <span class="c1">#: Kept types whose spans shield their inside from the stage-2 (model) pass.</span>
 <span class="n">SHIELD_TYPES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"URL"</span><span class="p">})</span>

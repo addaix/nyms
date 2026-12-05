@@ -1,4 +1,4 @@
-> built 2026-12-04 20:24 UTC from 430f105 (main) · nyms 0.0.9. Details: build_info.json
+> built 2026-12-05 21:00 UTC from cfb5efe (main) · nyms 0.0.10. Details: build_info.json
 
 # index.html.md
 
@@ -220,6 +220,7 @@ True
 
 | [`KNOWN_NAME_DETECTORS`](_autosummary/nyms.core.html.md#nyms.core.KNOWN_NAME_DETECTORS)   | exact, so a known name inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.   |
 |-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| [`DATE_YIELDING_TYPES`](_autosummary/nyms.core.html.md#nyms.core.DATE_YIELDING_TYPES)    | Types a date beats outright when they overlap it (the date detector is the more specific).                      |
 | [`SHIELD_TYPES`](_autosummary/nyms.core.html.md#nyms.core.SHIELD_TYPES)           | Kept types whose spans shield their inside from the stage-2 (model) pass.                                       |
 | [`PROMOTABLE_TYPES`](_autosummary/nyms.core.html.md#nyms.core.PROMOTABLE_TYPES)       | structured identifiers, whose match is unambiguous.                                                             |
 | [`NAME_TITLES`](_autosummary/nyms.core.html.md#nyms.core.NAME_TITLES)            | titles after which a model may keep one part of a person's name ("Mr Zodiac")                                   |
@@ -230,6 +231,10 @@ True
 |----------------------------------------------------------------------------------------------------|----------------------------------------------|
 | [`Reidentified`](_autosummary/nyms.core.html.md#nyms.core.Reidentified)(text, restored, unmatched[, ...])    | What `Pseudonymiser.reidentify()` returns.   |
 | [`Result`](_autosummary/nyms.core.html.md#nyms.core.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns. |
+
+### nyms.core.DATE_YIELDING_TYPES *= frozenset({'PHONE', 'POSTCODE_CITY'})*
+
+Types a date beats outright when they overlap it (the date detector is the more specific).
 
 ### nyms.core.KNOWN_NAME_DETECTORS *= frozenset({'known_components', 'known_names', 'known_values'})*
 
@@ -2559,18 +2564,18 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-04 20:24 UTC** from commit <a href="https://github.com/addaix/nyms/commit/430f10510e76689c6675421e16cc0713ce82f612"><code>430f105</code></a> on branch <code>main</code>, for **nyms 0.0.9** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 21:00 UTC** from commit <a href="https://github.com/addaix/nyms/commit/cfb5efe1c07b7199dd8e625222d363e58d6ea017"><code>cfb5efe</code></a> on branch <code>main</code>, for **nyms 0.0.10** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.9) is behind the latest release on PyPI (0.0.10): `pip install nyms` gives newer code than these docs describe.
+- The documented version (0.0.10) is behind the latest release on PyPI (0.0.11): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/430f10510e76689c6675421e16cc0713ce82f612"><code>430f10510e76689c6675421e16cc0713ce82f612</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/cfb5efe1c07b7199dd8e625222d363e58d6ea017"><code>cfb5efe1c07b7199dd8e625222d363e58d6ea017</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -2581,9 +2586,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47418041177">47418041177</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47568496173">47568496173</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>430f10510e76689c6675421e16cc0713ce82f612</code> (in the history of the built commit) |
+| Event commit | <code>cfb5efe1c07b7199dd8e625222d363e58d6ea017</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2608,13 +2613,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.10/">0.0.10</a>, newer than the documented version (0.0.9).
+Latest release: <a href="https://pypi.org/project/nyms/0.0.11/">0.0.11</a>, newer than the documented version (0.0.10).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 430f10510e76689c6675421e16cc0713ce82f612
+git checkout cfb5efe1c07b7199dd8e625222d363e58d6ea017
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

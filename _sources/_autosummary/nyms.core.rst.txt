@@ -9,6 +9,7 @@ nyms.core
    .. autosummary::
    
       KNOWN_NAME_DETECTORS
+      DATE_YIELDING_TYPES
       SHIELD_TYPES
       PROMOTABLE_TYPES
       NAME_TITLES
