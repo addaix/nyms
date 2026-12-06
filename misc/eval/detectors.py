@@ -127,8 +127,14 @@ def score_message(msg: dict, spans: list[tuple[int, int, str, str]]) -> dict:
     }
 
 
-def run_setup(setup: str, messages: list[dict], *, outdir: Path | None) -> dict:
+def run_setup(
+    setup: str, messages: list[dict], *, outdir: Path | None, generators=None
+) -> dict:
     detectors, post = detection_detectors(setup)
+    if generators is not None:  # a judge's candidate generators: compare before and after
+        for d in (*detectors, *post):
+            if hasattr(d, "generators"):
+                d.generators = generators
     kind = setup.split("+")[-1]
 
     def one(msg):
@@ -220,10 +226,22 @@ def main(argv=None):
         "--replay", type=Path, default=None, help="score saved spans, no calls"
     )
     ap.add_argument("--markdown", action="store_true", help="print the summary table")
+    ap.add_argument(
+        "--generators",
+        choices=("base", "default"),
+        help="the candidate generators of a judge (jev): base is without whole addresses",
+    )
     args = ap.parse_args(argv)
     messages = json.loads(args.data.read_text("utf-8"))
     if args.limit:
         messages = messages[: args.limit]
+    generators = None
+    if args.generators:
+        from nyms.model_detect import BASE_GENERATORS, DEFAULT_GENERATORS
+
+        generators = {"base": BASE_GENERATORS, "default": DEFAULT_GENERATORS}[
+            args.generators
+        ]
     results = []
     for setup in args.setups:
         if args.replay:
@@ -231,7 +249,7 @@ def main(argv=None):
             ids = {m["id"] for m in messages}
             res = summarise(setup, messages, [r for r in runs if r["id"] in ids])
         else:
-            res = run_setup(setup, messages, outdir=args.out)
+            res = run_setup(setup, messages, outdir=args.out, generators=generators)
         results.append(res)
         print(
             json.dumps(
