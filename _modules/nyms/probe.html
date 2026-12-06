@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=63b572e7"></script>
+    <script src="../../_static/documentation_options.js?v=8bafd125"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.17" />
+  <meta name="docsearch:version" content="0.0.18" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -896,7 +896,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="qi_report">
 <a class="viewcode-back" href="../../_autosummary/nyms.probe.html#nyms.qi_report">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">qi_report</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">probe</span><span class="p">:</span> <span class="n">Complete</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"probe"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">QiReport</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">qi_report</span><span class="p">(</span>
+    <span class="n">result</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">probe</span><span class="p">:</span> <span class="n">Complete</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"probe"</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">QiReport</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The identifying details *result* kept, and with a *probe* what a model infers from them.</span>
 
 <span class="sd">    Listed: kept quasi-identifiers (dates, postcodes, amounts, organisations) and any direct</span>
@@ -948,9 +950,13 @@ window.runMermaid = runMermaid;</script>
         <span class="n">failure</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">reply</span> <span class="o">=</span> <span class="n">probe</span><span class="p">(</span><span class="n">PROBE_SYSTEM</span><span class="p">,</span> <span class="n">PROBE_USER</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">out</span><span class="p">),</span> <span class="n">PROBE_SCHEMA</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># whatever the backend raised: its message may quote the text</span>
+        <span class="k">except</span> <span class="p">(</span>
+            <span class="ne">Exception</span>
+        <span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># whatever the backend raised: its message may quote the text</span>
             <span class="n">failure</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: the probe call failed (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)"</span>
-        <span class="k">if</span> <span class="n">failure</span><span class="p">:</span>  <span class="c1"># raised outside the except block, so nothing rides along as context</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">failure</span>
+        <span class="p">):</span>  <span class="c1"># raised outside the except block, so nothing rides along as context</span>
             <span class="k">raise</span> <span class="n">DeidentificationError</span><span class="p">(</span><span class="n">failure</span><span class="p">)</span>
         <span class="n">report</span><span class="o">.</span><span class="n">guesses</span><span class="p">,</span> <span class="n">readable</span> <span class="o">=</span> <span class="n">_parse</span><span class="p">(</span><span class="n">reply</span><span class="p">)</span>
         <span class="n">report</span><span class="o">.</span><span class="n">probe_unparsed</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">readable</span>
@@ -962,14 +968,17 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="local_probe">
 <a class="viewcode-back" href="../../_autosummary/nyms.probe.html#nyms.local_probe">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">local_probe</span><span class="p">(</span>
-    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_LOCAL_MODEL</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">allow_remote</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_LOCAL_MODEL</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">allow_remote</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Complete</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A probe on a local Ollama model: the text stays on this machine. A server elsewhere</span>
 <span class="sd">    is refused here, when the probe is made, unless *allow_remote* (then the pseudonymised</span>
 <span class="sd">    text travels there)."""</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 
-    <span class="n">base</span> <span class="o">=</span> <span class="p">(</span><span class="n">url</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"OLLAMA_HOST"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DEFAULT_OLLAMA_URL</span><span class="p">)</span>
+    <span class="n">base</span> <span class="o">=</span> <span class="n">url</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"OLLAMA_HOST"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DEFAULT_OLLAMA_URL</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">base</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"http"</span><span class="p">):</span>
         <span class="n">base</span> <span class="o">=</span> <span class="s2">"http://"</span> <span class="o">+</span> <span class="n">base</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">allow_remote</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_loopback</span><span class="p">(</span><span class="n">base</span><span class="p">):</span>

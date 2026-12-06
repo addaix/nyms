@@ -1,4 +1,4 @@
-> built 2026-12-05 21:39 UTC from 062944e (main) · nyms 0.0.17. Details: build_info.json
+> built 2026-12-06 04:18 UTC from a5a1ce5 (main) · nyms 0.0.18. Details: build_info.json
 
 # index.html.md
 
@@ -2780,9 +2780,10 @@ Every failure raises [`nyms.errors.DeidentificationError`](_autosummary/nyms.err
 
 ### Module Attributes
 
-| [`MODEL_INSTRUCTION`](_autosummary/nyms.text.html.md#nyms.text.MODEL_INSTRUCTION)   | One sentence for the prompt of any model that reads pseudonymised text.                 |
-|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`BATCH_SEPARATOR`](_autosummary/nyms.text.html.md#nyms.text.BATCH_SEPARATOR)     | Joins a batch into one text, so a model pass costs one call per chunk, not per message. |
+| [`MODEL_INSTRUCTION`](_autosummary/nyms.text.html.md#nyms.text.MODEL_INSTRUCTION)     | One sentence for the prompt of any model that reads pseudonymised text.                 |
+|------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`BATCH_SEPARATOR`](_autosummary/nyms.text.html.md#nyms.text.BATCH_SEPARATOR)       | Joins a batch into one text, so a model pass costs one call per chunk, not per message. |
+| [`MAX_TYPED_VALUE_CHARS`](_autosummary/nyms.text.html.md#nyms.text.MAX_TYPED_VALUE_CHARS) | a name, a handle, an address, not a paragraph.                                          |
 
 ### Functions
 
@@ -2799,13 +2800,20 @@ Every failure raises [`nyms.errors.DeidentificationError`](_autosummary/nyms.err
 Joins a batch into one text, so a model pass costs one call per chunk, not per message.
 Punctuation and lower-case words only: no detector fires on it.
 
+### nyms.text.MAX_TYPED_VALUE_CHARS *= 200*
+
+a name, a handle, an address, not a paragraph.
+
+* **Type:**
+  The longest value a typed hint accepts
+
 ### nyms.text.MODEL_INSTRUCTION *= 'The text uses placeholder tokens (like [PERSON_1] or ##PERSON_3f9a1c2b7d##) in place of names and identifiers: when you refer to one of them, copy its token exactly.'*
 
 One sentence for the prompt of any model that reads pseudonymised text. Without it, models
 paraphrase tokens away in summaries (keyed-hash tokens: 0 of 120 kept in summaries); with
 it, 79 of 120 (`docs/research/detectors-measured-2026-12-02.md`, round trip).
 
-### nyms.text.pseudonymise_text(text, , project='default', learn=True, detection=None)
+### nyms.text.pseudonymise_text(text, , project='default', learn=True, detection=None, as_type=None)
 
 *text* with every detected identifier replaced by its surrogate.
 
@@ -2813,14 +2821,23 @@ it, 79 of 120 (`docs/research/detectors-measured-2026-12-02.md`, round trip).
 without writing anything; deterministic only under a keyed strategy). *detection*: this
 call’s detection (`"deterministic"` for no model call), else the project’s.
 
+*as_type* says what the caller already knows: the whole value is one entity of that type
+(`"PERSON"`, `"ORG"`, …), as for an author field or a handle. It is replaced by its
+surrogate whatever a detector would make of it, with no detection and no model call, and
+entered in the table, so the same value inside any later text of the project is replaced
+as a known value (a lower-case handle too, if it is distinctive: six characters or more,
+or with a digit or one of `_.-@`). The value must be one short line, and not hold one of
+the project’s own tokens.
+
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.text.pseudonymise_texts(texts, , project='default', learn=True, detection=None, batch_chars=24000)
+### nyms.text.pseudonymise_texts(texts, , project='default', learn=True, detection=None, batch_chars=24000, as_type=None)
 
 [`pseudonymise_text()`](_autosummary/nyms.text.html.md#nyms.text.pseudonymise_text) for many texts, in order, a model pass costing one call per
 chunk of the joined batch rather than one per text. Texts are joined up to about
-*batch_chars* characters at a time.
+*batch_chars* characters at a time. *as_type*: as for [`pseudonymise_text()`](_autosummary/nyms.text.html.md#nyms.text.pseudonymise_text), for
+every text (a column of authors).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
@@ -2992,18 +3009,18 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-05 21:39 UTC** from commit <a href="https://github.com/addaix/nyms/commit/062944efd5873eb029955d4f8b6cc52feab6d4f4"><code>062944e</code></a> on branch <code>main</code>, for **nyms 0.0.17** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 04:18 UTC** from commit <a href="https://github.com/addaix/nyms/commit/a5a1ce5cb2fbbaa875e704b004a3c56714959d2d"><code>a5a1ce5</code></a> on branch <code>main</code>, for **nyms 0.0.18** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.17) is ahead of the latest release on PyPI (0.0.16): these docs describe unreleased code.
+- The documented version (0.0.18) is behind the latest release on PyPI (0.0.19): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/062944efd5873eb029955d4f8b6cc52feab6d4f4"><code>062944efd5873eb029955d4f8b6cc52feab6d4f4</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/a5a1ce5cb2fbbaa875e704b004a3c56714959d2d"><code>a5a1ce5cb2fbbaa875e704b004a3c56714959d2d</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3014,9 +3031,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47572329092">47572329092</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47607407454">47607407454</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>79bd8cfa59d07f062791e37a7480c2c0d2da6600</code> (in the history of the built commit) |
+| Event commit | <code>a5a1ce5cb2fbbaa875e704b004a3c56714959d2d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3041,13 +3058,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.16/">0.0.16</a>, older than the documented version (0.0.17).
+Latest release: <a href="https://pypi.org/project/nyms/0.0.19/">0.0.19</a>, newer than the documented version (0.0.18).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 062944efd5873eb029955d4f8b6cc52feab6d4f4
+git checkout a5a1ce5cb2fbbaa875e704b004a3c56714959d2d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

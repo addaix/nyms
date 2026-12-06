@@ -25,9 +25,10 @@ Every failure raises [`nyms.errors.DeidentificationError`](nyms.errors.html.md#n
 
 ### Module Attributes
 
-| [`MODEL_INSTRUCTION`](#nyms.text.MODEL_INSTRUCTION)   | One sentence for the prompt of any model that reads pseudonymised text.                 |
-|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`BATCH_SEPARATOR`](#nyms.text.BATCH_SEPARATOR)     | Joins a batch into one text, so a model pass costs one call per chunk, not per message. |
+| [`MODEL_INSTRUCTION`](#nyms.text.MODEL_INSTRUCTION)     | One sentence for the prompt of any model that reads pseudonymised text.                 |
+|------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`BATCH_SEPARATOR`](#nyms.text.BATCH_SEPARATOR)       | Joins a batch into one text, so a model pass costs one call per chunk, not per message. |
+| [`MAX_TYPED_VALUE_CHARS`](#nyms.text.MAX_TYPED_VALUE_CHARS) | a name, a handle, an address, not a paragraph.                                          |
 
 ### Functions
 
@@ -44,13 +45,20 @@ Every failure raises [`nyms.errors.DeidentificationError`](nyms.errors.html.md#n
 Joins a batch into one text, so a model pass costs one call per chunk, not per message.
 Punctuation and lower-case words only: no detector fires on it.
 
+### nyms.text.MAX_TYPED_VALUE_CHARS *= 200*
+
+a name, a handle, an address, not a paragraph.
+
+* **Type:**
+  The longest value a typed hint accepts
+
 ### nyms.text.MODEL_INSTRUCTION *= 'The text uses placeholder tokens (like [PERSON_1] or ##PERSON_3f9a1c2b7d##) in place of names and identifiers: when you refer to one of them, copy its token exactly.'*
 
 One sentence for the prompt of any model that reads pseudonymised text. Without it, models
 paraphrase tokens away in summaries (keyed-hash tokens: 0 of 120 kept in summaries); with
 it, 79 of 120 (`docs/research/detectors-measured-2026-12-02.md`, round trip).
 
-### nyms.text.pseudonymise_text(text, , project='default', learn=True, detection=None)
+### nyms.text.pseudonymise_text(text, , project='default', learn=True, detection=None, as_type=None)
 
 *text* with every detected identifier replaced by its surrogate.
 
@@ -58,14 +66,23 @@ it, 79 of 120 (`docs/research/detectors-measured-2026-12-02.md`, round trip).
 without writing anything; deterministic only under a keyed strategy). *detection*: this
 call’s detection (`"deterministic"` for no model call), else the project’s.
 
+*as_type* says what the caller already knows: the whole value is one entity of that type
+(`"PERSON"`, `"ORG"`, …), as for an author field or a handle. It is replaced by its
+surrogate whatever a detector would make of it, with no detection and no model call, and
+entered in the table, so the same value inside any later text of the project is replaced
+as a known value (a lower-case handle too, if it is distinctive: six characters or more,
+or with a digit or one of `_.-@`). The value must be one short line, and not hold one of
+the project’s own tokens.
+
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.text.pseudonymise_texts(texts, , project='default', learn=True, detection=None, batch_chars=24000)
+### nyms.text.pseudonymise_texts(texts, , project='default', learn=True, detection=None, batch_chars=24000, as_type=None)
 
 [`pseudonymise_text()`](#nyms.text.pseudonymise_text) for many texts, in order, a model pass costing one call per
 chunk of the joined batch rather than one per text. Texts are joined up to about
-*batch_chars* characters at a time.
+*batch_chars* characters at a time. *as_type*: as for [`pseudonymise_text()`](#nyms.text.pseudonymise_text), for
+every text (a column of authors).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

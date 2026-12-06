@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=63b572e7"></script>
+    <script src="../_static/documentation_options.js?v=8bafd125"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.17" />
+  <meta name="docsearch:version" content="0.0.18" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -437,6 +437,9 @@ model and no tolerance, for anyone holding an exported table (<a class="referenc
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.text.BATCH_SEPARATOR" title="nyms.text.BATCH_SEPARATOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BATCH_SEPARATOR</span></code></a></p></td>
 <td><p>Joins a batch into one text, so a model pass costs one call per chunk, not per message.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.text.MAX_TYPED_VALUE_CHARS" title="nyms.text.MAX_TYPED_VALUE_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_TYPED_VALUE_CHARS</span></code></a></p></td>
+<td><p>a name, a handle, an address, not a paragraph.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -472,6 +475,17 @@ Punctuation and lower-case words only: no detector fires on it.</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="nyms.text.MAX_TYPED_VALUE_CHARS">
+<span class="sig-prename descclassname"><span class="pre">nyms.text.</span></span><span class="sig-name descname"><span class="pre">MAX_TYPED_VALUE_CHARS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">200</span></span><a class="headerlink" href="#nyms.text.MAX_TYPED_VALUE_CHARS" title="Link to this definition">#</a></dt>
+<dd><p>a name, a handle, an address, not a paragraph.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The longest value a typed hint accepts</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="nyms.text.MODEL_INSTRUCTION">
 <span class="sig-prename descclassname"><span class="pre">nyms.text.</span></span><span class="sig-name descname"><span class="pre">MODEL_INSTRUCTION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'The</span> <span class="pre">text</span> <span class="pre">uses</span> <span class="pre">placeholder</span> <span class="pre">tokens</span> <span class="pre">(like</span> <span class="pre">[PERSON_1]</span> <span class="pre">or</span> <span class="pre">##PERSON_3f9a1c2b7d##)</span> <span class="pre">in</span> <span class="pre">place</span> <span class="pre">of</span> <span class="pre">names</span> <span class="pre">and</span> <span class="pre">identifiers:</span> <span class="pre">when</span> <span class="pre">you</span> <span class="pre">refer</span> <span class="pre">to</span> <span class="pre">one</span> <span class="pre">of</span> <span class="pre">them,</span> <span class="pre">copy</span> <span class="pre">its</span> <span class="pre">token</span> <span class="pre">exactly.'</span></span><a class="headerlink" href="#nyms.text.MODEL_INSTRUCTION" title="Link to this definition">#</a></dt>
 <dd><p>One sentence for the prompt of any model that reads pseudonymised text. Without it, models
@@ -481,11 +495,18 @@ it, 79 of 120 (<code class="docutils literal notranslate"><span class="pre">docs
 
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.text.pseudonymise_text">
-<span class="sig-prename descclassname"><span class="pre">nyms.text.</span></span><span class="sig-name descname"><span class="pre">pseudonymise_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">learn</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detection</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/text.html#pseudonymise_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.text.pseudonymise_text" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.text.</span></span><span class="sig-name descname"><span class="pre">pseudonymise_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">learn</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detection</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">as_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/text.html#pseudonymise_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.text.pseudonymise_text" title="Link to this definition">#</a></dt>
 <dd><p><em>text</em> with every detected identifier replaced by its surrogate.</p>
 <p><em>learn</em>: write new values to the project’s table (<code class="docutils literal notranslate"><span class="pre">False</span></code>: compute the same surrogates
 without writing anything; deterministic only under a keyed strategy). <em>detection</em>: this
 call’s detection (<code class="docutils literal notranslate"><span class="pre">&quot;deterministic&quot;</span></code> for no model call), else the project’s.</p>
+<p><em>as_type</em> says what the caller already knows: the whole value is one entity of that type
+(<code class="docutils literal notranslate"><span class="pre">&quot;PERSON&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;ORG&quot;</span></code>, …), as for an author field or a handle. It is replaced by its
+surrogate whatever a detector would make of it, with no detection and no model call, and
+entered in the table, so the same value inside any later text of the project is replaced
+as a known value (a lower-case handle too, if it is distinctive: six characters or more,
+or with a digit or one of <code class="docutils literal notranslate"><span class="pre">_.-&#64;</span></code>). The value must be one short line, and not hold one of
+the project’s own tokens.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -495,10 +516,11 @@ call’s detection (<code class="docutils literal notranslate"><span class="pre"
 
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.text.pseudonymise_texts">
-<span class="sig-prename descclassname"><span class="pre">nyms.text.</span></span><span class="sig-name descname"><span class="pre">pseudonymise_texts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">texts</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">learn</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detection</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">batch_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">24000</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/text.html#pseudonymise_texts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.text.pseudonymise_texts" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.text.</span></span><span class="sig-name descname"><span class="pre">pseudonymise_texts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">texts</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">learn</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detection</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">batch_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">24000</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">as_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/text.html#pseudonymise_texts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.text.pseudonymise_texts" title="Link to this definition">#</a></dt>
 <dd><p><a class="reference internal" href="#nyms.text.pseudonymise_text" title="nyms.text.pseudonymise_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">pseudonymise_text()</span></code></a> for many texts, in order, a model pass costing one call per
 chunk of the joined batch rather than one per text. Texts are joined up to about
-<em>batch_chars</em> characters at a time.</p>
+<em>batch_chars</em> characters at a time. <em>as_type</em>: as for <a class="reference internal" href="#nyms.text.pseudonymise_text" title="nyms.text.pseudonymise_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">pseudonymise_text()</span></code></a>, for
+every text (a column of authors).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
@@ -610,6 +632,7 @@ delimited keyed-hash tokens are designed for.</p>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.text.BATCH_SEPARATOR"><code class="docutils literal notranslate"><span class="pre">BATCH_SEPARATOR</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.text.MAX_TYPED_VALUE_CHARS"><code class="docutils literal notranslate"><span class="pre">MAX_TYPED_VALUE_CHARS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.text.MODEL_INSTRUCTION"><code class="docutils literal notranslate"><span class="pre">MODEL_INSTRUCTION</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.text.pseudonymise_text"><code class="docutils literal notranslate"><span class="pre">pseudonymise_text()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.text.pseudonymise_texts"><code class="docutils literal notranslate"><span class="pre">pseudonymise_texts()</span></code></a></li>

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=63b572e7"></script>
+    <script src="../../_static/documentation_options.js?v=8bafd125"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.17" />
+  <meta name="docsearch:version" content="0.0.18" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1396,6 +1396,23 @@ window.runMermaid = runMermaid;</script>
 <span class="n">HASH_TOKEN_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"##[A-Z][A-Z_]*_[0-9a-f]{6,}##"</span><span class="p">)</span>
 
 
+<span class="c1">#: A lower-case known value shorter than this, with no digit or ``_.-@``, is not matched</span>
+<span class="c1">#: inside other text: it may be a common word.</span>
+<span class="n">MIN_HANDLE_CHARS</span> <span class="o">=</span> <span class="mi">6</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_handle</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a known value is a lower-case handle distinctive enough to match in any text.</span>
+
+<span class="sd">    &gt;&gt;&gt; _is_handle("nodefan"), _is_handle("ada_l"), _is_handle("will"), _is_handle("Nodefan")</span>
+<span class="sd">    (True, True, False, False)</span>
+<span class="sd">    """</span>
+    <span class="n">v</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">v</span> <span class="ow">or</span> <span class="n">v</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">isupper</span><span class="p">():</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">MIN_HANDLE_CHARS</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">or</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">"_.-@"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">v</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="known_values_detectors">
 <a class="viewcode-back" href="../../_autosummary/nyms.html#nyms.known_values_detectors">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">known_values_detectors</span><span class="p">(</span>
@@ -1433,6 +1450,20 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">surname_tail</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="p">)</span>
+            <span class="c1"># a handle (``nodefan``) was declared a name, so it is matched whatever its case;</span>
+            <span class="c1"># the gazetteer above skips a lower-case head ("jan" in a date is a month), and a</span>
+            <span class="c1"># short common word declared a name stays out of other text for the same reason</span>
+            <span class="n">handles</span> <span class="o">=</span> <span class="p">{</span><span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">values</span> <span class="k">if</span> <span class="n">_is_handle</span><span class="p">(</span><span class="n">v</span><span class="p">)}</span>
+            <span class="k">if</span> <span class="n">handles</span><span class="p">:</span>
+                <span class="n">alt</span> <span class="o">=</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">handles</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+                <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="n">Detector</span><span class="p">(</span>
+                        <span class="s2">"known_values"</span><span class="p">,</span>
+                        <span class="n">entity_type</span><span class="p">,</span>
+                        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?&lt;![\w])(?i:</span><span class="si">{</span><span class="n">alt</span><span class="si">}</span><span class="s2">)(?![\w])"</span><span class="p">),</span>
+                        <span class="n">score</span><span class="p">,</span>
+                    <span class="p">)</span>
+                <span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">alt</span> <span class="o">=</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
             <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>

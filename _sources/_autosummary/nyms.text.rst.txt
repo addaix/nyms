@@ -10,6 +10,7 @@ nyms.text
    
       MODEL_INSTRUCTION
       BATCH_SEPARATOR
+      MAX_TYPED_VALUE_CHARS
    
    .. rubric:: Functions
 
