@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-06T09:17:21Z",
+  "built_at": "2026-12-06T09:17:24Z",
   "package": {
     "name": "nyms",
     "version": "0.0.20",
@@ -21,12 +21,12 @@
   "ci": {
     "provider": "github",
     "repository": "addaix/nyms",
-    "sha": "685c61a22d0d0283649246b3aec72c1764d3665d",
+    "sha": "5d482dce86fc297a97cf4b449a84d38c49a22591",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47632192456",
-    "run_url": "https://github.com/addaix/nyms/actions/runs/47632192456",
+    "run_id": "47632173271",
+    "run_url": "https://github.com/addaix/nyms/actions/runs/47632173271",
     "server_url": "https://github.com"
   },
   "tools": {
