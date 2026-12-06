@@ -22,8 +22,8 @@ Three model families, one shape each:
 - :class:`JevDetector`: Jev (TypeSafe's hosted decision model) writes no text, so it cannot
   extract spans; it judges candidates. A broad, cheap candidate generator (every span any
   deterministic detector finds at any score, every capitalised word sequence, every long
-  number) proposes, one Choice question per candidate decides. Its recall is therefore
-  bounded by the candidates.
+  number, every whole street address) proposes, one Choice question per candidate decides.
+  Its recall is therefore bounded by the candidates.
 
 Failures (unreachable backend, timeout, unparseable answer) raise
 :class:`nyms.errors.DeidentificationError` and never return a partial result, because a
@@ -459,11 +459,45 @@ _HANDLE_RE = re.compile(r"(?<![\w])@[\w.\-]{2,}")
 _LONG_NUMBER_RE = re.compile(r"(?<![\w])\+?\d[\d \-./]{4,}\d(?![\w])")
 
 
+def _regex_generator(rx: re.Pattern, etype: str):
+    def generate(text: str) -> list[Span]:
+        return [
+            Span(m.start(), m.end(), etype, m.group(0), 0.3, "candidate")
+            for m in rx.finditer(text)
+            if len(m.group(0)) >= 2
+        ]
+
+    return generate
+
+
+def address_generator(text: str) -> list[Span]:
+    """Whole street addresses, as :func:`nyms.addresses.address_candidates` forms them."""
+    from nyms.addresses import address_candidates
+
+    return address_candidates(text)
+
+
+#: The candidate generators every judge starts from: ``text -> list[Span]``, each proposing
+#: spans of one shape (capitalised sequences, handles, long numbers).
+BASE_GENERATORS: tuple[Callable[[str], list[Span]], ...] = (
+    _regex_generator(_CAPITALISED_RE, "PERSON"),
+    _regex_generator(_HANDLE_RE, "PERSON"),
+    _regex_generator(_LONG_NUMBER_RE, "ID_NUMBER"),
+)
+#: The default set: the base ones and the whole-address generator.
+DEFAULT_GENERATORS = (*BASE_GENERATORS, address_generator)
+
+
 def candidate_spans(
-    text: str, *, detectors=None, token_re: re.Pattern | None = None
+    text: str,
+    *,
+    detectors=None,
+    token_re: re.Pattern | None = None,
+    generators: Iterable[Callable[[str], list[Span]]] = DEFAULT_GENERATORS,
 ) -> list[Span]:
     """Broad, cheap candidates for a judging model: every deterministic span at any score,
-    every capitalised word sequence, every @handle and every long number. Placeholders are
+    then what each of *generators* proposes (by default every capitalised word sequence,
+    every @handle, every long number and every whole street address). Placeholders are
     never candidates. *token_re* is the shape of the strategy's tokens (``strategy.token_re``)."""
     from nyms.detect import HASH_TOKEN_RE, default_detectors, detect_raw
 
@@ -481,17 +515,10 @@ def candidate_spans(
     for s in detect_raw(text, default_detectors() if detectors is None else detectors):
         if free(s.start, s.end):
             out.setdefault((s.start, s.end), s)
-    for rx, etype in (
-        (_CAPITALISED_RE, "PERSON"),
-        (_HANDLE_RE, "PERSON"),
-        (_LONG_NUMBER_RE, "ID_NUMBER"),
-    ):
-        for m in rx.finditer(text):
-            if free(m.start(), m.end()) and len(m.group(0)) >= 2:
-                out.setdefault(
-                    (m.start(), m.end()),
-                    Span(m.start(), m.end(), etype, m.group(0), 0.3, "candidate"),
-                )
+    for generate in generators:
+        for s in generate(text):
+            if free(s.start, s.end):
+                out.setdefault((s.start, s.end), s)
     return sorted(out.values(), key=lambda s: (s.start, -s.end))
 
 
@@ -539,6 +566,8 @@ class JevDetector:
     context_chars: int = 60
     score: float = DEFAULT_SCORE
     candidates: Callable[[str], list[Span]] | None = None
+    #: the generators :func:`candidate_spans` runs when *candidates* is not given
+    generators: Iterable[Callable[[str], list[Span]]] = DEFAULT_GENERATORS
     #: the shape of the pseudonymiser's tokens, which are never candidates; a
     #: :class:`nyms.core.Pseudonymiser` binds its strategy's shape here when left ``None``
     token_re: re.Pattern | None = None
@@ -557,7 +586,9 @@ class JevDetector:
             cands = (
                 self.candidates(piece)
                 if self.candidates is not None
-                else candidate_spans(piece, token_re=self.token_re)
+                else candidate_spans(
+                    piece, token_re=self.token_re, generators=self.generators
+                )
             )
             for i in range(0, len(cands), self.batch):
                 for s in self._judge(piece, cands[i : i + self.batch]):
