@@ -86,6 +86,7 @@ from nyms.quasi import (
     generalise_date_text,
     MASK_KEEP,
     mask_text,
+    generalise_address_text,
     generalise_place_text,
     looks_like_code,
     range_parts,
@@ -189,9 +190,11 @@ class Pseudonymiser:
         # the place hierarchy (postcode or town -> municipality, region, ...): data you pass
         self.places = places
         self.place_level = place_level
-        if self.policy.action_for("POSTCODE_CITY") == "generalise" and not places:
+        if any(
+            self.policy.action_for(t) == "generalise" for t in ("POSTCODE_CITY", "ADDRESS")
+        ) and not places:
             raise ValueError(
-                "the 'generalise' action on POSTCODE_CITY needs places=, a mapping from a "
+                "the 'generalise' action on POSTCODE_CITY or ADDRESS needs places=, a mapping from a "
                 "postcode or town to its ancestors (nearest first)"
             )
         self._key = key
@@ -469,6 +472,12 @@ class Pseudonymiser:
                     new = re.sub(
                         r"\*+", "***", new
                     )  # no lengths of the name or the domain
+            elif action == "generalise" and k.entity_type == "ADDRESS":
+                parts = generalise_address_text(k.text, self.places, self.place_level)
+                new = None
+                if parts is not None:  # the street is replaced, the town coarsened
+                    surrogate, _ = self.mapping.resolve("ADDRESS", parts[0])
+                    new = f"{surrogate}{parts[1]}{parts[2]}"
             elif action == "generalise":
                 new = generalise_place_text(k.text, self.places, self.place_level)
             elif action == "scale":

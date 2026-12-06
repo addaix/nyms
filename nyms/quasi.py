@@ -616,6 +616,47 @@ def generalise_place_text(
     return None
 
 
+def split_address_tail(text: str) -> tuple[str, str, str] | None:
+    """A street address as ``(street, separator, tail)``: the tail is the trailing postcode
+    and town, from the first comma- or line-separated part that holds a postcode; ``None``
+    when there is no street before it or no postcode.
+
+    >>> split_address_tail("Nørregade 10, 1165 København K")
+    ('Nørregade 10', ', ', '1165 København K')
+    >>> split_address_tail("Nørregade 10") is None
+    True
+    """
+    from nyms.addresses import has_postcode
+
+    for m in re.finditer(r"[ \t]*(?:,|\n)[ \t]*", text):
+        tail = text[m.end():]
+        head = text[: m.start()]
+        part = re.split(r"[ \t]*(?:,|\n)[ \t]*", tail, maxsplit=1)[0]
+        if head.strip() and has_postcode(part):
+            return head, m.group(0), tail
+    return None
+
+
+def generalise_address_text(
+    text: str, hierarchy: Mapping[str, Sequence[str]], level: int = 1
+) -> tuple[str, str, str] | None:
+    """``(street, separator, coarser place)`` for a street address whose trailing postcode
+    and town are in *hierarchy*; ``None`` otherwise (the caller replaces the whole address).
+    The caller replaces the street by a surrogate.
+
+    >>> h = {"1165": ["Copenhagen", "Capital Region", "Denmark"]}
+    >>> generalise_address_text("Nørregade 10, 1165 København K", h)
+    ('Nørregade 10', ', ', 'Copenhagen')
+    >>> generalise_address_text("Nørregade 10, 9999 Nowhere", h) is None
+    True
+    """
+    split = split_address_tail(text)
+    if split is None:
+        return None
+    place = generalise_place_text(split[2], hierarchy, level)
+    return None if place is None else (split[0], split[1], place)
+
+
 # --------------------------------------------------------------------------- risk on records
 
 
