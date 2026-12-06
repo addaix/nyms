@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=8bafd125"></script>
+    <script src="../../_static/documentation_options.js?v=2fd7553c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.18" />
+  <meta name="docsearch:version" content="0.0.19" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -736,8 +736,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">- :class:`JevDetector`: Jev (TypeSafe's hosted decision model) writes no text, so it cannot</span>
 <span class="sd">  extract spans; it judges candidates. A broad, cheap candidate generator (every span any</span>
 <span class="sd">  deterministic detector finds at any score, every capitalised word sequence, every long</span>
-<span class="sd">  number) proposes, one Choice question per candidate decides. Its recall is therefore</span>
-<span class="sd">  bounded by the candidates.</span>
+<span class="sd">  number, every whole street address) proposes, one Choice question per candidate decides.</span>
+<span class="sd">  Its recall is therefore bounded by the candidates.</span>
 
 <span class="sd">Failures (unreachable backend, timeout, unparseable answer) raise</span>
 <span class="sd">:class:`nyms.errors.DeidentificationError` and never return a partial result, because a</span>
@@ -760,6 +760,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.addresses</span><span class="w"> </span><span class="kn">import</span> <span class="n">CANDIDATE_SCORE</span><span class="p">,</span> <span class="n">address_candidates</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeidentificationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.spans</span><span class="w"> </span><span class="kn">import</span> <span class="n">Span</span>
 
@@ -1203,13 +1204,48 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_LONG_NUMBER_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;![\w])\+?\d[\d \-./]{4,}\d(?![\w])"</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_regex_generator</span><span class="p">(</span><span class="n">rx</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">,</span> <span class="n">etype</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">generate</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="n">Span</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(),</span> <span class="n">etype</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">CANDIDATE_SCORE</span><span class="p">,</span> <span class="s2">"candidate"</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">rx</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span> <span class="o">&gt;=</span> <span class="mi">2</span>
+        <span class="p">]</span>
+
+    <span class="k">return</span> <span class="n">generate</span>
+
+
+<div class="viewcode-block" id="address_generator">
+<a class="viewcode-back" href="../../_autosummary/nyms.model_detect.html#nyms.model_detect.address_generator">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">address_generator</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Whole street addresses, as :func:`nyms.addresses.address_candidates` forms them."""</span>
+    <span class="k">return</span> <span class="n">address_candidates</span><span class="p">(</span><span class="n">text</span><span class="p">)</span></div>
+
+
+
+<span class="c1">#: The candidate generators every judge starts from: ``text -&gt; list[Span]``, each proposing</span>
+<span class="c1">#: spans of one shape (capitalised sequences, handles, long numbers).</span>
+<span class="n">BASE_GENERATORS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">_regex_generator</span><span class="p">(</span><span class="n">_CAPITALISED_RE</span><span class="p">,</span> <span class="s2">"PERSON"</span><span class="p">),</span>
+    <span class="n">_regex_generator</span><span class="p">(</span><span class="n">_HANDLE_RE</span><span class="p">,</span> <span class="s2">"PERSON"</span><span class="p">),</span>
+    <span class="n">_regex_generator</span><span class="p">(</span><span class="n">_LONG_NUMBER_RE</span><span class="p">,</span> <span class="s2">"ID_NUMBER"</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="c1">#: The default set: the base ones and the whole-address generator.</span>
+<span class="n">DEFAULT_GENERATORS</span> <span class="o">=</span> <span class="p">(</span><span class="o">*</span><span class="n">BASE_GENERATORS</span><span class="p">,</span> <span class="n">address_generator</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="candidate_spans">
 <a class="viewcode-back" href="../../_autosummary/nyms.model_detect.html#nyms.model_detect.candidate_spans">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">candidate_spans</span><span class="p">(</span>
-    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">detectors</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">token_re</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">detectors</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">token_re</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">generators</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">DEFAULT_GENERATORS</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Broad, cheap candidates for a judging model: every deterministic span at any score,</span>
-<span class="sd">    every capitalised word sequence, every @handle and every long number. Placeholders are</span>
+<span class="sd">    then what each of *generators* proposes (by default every capitalised word sequence,</span>
+<span class="sd">    every @handle, every long number and every whole street address). Placeholders are</span>
 <span class="sd">    never candidates. *token_re* is the shape of the strategy's tokens (``strategy.token_re``)."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">HASH_TOKEN_RE</span><span class="p">,</span> <span class="n">default_detectors</span><span class="p">,</span> <span class="n">detect_raw</span>
 
@@ -1227,17 +1263,10 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">detect_raw</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">default_detectors</span><span class="p">()</span> <span class="k">if</span> <span class="n">detectors</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">detectors</span><span class="p">):</span>
         <span class="k">if</span> <span class="n">free</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">):</span>
             <span class="n">out</span><span class="o">.</span><span class="n">setdefault</span><span class="p">((</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">),</span> <span class="n">s</span><span class="p">)</span>
-    <span class="k">for</span> <span class="n">rx</span><span class="p">,</span> <span class="n">etype</span> <span class="ow">in</span> <span class="p">(</span>
-        <span class="p">(</span><span class="n">_CAPITALISED_RE</span><span class="p">,</span> <span class="s2">"PERSON"</span><span class="p">),</span>
-        <span class="p">(</span><span class="n">_HANDLE_RE</span><span class="p">,</span> <span class="s2">"PERSON"</span><span class="p">),</span>
-        <span class="p">(</span><span class="n">_LONG_NUMBER_RE</span><span class="p">,</span> <span class="s2">"ID_NUMBER"</span><span class="p">),</span>
-    <span class="p">):</span>
-        <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">rx</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
-            <span class="k">if</span> <span class="n">free</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">())</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span> <span class="o">&gt;=</span> <span class="mi">2</span><span class="p">:</span>
-                <span class="n">out</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span>
-                    <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()),</span>
-                    <span class="n">Span</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(),</span> <span class="n">etype</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="mf">0.3</span><span class="p">,</span> <span class="s2">"candidate"</span><span class="p">),</span>
-                <span class="p">)</span>
+    <span class="k">for</span> <span class="n">generate</span> <span class="ow">in</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">generators</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">generate</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">free</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">):</span>
+                <span class="n">out</span><span class="o">.</span><span class="n">setdefault</span><span class="p">((</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">),</span> <span class="n">s</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="o">-</span><span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">))</span></div>
 
 
@@ -1291,9 +1320,14 @@ window.runMermaid = runMermaid;</script>
     <span class="n">context_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span>
     <span class="n">score</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DEFAULT_SCORE</span>
     <span class="n">candidates</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1">#: the generators :func:`candidate_spans` runs when *candidates* is not given</span>
+    <span class="n">generators</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]]]</span> <span class="o">=</span> <span class="n">DEFAULT_GENERATORS</span>
     <span class="c1">#: the shape of the pseudonymiser's tokens, which are never candidates; a</span>
     <span class="c1">#: :class:`nyms.core.Pseudonymiser` binds its strategy's shape here when left ``None``</span>
     <span class="n">token_re</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">generators</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">generators</span><span class="p">)</span>  <span class="c1"># a one-shot iterator would run dry</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_criteria</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
         <span class="n">crit</span> <span class="o">=</span> <span class="p">{</span><span class="n">t</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span> <span class="n">MODEL_TYPES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">types</span><span class="p">}</span>
@@ -1309,7 +1343,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">cands</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">candidates</span><span class="p">(</span><span class="n">piece</span><span class="p">)</span>
                 <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">candidates</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-                <span class="k">else</span> <span class="n">candidate_spans</span><span class="p">(</span><span class="n">piece</span><span class="p">,</span> <span class="n">token_re</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">token_re</span><span class="p">)</span>
+                <span class="k">else</span> <span class="n">candidate_spans</span><span class="p">(</span>
+                    <span class="n">piece</span><span class="p">,</span> <span class="n">token_re</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">token_re</span><span class="p">,</span> <span class="n">generators</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">generators</span>
+                <span class="p">)</span>
             <span class="p">)</span>
             <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">cands</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch</span><span class="p">):</span>
                 <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_judge</span><span class="p">(</span><span class="n">piece</span><span class="p">,</span> <span class="n">cands</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch</span><span class="p">]):</span>

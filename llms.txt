@@ -8,6 +8,7 @@
 - [nyms](index.html.md): Reversible pseudonymisation of text before it reaches an AI. A deterministic (non-AI) pass finds per...
 - [API reference](api.html.md): | &#96;nyms&#96;   | nyms: reversible pseudonymisation of text before it reaches an AI.   |
 - [nyms](_autosummary/nyms.html.md): nyms: reversible pseudonymisation of text before it reaches an AI.
+- [nyms.addresses](_autosummary/nyms.addresses.html.md): Candidate generators for whole street addresses: what a judging model needs to be shown.
 - [nyms.core](_autosummary/nyms.core.html.md): The facade: detect, pseudonymise, re-identify, check. One object, six seams.
 - [nyms.data](_autosummary/nyms.data.html.md): Bundled data files (data), shipped inside the wheel.
 - [nyms.data.names](_autosummary/nyms.data.names.html.md): Bundled data files (names), shipped inside the wheel.
@@ -28,7 +29,7 @@
 - [nyms.text](_autosummary/nyms.text.html.md): The functions other programs call: text in, text out, one function per direction.
 - [nyms.tools](_autosummary/nyms.tools.html.md): The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.
 - [For AI agents](ai-agents.html.md): &#96;nyms&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 04:18 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 04:29 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

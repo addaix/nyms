@@ -53,6 +53,7 @@
    :toctree:
    :recursive:
 
+   addresses
    core
    data
    detection

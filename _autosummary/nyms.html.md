@@ -581,8 +581,9 @@ two words identify about 1.7 million values and three about 2.2 billion.
 
 ### Modules
 
-| [`core`](nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                                 |
+| [`addresses`](nyms.addresses.html.md#module-nyms.addresses)       | Candidate generators for whole street addresses: what a judging model needs to be shown.              |
 |----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| [`core`](nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                                 |
 | [`data`](nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                                  |
 | [`detection`](nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.              |
 | [`errors`](nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                            |

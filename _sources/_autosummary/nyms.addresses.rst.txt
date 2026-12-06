@@ -1,0 +1,22 @@
+nyms.addresses
+==============
+
+.. automodule:: nyms.addresses
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      CANDIDATE_SCORE
+      MAX_LOCALITY_PARTS
+      MAX_MIDDLE_TOKENS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      address_candidates
+      has_postcode
+      postcode_end
+   

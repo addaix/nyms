@@ -22,8 +22,8 @@ Three model families, one shape each:
 - [`JevDetector`](#nyms.model_detect.JevDetector): Jev (TypeSafe’s hosted decision model) writes no text, so it cannot
   extract spans; it judges candidates. A broad, cheap candidate generator (every span any
   deterministic detector finds at any score, every capitalised word sequence, every long
-  number) proposes, one Choice question per candidate decides. Its recall is therefore
-  bounded by the candidates.
+  number, every whole street address) proposes, one Choice question per candidate decides.
+  Its recall is therefore bounded by the candidates.
 
 Failures (unreachable backend, timeout, unparseable answer) raise
 [`nyms.errors.DeidentificationError`](nyms.errors.html.md#nyms.errors.DeidentificationError) and never return a partial result, because a
@@ -37,13 +37,16 @@ silent miss is a leak. Error messages never quote the text.
 
 ### Module Attributes
 
-| [`MODEL_TYPES`](#nyms.model_detect.MODEL_TYPES)   | The types a model detector may report, with the definition the model is given.   |
-|----------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`MODEL_TYPES`](#nyms.model_detect.MODEL_TYPES)        | The types a model detector may report, with the definition the model is given.                          |
+|---------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
+| [`BASE_GENERATORS`](#nyms.model_detect.BASE_GENERATORS)    | `text -> list[Span]`, each proposing spans of one shape (capitalised sequences, handles, long numbers). |
+| [`DEFAULT_GENERATORS`](#nyms.model_detect.DEFAULT_GENERATORS) | the base ones and the whole-address generator.                                                          |
 
 ### Functions
 
-| [`candidate_spans`](#nyms.model_detect.candidate_spans)(text, \*[, detectors, token_re])   | Broad, cheap candidates for a judging model: every deterministic span at any score, every capitalised word sequence, every @handle and every long number.                                                                                              |
+| [`address_generator`](#nyms.model_detect.address_generator)(text)                            | Whole street addresses, as [`nyms.addresses.address_candidates()`](nyms.addresses.html.md#nyms.addresses.address_candidates) forms them.                                                                                          |
 |-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`candidate_spans`](#nyms.model_detect.candidate_spans)(text, \*[, detectors, ...])        | Broad, cheap candidates for a judging model: every deterministic span at any score, then what each of *generators* proposes (by default every capitalised word sequence, every @handle, every long number and every whole street address).             |
 | [`chunks`](#nyms.model_detect.chunks)(text[, max_chars, overlap])                 | `(offset, piece)` pieces of at most about *max_chars*, cut at a blank line, else a line, else whitespace, and overlapping the previous piece by about *overlap* characters (so a name across a cut is whole in one of them; the caller dedupes spans). |
 | [`claude_complete`](#nyms.model_detect.claude_complete)([model, timeout, runner])          | Claude through the Claude Code CLI on the subscription (`claude -p`), via `aix`.                                                                                                                                                                       |
 | [`claude_detector`](#nyms.model_detect.claude_detector)([model])                           | A [`ModelDetector`](#nyms.model_detect.ModelDetector) on Claude through the subscription.                                                                                                                                                   |
@@ -61,7 +64,22 @@ silent miss is a leak. Error messages never quote the text.
 |-------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
 | [`ModelDetector`](#nyms.model_detect.ModelDetector)(complete[, name, types, ...])    | A generative model as a detector: `text -> spans`.                           |
 
-### *class* nyms.model_detect.JevDetector(post=jev_post(), model='jev-1.14.0', name='jev', types=('PERSON', 'ORG', 'EMAIL', 'PHONE', 'ADDRESS', 'ID_NUMBER', 'IBAN', 'CREDENTIAL', 'AMOUNT'), threshold=0.5, batch=48, max_chars=6000, context_chars=60, score=0.85, candidates=None, token_re=None)
+### nyms.model_detect.BASE_GENERATORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Span](nyms.spans.html.md#nyms.spans.Span)]], ...]* *= (<function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>)*
+
+`text -> list[Span]`, each proposing
+spans of one shape (capitalised sequences, handles, long numbers).
+
+* **Type:**
+  The candidate generators every judge starts from
+
+### nyms.model_detect.DEFAULT_GENERATORS *= (<function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function address_generator>)*
+
+the base ones and the whole-address generator.
+
+* **Type:**
+  The default set
+
+### *class* nyms.model_detect.JevDetector(post=jev_post(), model='jev-1.14.0', name='jev', types=('PERSON', 'ORG', 'EMAIL', 'PHONE', 'ADDRESS', 'ID_NUMBER', 'IBAN', 'CREDENTIAL', 'AMOUNT'), threshold=0.5, batch=48, max_chars=6000, context_chars=60, score=0.85, candidates=None, generators=(<function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function address_generator>), token_re=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -69,6 +87,10 @@ Jev judges candidate spans: one Choice question per candidate, in batches.
 
 A candidate is replaced when Jev’s choice is a sensitive type with probability at least
 *threshold* summed over the sensitive options (that is, `1 - P(none)`).
+
+#### generators *: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Span](nyms.spans.html.md#nyms.spans.Span)]]]* *= (<function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function address_generator>)*
+
+the generators [`candidate_spans()`](#nyms.model_detect.candidate_spans) runs when *candidates* is not given
 
 #### token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -96,10 +118,18 @@ chunks of about *max_chars*, one call each.
 * **Type:**
   4 is reasonable; a local one
 
-### nyms.model_detect.candidate_spans(text, , detectors=None, token_re=None)
+### nyms.model_detect.address_generator(text)
+
+Whole street addresses, as [`nyms.addresses.address_candidates()`](nyms.addresses.html.md#nyms.addresses.address_candidates) forms them.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)]
+
+### nyms.model_detect.candidate_spans(text, \*, detectors=None, token_re=None, generators=(<function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function address_generator>))
 
 Broad, cheap candidates for a judging model: every deterministic span at any score,
-every capitalised word sequence, every @handle and every long number. Placeholders are
+then what each of *generators* proposes (by default every capitalised word sequence,
+every @handle, every long number and every whole street address). Placeholders are
 never candidates. *token_re* is the shape of the strategy’s tokens (`strategy.token_re`).
 
 * **Return type:**

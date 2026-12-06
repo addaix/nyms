@@ -6,6 +6,7 @@
 ## Pages in this subsection
 
 - [nyms](nyms.html.md): nyms: reversible pseudonymisation of text before it reaches an AI.
+- [nyms.addresses](nyms.addresses.html.md): Candidate generators for whole street addresses: what a judging model needs to be shown.
 - [nyms.core](nyms.core.html.md): The facade: detect, pseudonymise, re-identify, check. One object, six seams.
 - [nyms.data](nyms.data.html.md): Bundled data files (data), shipped inside the wheel.
 - [nyms.data.names](nyms.data.names.html.md): Bundled data files (names), shipped inside the wheel.

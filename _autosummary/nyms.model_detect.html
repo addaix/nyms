@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=8bafd125"></script>
+    <script src="../_static/documentation_options.js?v=2fd7553c"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.18" />
+  <meta name="docsearch:version" content="0.0.19" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -320,6 +320,7 @@
   <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
 <li class="toctree-l1 current active has-children"><a class="reference internal" href="nyms.html">nyms</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="nyms.addresses.html">nyms.addresses</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.core.html">nyms.core</a></li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="nyms.data.html">nyms.data</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l3"><a class="reference internal" href="nyms.data.names.html">nyms.data.names</a></li>
@@ -431,8 +432,8 @@ schema as <code class="docutils literal notranslate"><span class="pre">format</s
 <li><p><a class="reference internal" href="#nyms.model_detect.JevDetector" title="nyms.model_detect.JevDetector"><code class="xref py py-class docutils literal notranslate"><span class="pre">JevDetector</span></code></a>: Jev (TypeSafe’s hosted decision model) writes no text, so it cannot
 extract spans; it judges candidates. A broad, cheap candidate generator (every span any
 deterministic detector finds at any score, every capitalised word sequence, every long
-number) proposes, one Choice question per candidate decides. Its recall is therefore
-bounded by the candidates.</p></li>
+number, every whole street address) proposes, one Choice question per candidate decides.
+Its recall is therefore bounded by the candidates.</p></li>
 </ul>
 <p>Failures (unreachable backend, timeout, unparseable answer) raise
 <a class="reference internal" href="nyms.errors.html#nyms.errors.DeidentificationError" title="nyms.errors.DeidentificationError"><code class="xref py py-class docutils literal notranslate"><span class="pre">nyms.errors.DeidentificationError</span></code></a> and never return a partial result, because a
@@ -448,43 +449,52 @@ silent miss is a leak. Error messages never quote the text.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.MODEL_TYPES" title="nyms.model_detect.MODEL_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MODEL_TYPES</span></code></a></p></td>
 <td><p>The types a model detector may report, with the definition the model is given.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.BASE_GENERATORS" title="nyms.model_detect.BASE_GENERATORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BASE_GENERATORS</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">text</span> <span class="pre">-&gt;</span> <span class="pre">list[Span]</span></code>, each proposing spans of one shape (capitalised sequences, handles, long numbers).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.DEFAULT_GENERATORS" title="nyms.model_detect.DEFAULT_GENERATORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_GENERATORS</span></code></a></p></td>
+<td><p>the base ones and the whole-address generator.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.candidate_spans" title="nyms.model_detect.candidate_spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">candidate_spans</span></code></a>(text, *[, detectors, token_re])</p></td>
-<td><p>Broad, cheap candidates for a judging model: every deterministic span at any score, every capitalised word sequence, every &#64;handle and every long number.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.address_generator" title="nyms.model_detect.address_generator"><code class="xref py py-obj docutils literal notranslate"><span class="pre">address_generator</span></code></a>(text)</p></td>
+<td><p>Whole street addresses, as <a class="reference internal" href="nyms.addresses.html#nyms.addresses.address_candidates" title="nyms.addresses.address_candidates"><code class="xref py py-func docutils literal notranslate"><span class="pre">nyms.addresses.address_candidates()</span></code></a> forms them.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.chunks" title="nyms.model_detect.chunks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunks</span></code></a>(text[, max_chars, overlap])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.candidate_spans" title="nyms.model_detect.candidate_spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">candidate_spans</span></code></a>(text, *[, detectors, ...])</p></td>
+<td><p>Broad, cheap candidates for a judging model: every deterministic span at any score, then what each of <em>generators</em> proposes (by default every capitalised word sequence, every &#64;handle, every long number and every whole street address).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.chunks" title="nyms.model_detect.chunks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunks</span></code></a>(text[, max_chars, overlap])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(offset,</span> <span class="pre">piece)</span></code> pieces of at most about <em>max_chars</em>, cut at a blank line, else a line, else whitespace, and overlapping the previous piece by about <em>overlap</em> characters (so a name across a cut is whole in one of them; the caller dedupes spans).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.claude_complete" title="nyms.model_detect.claude_complete"><code class="xref py py-obj docutils literal notranslate"><span class="pre">claude_complete</span></code></a>([model, timeout, runner])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.claude_complete" title="nyms.model_detect.claude_complete"><code class="xref py py-obj docutils literal notranslate"><span class="pre">claude_complete</span></code></a>([model, timeout, runner])</p></td>
 <td><p>Claude through the Claude Code CLI on the subscription (<code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span></code>), via <code class="docutils literal notranslate"><span class="pre">aix</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.claude_detector" title="nyms.model_detect.claude_detector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">claude_detector</span></code></a>([model])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.claude_detector" title="nyms.model_detect.claude_detector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">claude_detector</span></code></a>([model])</p></td>
 <td><p>A <a class="reference internal" href="#nyms.model_detect.ModelDetector" title="nyms.model_detect.ModelDetector"><code class="xref py py-class docutils literal notranslate"><span class="pre">ModelDetector</span></code></a> on Claude through the subscription.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.entity_schema" title="nyms.model_detect.entity_schema"><code class="xref py py-obj docutils literal notranslate"><span class="pre">entity_schema</span></code></a>(types)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.entity_schema" title="nyms.model_detect.entity_schema"><code class="xref py py-obj docutils literal notranslate"><span class="pre">entity_schema</span></code></a>(types)</p></td>
 <td><p>The JSON schema of a model detector's answer, for constrained decoding.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.is_loopback" title="nyms.model_detect.is_loopback"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_loopback</span></code></a>(url)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.is_loopback" title="nyms.model_detect.is_loopback"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_loopback</span></code></a>(url)</p></td>
 <td><p>Whether <em>url</em> names this machine.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.jev_post" title="nyms.model_detect.jev_post"><code class="xref py py-obj docutils literal notranslate"><span class="pre">jev_post</span></code></a>(*[, url, key, timeout, opener])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.jev_post" title="nyms.model_detect.jev_post"><code class="xref py py-obj docutils literal notranslate"><span class="pre">jev_post</span></code></a>(*[, url, key, timeout, opener])</p></td>
 <td><p>A Jev request function <code class="docutils literal notranslate"><span class="pre">payload</span> <span class="pre">-&gt;</span> <span class="pre">response</span></code>; the key from <code class="docutils literal notranslate"><span class="pre">$TYPESAFE_API_KEY</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.local_detector" title="nyms.model_detect.local_detector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">local_detector</span></code></a>([model, url, allow_remote])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.local_detector" title="nyms.model_detect.local_detector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">local_detector</span></code></a>([model, url, allow_remote])</p></td>
 <td><p>A <a class="reference internal" href="#nyms.model_detect.ModelDetector" title="nyms.model_detect.ModelDetector"><code class="xref py py-class docutils literal notranslate"><span class="pre">ModelDetector</span></code></a> on a local Ollama model.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.locate" title="nyms.model_detect.locate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">locate</span></code></a>(text, entities, *[, types, detector, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.locate" title="nyms.model_detect.locate"><code class="xref py py-obj docutils literal notranslate"><span class="pre">locate</span></code></a>(text, entities, *[, types, detector, ...])</p></td>
 <td><p>Every occurrence in <em>text</em> of each reported entity, as spans.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.ollama_complete" title="nyms.model_detect.ollama_complete"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ollama_complete</span></code></a>([model, url, timeout, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.ollama_complete" title="nyms.model_detect.ollama_complete"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ollama_complete</span></code></a>([model, url, timeout, ...])</p></td>
 <td><p>A local model through Ollama's <code class="docutils literal notranslate"><span class="pre">/api/chat</span></code>, the schema as <code class="docutils literal notranslate"><span class="pre">format</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.parse_entities" title="nyms.model_detect.parse_entities"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_entities</span></code></a>(reply)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.parse_entities" title="nyms.model_detect.parse_entities"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_entities</span></code></a>(reply)</p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">entities</span></code> list of a model's reply, tolerating code fences and prose around it.</p></td>
 </tr>
 </tbody>
@@ -502,15 +512,44 @@ silent miss is a leak. Error messages never quote the text.</p>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.model_detect.BASE_GENERATORS">
+<span class="sig-prename descclassname"><span class="pre">nyms.model_detect.</span></span><span class="sig-name descname"><span class="pre">BASE_GENERATORS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="nyms.spans.html#nyms.spans.Span" title="nyms.spans.Span"><span class="pre">Span</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;)</span></span><a class="headerlink" href="#nyms.model_detect.BASE_GENERATORS" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">text</span> <span class="pre">-&gt;</span> <span class="pre">list[Span]</span></code>, each proposing
+spans of one shape (capitalised sequences, handles, long numbers).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The candidate generators every judge starts from</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.model_detect.DEFAULT_GENERATORS">
+<span class="sig-prename descclassname"><span class="pre">nyms.model_detect.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_GENERATORS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">address_generator&gt;)</span></span><a class="headerlink" href="#nyms.model_detect.DEFAULT_GENERATORS" title="Link to this definition">#</a></dt>
+<dd><p>the base ones and the whole-address generator.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The default set</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py class">
 <dt class="sig sig-object py" id="nyms.model_detect.JevDetector">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.model_detect.</span></span><span class="sig-name descname"><span class="pre">JevDetector</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">post</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">jev_post()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'jev-1.14.0'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'jev'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('PERSON',</span> <span class="pre">'ORG',</span> <span class="pre">'EMAIL',</span> <span class="pre">'PHONE',</span> <span class="pre">'ADDRESS',</span> <span class="pre">'ID_NUMBER',</span> <span class="pre">'IBAN',</span> <span class="pre">'CREDENTIAL',</span> <span class="pre">'AMOUNT')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">batch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">48</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">6000</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">context_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">60</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.85</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidates</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">token_re</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/model_detect.html#JevDetector"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.model_detect.JevDetector" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.model_detect.</span></span><span class="sig-name descname"><span class="pre">JevDetector</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">post</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">jev_post()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'jev-1.14.0'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'jev'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">('PERSON'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'ORG'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'EMAIL'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'PHONE'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'ADDRESS'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'ID_NUMBER'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'IBAN'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'CREDENTIAL'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'AMOUNT')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">batch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">48</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">6000</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">context_chars</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">60</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.85</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidates</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">generators</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">address_generator&gt;)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">token_re</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/model_detect.html#JevDetector"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.model_detect.JevDetector" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Jev judges candidate spans: one Choice question per candidate, in batches.</p>
 <p>A candidate is replaced when Jev’s choice is a sensitive type with probability at least
 <em>threshold</em> summed over the sensitive options (that is, <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">-</span> <span class="pre">P(none)</span></code>).</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="nyms.model_detect.JevDetector.generators">
+<span class="sig-name descname"><span class="pre">generators</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence" title="(in Python v3.15)"><span class="pre">Sequence</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="nyms.spans.html#nyms.spans.Span" title="nyms.spans.Span"><span class="pre">Span</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">address_generator&gt;)</span></span><a class="headerlink" href="#nyms.model_detect.JevDetector.generators" title="Link to this definition">#</a></dt>
+<dd><p>the generators <a class="reference internal" href="#nyms.model_detect.candidate_spans" title="nyms.model_detect.candidate_spans"><code class="xref py py-func docutils literal notranslate"><span class="pre">candidate_spans()</span></code></a> runs when <em>candidates</em> is not given</p>
+</dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="nyms.model_detect.JevDetector.token_re">
 <span class="sig-name descname"><span class="pre">token_re</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/re.html#re.Pattern" title="(in Python v3.15)"><span class="pre">Pattern</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#nyms.model_detect.JevDetector.token_re" title="Link to this definition">#</a></dt>
@@ -555,10 +594,22 @@ chunks of about <em>max_chars</em>, one call each.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="nyms.model_detect.address_generator">
+<span class="sig-prename descclassname"><span class="pre">nyms.model_detect.</span></span><span class="sig-name descname"><span class="pre">address_generator</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/model_detect.html#address_generator"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.model_detect.address_generator" title="Link to this definition">#</a></dt>
+<dd><p>Whole street addresses, as <a class="reference internal" href="nyms.addresses.html#nyms.addresses.address_candidates" title="nyms.addresses.address_candidates"><code class="xref py py-func docutils literal notranslate"><span class="pre">nyms.addresses.address_candidates()</span></code></a> forms them.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference internal" href="nyms.spans.html#nyms.spans.Span" title="nyms.spans.Span"><code class="xref py py-class docutils literal notranslate"><span class="pre">Span</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="nyms.model_detect.candidate_spans">
-<span class="sig-prename descclassname"><span class="pre">nyms.model_detect.</span></span><span class="sig-name descname"><span class="pre">candidate_spans</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">detectors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">token_re</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/model_detect.html#candidate_spans"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.model_detect.candidate_spans" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.model_detect.</span></span><span class="sig-name descname"><span class="pre">candidate_spans</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detectors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">token_re</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">generators</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">&lt;function</span> <span class="pre">address_generator&gt;)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/model_detect.html#candidate_spans"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.model_detect.candidate_spans" title="Link to this definition">#</a></dt>
 <dd><p>Broad, cheap candidates for a judging model: every deterministic span at any score,
-every capitalised word sequence, every &#64;handle and every long number. Placeholders are
+then what each of <em>generators</em> proposes (by default every capitalised word sequence,
+every &#64;handle, every long number and every whole street address). Placeholders are
 never candidates. <em>token_re</em> is the shape of the strategy’s tokens (<code class="docutils literal notranslate"><span class="pre">strategy.token_re</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -756,7 +807,10 @@ the text stays on this machine, so a server elsewhere is refused unless <em>allo
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.model_detect.BASE_GENERATORS"><code class="docutils literal notranslate"><span class="pre">BASE_GENERATORS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.model_detect.DEFAULT_GENERATORS"><code class="docutils literal notranslate"><span class="pre">DEFAULT_GENERATORS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.model_detect.JevDetector"><code class="docutils literal notranslate"><span class="pre">JevDetector</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.model_detect.JevDetector.generators"><code class="docutils literal notranslate"><span class="pre">JevDetector.generators</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.model_detect.JevDetector.token_re"><code class="docutils literal notranslate"><span class="pre">JevDetector.token_re</span></code></a></li>
 </ul>
 </li>
@@ -765,6 +819,7 @@ the text stays on this machine, so a server elsewhere is refused unless <em>allo
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.model_detect.ModelDetector.workers"><code class="docutils literal notranslate"><span class="pre">ModelDetector.workers</span></code></a></li>
 </ul>
 </li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.model_detect.address_generator"><code class="docutils literal notranslate"><span class="pre">address_generator()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.model_detect.candidate_spans"><code class="docutils literal notranslate"><span class="pre">candidate_spans()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.model_detect.chunks"><code class="docutils literal notranslate"><span class="pre">chunks()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.model_detect.claude_complete"><code class="docutils literal notranslate"><span class="pre">claude_complete()</span></code></a></li>

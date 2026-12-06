@@ -1,4 +1,4 @@
-> built 2026-12-06 04:18 UTC from a5a1ce5 (main) · nyms 0.0.18. Details: build_info.json
+> built 2026-12-06 04:29 UTC from a93ad2d (main) · nyms 0.0.19. Details: build_info.json
 
 # index.html.md
 
@@ -173,6 +173,94 @@ The research behind the design (terminology and regulation, detection libraries 
 The EFF wordlist is CC BY 3.0 (see `nyms/data/wordlists/NOTICE.md`). Everything else is MIT.
 
 <p class="epythet-aggregates">This documentation as a single file: <a href="nyms.md">nyms.md</a> (Markdown, for agents).</p>
+
+
+# _autosummary/nyms.addresses.html.md
+
+# nyms.addresses
+
+Candidate generators for whole street addresses: what a judging model needs to be shown.
+
+A judge such as [`nyms.model_detect.JevDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.JevDetector) answers one question per candidate
+span and cannot produce a span nobody proposed, so a street address (`9 Corvane Wynd,
+Edinburgh EH1 2NG`) is lost unless some generator forms it whole. [`address_candidates()`](_autosummary/nyms.addresses.html.md#nyms.addresses.address_candidates)
+does, from three cheap pieces, none of which decides anything:
+
+- a **street part**: a number and a street word, English order (`221 Quillon Street, Apt
+  4B`, `Flat 2, 18 Thistlewick Lane`), Danish, Norwegian, Swedish and German compounds
+  (`Tjørnekrogvej 7, 2. tv`, `Hauptstraße 5`), French (`14 rue des Ormeaux-Bleus`);
+- a **locality part**: capitalised words, numbers and postcode tokens after a comma or a line
+  break (`Portland, OR 97205`, `Ranelagh, Dublin 6, D06 X2P4`, `8000 Aarhus C`);
+- a **block line**: a line that is only a locality with a postcode, or a `PO Box`.
+
+Adjacent parts are merged: a street part followed by up to two short locality parts is one
+candidate when the chain ends in a postcode, and the street part stays a candidate by itself.
+All carry the type `ADDRESS` at score 0.3, like every candidate.
+
+```pycon
+>>> [s.text for s in address_candidates("sent to 9 Corvane Wynd, Edinburgh EH1 2NG today")]
+['9 Corvane Wynd, Edinburgh EH1 2NG', '9 Corvane Wynd']
+```
+
+### Module Attributes
+
+| [`CANDIDATE_SCORE`](_autosummary/nyms.addresses.html.md#nyms.addresses.CANDIDATE_SCORE)    | a judge decides, nothing here is evidence.                          |
+|---------------------------------------------------------------------|---------------------------------------------------------------------|
+| [`MAX_LOCALITY_PARTS`](_autosummary/nyms.addresses.html.md#nyms.addresses.MAX_LOCALITY_PARTS) | How many locality parts a street part may be chained to.            |
+| [`MAX_MIDDLE_TOKENS`](_autosummary/nyms.addresses.html.md#nyms.addresses.MAX_MIDDLE_TOKENS)  | How many words a part between the street and the postcode may have. |
+
+### Functions
+
+| [`address_candidates`](_autosummary/nyms.addresses.html.md#nyms.addresses.address_candidates)(text)   | Whole-address candidates in *text*: street parts, street-plus-locality chains, block lines.   |
+|-----------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| [`has_postcode`](_autosummary/nyms.addresses.html.md#nyms.addresses.has_postcode)(fragment)     | Whether *fragment* holds a postcode in one of the supported shapes.                           |
+| [`postcode_end`](_autosummary/nyms.addresses.html.md#nyms.addresses.postcode_end)(fragment)     | Where the first postcode in *fragment* ends, or `None` when it holds none.                    |
+
+### nyms.addresses.CANDIDATE_SCORE *= 0.3*
+
+a judge decides, nothing here is evidence.
+
+* **Type:**
+  Candidates carry this score
+
+### nyms.addresses.MAX_LOCALITY_PARTS *= 2*
+
+How many locality parts a street part may be chained to.
+
+### nyms.addresses.MAX_MIDDLE_TOKENS *= 3*
+
+How many words a part between the street and the postcode may have.
+
+### nyms.addresses.address_candidates(text)
+
+Whole-address candidates in *text*: street parts, street-plus-locality chains, block lines.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)]
+
+### nyms.addresses.has_postcode(fragment)
+
+Whether *fragment* holds a postcode in one of the supported shapes.
+
+```pycon
+>>> has_postcode("Edinburgh EH1 2NG"), has_postcode("Portland, OR 97205"), has_postcode("Mr Jones")
+(True, True, False)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### nyms.addresses.postcode_end(fragment)
+
+Where the first postcode in *fragment* ends, or `None` when it holds none.
+
+```pycon
+>>> postcode_end("Edinburgh EH1 2NG Thanks"), postcode_end("Mr Jones")
+(17, None)
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/nyms.core.html.md
@@ -1033,8 +1121,9 @@ two words identify about 1.7 million values and three about 2.2 billion.
 
 ### Modules
 
-| [`core`](_autosummary/nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                                 |
+| [`addresses`](_autosummary/nyms.addresses.html.md#module-nyms.addresses)       | Candidate generators for whole street addresses: what a judging model needs to be shown.              |
 |----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| [`core`](_autosummary/nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                                 |
 | [`data`](_autosummary/nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                                  |
 | [`detection`](_autosummary/nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.              |
 | [`errors`](_autosummary/nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                            |
@@ -1375,8 +1464,8 @@ Three model families, one shape each:
 - [`JevDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.JevDetector): Jev (TypeSafe’s hosted decision model) writes no text, so it cannot
   extract spans; it judges candidates. A broad, cheap candidate generator (every span any
   deterministic detector finds at any score, every capitalised word sequence, every long
-  number) proposes, one Choice question per candidate decides. Its recall is therefore
-  bounded by the candidates.
+  number, every whole street address) proposes, one Choice question per candidate decides.
+  Its recall is therefore bounded by the candidates.
 
 Failures (unreachable backend, timeout, unparseable answer) raise
 [`nyms.errors.DeidentificationError`](_autosummary/nyms.errors.html.md#nyms.errors.DeidentificationError) and never return a partial result, because a
@@ -1390,13 +1479,16 @@ silent miss is a leak. Error messages never quote the text.
 
 ### Module Attributes
 
-| [`MODEL_TYPES`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.MODEL_TYPES)   | The types a model detector may report, with the definition the model is given.   |
-|----------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`MODEL_TYPES`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.MODEL_TYPES)        | The types a model detector may report, with the definition the model is given.                          |
+|---------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
+| [`BASE_GENERATORS`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.BASE_GENERATORS)    | `text -> list[Span]`, each proposing spans of one shape (capitalised sequences, handles, long numbers). |
+| [`DEFAULT_GENERATORS`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.DEFAULT_GENERATORS) | the base ones and the whole-address generator.                                                          |
 
 ### Functions
 
-| [`candidate_spans`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.candidate_spans)(text, \*[, detectors, token_re])   | Broad, cheap candidates for a judging model: every deterministic span at any score, every capitalised word sequence, every @handle and every long number.                                                                                              |
+| [`address_generator`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.address_generator)(text)                            | Whole street addresses, as [`nyms.addresses.address_candidates()`](_autosummary/nyms.addresses.html.md#nyms.addresses.address_candidates) forms them.                                                                                          |
 |-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`candidate_spans`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.candidate_spans)(text, \*[, detectors, ...])        | Broad, cheap candidates for a judging model: every deterministic span at any score, then what each of *generators* proposes (by default every capitalised word sequence, every @handle, every long number and every whole street address).             |
 | [`chunks`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.chunks)(text[, max_chars, overlap])                 | `(offset, piece)` pieces of at most about *max_chars*, cut at a blank line, else a line, else whitespace, and overlapping the previous piece by about *overlap* characters (so a name across a cut is whole in one of them; the caller dedupes spans). |
 | [`claude_complete`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.claude_complete)([model, timeout, runner])          | Claude through the Claude Code CLI on the subscription (`claude -p`), via `aix`.                                                                                                                                                                       |
 | [`claude_detector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.claude_detector)([model])                           | A [`ModelDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ModelDetector) on Claude through the subscription.                                                                                                                                                   |
@@ -1414,7 +1506,22 @@ silent miss is a leak. Error messages never quote the text.
 |-------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
 | [`ModelDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ModelDetector)(complete[, name, types, ...])    | A generative model as a detector: `text -> spans`.                           |
 
-### *class* nyms.model_detect.JevDetector(post=jev_post(), model='jev-1.14.0', name='jev', types=('PERSON', 'ORG', 'EMAIL', 'PHONE', 'ADDRESS', 'ID_NUMBER', 'IBAN', 'CREDENTIAL', 'AMOUNT'), threshold=0.5, batch=48, max_chars=6000, context_chars=60, score=0.85, candidates=None, token_re=None)
+### nyms.model_detect.BASE_GENERATORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Span](_autosummary/nyms.spans.html.md#nyms.spans.Span)]], ...]* *= (<function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>)*
+
+`text -> list[Span]`, each proposing
+spans of one shape (capitalised sequences, handles, long numbers).
+
+* **Type:**
+  The candidate generators every judge starts from
+
+### nyms.model_detect.DEFAULT_GENERATORS *= (<function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function address_generator>)*
+
+the base ones and the whole-address generator.
+
+* **Type:**
+  The default set
+
+### *class* nyms.model_detect.JevDetector(post=jev_post(), model='jev-1.14.0', name='jev', types=('PERSON', 'ORG', 'EMAIL', 'PHONE', 'ADDRESS', 'ID_NUMBER', 'IBAN', 'CREDENTIAL', 'AMOUNT'), threshold=0.5, batch=48, max_chars=6000, context_chars=60, score=0.85, candidates=None, generators=(<function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function address_generator>), token_re=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1422,6 +1529,10 @@ Jev judges candidate spans: one Choice question per candidate, in batches.
 
 A candidate is replaced when Jev’s choice is a sensitive type with probability at least
 *threshold* summed over the sensitive options (that is, `1 - P(none)`).
+
+#### generators *: [Sequence](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Span](_autosummary/nyms.spans.html.md#nyms.spans.Span)]]]* *= (<function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function address_generator>)*
+
+the generators [`candidate_spans()`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.candidate_spans) runs when *candidates* is not given
 
 #### token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -1449,10 +1560,18 @@ chunks of about *max_chars*, one call each.
 * **Type:**
   4 is reasonable; a local one
 
-### nyms.model_detect.candidate_spans(text, , detectors=None, token_re=None)
+### nyms.model_detect.address_generator(text)
+
+Whole street addresses, as [`nyms.addresses.address_candidates()`](_autosummary/nyms.addresses.html.md#nyms.addresses.address_candidates) forms them.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)]
+
+### nyms.model_detect.candidate_spans(text, \*, detectors=None, token_re=None, generators=(<function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function address_generator>))
 
 Broad, cheap candidates for a judging model: every deterministic span at any score,
-every capitalised word sequence, every @handle and every long number. Placeholders are
+then what each of *generators* proposes (by default every capitalised word sequence,
+every @handle, every long number and every whole street address). Placeholders are
 never candidates. *token_re* is the shape of the strategy’s tokens (`strategy.token_re`).
 
 * **Return type:**
@@ -3009,18 +3128,16 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-06 04:18 UTC** from commit <a href="https://github.com/addaix/nyms/commit/a5a1ce5cb2fbbaa875e704b004a3c56714959d2d"><code>a5a1ce5</code></a> on branch <code>main</code>, for **nyms 0.0.18** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 04:29 UTC** from commit <a href="https://github.com/addaix/nyms/commit/a93ad2dfc53947590b05b573ee03191e9905fd8c"><code>a93ad2d</code></a> on branch <code>main</code>, for **nyms 0.0.19** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.18) is behind the latest release on PyPI (0.0.19): `pip install nyms` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/a5a1ce5cb2fbbaa875e704b004a3c56714959d2d"><code>a5a1ce5cb2fbbaa875e704b004a3c56714959d2d</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/a93ad2dfc53947590b05b573ee03191e9905fd8c"><code>a93ad2dfc53947590b05b573ee03191e9905fd8c</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3031,9 +3148,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47607407454">47607407454</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47608307388">47608307388</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>a5a1ce5cb2fbbaa875e704b004a3c56714959d2d</code> (in the history of the built commit) |
+| Event commit | <code>a93ad2dfc53947590b05b573ee03191e9905fd8c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3058,13 +3175,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.19/">0.0.19</a>, newer than the documented version (0.0.18).
+Latest release: <a href="https://pypi.org/project/nyms/0.0.19/">0.0.19</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout a5a1ce5cb2fbbaa875e704b004a3c56714959d2d
+git checkout a93ad2dfc53947590b05b573ee03191e9905fd8c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

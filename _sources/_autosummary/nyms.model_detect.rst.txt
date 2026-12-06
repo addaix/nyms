@@ -9,11 +9,14 @@ nyms.model\_detect
    .. autosummary::
    
       MODEL_TYPES
+      BASE_GENERATORS
+      DEFAULT_GENERATORS
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      address_generator
       candidate_spans
       chunks
       claude_complete
