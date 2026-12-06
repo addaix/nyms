@@ -105,7 +105,11 @@ def validate_table(table: dict) -> dict:
     ``stop_tokens``, ``months`` and ``not_a_place`` are lists of non-empty strings, and each
     ``not_a_place`` entry compiles as a regular expression.
     """
-    if not isinstance(table, dict) or not isinstance(table.get("locales"), dict) or not table["locales"]:
+    if (
+        not isinstance(table, dict)
+        or not isinstance(table.get("locales"), dict)
+        or not table["locales"]
+    ):
         raise ValueError("a locale table is a dict with a non-empty 'locales' dict")
     for name, loc in table["locales"].items():
         if loc.get("order") not in _ORDERS:
@@ -212,7 +216,9 @@ def _compile(table: dict | None = None) -> _Compiled:
     and the stop and month words, all from the table, none frozen at import."""
     table = validate_table(table if table is not None else _TABLE)
     street, bare, _ = compile_streets(table)
-    not_a_place = "|".join(table.get("not_a_place", [])) or "(?!)"  # none: excludes nothing
+    not_a_place = (
+        "|".join(table.get("not_a_place", [])) or "(?!)"
+    )  # none: excludes nothing
     return _Compiled(
         street=street,
         bare=bare,
@@ -231,7 +237,9 @@ _DEFAULT = _compile()
 STREET_RE, _BARE_RE = _DEFAULT.street, _DEFAULT.bare
 
 
-def postcode_end(fragment: str, *, postcodes: tuple[re.Pattern, ...] | None = None) -> int | None:
+def postcode_end(
+    fragment: str, *, postcodes: tuple[re.Pattern, ...] | None = None
+) -> int | None:
     """Where the first postcode in *fragment* ends, or ``None`` when it holds none.
 
     *postcodes* are the compiled shapes of a locale table (default: the packaged ones).
