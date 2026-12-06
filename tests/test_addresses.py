@@ -231,3 +231,107 @@ def test_a_malformed_table_is_refused_by_name(bad):
 
     with pytest.raises(ValueError):
         compile_streets(bad)
+
+
+# --------------------------------------------------------------------------- make_address_candidates (nyms#47)
+
+
+def _table(**changes):
+    import copy
+
+    from nyms.addresses import load_locales
+
+    table = copy.deepcopy(load_locales())
+    for key, value in changes.items():
+        if key == "locale":
+            table["locales"].update(value)
+        else:
+            table[key] = value
+    return table
+
+
+def _texts(find, text):
+    return [s.text for s in find(text)]
+
+
+def test_the_packaged_function_is_the_factory_on_the_packaged_table():
+    from nyms.addresses import load_locales, make_address_candidates
+
+    find = make_address_candidates(load_locales())
+    for text in ("sent to 9 Corvane Wynd, Edinburgh EH1 2NG today", "på Karl Johans gate 1, 0154 Oslo."):
+        assert find(text) == address_candidates(text)
+
+
+def test_a_new_locale_is_data_only_postcodes_included():
+    from nyms.addresses import make_address_candidates
+
+    text = "asuu Satamakatu 12, ZZ100 Helsinki"
+    assert _texts(address_candidates, text) == ["Satamakatu 12"]  # no such postcode in the packaged table
+    fi = {"fi": {"order": "number-last", "suffixes": ["katu"], "postcodes": [r"ZZ\d{3}[ \t]+{WORD}"]}}
+    found = _texts(make_address_candidates(_table(locale=fi)), text)
+    assert found == ["Satamakatu 12, ZZ100 Helsinki", "Satamakatu 12"]
+
+
+def test_stop_tokens_come_from_the_table():
+    from nyms.addresses import make_address_candidates
+
+    text = "9 Corvane Wynd, Acme Ltd, Edinburgh EH1 2NG"
+    whole = "9 Corvane Wynd, Acme Ltd, Edinburgh EH1 2NG"
+    assert whole not in _texts(address_candidates, text)  # `Ltd` ends the chain
+    assert whole in _texts(make_address_candidates(_table(stop_tokens=[])), text)
+
+
+def test_months_come_from_the_table():
+    from nyms.addresses import make_address_candidates
+
+    text = "3 March, Edinburgh EH1 2NG"
+    assert _texts(address_candidates, text) == []  # a date, not a street
+    assert _texts(make_address_candidates(_table(months=[])), text) == [text]
+
+
+def test_not_a_place_words_come_from_the_table():
+    from nyms.addresses import make_address_candidates
+
+    text = "9 Corvane Wynd, 5003 Kroner"
+    assert _texts(address_candidates, text) == ["9 Corvane Wynd"]  # 5003 Kroner is a sum
+    assert text in _texts(make_address_candidates(_table(not_a_place=[])), text)  # none: excludes nothing
+
+
+def test_units_and_directions_are_read_from_every_number_first_locale():
+    from nyms.addresses import make_address_candidates
+
+    xx = {"xx": {"order": "number-first", "suffixes": [], "units": ["Zimmer"], "directions": ["Nord"], "postcodes": []}}
+    unit = "Zimmer 4, 12 Baker Street"
+    assert not any("Zimmer 4" in t for t in _texts(address_candidates, unit))
+    assert any("Zimmer 4, 12 Baker Street" in t for t in _texts(make_address_candidates(_table(locale=xx)), unit))
+    lower = {"xx": {**xx["xx"], "directions": ["nord"]}}
+    text = "12 nord Baker Street"  # only a direction word can stand before the name in lower case
+    assert not any(t.startswith("12 nord") for t in _texts(address_candidates, text))
+    assert any(t.startswith("12 nord") for t in _texts(make_address_candidates(_table(locale=lower)), text))
+
+
+def test_a_table_needs_no_en_locale():
+    from nyms.addresses import make_address_candidates
+
+    table = _table()
+    table["locales"] = {k: v for k, v in table["locales"].items() if k != "en"}
+    assert make_address_candidates(table)("på Karl Johans gate 1, 0154 Oslo.")
+
+
+@pytest.mark.parametrize(
+    "key,bad",
+    [("not_a_place", ["Kroner", ""]), ("not_a_place", ["("]), ("not_a_place", [5]),
+     ("months", [["a"]]), ("stop_tokens", [1, None])],
+)
+def test_top_level_lists_are_validated_with_a_value_error(key, bad):
+    from nyms.addresses import make_address_candidates
+
+    with pytest.raises(ValueError):
+        make_address_candidates(_table(**{key: bad}))
+
+
+def test_a_malformed_table_is_refused_when_the_generator_is_made():
+    from nyms.addresses import make_address_candidates
+
+    with pytest.raises(ValueError):
+        make_address_candidates({"locales": {"en": {"order": "sideways"}}})
