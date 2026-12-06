@@ -1,0 +1,196 @@
+{
+ "positive": [
+  {
+   "id": "h01",
+   "lang": "en",
+   "text": "Meet me at 350 5th Avenue, New York, NY 10118 at noon.",
+   "address": "350 5th Avenue, New York, NY 10118"
+  },
+  {
+   "id": "h02",
+   "lang": "en",
+   "text": "The office is 77 W 42nd St, New York, NY 10036. Ring twice.",
+   "address": "77 W 42nd St, New York, NY 10036"
+  },
+  {
+   "id": "h03",
+   "lang": "en",
+   "text": "Our campus: 1 Infinite Loop, Cupertino, CA 95014, see you there",
+   "address": "1 Infinite Loop, Cupertino, CA 95014"
+  },
+  {
+   "id": "h04",
+   "lang": "en",
+   "text": "Deliver to 1600 N Michigan Ave, Chicago, IL 60611 before Friday",
+   "address": "1600 N Michigan Ave, Chicago, IL 60611"
+  },
+  {
+   "id": "h05",
+   "lang": "en",
+   "text": "She now lives at 221 SW 3rd Street, Portland, OR 97204.",
+   "address": "221 SW 3rd Street, Portland, OR 97204"
+  },
+  {
+   "id": "h06",
+   "lang": "en",
+   "text": "Mail it to 1 Broadway, New York, NY 10004 please.",
+   "address": "1 Broadway, New York, NY 10004"
+  },
+  {
+   "id": "h07",
+   "lang": "en",
+   "text": "Pick-up at 12 E. Main St., Boise, ID 83702 on Tuesday",
+   "address": "12 E. Main St., Boise, ID 83702"
+  },
+  {
+   "id": "h08",
+   "lang": "en",
+   "text": "Registered at 600 S 11th Ave, Seattle, WA 98104-1234 since May",
+   "address": "600 S 11th Ave, Seattle, WA 98104-1234"
+  },
+  {
+   "id": "h09",
+   "lang": "en",
+   "text": "Her flat is 14 Harbour View, Sandymount, Dublin 4, Leinster, D04 K1R2 as of June",
+   "address": "14 Harbour View, Sandymount, Dublin 4, Leinster, D04 K1R2"
+  },
+  {
+   "id": "h10",
+   "lang": "en",
+   "text": "Write to 88 Mill Lane, Headingley, Leeds, West Yorkshire, LS6 2AB today",
+   "address": "88 Mill Lane, Headingley, Leeds, West Yorkshire, LS6 2AB"
+  },
+  {
+   "id": "h11",
+   "lang": "en",
+   "text": "The farm is at 5 Orchard Close, Little Snoring, Fakenham, Norfolk NR21 0AB.",
+   "address": "5 Orchard Close, Little Snoring, Fakenham, Norfolk NR21 0AB"
+  },
+  {
+   "id": "h12",
+   "lang": "da",
+   "text": "Vi bor nu på Gl. Kongevej 5, 1850 Frederiksberg C, som aftalt.",
+   "address": "Gl. Kongevej 5, 1850 Frederiksberg C"
+  },
+  {
+   "id": "h13",
+   "lang": "da",
+   "text": "Kontoret ligger på Ny Østergade 3, 1101 København K.",
+   "address": "Ny Østergade 3, 1101 København K"
+  },
+  {
+   "id": "h14",
+   "lang": "da",
+   "text": "Jeg bor på Strandvejen 100, 2900 Hellerup.",
+   "address": "Strandvejen 100, 2900 Hellerup"
+  },
+  {
+   "id": "h15",
+   "lang": "da",
+   "text": "Mødet er på H.C. Andersens Boulevard 27, 1553 København V i morgen",
+   "address": "H.C. Andersens Boulevard 27, 1553 København V"
+  },
+  {
+   "id": "h16",
+   "lang": "da",
+   "text": "Send pakken til Vesterbrogade 44, 3. th, 1620 København V tak",
+   "address": "Vesterbrogade 44, 3. th, 1620 København V"
+  },
+  {
+   "id": "h17",
+   "lang": "no",
+   "text": "Kontoret er i Karl Johans gate 1, 0154 Oslo.",
+   "address": "Karl Johans gate 1, 0154 Oslo"
+  },
+  {
+   "id": "h18",
+   "lang": "no",
+   "text": "Hun bor i Storgata 5, 0155 Oslo nå.",
+   "address": "Storgata 5, 0155 Oslo"
+  },
+  {
+   "id": "h19",
+   "lang": "no",
+   "text": "Send det til Bryggen 3, 5003 Bergen i dag",
+   "address": "Bryggen 3, 5003 Bergen"
+  },
+  {
+   "id": "h20",
+   "lang": "sv",
+   "text": "Vi flyttade till Drottninggatan 71, 111 51 Stockholm.",
+   "address": "Drottninggatan 71, 111 51 Stockholm"
+  },
+  {
+   "id": "h21",
+   "lang": "sv",
+   "text": "Kontoret ligger på Kungsgatan 12, 411 19 Göteborg.",
+   "address": "Kungsgatan 12, 411 19 Göteborg"
+  },
+  {
+   "id": "h22",
+   "lang": "de",
+   "text": "Das Büro: Unter den Linden 77, 10117 Berlin.",
+   "address": "Unter den Linden 77, 10117 Berlin"
+  },
+  {
+   "id": "h23",
+   "lang": "de",
+   "text": "Wir wohnen jetzt in der Karl-Marx-Allee 1, 10178 Berlin.",
+   "address": "Karl-Marx-Allee 1, 10178 Berlin"
+  },
+  {
+   "id": "h24",
+   "lang": "de",
+   "text": "Bitte an Am Markt 3, 80331 München senden",
+   "address": "Am Markt 3, 80331 München"
+  },
+  {
+   "id": "h25",
+   "lang": "de",
+   "text": "Schicken Sie es an Friedrichstraße 43, 10117 Berlin bitte",
+   "address": "Friedrichstraße 43, 10117 Berlin"
+  }
+ ],
+ "negative": [
+  {
+   "id": "n01",
+   "text": "We shipped 350 units in the 5th week, 77 of them returned."
+  },
+  {
+   "id": "n02",
+   "text": "Chapter 5 of Infinite Loops, page 12, covers recursion in Cupertino."
+  },
+  {
+   "id": "n03",
+   "text": "Meet on 12 March, Copenhagen, with Ada Lovelace and Bob Smith."
+  },
+  {
+   "id": "n04",
+   "text": "In 2019 Storgata was the topic, 1500 people came to Oslo."
+  },
+  {
+   "id": "n05",
+   "text": "Prices: 1 Broadway Ticket, 2 Hamilton Tickets, 3 Lion King Tickets."
+  },
+  {
+   "id": "n06",
+   "text": "Thanks, Anna Berg\nHead of Sales, Acme Ltd\nSent from my phone"
+  },
+  {
+   "id": "n07",
+   "text": "It cost 1500 Danish Krone, 2000 Euros and 300 Pounds in total."
+  },
+  {
+   "id": "n08",
+   "text": "The 5th Avenue Coalition met on 3 June, Boston, MA, to vote."
+  },
+  {
+   "id": "n09",
+   "text": "Dear Karl, we are at room 1 Unter, 4 Am and 5 Auf; best, Ng"
+  },
+  {
+   "id": "n10",
+   "text": "Score 111 51 in round 3, Stockholm Open"
+  }
+ ]
+}
