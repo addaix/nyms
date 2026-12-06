@@ -46,6 +46,7 @@ import urllib.request
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 
+from nyms.addresses import CANDIDATE_SCORE, address_candidates
 from nyms.errors import DeidentificationError
 from nyms.spans import Span
 
@@ -462,7 +463,7 @@ _LONG_NUMBER_RE = re.compile(r"(?<![\w])\+?\d[\d \-./]{4,}\d(?![\w])")
 def _regex_generator(rx: re.Pattern, etype: str):
     def generate(text: str) -> list[Span]:
         return [
-            Span(m.start(), m.end(), etype, m.group(0), 0.3, "candidate")
+            Span(m.start(), m.end(), etype, m.group(0), CANDIDATE_SCORE, "candidate")
             for m in rx.finditer(text)
             if len(m.group(0)) >= 2
         ]
@@ -472,8 +473,6 @@ def _regex_generator(rx: re.Pattern, etype: str):
 
 def address_generator(text: str) -> list[Span]:
     """Whole street addresses, as :func:`nyms.addresses.address_candidates` forms them."""
-    from nyms.addresses import address_candidates
-
     return address_candidates(text)
 
 
@@ -493,7 +492,7 @@ def candidate_spans(
     *,
     detectors=None,
     token_re: re.Pattern | None = None,
-    generators: Iterable[Callable[[str], list[Span]]] = DEFAULT_GENERATORS,
+    generators: Sequence[Callable[[str], list[Span]]] = DEFAULT_GENERATORS,
 ) -> list[Span]:
     """Broad, cheap candidates for a judging model: every deterministic span at any score,
     then what each of *generators* proposes (by default every capitalised word sequence,
@@ -515,7 +514,7 @@ def candidate_spans(
     for s in detect_raw(text, default_detectors() if detectors is None else detectors):
         if free(s.start, s.end):
             out.setdefault((s.start, s.end), s)
-    for generate in generators:
+    for generate in tuple(generators):
         for s in generate(text):
             if free(s.start, s.end):
                 out.setdefault((s.start, s.end), s)
@@ -567,10 +566,13 @@ class JevDetector:
     score: float = DEFAULT_SCORE
     candidates: Callable[[str], list[Span]] | None = None
     #: the generators :func:`candidate_spans` runs when *candidates* is not given
-    generators: Iterable[Callable[[str], list[Span]]] = DEFAULT_GENERATORS
+    generators: Sequence[Callable[[str], list[Span]]] = DEFAULT_GENERATORS
     #: the shape of the pseudonymiser's tokens, which are never candidates; a
     #: :class:`nyms.core.Pseudonymiser` binds its strategy's shape here when left ``None``
     token_re: re.Pattern | None = None
+
+    def __post_init__(self) -> None:
+        self.generators = tuple(self.generators)  # a one-shot iterator would run dry
 
     def _criteria(self) -> dict:
         crit = {t.lower(): MODEL_TYPES.get(t, t) for t in self.types}

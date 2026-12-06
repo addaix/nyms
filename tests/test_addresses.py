@@ -52,6 +52,8 @@ def test_the_street_part_alone_stays_a_candidate_for_an_address_without_a_postco
         "Call me at 2 pm on Monday, or 2026 January 5 if not",
         "The meeting is on 12 March, Copenhagen, with Ada",
         "Thanks, Anna\nSent from my phone",
+        "DKK 1500 Total\nEUR 2000 Bonus\nTicket 4421 Resolved\nAt 1000 Feet",
+        "1500 Danish Krone",
         "",
     ],
 )
@@ -111,3 +113,27 @@ def test_on_the_comms_set_every_gold_address_is_a_candidate_and_the_base_has_non
     assert base["by_type"]["ADDRESS"] == "0/7" and default["by_type"]["ADDRESS"] == "7/7"
     assert default["candidate_recall"] > base["candidate_recall"]
     assert default["candidates_on_unlabelled_text"] == base["candidates_on_unlabelled_text"]
+
+
+def test_a_candidate_stops_at_the_postcode_and_does_not_chain_names():
+    assert "9 Corvane Wynd, Edinburgh EH1 2NG" in texts("9 Corvane Wynd, Edinburgh EH1 2NG Thanks Bob")
+    assert all("Thanks" not in t for t in texts("9 Corvane Wynd, Edinburgh EH1 2NG Thanks Bob"))
+    assert all("Acme" not in t for t in texts("London SW1A 2AA Acme Ltd"))
+    assert all(
+        "Acme" not in t
+        for t in texts("12 Baker Street, Jane Doe, CEO, Acme Ltd, 8000 Aarhus")
+    )
+
+
+@pytest.mark.parametrize("filler", ["A-" * 20000, "Ab-Cd-" * 7000, "ABCD1234-" * 4000, "Ab Cd, " * 7000])
+def test_adversarial_input_is_fast(filler):
+    import time
+
+    t0 = time.perf_counter()
+    address_candidates(filler)
+    assert time.perf_counter() - t0 < 1.0
+
+
+def test_generators_may_be_a_one_shot_iterator():
+    judge = JevDetector(post=lambda p: {"answers": {}}, generators=iter(BASE_GENERATORS))
+    assert isinstance(judge.generators, tuple)
