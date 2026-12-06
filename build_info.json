@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-06T09:46:03Z",
+  "built_at": "2026-12-06T14:13:19Z",
   "package": {
     "name": "nyms",
-    "version": "0.0.22",
+    "version": "0.0.23",
     "display_name": "nyms",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "6f74807bd8cf2108e182a1cbe847caea24a7e4ca",
-    "short_commit": "6f74807",
+    "commit": "dcac783f47547012c1704fd7f65b6da664fc2bcd",
+    "short_commit": "dcac783",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/nyms",
-    "commit_url": "https://github.com/addaix/nyms/commit/6f74807bd8cf2108e182a1cbe847caea24a7e4ca",
+    "commit_url": "https://github.com/addaix/nyms/commit/dcac783f47547012c1704fd7f65b6da664fc2bcd",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/nyms",
-    "sha": "6f74807bd8cf2108e182a1cbe847caea24a7e4ca",
+    "sha": "dcac783f47547012c1704fd7f65b6da664fc2bcd",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47634723394",
-    "run_url": "https://github.com/addaix/nyms/actions/runs/47634723394",
+    "run_id": "47659390818",
+    "run_url": "https://github.com/addaix/nyms/actions/runs/47659390818",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.22",
-    "relation": "same",
+    "latest": "0.0.24",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout 6f74807bd8cf2108e182a1cbe847caea24a7e4ca\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout dcac783f47547012c1704fd7f65b6da664fc2bcd\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.23) is behind the latest release on PyPI (0.0.24): `pip install nyms` gives newer code than these docs describe."
+    ]
   }
 }

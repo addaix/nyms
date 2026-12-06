@@ -1,4 +1,4 @@
-> built 2026-12-06 09:46 UTC from 6f74807 (main) · nyms 0.0.22. Details: build_info.json
+> built 2026-12-06 14:13 UTC from dcac783 (main) · nyms 0.0.23. Details: build_info.json
 
 # index.html.md
 
@@ -841,6 +841,9 @@ decision). A span the policy transforms instead ([`transforms()`](_autosummary/n
 #### detector_filter(detectors)
 
 The detectors whose entity type this policy wants; a pre-detection filter.
+
+A detector that declares no single type (a plain function, a model) can emit any, so
+it is kept: the policy still decides on each span it finds, after detection.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
@@ -1834,6 +1837,9 @@ decision). A span the policy transforms instead ([`transforms()`](_autosummary/n
 #### detector_filter(detectors)
 
 The detectors whose entity type this policy wants; a pre-detection filter.
+
+A detector that declares no single type (a plain function, a model) can emit any, so
+it is kept: the policy still decides on each span it finds, after detection.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
@@ -3288,16 +3294,18 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-06 09:46 UTC** from commit <a href="https://github.com/addaix/nyms/commit/6f74807bd8cf2108e182a1cbe847caea24a7e4ca"><code>6f74807</code></a> on branch <code>main</code>, for **nyms 0.0.22** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 14:13 UTC** from commit <a href="https://github.com/addaix/nyms/commit/dcac783f47547012c1704fd7f65b6da664fc2bcd"><code>dcac783</code></a> on branch <code>main</code>, for **nyms 0.0.23** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.23) is behind the latest release on PyPI (0.0.24): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/6f74807bd8cf2108e182a1cbe847caea24a7e4ca"><code>6f74807bd8cf2108e182a1cbe847caea24a7e4ca</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/dcac783f47547012c1704fd7f65b6da664fc2bcd"><code>dcac783f47547012c1704fd7f65b6da664fc2bcd</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3308,9 +3316,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47634723394">47634723394</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47659390818">47659390818</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>6f74807bd8cf2108e182a1cbe847caea24a7e4ca</code> (in the history of the built commit) |
+| Event commit | <code>dcac783f47547012c1704fd7f65b6da664fc2bcd</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3335,13 +3343,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.22/">0.0.22</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.24/">0.0.24</a>, newer than the documented version (0.0.23).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 6f74807bd8cf2108e182a1cbe847caea24a7e4ca
+git checkout dcac783f47547012c1704fd7f65b6da664fc2bcd
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

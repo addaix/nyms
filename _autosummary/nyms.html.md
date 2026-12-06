@@ -252,6 +252,9 @@ decision). A span the policy transforms instead ([`transforms()`](#nyms.Policy.t
 
 The detectors whose entity type this policy wants; a pre-detection filter.
 
+A detector that declares no single type (a plain function, a model) can emit any, so
+it is kept: the policy still decides on each span it finds, after detection.
+
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
