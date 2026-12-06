@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=f91d8841"></script>
+    <script src="_static/documentation_options.js?v=5d650c58"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.24" />
+  <meta name="docsearch:version" content="0.0.25" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -513,6 +513,15 @@ cat<span class="w"> </span>answer.txt<span class="w"> </span><span class="p">|</
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">detection=&quot;deterministic&quot;</span></code> overrides the project’s detection for one call where a model call would be too slow. <code class="docutils literal notranslate"><span class="pre">nyms.text.restore(text,</span> <span class="pre">table)</span></code> is the plain find-and-replace for anyone holding an exported <code class="docutils literal notranslate"><span class="pre">{surrogate:</span> <span class="pre">original}</span></code> table (<code class="docutils literal notranslate"><span class="pre">nyms.text.table(project)</span></code>), and <code class="docutils literal notranslate"><span class="pre">nyms.text.unmatched_tokens(text)</span></code> lists tokens left that the project never issued.</p>
 </section>
+<section id="for-agent-hosts-an-mcp-server">
+<h2>For agent hosts: an MCP server<a class="headerlink" href="#for-agent-hosts-an-mcp-server" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">nyms[mcp]</span></code>, then <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">nyms.mcp_server</span> <span class="pre">--project</span> <span class="pre">&lt;name&gt;</span> <span class="pre">[--root</span> <span class="pre">&lt;folder&gt;]</span></code> serves MCP over stdio (or <code class="docutils literal notranslate"><span class="pre">nyms.mcp_server.mk_server(...)</span></code> in code). It has its own allow-list, because <code class="docutils literal notranslate"><span class="pre">nyms.tools</span></code> is not safe to hand to a model as is (<code class="docutils literal notranslate"><span class="pre">path=</span></code> reads any file, <code class="docutils literal notranslate"><span class="pre">out=</span></code> writes any file, and <code class="docutils literal notranslate"><span class="pre">reidentify</span></code>, <code class="docutils literal notranslate"><span class="pre">check</span></code> and <code class="docutils literal notranslate"><span class="pre">mapping</span></code> return the originals).</p>
+<ul class="simple">
+<li><p>Exposed: <code class="docutils literal notranslate"><span class="pre">pseudonymise(text)</span></code> (pseudonymised text, under the settings of the one project fixed at start-up: the model cannot choose the project, detection or strategy) and <code class="docutils literal notranslate"><span class="pre">detect(text,</span> <span class="pre">names,</span> <span class="pre">policy)</span></code> (the spans found by the deterministic pass; nothing is stored).</p></li>
+<li><p>Exposed only with <code class="docutils literal notranslate"><span class="pre">--root</span></code>: <code class="docutils literal notranslate"><span class="pre">pseudonymise_file(path)</span></code> and <code class="docutils literal notranslate"><span class="pre">detect_file(path)</span></code>, which read one UTF-8 file under that folder (a path resolving outside it, through <code class="docutils literal notranslate"><span class="pre">..</span></code> or a symlink, is refused; files over 1 MB are refused; <code class="docutils literal notranslate"><span class="pre">detect_file</span></code> returns positions, types and actions, never the matched text). Nothing is ever written to a path.</p></li>
+<li><p>Never exposed: <code class="docutils literal notranslate"><span class="pre">reidentify</span></code>, <code class="docutils literal notranslate"><span class="pre">reidentify_text</span></code>, <code class="docutils literal notranslate"><span class="pre">check</span></code>, <code class="docutils literal notranslate"><span class="pre">mapping</span></code>, <code class="docutils literal notranslate"><span class="pre">readable</span></code>, <code class="docutils literal notranslate"><span class="pre">configure</span></code>, <code class="docutils literal notranslate"><span class="pre">settings</span></code>, and every <code class="docutils literal notranslate"><span class="pre">out=</span></code>. Re-identification stays with the host, through the CLI or <code class="docutils literal notranslate"><span class="pre">nyms.text</span></code>. One limit is inherent to stable surrogates: a caller of <code class="docutils literal notranslate"><span class="pre">pseudonymise</span></code> can test a guess (a candidate name that comes back as a known surrogate was in the table). Errors returned to the model name the kind of failure only, never a path or a value.</p></li>
+</ul>
+</section>
 <section id="where-the-mapping-and-the-key-live">
 <h2>Where the mapping and the key live<a class="headerlink" href="#where-the-mapping-and-the-key-live" title="Link to this heading">#</a></h2>
 <p>The mapping store (surrogate, original, type) is the key to the text. By default it is a set of JSON files under <code class="docutils literal notranslate"><span class="pre">~/.local/share/nyms/&lt;project&gt;/mapping/</span></code>, and the project key is 32 random bytes in <code class="docutils literal notranslate"><span class="pre">~/.config/nyms/keys/&lt;project&gt;.key</span></code> (mode 0600), created on first use; <code class="docutils literal notranslate"><span class="pre">NYMS_KEY</span></code> in the environment overrides it, and <code class="docutils literal notranslate"><span class="pre">Pseudonymiser(...,</span> <span class="pre">key=...)</span></code> accepts any bytes. With <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;nyms[crypto]&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">encrypt=True</span></code> the records are Fernet-encrypted under the key before they hit disk; without it they are plaintext in your user directory, which is the trade-off of needing no dependency. Lose the store and <code class="docutils literal notranslate"><span class="pre">[PERSON_1]</span></code> cannot be reversed; lose the key and an encrypted store cannot be read. Back both up, apart from each other.</p>
@@ -551,7 +560,7 @@ cat<span class="w"> </span>answer.txt<span class="w"> </span><span class="p">|</
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 14:20 UTC from <a href="https://github.com/addaix/nyms/commit/dfa0baddfe3f9cab574275d10c3fe25bb3c79187">dfa0bad</a> (main) · nyms 0.0.24 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 20:10 UTC from <a href="https://github.com/addaix/nyms/commit/84b0a504e95fec1fbfe928fb0f4040ae953e21ae">84b0a50</a> (main) · nyms 0.0.25 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               
@@ -599,6 +608,7 @@ cat<span class="w"> </span>answer.txt<span class="w"> </span><span class="p">|</
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choosing-the-surrogates">Choosing the surrogates</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choosing-the-detection">Choosing the detection</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#for-other-programs-one-function-per-direction">For other programs: one function per direction</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#for-agent-hosts-an-mcp-server">For agent hosts: an MCP server</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-the-mapping-and-the-key-live">Where the mapping and the key live</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#for-ai-agents">For AI agents</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#design">Design</a></li>

@@ -1,4 +1,4 @@
-> built 2026-12-06 14:20 UTC from dfa0bad (main) · nyms 0.0.24. Details: build_info.json
+> built 2026-12-06 20:10 UTC from 84b0a50 (main) · nyms 0.0.25. Details: build_info.json
 
 # index.html.md
 
@@ -141,6 +141,14 @@ cat answer.txt | nyms reidentify-text --path - --project mail
 ```
 
 `detection="deterministic"` overrides the project’s detection for one call where a model call would be too slow. `nyms.text.restore(text, table)` is the plain find-and-replace for anyone holding an exported `{surrogate: original}` table (`nyms.text.table(project)`), and `nyms.text.unmatched_tokens(text)` lists tokens left that the project never issued.
+
+## For agent hosts: an MCP server
+
+`pip install nyms[mcp]`, then `python -m nyms.mcp_server --project <name> [--root <folder>]` serves MCP over stdio (or `nyms.mcp_server.mk_server(...)` in code). It has its own allow-list, because `nyms.tools` is not safe to hand to a model as is (`path=` reads any file, `out=` writes any file, and `reidentify`, `check` and `mapping` return the originals).
+
+- Exposed: `pseudonymise(text)` (pseudonymised text, under the settings of the one project fixed at start-up: the model cannot choose the project, detection or strategy) and `detect(text, names, policy)` (the spans found by the deterministic pass; nothing is stored).
+- Exposed only with `--root`: `pseudonymise_file(path)` and `detect_file(path)`, which read one UTF-8 file under that folder (a path resolving outside it, through `..` or a symlink, is refused; files over 1 MB are refused; `detect_file` returns positions, types and actions, never the matched text). Nothing is ever written to a path.
+- Never exposed: `reidentify`, `reidentify_text`, `check`, `mapping`, `readable`, `configure`, `settings`, and every `out=`. Re-identification stays with the host, through the CLI or `nyms.text`. One limit is inherent to stable surrogates: a caller of `pseudonymise` can test a guess (a candidate name that comes back as a known surrogate was in the table). Errors returned to the model name the kind of failure only, never a path or a value.
 
 ## Where the mapping and the key live
 
@@ -1213,25 +1221,26 @@ two words identify about 1.7 million values and three about 2.2 billion.
 
 ### Modules
 
-| [`addresses`](_autosummary/nyms.addresses.html.md#module-nyms.addresses)       | Candidate generators for whole street addresses: what a judging model needs to be shown.              |
-|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
-| [`core`](_autosummary/nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                                 |
-| [`data`](_autosummary/nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                                  |
-| [`detection`](_autosummary/nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.              |
-| [`errors`](_autosummary/nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                            |
-| [`keys`](_autosummary/nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.                   |
-| [`mapping`](_autosummary/nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.                  |
-| [`model_detect`](_autosummary/nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam.             |
-| [`policy`](_autosummary/nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.               |
-| [`probe`](_autosummary/nyms.probe.html.md#module-nyms.probe)               | How identifying the text remains: the quasi-identifiers a run kept, and an optional model's guesses.  |
-| [`quasi`](_autosummary/nyms.quasi.html.md#module-nyms.quasi)               | Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted. |
-| [`routes`](_autosummary/nyms.routes.html.md#module-nyms.routes)             | Model routes by data class: which kind of model may see which data, and on what terms.                |
-| [`settings`](_autosummary/nyms.settings.html.md#module-nyms.settings)         | Per-project settings: how a project pseudonymises when the caller says nothing more.                  |
-| [`spans`](_autosummary/nyms.spans.html.md#module-nyms.spans)               | Spans: where a detector found something, and how findings are merged and applied.                     |
-| [`surrogates`](_autosummary/nyms.surrogates.html.md#module-nyms.surrogates)     | Surrogate (pseudonym) generation: what replaces a detected value.                                     |
-| [`taxonomy`](_autosummary/nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.                    |
-| [`text`](_autosummary/nyms.text.html.md#module-nyms.text)                 | The functions other programs call: text in, text out, one function per direction.                     |
-| [`tools`](_autosummary/nyms.tools.html.md#module-nyms.tools)               | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.                      |
+| [`addresses`](_autosummary/nyms.addresses.html.md#module-nyms.addresses)       | Candidate generators for whole street addresses: what a judging model needs to be shown.                                                             |
+|----------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`core`](_autosummary/nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                                                                                |
+| [`data`](_autosummary/nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                                                                                 |
+| [`detection`](_autosummary/nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.                                                             |
+| [`errors`](_autosummary/nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                                                                           |
+| [`keys`](_autosummary/nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.                                                                  |
+| [`mapping`](_autosummary/nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.                                                                 |
+| [`mcp_server`](_autosummary/nyms.mcp_server.html.md#module-nyms.mcp_server)     | An MCP server over [`nyms.tools`](_autosummary/nyms.tools.html.md#module-nyms.tools), with its own allow-list (`pip install nyms[mcp]`). |
+| [`model_detect`](_autosummary/nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam.                                                            |
+| [`policy`](_autosummary/nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.                                                              |
+| [`probe`](_autosummary/nyms.probe.html.md#module-nyms.probe)               | How identifying the text remains: the quasi-identifiers a run kept, and an optional model's guesses.                                                 |
+| [`quasi`](_autosummary/nyms.quasi.html.md#module-nyms.quasi)               | Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted.                                                |
+| [`routes`](_autosummary/nyms.routes.html.md#module-nyms.routes)             | Model routes by data class: which kind of model may see which data, and on what terms.                                                               |
+| [`settings`](_autosummary/nyms.settings.html.md#module-nyms.settings)         | Per-project settings: how a project pseudonymises when the caller says nothing more.                                                                 |
+| [`spans`](_autosummary/nyms.spans.html.md#module-nyms.spans)               | Spans: where a detector found something, and how findings are merged and applied.                                                                    |
+| [`surrogates`](_autosummary/nyms.surrogates.html.md#module-nyms.surrogates)     | Surrogate (pseudonym) generation: what replaces a detected value.                                                                                    |
+| [`taxonomy`](_autosummary/nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.                                                                   |
+| [`text`](_autosummary/nyms.text.html.md#module-nyms.text)                 | The functions other programs call: text in, text out, one function per direction.                                                                    |
+| [`tools`](_autosummary/nyms.tools.html.md#module-nyms.tools)               | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.                                                                     |
 
 
 # _autosummary/nyms.keys.html.md
@@ -1528,6 +1537,99 @@ Where a project’s data lives: `<rootdir or ~/.local/share/nyms>/<project>`.
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+
+# _autosummary/nyms.mcp_server.html.md
+
+# nyms.mcp_server
+
+An MCP server over [`nyms.tools`](_autosummary/nyms.tools.html.md#module-nyms.tools), with its own allow-list (`pip install nyms[mcp]`).
+
+Where [`nyms.tools`](_autosummary/nyms.tools.html.md#module-nyms.tools) is the SSOT the CLI dispatches, this module is the one place that
+decides what a *model* may call. A blanket export of `nyms.tools` would not be safe:
+`path=` reads any file the process can read and `out=` writes any file, and
+`reidentify`, `mapping` and `check` hand back the originals (the whole table). So the
+server exposes text-in, pseudonymised-out verbs only:
+
+- `pseudonymise(text)`: the pseudonymised text, under the settings of one project fixed when
+  the server is built (the model cannot pick the project, the detection or the strategy);
+- `detect(text, names, policy)`: the spans the deterministic pass finds. Nothing is stored;
+- and, only when a `root` folder is configured, `pseudonymise_file(path)` and
+  `detect_file(path)`, which read one UTF-8 file under that root (a path that resolves
+  outside it, through `..` or a symlink, is refused). Nothing is ever written to a path,
+  and `detect_file` returns positions, types and actions only, never the matched text.
+
+A caller who can call `pseudonymise` can still *test a guess*: a surrogate that comes back
+for a candidate name confirms the candidate was in the table. That is inherent to stable
+surrogates; the server never reveals the table itself.
+
+Never exposed: `reidentify`, `reidentify_text`, `check`, `mapping`, `readable`,
+`configure`, `settings`, any `out=`.
+
+```pycon
+>>> sorted(ALLOWED_TOOLS)
+['detect', 'pseudonymise']
+>>> sorted(ALLOWED_FILE_TOOLS)
+['detect_file', 'pseudonymise_file']
+```
+
+### Module Attributes
+
+| [`ALLOWED_TOOLS`](_autosummary/nyms.mcp_server.html.md#nyms.mcp_server.ALLOWED_TOOLS)       | Tools every server has; and the ones added only when a `root` is configured.            |
+|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`DFLT_MAX_FILE_BYTES`](_autosummary/nyms.mcp_server.html.md#nyms.mcp_server.DFLT_MAX_FILE_BYTES) | A file larger than this is refused (characters of UTF-8 text are far fewer than bytes). |
+
+### Functions
+
+| [`confine`](_autosummary/nyms.mcp_server.html.md#nyms.mcp_server.confine)(path, root)                 | The file *path* names under *root*, or `PermissionError` when it leaves it.   |
+|--------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
+| [`main`](_autosummary/nyms.mcp_server.html.md#nyms.mcp_server.main)()                              | `python -m nyms.mcp_server [--project P] [--root DIR]`: serve over stdio.     |
+| [`mk_server`](_autosummary/nyms.mcp_server.html.md#nyms.mcp_server.mk_server)(\*[, project, root, ...]) | The MCP server (a FastMCP instance; `.run()` serves stdio).                   |
+
+### nyms.mcp_server.ALLOWED_TOOLS *= ('pseudonymise', 'detect')*
+
+Tools every server has; and the ones added only when a `root` is configured.
+
+### nyms.mcp_server.DFLT_MAX_FILE_BYTES *= 1000000*
+
+A file larger than this is refused (characters of UTF-8 text are far fewer than bytes).
+
+### nyms.mcp_server.confine(path, root)
+
+The file *path* names under *root*, or `PermissionError` when it leaves it.
+
+A relative *path* is taken from *root*; an absolute one must already lie inside it.
+Symlinks and `..` are resolved first, so neither can lead out.
+
+```pycon
+>>> import tempfile, os
+>>> with tempfile.TemporaryDirectory() as d:
+...     _ = Path(d, "a.txt").write_text("x")
+...     confine("a.txt", d).name
+'a.txt'
+>>> with tempfile.TemporaryDirectory() as d:
+...     confine("../etc/passwd", d)
+Traceback (most recent call last):
+...
+PermissionError: path is outside the allowed root: '../etc/passwd'
+```
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### nyms.mcp_server.main()
+
+`python -m nyms.mcp_server [--project P] [--root DIR]`: serve over stdio.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### nyms.mcp_server.mk_server(, project='default', root=None, max_file_bytes=1000000, max_text_chars=1000000, name='nyms')
+
+The MCP server (a FastMCP instance; `.run()` serves stdio).
+
+*project* is fixed here: its settings decide detection, strategy and policy, and its
+table is the one extended. *root*, when given, adds the two file tools, confined to it.
 
 
 # _autosummary/nyms.model_detect.html.md
@@ -3327,7 +3429,7 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-06 14:20 UTC** from commit <a href="https://github.com/addaix/nyms/commit/dfa0baddfe3f9cab574275d10c3fe25bb3c79187"><code>dfa0bad</code></a> on branch <code>main</code>, for **nyms 0.0.24** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 20:10 UTC** from commit <a href="https://github.com/addaix/nyms/commit/84b0a504e95fec1fbfe928fb0f4040ae953e21ae"><code>84b0a50</code></a> on branch <code>main</code>, for **nyms 0.0.25** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3336,7 +3438,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/dfa0baddfe3f9cab574275d10c3fe25bb3c79187"><code>dfa0baddfe3f9cab574275d10c3fe25bb3c79187</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/84b0a504e95fec1fbfe928fb0f4040ae953e21ae"><code>84b0a504e95fec1fbfe928fb0f4040ae953e21ae</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3347,9 +3449,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47660049677">47660049677</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47695727410">47695727410</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>dfa0baddfe3f9cab574275d10c3fe25bb3c79187</code> (in the history of the built commit) |
+| Event commit | <code>84b0a504e95fec1fbfe928fb0f4040ae953e21ae</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3374,13 +3476,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.24/">0.0.24</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.25/">0.0.25</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout dfa0baddfe3f9cab574275d10c3fe25bb3c79187
+git checkout 84b0a504e95fec1fbfe928fb0f4040ae953e21ae
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

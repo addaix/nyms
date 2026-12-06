@@ -15,6 +15,7 @@
 - [nyms.errors](nyms.errors.html.md): The one error a caller of the functions other programs call has to handle.
 - [nyms.keys](nyms.keys.html.md): Key management for a single user or a small team: where the project’s secret lives.
 - [nyms.mapping](nyms.mapping.html.md): The reversible mapping store: surrogate &lt;-&gt; original, per project, on a &#96;dol&#96; store.
+- [nyms.mcp_server](nyms.mcp_server.html.md): An MCP server over &#96;nyms.tools&#96;, with its own allow-list (&#96;pip install nyms&#91;mcp&#93;&#96;).
 - [nyms.model_detect](nyms.model_detect.html.md): Model-based detectors: a language model decides what is sensitive, at the detectors seam.
 - [nyms.policy](nyms.policy.html.md): The sensitivity policy: which detected spans get replaced, which are kept and reported.
 - [nyms.probe](nyms.probe.html.md): How identifying the text remains: the quasi-identifiers a run kept, and an optional model’s guesses.

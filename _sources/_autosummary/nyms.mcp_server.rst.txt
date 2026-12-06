@@ -1,0 +1,21 @@
+nyms.mcp\_server
+================
+
+.. automodule:: nyms.mcp_server
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ALLOWED_TOOLS
+      DFLT_MAX_FILE_BYTES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      confine
+      main
+      mk_server
+   

@@ -138,6 +138,14 @@ cat answer.txt | nyms reidentify-text --path - --project mail
 
 `detection="deterministic"` overrides the project’s detection for one call where a model call would be too slow. `nyms.text.restore(text, table)` is the plain find-and-replace for anyone holding an exported `{surrogate: original}` table (`nyms.text.table(project)`), and `nyms.text.unmatched_tokens(text)` lists tokens left that the project never issued.
 
+## For agent hosts: an MCP server
+
+`pip install nyms[mcp]`, then `python -m nyms.mcp_server --project <name> [--root <folder>]` serves MCP over stdio (or `nyms.mcp_server.mk_server(...)` in code). It has its own allow-list, because `nyms.tools` is not safe to hand to a model as is (`path=` reads any file, `out=` writes any file, and `reidentify`, `check` and `mapping` return the originals).
+
+- Exposed: `pseudonymise(text)` (pseudonymised text, under the settings of the one project fixed at start-up: the model cannot choose the project, detection or strategy) and `detect(text, names, policy)` (the spans found by the deterministic pass; nothing is stored).
+- Exposed only with `--root`: `pseudonymise_file(path)` and `detect_file(path)`, which read one UTF-8 file under that folder (a path resolving outside it, through `..` or a symlink, is refused; files over 1 MB are refused; `detect_file` returns positions, types and actions, never the matched text). Nothing is ever written to a path.
+- Never exposed: `reidentify`, `reidentify_text`, `check`, `mapping`, `readable`, `configure`, `settings`, and every `out=`. Re-identification stays with the host, through the CLI or `nyms.text`. One limit is inherent to stable surrogates: a caller of `pseudonymise` can test a guess (a candidate name that comes back as a known surrogate was in the table). Errors returned to the model name the kind of failure only, never a path or a value.
+
 ## Where the mapping and the key live
 
 The mapping store (surrogate, original, type) is the key to the text. By default it is a set of JSON files under `~/.local/share/nyms/<project>/mapping/`, and the project key is 32 random bytes in `~/.config/nyms/keys/<project>.key` (mode 0600), created on first use; `NYMS_KEY` in the environment overrides it, and `Pseudonymiser(..., key=...)` accepts any bytes. With `pip install "nyms[crypto]"` and `encrypt=True` the records are Fernet-encrypted under the key before they hit disk; without it they are plaintext in your user directory, which is the trade-off of needing no dependency. Lose the store and `[PERSON_1]` cannot be reversed; lose the key and an encrypted store cannot be read. Back both up, apart from each other.

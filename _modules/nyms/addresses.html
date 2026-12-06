@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=f91d8841"></script>
+    <script src="../../_static/documentation_options.js?v=5d650c58"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.24" />
+  <meta name="docsearch:version" content="0.0.25" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -824,7 +824,11 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ``stop_tokens``, ``months`` and ``not_a_place`` are lists of non-empty strings, and each</span>
 <span class="sd">    ``not_a_place`` entry compiles as a regular expression.</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"locales"</span><span class="p">),</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">table</span><span class="p">[</span><span class="s2">"locales"</span><span class="p">]:</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"locales"</span><span class="p">),</span> <span class="nb">dict</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="ow">not</span> <span class="n">table</span><span class="p">[</span><span class="s2">"locales"</span><span class="p">]</span>
+    <span class="p">):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a locale table is a dict with a non-empty 'locales' dict"</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">loc</span> <span class="ow">in</span> <span class="n">table</span><span class="p">[</span><span class="s2">"locales"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="k">if</span> <span class="n">loc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"order"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_ORDERS</span><span class="p">:</span>
@@ -935,7 +939,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    and the stop and month words, all from the table, none frozen at import."""</span>
     <span class="n">table</span> <span class="o">=</span> <span class="n">validate_table</span><span class="p">(</span><span class="n">table</span> <span class="k">if</span> <span class="n">table</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_TABLE</span><span class="p">)</span>
     <span class="n">street</span><span class="p">,</span> <span class="n">bare</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">compile_streets</span><span class="p">(</span><span class="n">table</span><span class="p">)</span>
-    <span class="n">not_a_place</span> <span class="o">=</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">table</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"not_a_place"</span><span class="p">,</span> <span class="p">[]))</span> <span class="ow">or</span> <span class="s2">"(?!)"</span>  <span class="c1"># none: excludes nothing</span>
+    <span class="n">not_a_place</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">table</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"not_a_place"</span><span class="p">,</span> <span class="p">[]))</span> <span class="ow">or</span> <span class="s2">"(?!)"</span>
+    <span class="p">)</span>  <span class="c1"># none: excludes nothing</span>
     <span class="k">return</span> <span class="n">_Compiled</span><span class="p">(</span>
         <span class="n">street</span><span class="o">=</span><span class="n">street</span><span class="p">,</span>
         <span class="n">bare</span><span class="o">=</span><span class="n">bare</span><span class="p">,</span>
@@ -956,7 +962,9 @@ window.runMermaid = runMermaid;</script>
 
 <div class="viewcode-block" id="postcode_end">
 <a class="viewcode-back" href="../../_autosummary/nyms.addresses.html#nyms.addresses.postcode_end">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">postcode_end</span><span class="p">(</span><span class="n">fragment</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">postcodes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">postcode_end</span><span class="p">(</span>
+    <span class="n">fragment</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">postcodes</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Where the first postcode in *fragment* ends, or ``None`` when it holds none.</span>
 
 <span class="sd">    *postcodes* are the compiled shapes of a locale table (default: the packaged ones).</span>

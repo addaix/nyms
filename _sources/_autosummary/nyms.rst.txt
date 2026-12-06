@@ -60,6 +60,7 @@
    errors
    keys
    mapping
+   mcp_server
    model_detect
    policy
    probe

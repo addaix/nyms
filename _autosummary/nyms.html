@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=f91d8841"></script>
+    <script src="../_static/documentation_options.js?v=5d650c58"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.24" />
+  <meta name="docsearch:version" content="0.0.25" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -331,6 +331,7 @@
 <li class="toctree-l2"><a class="reference internal" href="nyms.errors.html">nyms.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.keys.html">nyms.keys</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.mapping.html">nyms.mapping</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.mcp_server.html">nyms.mcp_server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.model_detect.html">nyms.model_detect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.policy.html">nyms.policy</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.probe.html">nyms.probe</a></li>
@@ -1268,37 +1269,40 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="nyms.mapping.html#module-nyms.mapping" title="nyms.mapping"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mapping</span></code></a></p></td>
 <td><p>The reversible mapping store: surrogate &lt;-&gt; original, per project, on a <code class="docutils literal notranslate"><span class="pre">dol</span></code> store.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="nyms.model_detect.html#module-nyms.model_detect" title="nyms.model_detect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model_detect</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.mcp_server.html#module-nyms.mcp_server" title="nyms.mcp_server"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mcp_server</span></code></a></p></td>
+<td><p>An MCP server over <a class="reference internal" href="nyms.tools.html#module-nyms.tools" title="nyms.tools"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nyms.tools</span></code></a>, with its own allow-list (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">nyms[mcp]</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.model_detect.html#module-nyms.model_detect" title="nyms.model_detect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">model_detect</span></code></a></p></td>
 <td><p>Model-based detectors: a language model decides what is sensitive, at the detectors seam.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="nyms.policy.html#module-nyms.policy" title="nyms.policy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policy</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.policy.html#module-nyms.policy" title="nyms.policy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">policy</span></code></a></p></td>
 <td><p>The sensitivity policy: which detected spans get replaced, which are kept and reported.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="nyms.probe.html#module-nyms.probe" title="nyms.probe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">probe</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.probe.html#module-nyms.probe" title="nyms.probe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">probe</span></code></a></p></td>
 <td><p>How identifying the text remains: the quasi-identifiers a run kept, and an optional model's guesses.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="nyms.quasi.html#module-nyms.quasi" title="nyms.quasi"><code class="xref py py-obj docutils literal notranslate"><span class="pre">quasi</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.quasi.html#module-nyms.quasi" title="nyms.quasi"><code class="xref py py-obj docutils literal notranslate"><span class="pre">quasi</span></code></a></p></td>
 <td><p>Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="nyms.routes.html#module-nyms.routes" title="nyms.routes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">routes</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.routes.html#module-nyms.routes" title="nyms.routes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">routes</span></code></a></p></td>
 <td><p>Model routes by data class: which kind of model may see which data, and on what terms.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="nyms.settings.html#module-nyms.settings" title="nyms.settings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.settings.html#module-nyms.settings" title="nyms.settings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings</span></code></a></p></td>
 <td><p>Per-project settings: how a project pseudonymises when the caller says nothing more.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="nyms.spans.html#module-nyms.spans" title="nyms.spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spans</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.spans.html#module-nyms.spans" title="nyms.spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spans</span></code></a></p></td>
 <td><p>Spans: where a detector found something, and how findings are merged and applied.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="nyms.surrogates.html#module-nyms.surrogates" title="nyms.surrogates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">surrogates</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.surrogates.html#module-nyms.surrogates" title="nyms.surrogates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">surrogates</span></code></a></p></td>
 <td><p>Surrogate (pseudonym) generation: what replaces a detected value.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="nyms.taxonomy.html#module-nyms.taxonomy" title="nyms.taxonomy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">taxonomy</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.taxonomy.html#module-nyms.taxonomy" title="nyms.taxonomy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">taxonomy</span></code></a></p></td>
 <td><p>The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="nyms.text.html#module-nyms.text" title="nyms.text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">text</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.text.html#module-nyms.text" title="nyms.text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">text</span></code></a></p></td>
 <td><p>The functions other programs call: text in, text out, one function per direction.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="nyms.tools.html#module-nyms.tools" title="nyms.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.tools.html#module-nyms.tools" title="nyms.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
 <td><p>The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.</p></td>
 </tr>
 </tbody>
