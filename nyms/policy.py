@@ -18,7 +18,14 @@ Four presets:
 another action for it (:data:`ACTIONS`): ``"shift"`` or ``"shift_weeks"`` (dates moved by the
 keyed offset, reversible), ``"month"`` or ``"year"`` (dates generalised, not reversible),
 ``"generalise"`` (a postcode and town replaced by a coarser place from a hierarchy you pass,
-not reversible), ``"scale"`` (amounts multiplied by one keyed factor, reversible).
+not reversible), ``"scale"`` (amounts multiplied by one keyed factor, reversible),
+``"mask"`` (the letters and digits of an identifier hidden but the last few of an account or
+a phone number, not reversible).
+
+**Special categories (GDPR Art. 9).** A type flagged ``special_category`` in the taxonomy
+(health, religion, ethnic origin and the rest of Art. 9 (1)) is replaced by the presets like
+a tier 0 or 1 type, whatever tier it was registered at: a type added with the flag fails
+closed instead of being kept and reported.
 
 Allow and deny lists are matched on the span text, case-insensitively: ``allow`` is never
 replaced (a public institution's name, say), ``deny`` is always replaced (the parties'
@@ -41,7 +48,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, asdict
 
 from nyms.spans import Span
-from nyms.taxonomy import ENTITY_TYPES, SURROGATE_TYPE, tier_of
+from nyms.taxonomy import ENTITY_TYPES, SURROGATE_TYPE, is_special_category, tier_of
 
 DEFAULT_MIN_SCORE = 0.5
 #: The actions other than replacing by a surrogate, and the types each applies to.
@@ -52,10 +59,20 @@ ACTIONS: dict[str, frozenset[str]] = {
     "year": frozenset({"DATE"}),
     "generalise": frozenset({"POSTCODE_CITY"}),
     "scale": frozenset({"AMOUNT"}),
+    "mask": frozenset(
+        {"CPR", "PHONE", "EMAIL", "IBAN", "BANK_ACCOUNT", "ID_NUMBER", "CASE_ID"}
+    ),
 }
 #: The actions that cannot be undone by :meth:`Pseudonymiser.reidentify` (reported as such).
-IRREVERSIBLE_ACTIONS = frozenset({"month", "year", "generalise"})
+IRREVERSIBLE_ACTIONS = frozenset({"month", "year", "generalise", "mask"})
 _ALWAYS_TIERS = (0, 1)
+
+
+def _always_types() -> set[str]:
+    """The types the presets replace: tiers 0 and 1, and every special-category type."""
+    return {
+        n for n, t in ENTITY_TYPES.items() if t.tier in _ALWAYS_TIERS or t.special_category
+    }
 _DEFAULT_EXTRA_TYPES = ("CVR", "ORG", "AMOUNT")
 
 
@@ -93,13 +110,13 @@ class Policy:
     # -- presets -------------------------------------------------------------
     @classmethod
     def default(cls, **changes) -> Policy:
-        types = {n for n, t in ENTITY_TYPES.items() if t.tier in _ALWAYS_TIERS}
+        types = _always_types()
         types.update(_DEFAULT_EXTRA_TYPES)
         return cls(name="default", include=frozenset(types), **changes)
 
     @classmethod
     def identifiers(cls, **changes) -> Policy:
-        types = {n for n, t in ENTITY_TYPES.items() if t.tier in _ALWAYS_TIERS}
+        types = _always_types()
         return cls(name="identifiers", include=frozenset(types), **changes)
 
     @classmethod
@@ -110,7 +127,7 @@ class Policy:
         >>> Policy.narrative().action_for('DATE')
         'shift'
         """
-        types = {n for n, t in ENTITY_TYPES.items() if t.tier in _ALWAYS_TIERS}
+        types = _always_types()
         changes.setdefault("actions", {"DATE": "shift"})
         return cls(name="narrative", include=frozenset(types | {"DATE"}), **changes)
 
@@ -123,6 +140,8 @@ class Policy:
         """Whether this policy acts on a type at all (pre-detection filter)."""
         if entity_type in self.exclude:
             return False
+        if is_special_category(entity_type):
+            return True  # read when asked, not when the policy was built: fails closed
         if self.include is None:
             return True
         return entity_type in self.include or tier_of(entity_type) == 0
@@ -167,7 +186,7 @@ class Policy:
         if not self.wants(span.entity_type):
             return False
         threshold = self.min_score_by_type.get(span.entity_type, self.min_score)
-        if span.score < threshold:
+        if span.score < threshold and not is_special_category(span.entity_type):
             return False
         if self.keep is not None and not self.keep(span):
             return False
