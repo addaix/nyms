@@ -61,7 +61,9 @@ def confine(path: str, root: str | Path) -> Path:
     PermissionError: path is outside the allowed root: '../etc/passwd'
     """
     base = Path(root).resolve()
-    resolved = (base / path).resolve()  # an absolute *path* replaces base: still checked
+    resolved = (
+        base / path
+    ).resolve()  # an absolute *path* replaces base: still checked
     if not resolved.is_relative_to(base):
         raise PermissionError(f"path is outside the allowed root: {path!r}")
     if not resolved.is_file():
@@ -163,7 +165,9 @@ def mk_server(
             return pseudonymise(_read_confined(path, root_dir, max_file_bytes))
 
         @_guarded
-        def detect_file(path: str, names: str = "", policy: str = "default") -> list[dict]:
+        def detect_file(
+            path: str, names: str = "", policy: str = "default"
+        ) -> list[dict]:
             """Like detect, for a UTF-8 text file under the configured root; the spans carry
             no matched text (only where, type, score and action)."""
             text = _read_confined(path, root_dir, max_file_bytes)
