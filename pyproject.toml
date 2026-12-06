@@ -35,8 +35,12 @@ crypto = [
 claude = [
     "aix>=0.0.60",
 ]
+mcp = [
+    "py2mcp",
+]
 dev = [
     "cryptography>=42",
+    "py2mcp",
     "pytest>=7.0",
     "pytest-cov>=4.0",
     "ruff>=0.1.0",
