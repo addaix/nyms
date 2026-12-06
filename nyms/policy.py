@@ -18,7 +18,8 @@ Four presets:
 another action for it (:data:`ACTIONS`): ``"shift"`` or ``"shift_weeks"`` (dates moved by the
 keyed offset, reversible), ``"month"`` or ``"year"`` (dates generalised, not reversible),
 ``"generalise"`` (a postcode and town replaced by a coarser place from a hierarchy you pass,
-not reversible), ``"scale"`` (amounts multiplied by one keyed factor, reversible),
+not reversible; on a street ``ADDRESS`` only the street is replaced, by a surrogate, and the
+trailing postcode and town become the coarser place), ``"scale"`` (amounts multiplied by one keyed factor, reversible),
 ``"mask"`` (the letters and digits of an identifier hidden but the last few of an account or
 a phone number, not reversible).
 
@@ -57,7 +58,7 @@ ACTIONS: dict[str, frozenset[str]] = {
     "shift_weeks": frozenset({"DATE"}),
     "month": frozenset({"DATE"}),
     "year": frozenset({"DATE"}),
-    "generalise": frozenset({"POSTCODE_CITY"}),
+    "generalise": frozenset({"POSTCODE_CITY", "ADDRESS"}),
     "scale": frozenset({"AMOUNT"}),
     "mask": frozenset(
         {"CPR", "PHONE", "EMAIL", "IBAN", "BANK_ACCOUNT", "ID_NUMBER", "CASE_ID"}
