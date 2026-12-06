@@ -101,13 +101,12 @@ def validate_table(table: dict) -> dict:
     """*table* if it is a well-formed locale table, else a ``ValueError`` naming the entry.
 
     Each locale needs an ``order`` in :data:`_ORDERS`; each of its lists holds non-empty
-    strings (an empty one would match everywhere); the postcodes must compile; ``en`` must
-    exist (its ``directions`` and ``units`` serve the number-first streets).
+    strings (an empty one would match everywhere); the postcodes must compile. The top-level
+    ``stop_tokens``, ``months`` and ``not_a_place`` are lists of non-empty strings, and each
+    ``not_a_place`` entry compiles as a regular expression.
     """
-    if not isinstance(table, dict) or not isinstance(table.get("locales"), dict):
-        raise ValueError("a locale table is a dict with a 'locales' dict")
-    if "en" not in table["locales"]:
-        raise ValueError("the locale table needs an 'en' entry")
+    if not isinstance(table, dict) or not isinstance(table.get("locales"), dict) or not table["locales"]:
+        raise ValueError("a locale table is a dict with a non-empty 'locales' dict")
     for name, loc in table["locales"].items():
         if loc.get("order") not in _ORDERS:
             raise ValueError(f"locale {name!r}: order must be one of {_ORDERS}")
@@ -125,8 +124,16 @@ def validate_table(table: dict) -> dict:
             except re.error as e:
                 raise ValueError(f"locale {name!r}: postcode {pc!r}: {e}") from e
     for key in ("stop_tokens", "months", "not_a_place"):
-        if not isinstance(table.get(key, []), list):
-            raise ValueError(f"{key!r} must be a list")
+        items = table.get(key, [])
+        if not isinstance(items, list) or not all(
+            isinstance(i, str) and i.strip() for i in items
+        ):
+            raise ValueError(f"{key!r} must be a list of non-empty strings")
+    for entry in table.get("not_a_place", []):
+        try:
+            re.compile(entry)
+        except re.error as e:
+            raise ValueError(f"not_a_place {entry!r}: {e}") from e
     return table
 
 
@@ -177,7 +184,6 @@ def compile_streets(
     return street, re.compile(rf"(?<![\w]){bare}"), re.compile(rf"(?<![\w]){bare_last}")
 
 
-STREET_RE, _BARE_RE, _BARE_LAST_RE = compile_streets()
 # _BARE_LAST_RE (``Bryggen 3, 5003 Bergen``: a name with no street word, number last) is built
 # but not used: with a number-first postcode it proposes ``Error 404, 5000 Requests`` as well
 # (four such lines in the independent prose set), so those addresses are a known miss.
@@ -221,6 +227,8 @@ def _compile(table: dict | None = None) -> _Compiled:
 
 
 _DEFAULT = _compile()
+#: The packaged table's compiled street regexes, kept under their old names.
+STREET_RE, _BARE_RE = _DEFAULT.street, _DEFAULT.bare
 
 
 def postcode_end(fragment: str, *, postcodes: tuple[re.Pattern, ...] | None = None) -> int | None:
