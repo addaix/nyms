@@ -356,3 +356,110 @@ def test_the_version_tag_follows_the_source_checkout():
         pytest.skip("installed from a wheel")
     want = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text(), re.M).group(1)
     assert nyms.text.pseudonymise_texts.version == f"nyms {want}"
+
+
+# ------------------------------------------------------------------------------- as_type
+
+
+def _typed_project(env, name):
+    from nyms.settings import configure
+
+    configure(name, strategy="keyed-hash", detection="deterministic")
+
+
+def test_a_value_known_to_be_a_person_is_replaced_alone_and_later_in_text(env):
+    from nyms.text import pseudonymise_text, reidentify_text, table
+
+    _typed_project(env, "typed")
+    bare = pseudonymise_text("Marta Lindqvist", project="typed", as_type="PERSON")
+    assert "Marta" not in bare and bare.startswith("##PERSON_")
+    inside = pseudonymise_text("Reply from Marta Lindqvist: done", project="typed")
+    assert bare in inside and "Marta" not in inside
+    handle = pseudonymise_text("nodefan", project="typed", as_type="PERSON")
+    assert handle.startswith("##PERSON_")
+    sentence = pseudonymise_text("thanks nodefan, merged. Nodefan?", project="typed")
+    assert sentence.count(handle) == 2 and "odefan" not in sentence
+    assert reidentify_text(sentence, project="typed").startswith("thanks nodefan, merged.")
+    assert "nodefan" in table("typed").values()
+
+
+def test_without_the_hint_a_bare_lowercase_handle_stays(env):
+    from nyms.text import pseudonymise_text
+
+    _typed_project(env, "untyped")
+    assert pseudonymise_text("nodefan", project="untyped") == "nodefan"
+
+
+def test_a_short_common_word_is_replaced_as_the_value_but_not_inside_other_text(env):
+    from nyms.text import pseudonymise_text
+
+    _typed_project(env, "common")
+    assert pseudonymise_text("will", project="common", as_type="PERSON") != "will"
+    assert pseudonymise_text("I will go on 1. jan. 2024", project="common") == (
+        "I will go on 1. jan. 2024"
+    )
+
+
+def test_a_decomposed_unicode_value_is_replaced_like_its_composed_form(env):
+    from nyms.text import pseudonymise_text
+
+    _typed_project(env, "nfd")
+    decomposed = "jörgfan"
+    out = pseudonymise_text(decomposed, project="nfd", as_type="PERSON")
+    assert out.startswith("##PERSON_")
+    assert pseudonymise_text("hi jörgfan", project="nfd") == f"hi {out}"
+
+
+def test_the_hint_with_learn_false_writes_nothing_and_matches_the_learned_token(env):
+    from nyms.text import pseudonymise_text, table
+
+    _typed_project(env, "probe")
+    query = pseudonymise_text("nodefan", project="probe", learn=False, as_type="PERSON")
+    assert table("probe") == {}
+    assert query == pseudonymise_text("nodefan", project="probe", as_type="PERSON")
+
+
+def test_the_hint_covers_a_batch_and_leaves_a_token_alone(env):
+    from nyms.text import pseudonymise_text, pseudonymise_texts, table
+
+    _typed_project(env, "batch")
+    first = pseudonymise_text("Ada Lovelace", project="batch", as_type="PERSON")
+    out = pseudonymise_texts(
+        [first, "nodefan", "", "Ada Lovelace"], project="batch", as_type="PERSON"
+    )
+    assert out[0] == first and out[3] == first and out[2] == ""
+    assert out[1].startswith("##PERSON_")
+    assert set(table("batch").values()) == {"Ada Lovelace", "nodefan"}
+
+
+def test_a_value_with_a_token_among_other_text_is_refused_and_nothing_is_stored(env):
+    from nyms.errors import DeidentificationError
+    from nyms.text import pseudonymise_text, table
+
+    _typed_project(env, "poison")
+    token = pseudonymise_text("Ada Lovelace", project="poison", as_type="PERSON")
+    before = table("poison")
+    with pytest.raises(DeidentificationError, match="token"):
+        pseudonymise_text(f"{token} fan", project="poison", as_type="PERSON")
+    assert table("poison") == before
+
+
+def test_the_hint_is_checked_before_anything_runs(env):
+    from nyms.text import pseudonymise_text, pseudonymise_texts, table
+
+    _typed_project(env, "strict")
+    with pytest.raises(ValueError, match="entity type"):
+        pseudonymise_text("x", project="strict", as_type="PERSN")
+    with pytest.raises(ValueError, match="one short line"):
+        pseudonymise_text("a\nb", project="strict", as_type="PERSON")
+    with pytest.raises(ValueError, match="one short line"):
+        pseudonymise_texts(["ok", "x" * 500], project="strict", as_type="PERSON")
+    assert table("strict") == {}
+
+
+def test_a_known_lowercase_organisation_is_still_matched_whatever_its_case(env):
+    from nyms.text import pseudonymise_text
+
+    _typed_project(env, "orgs")
+    token = pseudonymise_text("nodefan", project="orgs", as_type="ORG")
+    assert pseudonymise_text("NODEFAN and Nodefan", project="orgs") == f"{token} and {token}"
