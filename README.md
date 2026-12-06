@@ -140,9 +140,9 @@ cat answer.txt | nyms reidentify-text --path - --project mail
 
 `pip install nyms[mcp]`, then `python -m nyms.mcp_server --project <name> [--root <folder>]` serves MCP over stdio (or `nyms.mcp_server.mk_server(...)` in code). It has its own allow-list, because `nyms.tools` is not safe to hand to a model as is (`path=` reads any file, `out=` writes any file, and `reidentify`, `check` and `mapping` return the originals).
 
-- Exposed: `pseudonymise(text)` (pseudonymised text, under the settings of the one project fixed at start-up: the model cannot choose the project, detection or strategy) and `detect(text, names, policy)` (the spans found; nothing is stored).
-- Exposed only with `--root`: `pseudonymise_file(path)` and `detect_file(path)`, which read one UTF-8 file under that folder (a path resolving outside it, through `..` or a symlink, is refused; files over 1 MB are refused). Nothing is ever written to a path.
-- Never exposed: `reidentify`, `reidentify_text`, `check`, `mapping`, `readable`, `configure`, `settings`, and every `out=`. Re-identification stays with the host, through the CLI or `nyms.text`.
+- Exposed: `pseudonymise(text)` (pseudonymised text, under the settings of the one project fixed at start-up: the model cannot choose the project, detection or strategy) and `detect(text, names, policy)` (the spans found by the deterministic pass; nothing is stored).
+- Exposed only with `--root`: `pseudonymise_file(path)` and `detect_file(path)`, which read one UTF-8 file under that folder (a path resolving outside it, through `..` or a symlink, is refused; files over 1 MB are refused; `detect_file` returns positions, types and actions, never the matched text). Nothing is ever written to a path.
+- Never exposed: `reidentify`, `reidentify_text`, `check`, `mapping`, `readable`, `configure`, `settings`, and every `out=`. Re-identification stays with the host, through the CLI or `nyms.text`. One limit is inherent to stable surrogates: a caller of `pseudonymise` can test a guess (a candidate name that comes back as a known surrogate was in the table). Errors returned to the model name the kind of failure only, never a path or a value.
 
 ## Where the mapping and the key live
 

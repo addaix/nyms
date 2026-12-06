@@ -109,3 +109,34 @@ def test_confine_refuses_escape(tmp_path):
 def test_bad_project_name_refused_at_build():
     with pytest.raises(ValueError):
         mk_server(project="../evil")
+
+
+def test_detect_file_returns_no_original(tmp_path):
+    (tmp_path / "a.txt").write_text(TEXT, "utf-8")
+    r = _call(mk_server(root=tmp_path), "detect_file", path="a.txt")
+    assert not r.is_error
+    assert "ada@example.org" not in json.dumps(r.data) + r.content[0].text
+    assert r.data and all("text" not in s and "value" not in s for s in r.data)
+
+
+def test_text_size_cap_and_empty_input():
+    server = mk_server(max_text_chars=10)
+    assert _call(server, "pseudonymise", text="x" * 11).is_error
+    assert _call(server, "detect", text="x" * 11).is_error
+    ok = _call(mk_server(), "pseudonymise", text="")
+    assert not ok.is_error
+
+
+def test_errors_carry_no_path(tmp_path):
+    r = _call(mk_server(root=tmp_path), "pseudonymise_file", path="../../etc/shadow")
+    assert r.is_error
+    msg = r.content[0].text
+    assert "shadow" not in msg and str(tmp_path) not in msg
+
+
+def test_file_cap_reads_through_one_descriptor(tmp_path):
+    (tmp_path / "b.txt").write_text("x" * 50, "utf-8")
+    server = mk_server(root=tmp_path, max_file_bytes=10)
+    assert _call(server, "detect_file", path="b.txt").is_error
+    (tmp_path / "bin.txt").write_bytes(b"\xff\xfe\x00")
+    assert _call(mk_server(root=tmp_path), "pseudonymise_file", path="bin.txt").is_error

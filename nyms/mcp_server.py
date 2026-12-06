@@ -11,7 +11,12 @@ server exposes text-in, pseudonymised-out verbs only:
 - ``detect(text, names, policy)``: the spans the deterministic pass finds. Nothing is stored;
 - and, only when a ``root`` folder is configured, ``pseudonymise_file(path)`` and
   ``detect_file(path)``, which read one UTF-8 file under that root (a path that resolves
-  outside it, through ``..`` or a symlink, is refused). Nothing is ever written to a path.
+  outside it, through ``..`` or a symlink, is refused). Nothing is ever written to a path,
+  and ``detect_file`` returns positions, types and actions only, never the matched text.
+
+A caller who can call ``pseudonymise`` can still *test a guess*: a surrogate that comes back
+for a candidate name confirms the candidate was in the table. That is inherent to stable
+surrogates; the server never reveals the table itself.
 
 Never exposed: ``reidentify``, ``reidentify_text``, ``check``, ``mapping``, ``readable``,
 ``configure``, ``settings``, any ``out=``.
@@ -24,6 +29,8 @@ Never exposed: ``reidentify``, ``reidentify_text``, ``check``, ``mapping``, ``re
 
 from __future__ import annotations
 
+import os
+from functools import wraps
 from pathlib import Path
 
 from nyms import tools
@@ -62,11 +69,54 @@ def confine(path: str, root: str | Path) -> Path:
     return resolved
 
 
+def _strip_originals(spans: list[dict]) -> list[dict]:
+    """Spans without the matched text: where, what type and what the policy does."""
+    return [{k: v for k, v in s.items() if k not in ("text", "value")} for s in spans]
+
+
+def _read_confined(path: str, root: Path, max_bytes: int) -> str:
+    """UTF-8 text of the file *path* names under *root*, read through one descriptor."""
+    file = confine(path, root)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(file, flags)
+    with os.fdopen(fd, "rb") as f:
+        data = f.read(max_bytes + 1)  # never more than the cap, however the file grows
+    if len(data) > max_bytes:
+        raise ValueError(f"file is larger than {max_bytes} bytes")
+    return data.decode("utf-8")
+
+
+#: What a model is told when a call fails: the class of failure, never a path or a value.
+_SAFE_ERRORS = {
+    PermissionError: "path is outside the allowed root",
+    FileNotFoundError: "no such file under the root",
+    UnicodeDecodeError: "the file is not UTF-8 text",
+    ValueError: None,  # our own messages (size caps) pass through
+}
+
+
+def _guarded(func):
+    """Re-raise any failure as a short message that cannot carry a path or a value."""
+
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except Exception as e:
+            for cls, message in _SAFE_ERRORS.items():
+                if isinstance(e, cls):
+                    raise ValueError(message or str(e)) from None
+            raise RuntimeError(f"nyms failed ({type(e).__name__})") from None
+
+    return wrapper
+
+
 def mk_server(
     *,
     project: str = "default",
     root: str | Path | None = None,
     max_file_bytes: int = DFLT_MAX_FILE_BYTES,
+    max_text_chars: int = DFLT_MAX_FILE_BYTES,
     name: str = "nyms",
 ):
     """The MCP server (a FastMCP instance; ``.run()`` serves stdio).
@@ -79,47 +129,66 @@ def mk_server(
     _check_project_name(project)
     root_dir = None if root is None else Path(root).resolve()
 
+    def _bounded(text: str) -> str:
+        if len(text) > max_text_chars:
+            raise ValueError(f"text is longer than {max_text_chars} characters")
+        return text
+
+    @_guarded
     def pseudonymise(text: str) -> str:
         """Replace the personal identifiers in the text with surrogates and return the text.
 
         The originals are kept in the project's table, which this server never reveals."""
+        if not _bounded(text).strip():
+            return text
         return tools.pseudonymise_text(text, project=project)
 
+    @_guarded
     def detect(text: str, names: str = "", policy: str = "default") -> list[dict]:
-        """The identifier spans found in the text, each with the action the policy takes.
+        """The identifier spans found in the text (deterministic pass; the project's settings
+        are not used), each with the action the policy takes.
 
         *names*: comma-separated names you already know. *policy*: default, identifiers,
         narrative or strict. Nothing is stored."""
+        if not _bounded(text).strip():
+            return []
         return tools.detect(text, names=names, policy=policy)
 
     funcs = [pseudonymise, detect]
     if root_dir is not None:
 
-        def _read_confined(path: str) -> str:
-            file = confine(path, root_dir)
-            if file.stat().st_size > max_file_bytes:
-                raise ValueError(f"file is larger than {max_file_bytes} bytes: {path!r}")
-            return file.read_text("utf-8")
-
+        @_guarded
         def pseudonymise_file(path: str) -> str:
-            """Like pseudonymise, for a UTF-8 text file under the configured root (relative path)."""
-            return pseudonymise(_read_confined(path))
+            """Like pseudonymise, for a UTF-8 text file under the configured root."""
+            return pseudonymise(_read_confined(path, root_dir, max_file_bytes))
 
+        @_guarded
         def detect_file(path: str, names: str = "", policy: str = "default") -> list[dict]:
-            """Like detect, for a UTF-8 text file under the configured root (relative path)."""
-            return detect(_read_confined(path), names=names, policy=policy)
+            """Like detect, for a UTF-8 text file under the configured root; the spans carry
+            no matched text (only where, type, score and action)."""
+            text = _read_confined(path, root_dir, max_file_bytes)
+            return _strip_originals(detect(text, names=names, policy=policy))
 
         funcs += [pseudonymise_file, detect_file]
 
+    # Detection by a model (claude, local, jev) reaches outside this process.
+    open_world = tools.settings(project=project).get("detection") not in (
+        None,
+        "deterministic",
+    )
     return mk_mcp_server(
         funcs,
         name=name,
         instructions=(
             "Pseudonymise text before it goes anywhere else. The mapping back to the "
-            "originals is never available through this server."
+            "originals is never available through this server (a caller can still test "
+            "whether a guessed original is in it)."
         ),
         annotations={
-            f.__name__: {"readOnlyHint": f.__name__.startswith("detect"), "openWorldHint": False}
+            f.__name__: {
+                "readOnlyHint": f.__name__.startswith("detect"),
+                "openWorldHint": open_world and f.__name__.startswith("pseudonymise"),
+            }
             for f in funcs
         },
     )
