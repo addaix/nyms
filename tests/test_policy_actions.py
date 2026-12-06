@@ -16,7 +16,6 @@ TEXT = "Ring til Anna Hansen på +45 12 34 56 78, IBAN DK50 0040 0440 1162 43, C
         ("DK50 0040 0440 1162 43", 4, "**** **** **** **62 43"),
         ("010190-1234", 0, "******-****"),
         ("+45 12 34 56 78", 4, "+** ** ** 56 78"),
-        ("ab", 5, "ab"),  # keeping more than there is keeps all
         ("a@b.dk", 0, "*@*.**"),
     ],
 )
@@ -24,8 +23,9 @@ def test_mask_text_hides_letters_and_digits_and_keeps_separators(text, keep, wan
     assert mask_text(text, keep) == want
 
 
-def test_a_value_with_nothing_to_mask_is_refused():
+def test_a_value_with_nothing_to_mask_or_nothing_left_hidden_is_refused():
     assert mask_text("---") is None
+    assert mask_text("1234", 4) is None and mask_text("112", 4) is None and mask_text("ab", 5) is None
 
 
 def test_masking_is_an_action_on_identifier_types_only():
@@ -114,3 +114,50 @@ def test_the_run_report_counts_special_category_spans(diagnosis):
     assert r.report["special_category"] == {"DIAGNOSIS": {"replaced": 1}}
     assert "asma" not in r.text
     assert Pseudonymiser(store={}, key=b"k" * 32).pseudonymise("hej").report["special_category"] == {}
+
+
+# ---- review fixes ---------------------------------------------------------------------------
+
+
+def test_masked_types_inside_a_kept_url_are_replaced_not_left_in_clear():
+    r = _masking().pseudonymise("Se https://example.dk/profil?email=john.doe@acme.dk&tlf=12345678 og https://example.dk/u/010190-1234/sag")
+    assert "john.doe" not in r.text and "12345678" not in r.text and "010190-1234" not in r.text
+
+
+def test_a_masked_type_only_the_model_found_is_replaced():
+    from nyms.spans import Span
+
+    def model(text):
+        i = text.index("tolv fireogtredive")
+        return [Span(i, i + 18, "PHONE", "tolv fireogtredive", 0.9, "fake")]
+
+    p = Pseudonymiser(store={}, key=b"k" * 32, policy=Policy.default(actions={"PHONE": "mask"}), post_detectors=[model])
+    assert "tolv" not in p.pseudonymise("Ring tolv fireogtredive nu.").text
+
+
+def test_mask_keep_is_validated_and_the_table_is_read_only():
+    for bad in ({"CPR": "2"}, {"PERSON": 1}, {"CPR": -1}):
+        with pytest.raises(ValueError):
+            Pseudonymiser(store={}, key=b"k" * 32, mask_keep=bad)
+    with pytest.raises(TypeError):
+        MASK_KEEP["CPR"] = 11
+    # a keep that leaves nothing hidden replaces the value instead of printing it
+    r = _masking(mask_keep={"CPR": 10}).pseudonymise("CPR 010190-1234.")
+    assert "010190" not in r.text and "1234" not in r.text
+
+
+def test_an_email_mask_does_not_give_away_lengths():
+    p = Pseudonymiser(store={}, key=b"k" * 32, policy=Policy.default(actions={"EMAIL": "mask"}))
+    assert "***@***.***" in p.pseudonymise("Mail anna.hansen@acme.dk nu").text
+
+
+def test_the_flag_is_read_when_a_span_is_judged(diagnosis):
+    from nyms.spans import Span
+
+    ENTITY_TYPES["LATE"] = EntityType("LATE", SENSITIVE, 2, special_category=True)
+    try:
+        pol = Policy.from_dict(Policy.default().to_dict())
+        assert pol.accepts(Span(0, 4, "LATE", "asma", 0.1))  # registered after, low score
+        assert pol.wants("LATE")
+    finally:
+        del ENTITY_TYPES["LATE"]

@@ -42,6 +42,7 @@ import math
 import re
 from decimal import ROUND_HALF_UP, Decimal
 from collections import Counter
+from types import MappingProxyType
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 
 from nyms.surrogates import keyed_digest
@@ -279,24 +280,29 @@ def shift_date_text(text: str, days: int) -> str | None:
 #: Characters kept at the end of a masked value, per type; every other type keeps none.
 #: (Last four of an account or a phone number is the convention; the last digits of a
 #: personal identity number are not kept: they carry the sex and a check digit.)
-MASK_KEEP: dict[str, int] = {"IBAN": 4, "BANK_ACCOUNT": 4, "PHONE": 4}
+MASK_KEEP: Mapping[str, int] = MappingProxyType({"IBAN": 4, "BANK_ACCOUNT": 4, "PHONE": 4})
 MASK_CHAR = "*"
 
 
 def mask_text(text: str, keep: int = 0, *, char: str = MASK_CHAR) -> str | None:
     """*text* with every letter and digit but the last *keep* replaced by *char*, separators
-    left where they are; ``None`` when it holds none to mask (the caller tokenises it).
+    left where they are; ``None`` when it holds none to mask, or when *keep* would leave nothing
+    hidden (``keep >= `` the number of letters and digits): the caller tokenises it. The
+    output has the input's length and shape; for an e-mail the caller collapses the runs.
 
     >>> mask_text("DK50 0040 0440 1162 43", 4)
     '**** **** **** **62 43'
     >>> mask_text("010190-1234"), mask_text("+45 12 34 56 78", 4)
     ('******-****', '+** ** ** 56 78')
-    >>> mask_text("---")
+    >>> mask_text("---"), mask_text("1234", 4)
+    (None, None)
     """
     spots = [i for i, c in enumerate(text) if c.isalnum()]
     if not spots:
         return None
-    hidden = set(spots[: max(len(spots) - max(keep, 0), 0)])
+    if keep >= len(spots):
+        return None
+    hidden = set(spots[: len(spots) - max(keep, 0)])
     return "".join(char if i in hidden else c for i, c in enumerate(text))
 
 

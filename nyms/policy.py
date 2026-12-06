@@ -48,7 +48,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, asdict
 
 from nyms.spans import Span
-from nyms.taxonomy import ENTITY_TYPES, SURROGATE_TYPE, tier_of
+from nyms.taxonomy import ENTITY_TYPES, SURROGATE_TYPE, is_special_category, tier_of
 
 DEFAULT_MIN_SCORE = 0.5
 #: The actions other than replacing by a surrogate, and the types each applies to.
@@ -140,6 +140,8 @@ class Policy:
         """Whether this policy acts on a type at all (pre-detection filter)."""
         if entity_type in self.exclude:
             return False
+        if is_special_category(entity_type):
+            return True  # read when asked, not when the policy was built: fails closed
         if self.include is None:
             return True
         return entity_type in self.include or tier_of(entity_type) == 0
@@ -184,7 +186,7 @@ class Policy:
         if not self.wants(span.entity_type):
             return False
         threshold = self.min_score_by_type.get(span.entity_type, self.min_score)
-        if span.score < threshold:
+        if span.score < threshold and not is_special_category(span.entity_type):
             return False
         if self.keep is not None and not self.keep(span):
             return False

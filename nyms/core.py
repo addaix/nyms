@@ -74,7 +74,7 @@ from nyms.mapping import (
     file_lock,
     project_dir,
 )
-from nyms.policy import IRREVERSIBLE_ACTIONS, Policy
+from nyms.policy import ACTIONS, IRREVERSIBLE_ACTIONS, Policy
 from nyms.errors import DeidentificationError
 from nyms.quasi import (
     DEFAULT_AMOUNT_SCALE_RANGE,
@@ -175,6 +175,9 @@ class Pseudonymiser:
         self.amount_scale_range = amount_scale_range
         # characters kept at the end of a masked value, per type (nyms.quasi.MASK_KEEP)
         self.mask_keep = {**MASK_KEEP, **(mask_keep or {})}
+        for t, n in self.mask_keep.items():
+            if t not in ACTIONS["mask"] or not isinstance(n, int) or isinstance(n, bool) or n < 0:
+                raise ValueError(f"mask_keep[{t!r}] must be a count >= 0 for a maskable type, not {n!r}")
         self.policy = Policy.default() if policy is None else policy
         # the place hierarchy (postcode or town -> municipality, region, ...): data you pass
         self.places = places
@@ -341,6 +344,12 @@ class Pseudonymiser:
                     if k.entity_type in regex_found
                     and self.policy.transforms(k)
                     and not any(k.overlaps(r) for r in regex_found[k.entity_type])
+                ] + [
+                    k  # a masked type only the model found cannot be masked: replaced
+                    for k in kept_here
+                    if self.policy.action_for(k.entity_type) == "mask"
+                    and self.policy.transforms(k)
+                    and "*" not in k.text
                 ]
                 if untouched:
                     ids = {id(k) for k in untouched}
@@ -449,6 +458,8 @@ class Pseudonymiser:
             action = self.policy.action_for(k.entity_type)
             if action == "mask":
                 new = mask_text(k.text, self.mask_keep.get(k.entity_type, 0))
+                if new is not None and k.entity_type == "EMAIL":
+                    new = re.sub(r"\*+", "***", new)  # no lengths of the name or the domain
             elif action == "generalise":
                 new = generalise_place_text(k.text, self.places, self.place_level)
             elif action == "scale":
@@ -509,8 +520,12 @@ class Pseudonymiser:
                 )
                 and k.contains(s)
                 and s.length < k.length
-                and self.policy.accepts(s)
-            ]
+                and (self.policy.accepts(s) or (
+                    self.policy.action_for(s.entity_type) == "mask"
+                    and self.policy.transforms(s)
+                    and not self.policy.transforms(k)
+                ))
+            ]  # a masked type inside a kept container is replaced by a surrogate (fail closed)
             accepted.extend(resolve_overlaps(inner))
         accepted = resolve_overlaps(accepted)
         kept = [k for k in rejected if not any(a.contains(k) for a in accepted)]
