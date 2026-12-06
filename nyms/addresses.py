@@ -36,6 +36,8 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from nyms.spans import Span
@@ -144,9 +146,8 @@ def compile_streets(
     street word (number first, number last), built from a locale table (default: the
     packaged one)."""
     table = validate_table(table if table is not None else _TABLE)
-    en = table["locales"]["en"]
-    unit = rf"(?:{_alt(en['units'])})\.?{_UNIT_NUMBER}"
-    direction = rf"(?:{_alt(en['directions'])}\.?[ \t]+)"
+    unit = rf"(?:{_alt(_gather(table, 'number-first', 'units'))})\.?{_UNIT_NUMBER}"
+    direction = rf"(?:{_alt(_gather(table, 'number-first', 'directions'))}\.?[ \t]+)"
     name = rf"(?:{_ORDINAL}|{_WORD})"
     first = _gather(table, "number-first", "suffixes")
     en_street = (
@@ -181,30 +182,57 @@ STREET_RE, _BARE_RE, _BARE_LAST_RE = compile_streets()
 # but not used: with a number-first postcode it proposes ``Error 404, 5000 Requests`` as well
 # (four such lines in the independent prose set), so those addresses are a known miss.
 
-#: Words after a 4-5 digit number that make it a sum, not a postcode.
-_NOT_A_PLACE = "|".join(_TABLE["not_a_place"])
 _TOKEN = rf"(?:{_WORD}|\d{{1,5}}(?:-\d{{4}})?[A-Z]{{0,3}})"
 LOCALITY_RE = re.compile(rf"(?<![\w]){_TOKEN}(?:[ \t]+{_TOKEN}){{0,4}}(?![\w])")
-_POSTCODE_RES = tuple(
-    re.compile(p.replace("{WORD}", _WORD).replace("{NOT_A_PLACE}", _NOT_A_PLACE))
-    for loc in _TABLE["locales"].values()
-    for p in loc.get("postcodes", [])
-)
-_STOP = frozenset(_TABLE["stop_tokens"])
-_MONTHS = frozenset(_TABLE["months"])
 _BLOCK_LINE_RE = re.compile(
     r"(?m)^[ \t]*(P\.?O\.?[ \t]+Box[ \t]+\d+|[^\n]{3,60})[ \t]*$"
 )
 _GAP_RE = re.compile(r"[ \t]*,[ \t]*|[ \t]*\n[ \t]*|[ \t]*;[ \t]*")
 
 
-def postcode_end(fragment: str) -> int | None:
+@dataclass(frozen=True)
+class _Compiled:
+    """Everything the generator reads from a locale table, compiled once."""
+
+    street: re.Pattern
+    bare: re.Pattern
+    postcodes: tuple[re.Pattern, ...]
+    stop: frozenset[str]
+    months: frozenset[str]
+
+
+def _compile(table: dict | None = None) -> _Compiled:
+    """The compiled form of *table* (default: the packaged one): street regexes, postcodes,
+    and the stop and month words, all from the table, none frozen at import."""
+    table = validate_table(table if table is not None else _TABLE)
+    street, bare, _ = compile_streets(table)
+    not_a_place = "|".join(table.get("not_a_place", [])) or "(?!)"  # none: excludes nothing
+    return _Compiled(
+        street=street,
+        bare=bare,
+        postcodes=tuple(
+            re.compile(p.replace("{WORD}", _WORD).replace("{NOT_A_PLACE}", not_a_place))
+            for loc in table["locales"].values()
+            for p in loc.get("postcodes", [])
+        ),
+        stop=frozenset(table.get("stop_tokens", [])),
+        months=frozenset(table.get("months", [])),
+    )
+
+
+_DEFAULT = _compile()
+
+
+def postcode_end(fragment: str, *, postcodes: tuple[re.Pattern, ...] | None = None) -> int | None:
     """Where the first postcode in *fragment* ends, or ``None`` when it holds none.
+
+    *postcodes* are the compiled shapes of a locale table (default: the packaged ones).
 
     >>> postcode_end("Edinburgh EH1 2NG Thanks"), postcode_end("Mr Jones")
     (17, None)
     """
-    ends = [m.end() for rx in _POSTCODE_RES if (m := rx.search(fragment))]
+    shapes = _DEFAULT.postcodes if postcodes is None else postcodes
+    ends = [m.end() for rx in shapes if (m := rx.search(fragment))]
     return min(ends) if ends else None
 
 
@@ -224,7 +252,9 @@ def _span(text: str, a: int, b: int) -> Span:
 _YEAR_FIRST = re.compile(r"(?:19|20)\d{2}\b")
 
 
-def _chain(text: str, street_end: int, *, bare: str | None = None) -> list[int]:
+def _chain(
+    text: str, street_end: int, c: _Compiled, *, bare: str | None = None
+) -> list[int]:
     """The end of the chain that continues a street part with up to
     :data:`MAX_LOCALITY_PARTS` short parts and a part holding a postcode, cut at the postcode.
 
@@ -241,7 +271,7 @@ def _chain(text: str, street_end: int, *, bare: str | None = None) -> list[int]:
         part = LOCALITY_RE.match(text, gap.end())
         if part is None:
             break
-        end = postcode_end(part.group(0))
+        end = postcode_end(part.group(0), postcodes=c.postcodes)
         if end is not None:
             first = part.group(0)
             if (
@@ -255,33 +285,67 @@ def _chain(text: str, street_end: int, *, bare: str | None = None) -> list[int]:
         if (
             n == (1 if bare else MAX_LOCALITY_PARTS)
             or len(words) > MAX_MIDDLE_TOKENS
-            or _STOP & set(words)
+            or c.stop & set(words)
         ):
             break
         pos = part.end()
     return []
 
 
-def address_candidates(text: str) -> list[Span]:
-    """Whole-address candidates in *text*: street parts, street-plus-locality chains, block lines."""
-    found: dict[tuple[int, int], Span] = {}
-    for m in STREET_RE.finditer(text):
-        found.setdefault(m.span(), _span(text, *m.span()))
-        for end in _chain(text, m.end()):
-            found.setdefault((m.start(), end), _span(text, m.start(), end))
-    for rx, kind in ((_BARE_RE, "first"),):  # _BARE_LAST_RE: see the note on it
-        for m in rx.finditer(text):
-            words = [w for w in m.group(0).split() if not w[0].isdigit()]
-            if _MONTHS & set(words) or _STOP & set(words):
-                continue
-            for end in _chain(text, m.end(), bare=kind):
+def make_address_candidates(table: dict | None = None) -> Callable[[str], list[Span]]:
+    """A candidate generator built from a locale table (default: the packaged one).
+
+    The street words, orders, prefixes, units, directions, postcodes, stop tokens, months and
+    not-a-place words all come from *table*, so a new locale is data only. The table is
+    validated and compiled when the generator is made, not on every call.
+
+    >>> text = "asuu Satamakatu 12, ZZ100 Helsinki"
+    >>> [s.text for s in address_candidates(text)]
+    ['Satamakatu 12']
+    >>> table = load_locales()
+    >>> table["locales"]["fi"] = {"order": "number-last", "suffixes": ["katu"],
+    ...                           "postcodes": [r"ZZ\\d{3}[ \\t]+{WORD}"]}
+    >>> [s.text for s in make_address_candidates(table)(text)]
+    ['Satamakatu 12, ZZ100 Helsinki', 'Satamakatu 12']
+    """
+    c = _compile(table)
+
+    def candidates(text: str) -> list[Span]:
+        found: dict[tuple[int, int], Span] = {}
+        for m in c.street.finditer(text):
+            found.setdefault(m.span(), _span(text, *m.span()))
+            for end in _chain(text, m.end(), c):
                 found.setdefault((m.start(), end), _span(text, m.start(), end))
-    for m in _BLOCK_LINE_RE.finditer(text):
-        line = m.group(1)
-        start = m.start(1)
-        end = len(line)
-        if not line.upper().startswith(("P.O", "PO")):
-            end = postcode_end(line) if LOCALITY_RE.fullmatch(line) else None
-        if end:
-            found.setdefault((start, start + end), _span(text, start, start + end))
-    return sorted(found.values(), key=lambda s: (s.start, -s.end))
+        for rx, kind in ((c.bare, "first"),):  # _BARE_LAST_RE: see the note on it
+            for m in rx.finditer(text):
+                words = [w for w in m.group(0).split() if not w[0].isdigit()]
+                if c.months & set(words) or c.stop & set(words):
+                    continue
+                for end in _chain(text, m.end(), c, bare=kind):
+                    found.setdefault((m.start(), end), _span(text, m.start(), end))
+        for m in _BLOCK_LINE_RE.finditer(text):
+            line = m.group(1)
+            start = m.start(1)
+            end = len(line)
+            if not line.upper().startswith(("P.O", "PO")):
+                end = (
+                    postcode_end(line, postcodes=c.postcodes)
+                    if LOCALITY_RE.fullmatch(line)
+                    else None
+                )
+            if end:
+                found.setdefault((start, start + end), _span(text, start, start + end))
+        return sorted(found.values(), key=lambda s: (s.start, -s.end))
+
+    return candidates
+
+
+def address_candidates(text: str) -> list[Span]:
+    """Whole-address candidates in *text*: street parts, street-plus-locality chains, block lines.
+
+    The packaged locale table's :func:`make_address_candidates`.
+    """
+    return _default_candidates(text)
+
+
+_default_candidates = make_address_candidates()
