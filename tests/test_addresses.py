@@ -125,7 +125,7 @@ def test_a_candidate_stops_at_the_postcode_and_does_not_chain_names():
     )
 
 
-@pytest.mark.parametrize("filler", ["A-" * 20000, "Ab-Cd-" * 7000, "ABCD1234-" * 4000, "Ab Cd, " * 7000])
+@pytest.mark.parametrize("filler", ["Am " + "Ab-" * 13333, "Im " + "A-" * 10000, "A-" * 20000, "Ab-Cd-" * 7000, "ABCD1234-" * 4000, "Ab Cd, " * 7000])
 def test_adversarial_input_is_fast(filler):
     import time
 
@@ -137,3 +137,97 @@ def test_adversarial_input_is_fast(filler):
 def test_generators_may_be_a_one_shot_iterator():
     judge = JevDetector(post=lambda p: {"answers": {}}, generators=iter(BASE_GENERATORS))
     assert isinstance(judge.generators, tuple)
+
+
+# ---- the held-out set and the locale table (nyms#42) ----------------------------------------
+
+HELDOUT = json.loads((EVAL / "data" / "address_heldout.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("item", HELDOUT["positive"], ids=lambda i: i["id"])
+def test_every_heldout_address_is_one_candidate(item):
+    assert item["address"] in texts(item["text"])
+
+
+@pytest.mark.parametrize("item", HELDOUT["negative"], ids=lambda i: i["id"])
+def test_heldout_prose_proposes_nothing(item):
+    assert address_candidates(item["text"]) == []
+
+
+def test_the_heldout_measure_reports_recall_and_comms_precision():
+    sys.path.insert(0, str(EVAL))
+    try:
+        import addresses as measure_addresses
+    finally:
+        sys.path.remove(str(EVAL))
+    result = measure_addresses.measure()
+    assert result["heldout_recall"] == 1.0 and result["heldout_noise_candidates"] == 0
+    assert result["comms_precision"] >= 0.97
+
+
+def test_a_new_locale_is_a_table_entry_not_a_regex_edit():
+    import copy
+
+    from nyms.addresses import compile_streets, load_locales
+
+    table = load_locales()
+    assert not compile_streets(table)[0].search("Merixyz 7")
+    extended = copy.deepcopy(table)
+    extended["locales"]["fi"] = {"order": "number-last", "suffixes": ["xyz", "kuja"], "postcodes": []}
+    assert compile_streets(extended)[0].search("Merixyz 7").group(0) == "Merixyz 7"
+    assert compile_streets(extended)[0].search("Satamakuja 12B").group(0) == "Satamakuja 12B"
+
+
+@pytest.mark.parametrize(
+    "text, whole",
+    [
+        ("at 4 N Wacker Dr., Chicago, IL 60606 now", "4 N Wacker Dr., Chicago, IL 60606"),
+        ("Gl. Kongevej 5 er lukket", "Gl. Kongevej 5"),
+        ("Unter den Linden 77 liegt in Mitte", "Unter den Linden 77"),
+        ("Karl-Marx-Allee 1 ist lang", "Karl-Marx-Allee 1"),
+    ],
+)
+def test_street_parts_without_a_postcode(text, whole):
+    assert whole in texts(text)
+
+
+def test_a_stop_token_ends_a_longer_locality_chain():
+    assert all("Acme" not in t for t in texts("1 Main Street, Springfield, Region, CEO, Acme Ltd, 8000 Aarhus"))
+    assert "88 Mill Lane, Headingley, Leeds, West Yorkshire, LS6 2AB" in texts(
+        "Write to 88 Mill Lane, Headingley, Leeds, West Yorkshire, LS6 2AB today"
+    )
+
+
+INDEPENDENT = json.loads((EVAL / "data" / "address_independent.json").read_text(encoding="utf-8"))
+#: The share of the reviewer's addresses (not the author's) held whole; the old module held 0.27.
+INDEPENDENT_RECALL_FLOOR = 0.7
+#: Candidates on its prose lines; the old module made 12, and this must not grow.
+INDEPENDENT_NOISE_CEILING = 12
+
+
+def test_the_independent_set_is_held_at_its_measured_level():
+    got = sum(a["address"] in texts(a["text"]) for a in INDEPENDENT["positive"])
+    assert got / len(INDEPENDENT["positive"]) >= INDEPENDENT_RECALL_FLOOR
+    assert sum(len(address_candidates(n["text"])) for n in INDEPENDENT["negative"]) <= INDEPENDENT_NOISE_CEILING
+
+
+@pytest.mark.parametrize(
+    "prose",
+    ["Agenda: 1 Budget Review, 2 Hiring Plan, 2025 Roadmap", "We ordered 3 Large Boxes, 1200 Labels", "Bestellung: 4 Große Kartons, 2500 Etiketten", "Windows 11, 2024 Edition", "Chapter 7, Section 2, 1984 Orwell"],
+)
+def test_a_head_with_no_street_word_is_not_chained_to_a_number_first_postcode(prose):
+    assert address_candidates(prose) == []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [{}, {"locales": {}}, {"locales": {"en": {"order": "Number-Last"}}},
+     {"locales": {"en": {"order": "number-first", "suffixes": [""]}}},
+     {"locales": {"en": {"order": "number-first", "suffixes": "weg"}}},
+     {"locales": {"en": {"order": "number-first", "postcodes": ["(\\."]}}}],
+)
+def test_a_malformed_table_is_refused_by_name(bad):
+    from nyms.addresses import compile_streets
+
+    with pytest.raises(ValueError):
+        compile_streets(bad)
