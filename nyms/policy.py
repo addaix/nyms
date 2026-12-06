@@ -33,7 +33,9 @@ replaced (a public institution's name, say), ``deny`` is always replaced (the pa
 names, which no detector may know). A policy is a plain dataclass, so it serialises to and
 from a dict (:meth:`to_dict`, :meth:`from_dict`) and can live in a project file.
 
->>> from nyms.spans import Span
+>>> from nyms.detect import detector_entity_type
+from nyms.detect import detector_entity_type
+from nyms.spans import Span
 >>> p = Policy.default()
 >>> p.accepts(Span(0, 10, 'CPR', '010190-1234', 0.9))
 True
@@ -48,6 +50,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, asdict
 
+from nyms.detect import detector_entity_type
 from nyms.spans import Span
 from nyms.taxonomy import ENTITY_TYPES, SURROGATE_TYPE, is_special_category, tier_of
 
@@ -152,8 +155,16 @@ class Policy:
         return entity_type in self.include or tier_of(entity_type) == 0
 
     def detector_filter(self, detectors: Iterable) -> list:
-        """The detectors whose entity type this policy wants; a pre-detection filter."""
-        return [d for d in detectors if self.wants(d.entity_type)]
+        """The detectors whose entity type this policy wants; a pre-detection filter.
+
+        A detector that declares no single type (a plain function, a model) can emit any, so
+        it is kept: the policy still decides on each span it finds, after detection.
+        """
+        return [
+            d
+            for d in detectors
+            if (t := detector_entity_type(d)) is None or self.wants(t)
+        ]
 
     def action_for(self, entity_type: str) -> str:
         """``"replace"``, or the other action this policy takes on *entity_type*."""
