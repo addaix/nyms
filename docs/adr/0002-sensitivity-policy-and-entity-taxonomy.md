@@ -18,8 +18,13 @@ The user asked to choose what counts as sensitive, "before a sensitivity detecti
 
 - Policy before detection only: cheaper, but the report could not say what was seen and kept. Rejected as the only mode; offered as `prefilter`.
 - Per-rule action lists (replace, mask, redact, generalise) as in the research's proposed object: deferred. v1 has two actions, replace and keep. Masking and date generalisation are additions at this seam. (Date shifting and generalisation: added by [ADR 0007](0007-quasi-identifier-actions-and-routes.md).)
-- Art. 9 as a boolean flag per type: deferred with the above; the identifier class carries "sensitive" for now.
+- Art. 9 as a boolean flag per type: deferred with the above (shipped later, see the amendment below).
 
 ## Consequences
 
 Dates, postcodes and URLs stay in the text by default and appear in `report["kept"]`, so a user who needs them replaced sees them and switches to `strict` or adds the type. Amounts are replaced by default because the first use case is a legal and financial dispute; `identifiers` keeps them.
+
+## Amendment: what shipped of the deferred actions and the Art. 9 flag (issue 4)
+
+The two deferrals above are closed as follows. **Actions** live in `Policy.actions`, one action per entity type (not the research's per-rule lists): date shifting and generalisation ([ADR 0007](0007-quasi-identifier-actions-and-routes.md)), amount scaling and place generalisation (amendments there), and **masking** (`actions={"PHONE": "mask"}`): the letters and digits of CPR, PHONE, EMAIL, IBAN, BANK_ACCOUNT, ID_NUMBER and CASE_ID are written as `*`, separators kept, and the last four characters of an IBAN, a bank account and a phone number kept (`nyms.quasi.MASK_KEEP`, overridable with `Pseudonymiser(mask_keep=...)`); the last digits of a personal identity number are not kept, as they carry the sex and a check digit. Masking is not reversible and is reported in `report["irreversible"]`; a value with nothing to mask is replaced by a surrogate; credentials and names cannot be masked (credentials are always replaced, a masked name is no use to a reader). **Art. 9** is a boolean `special_category` on `EntityType`, off for every built-in type (none of them is a special category in itself); a type registered with it is replaced by every preset whatever its tier, so a health or religion type added by a caller or a model detector fails closed, and `report["special_category"]` counts those spans by what happened to them (replaced, transformed, kept). Decided as recommended (owner, 4 Dec): the flag drives the presets and the report, not a legal conclusion; whether a text holds special-category data stays the detector's and the caller's judgement. The date shift offset is per scope, as ADR 0007 says, which is the "project-constant offset" the issue asked for.
+

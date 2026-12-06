@@ -84,6 +84,8 @@ from nyms.quasi import (
     date_offset,
     date_spans,
     generalise_date_text,
+    MASK_KEEP,
+    mask_text,
     generalise_place_text,
     looks_like_code,
     range_parts,
@@ -94,7 +96,7 @@ from nyms.quasi import (
 )
 from nyms.spans import Span, apply_replacements, resolve_overlaps
 from nyms.surrogates import Counter, Strategy
-from nyms.taxonomy import SURROGATE_TYPE, tier_of
+from nyms.taxonomy import SURROGATE_TYPE, is_special_category, tier_of
 
 CAVEAT = (
     "Pseudonymised, not anonymous: the mapping store and key re-identify everything replaced; "
@@ -164,12 +166,15 @@ class Pseudonymiser:
         places: Mapping[str, Sequence[str]] | None = None,
         place_level: int = 1,
         amount_scale_range: tuple[float, float] = DEFAULT_AMOUNT_SCALE_RANGE,
+        mask_keep: Mapping[str, int] | None = None,
     ):
         self.project = project
         # the scope whose dates share one keyed offset (nyms.quasi): the project by default
         self.quasi_scope = project if quasi_scope is None else quasi_scope
         self.max_shift_days = max_shift_days
         self.amount_scale_range = amount_scale_range
+        # characters kept at the end of a masked value, per type (nyms.quasi.MASK_KEEP)
+        self.mask_keep = {**MASK_KEEP, **(mask_keep or {})}
         self.policy = Policy.default() if policy is None else policy
         # the place hierarchy (postcode or town -> municipality, region, ...): data you pass
         self.places = places
@@ -442,7 +447,9 @@ class Pseudonymiser:
                 unread.append(_Same(s, k))
                 continue
             action = self.policy.action_for(k.entity_type)
-            if action == "generalise":
+            if action == "mask":
+                new = mask_text(k.text, self.mask_keep.get(k.entity_type, 0))
+            elif action == "generalise":
                 new = generalise_place_text(k.text, self.places, self.place_level)
             elif action == "scale":
                 new = (
@@ -619,6 +626,11 @@ class Pseudonymiser:
             "replaced": len(replaced) + len(post),
             "replaced_by_type": dict(sorted(by_type.items())),
             "replaced_by_detector": dict(sorted(by_detector.items())),
+            # GDPR Art. 9 special-category types seen in this run (flagged in the taxonomy),
+            # by what happened to them: replaced, transformed or kept
+            "special_category": _special_category_counts(
+                replaced, post, transformed, kept
+            ),
             # quasi-identifiers transformed in place: action -> count
             "transformed": dict(
                 sorted(
@@ -676,6 +688,21 @@ PROMOTABLE_TYPES = frozenset(
         "ID_NUMBER",
     }  # fmt: skip
 )
+
+
+def _special_category_counts(replaced, post, transformed, kept) -> dict:
+    out: dict[str, dict[str, int]] = {}
+    groups = {
+        "replaced": [*replaced, *(s for s, _ in post)],
+        "transformed": [s for s, _ in transformed],
+        "kept": list(kept),
+    }
+    for what, spans in groups.items():
+        for s in spans:
+            if is_special_category(s.entity_type):
+                row = out.setdefault(s.entity_type, {})
+                row[what] = row.get(what, 0) + 1
+    return dict(sorted(out.items()))
 
 
 @dataclass(frozen=True)

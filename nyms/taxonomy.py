@@ -15,6 +15,9 @@ Tiers:
   replaces the ones that identify a party (organisation numbers and names, amounts) and keeps
   the ones the reader usually needs to reason (dates, postcodes, URLs), but reports them.
 
+A type can carry the boolean ``special_category`` (GDPR Art. 9); none of the built-in
+types is one, a caller or a model detector adds those it needs.
+
 The registry is a plain dict so a caller can add a type (``ENTITY_TYPES['POLICY_NUMBER'] =
 EntityType(...)``) before building detectors for it.
 
@@ -42,6 +45,10 @@ class EntityType:
     tier: int
     description: str = ""
     aliases: tuple[str, ...] = field(default_factory=tuple)
+    #: Whether the type is a special category of personal data under GDPR Art. 9 (health,
+    #: ethnic origin, religion, politics, trade union, genetic, biometric, sex life).
+    #: The presets replace such a type whatever its tier; the run report counts them.
+    special_category: bool = False
 
 
 def _t(name, cls, tier, description, *aliases):
@@ -118,6 +125,20 @@ ENTITY_TYPES: dict[str, EntityType] = dict(
 #: part in overlap resolution (so a surrogate is never re-detected as a name) and are then
 #: dropped: a policy never acts on them.
 SURROGATE_TYPE = "SURROGATE"
+
+
+def is_special_category(entity_type: str) -> bool:
+    """Whether a type is flagged as a GDPR Art. 9 special category (``False`` if unregistered).
+
+    >>> is_special_category('PERSON')
+    False
+    >>> ENTITY_TYPES['DIAGNOSIS'] = EntityType('DIAGNOSIS', SENSITIVE, 2, special_category=True)
+    >>> is_special_category('DIAGNOSIS')
+    True
+    >>> del ENTITY_TYPES['DIAGNOSIS']
+    """
+    et = ENTITY_TYPES.get(entity_type)
+    return bool(et and et.special_category)
 
 
 def tier_of(entity_type: str) -> int:
