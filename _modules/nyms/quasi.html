@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=056c92e6"></script>
+    <script src="../../_static/documentation_options.js?v=96ec9c95"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.20" />
+  <meta name="docsearch:version" content="0.0.22" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1006,7 +1006,9 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: Characters kept at the end of a masked value, per type; every other type keeps none.</span>
 <span class="c1">#: (Last four of an account or a phone number is the convention; the last digits of a</span>
 <span class="c1">#: personal identity number are not kept: they carry the sex and a check digit.)</span>
-<span class="n">MASK_KEEP</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="n">MappingProxyType</span><span class="p">({</span><span class="s2">"IBAN"</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">"BANK_ACCOUNT"</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">"PHONE"</span><span class="p">:</span> <span class="mi">4</span><span class="p">})</span>
+<span class="n">MASK_KEEP</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="n">MappingProxyType</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"IBAN"</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">"BANK_ACCOUNT"</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">"PHONE"</span><span class="p">:</span> <span class="mi">4</span><span class="p">}</span>
+<span class="p">)</span>
 <span class="n">MASK_CHAR</span> <span class="o">=</span> <span class="s2">"*"</span>
 
 
@@ -1376,6 +1378,53 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">generalise</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">hierarchy</span><span class="p">,</span> <span class="n">level</span><span class="p">))</span>
     <span class="k">return</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="split_address_tail">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.split_address_tail">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">split_address_tail</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A street address as ``(street, separator, tail)``: the tail is the trailing postcode</span>
+<span class="sd">    and town, from the first comma- or line-separated part that holds a postcode; ``None``</span>
+<span class="sd">    when there is no street before it or no postcode.</span>
+
+<span class="sd">    &gt;&gt;&gt; split_address_tail("Nørregade 10, 1165 København K")</span>
+<span class="sd">    ('Nørregade 10', ', ', '1165 København K')</span>
+<span class="sd">    &gt;&gt;&gt; split_address_tail("Nørregade 10") is None</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.addresses</span><span class="w"> </span><span class="kn">import</span> <span class="n">has_postcode</span>
+
+    <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[ \t]*(?:,|\n)[ \t]*"</span><span class="p">,</span> <span class="n">text</span><span class="p">):</span>
+        <span class="n">tail</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">():]</span>
+        <span class="n">head</span> <span class="o">=</span> <span class="n">text</span><span class="p">[:</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()]</span>
+        <span class="n">part</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[ \t]*(?:,|\n)[ \t]*"</span><span class="p">,</span> <span class="n">tail</span><span class="p">,</span> <span class="n">maxsplit</span><span class="o">=</span><span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">head</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="n">has_postcode</span><span class="p">(</span><span class="n">part</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">head</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">tail</span>
+    <span class="k">return</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="generalise_address_text">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.generalise_address_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">generalise_address_text</span><span class="p">(</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">hierarchy</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="n">level</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``(street, separator, coarser place)`` for a street address whose trailing postcode</span>
+<span class="sd">    and town are in *hierarchy*; ``None`` otherwise (the caller replaces the whole address).</span>
+<span class="sd">    The caller replaces the street by a surrogate.</span>
+
+<span class="sd">    &gt;&gt;&gt; h = {"1165": ["Copenhagen", "Capital Region", "Denmark"]}</span>
+<span class="sd">    &gt;&gt;&gt; generalise_address_text("Nørregade 10, 1165 København K", h)</span>
+<span class="sd">    ('Nørregade 10', ', ', 'Copenhagen')</span>
+<span class="sd">    &gt;&gt;&gt; generalise_address_text("Nørregade 10, 9999 Nowhere", h) is None</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="n">split</span> <span class="o">=</span> <span class="n">split_address_tail</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">split</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">place</span> <span class="o">=</span> <span class="n">generalise_place_text</span><span class="p">(</span><span class="n">split</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="n">hierarchy</span><span class="p">,</span> <span class="n">level</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">place</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">(</span><span class="n">split</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">split</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">place</span><span class="p">)</span></div>
 
 
 

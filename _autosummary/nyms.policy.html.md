@@ -20,7 +20,8 @@ Four presets:
 another action for it ([`ACTIONS`](#nyms.policy.ACTIONS)): `"shift"` or `"shift_weeks"` (dates moved by the
 keyed offset, reversible), `"month"` or `"year"` (dates generalised, not reversible),
 `"generalise"` (a postcode and town replaced by a coarser place from a hierarchy you pass,
-not reversible), `"scale"` (amounts multiplied by one keyed factor, reversible),
+not reversible; on a street `ADDRESS` only the street is replaced, by a surrogate, and the
+trailing postcode and town become the coarser place), `"scale"` (amounts multiplied by one keyed factor, reversible),
 `"mask"` (the letters and digits of an identifier hidden but the last few of an account or
 a phone number, not reversible).
 
@@ -56,7 +57,7 @@ True
 | [`Policy`](#nyms.policy.Policy)([name, include, exclude, min_score, ...])   | What to do with detected spans.   |
 |-----------------------------------------------------------------------------------------------------|-----------------------------------|
 
-### nyms.policy.ACTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'generalise': frozenset({'POSTCODE_CITY'}), 'mask': frozenset({'BANK_ACCOUNT', 'CASE_ID', 'CPR', 'EMAIL', 'IBAN', 'ID_NUMBER', 'PHONE'}), 'month': frozenset({'DATE'}), 'scale': frozenset({'AMOUNT'}), 'shift': frozenset({'DATE'}), 'shift_weeks': frozenset({'DATE'}), 'year': frozenset({'DATE'})}*
+### nyms.policy.ACTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'generalise': frozenset({'ADDRESS', 'POSTCODE_CITY'}), 'mask': frozenset({'BANK_ACCOUNT', 'CASE_ID', 'CPR', 'EMAIL', 'IBAN', 'ID_NUMBER', 'PHONE'}), 'month': frozenset({'DATE'}), 'scale': frozenset({'AMOUNT'}), 'shift': frozenset({'DATE'}), 'shift_weeks': frozenset({'DATE'}), 'year': frozenset({'DATE'})}*
 
 The actions other than replacing by a surrogate, and the types each applies to.
 

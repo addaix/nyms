@@ -26,6 +26,7 @@ nyms.quasi
       equivalence_classes
       expected_candidates
       generalise
+      generalise_address_text
       generalise_date_text
       generalise_place_text
       k_anonymity
@@ -38,5 +39,6 @@ nyms.quasi
       scale_amounts
       shift_date_text
       shift_dates
+      split_address_tail
       uniqueness
    

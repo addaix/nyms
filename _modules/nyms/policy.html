@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=056c92e6"></script>
+    <script src="../../_static/documentation_options.js?v=96ec9c95"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.20" />
+  <meta name="docsearch:version" content="0.0.22" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -732,7 +732,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">another action for it (:data:`ACTIONS`): ``"shift"`` or ``"shift_weeks"`` (dates moved by the</span>
 <span class="sd">keyed offset, reversible), ``"month"`` or ``"year"`` (dates generalised, not reversible),</span>
 <span class="sd">``"generalise"`` (a postcode and town replaced by a coarser place from a hierarchy you pass,</span>
-<span class="sd">not reversible), ``"scale"`` (amounts multiplied by one keyed factor, reversible),</span>
+<span class="sd">not reversible; on a street ``ADDRESS`` only the street is replaced, by a surrogate, and the</span>
+<span class="sd">trailing postcode and town become the coarser place), ``"scale"`` (amounts multiplied by one keyed factor, reversible),</span>
 <span class="sd">``"mask"`` (the letters and digits of an identifier hidden but the last few of an account or</span>
 <span class="sd">a phone number, not reversible).</span>
 
@@ -771,7 +772,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"shift_weeks"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"DATE"</span><span class="p">}),</span>
     <span class="s2">"month"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"DATE"</span><span class="p">}),</span>
     <span class="s2">"year"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"DATE"</span><span class="p">}),</span>
-    <span class="s2">"generalise"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"POSTCODE_CITY"</span><span class="p">}),</span>
+    <span class="s2">"generalise"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"POSTCODE_CITY"</span><span class="p">,</span> <span class="s2">"ADDRESS"</span><span class="p">}),</span>
     <span class="s2">"scale"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"AMOUNT"</span><span class="p">}),</span>
     <span class="s2">"mask"</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span>
         <span class="p">{</span><span class="s2">"CPR"</span><span class="p">,</span> <span class="s2">"PHONE"</span><span class="p">,</span> <span class="s2">"EMAIL"</span><span class="p">,</span> <span class="s2">"IBAN"</span><span class="p">,</span> <span class="s2">"BANK_ACCOUNT"</span><span class="p">,</span> <span class="s2">"ID_NUMBER"</span><span class="p">,</span> <span class="s2">"CASE_ID"</span><span class="p">}</span>
@@ -785,8 +786,12 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_always_types</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The types the presets replace: tiers 0 and 1, and every special-category type."""</span>
     <span class="k">return</span> <span class="p">{</span>
-        <span class="n">n</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">ENTITY_TYPES</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">tier</span> <span class="ow">in</span> <span class="n">_ALWAYS_TIERS</span> <span class="ow">or</span> <span class="n">t</span><span class="o">.</span><span class="n">special_category</span>
+        <span class="n">n</span>
+        <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">ENTITY_TYPES</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">tier</span> <span class="ow">in</span> <span class="n">_ALWAYS_TIERS</span> <span class="ow">or</span> <span class="n">t</span><span class="o">.</span><span class="n">special_category</span>
     <span class="p">}</span>
+
+
 <span class="n">_DEFAULT_EXTRA_TYPES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"CVR"</span><span class="p">,</span> <span class="s2">"ORG"</span><span class="p">,</span> <span class="s2">"AMOUNT"</span><span class="p">)</span>
 
 

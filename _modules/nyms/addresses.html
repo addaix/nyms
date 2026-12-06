@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=056c92e6"></script>
+    <script src="../../_static/documentation_options.js?v=96ec9c95"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.20" />
+  <meta name="docsearch:version" content="0.0.22" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -793,13 +793,23 @@ window.runMermaid = runMermaid;</script>
     <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">words</span><span class="p">),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">w</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="nb">len</span><span class="p">(</span><span class="n">w</span><span class="p">),</span> <span class="n">w</span><span class="p">)):</span>
         <span class="n">esc</span> <span class="o">=</span> <span class="n">w</span> <span class="k">if</span> <span class="n">w</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">w</span> <span class="k">else</span> <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">w</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">first_either_case</span> <span class="ow">and</span> <span class="n">w</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">isalpha</span><span class="p">():</span>
-            <span class="n">esc</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">w</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}{</span><span class="n">w</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s2">]"</span> <span class="o">+</span> <span class="p">(</span><span class="n">esc</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="k">if</span> <span class="n">esc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">w</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">else</span> <span class="n">esc</span><span class="p">)</span>
+            <span class="n">esc</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">w</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}{</span><span class="n">w</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s2">]"</span> <span class="o">+</span> <span class="p">(</span>
+                <span class="n">esc</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="k">if</span> <span class="n">esc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">w</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">else</span> <span class="n">esc</span>
+            <span class="p">)</span>
         <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">esc</span><span class="p">)</span>
     <span class="k">return</span> <span class="s2">"(?:"</span> <span class="o">+</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="o">+</span> <span class="s2">")"</span>
 
 
 <span class="n">_ORDERS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"number-first"</span><span class="p">,</span> <span class="s2">"number-last"</span><span class="p">)</span>
-<span class="n">_LISTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"suffixes"</span><span class="p">,</span> <span class="s2">"words"</span><span class="p">,</span> <span class="s2">"prefixes"</span><span class="p">,</span> <span class="s2">"particles"</span><span class="p">,</span> <span class="s2">"directions"</span><span class="p">,</span> <span class="s2">"units"</span><span class="p">,</span> <span class="s2">"postcodes"</span><span class="p">)</span>
+<span class="n">_LISTS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"suffixes"</span><span class="p">,</span>
+    <span class="s2">"words"</span><span class="p">,</span>
+    <span class="s2">"prefixes"</span><span class="p">,</span>
+    <span class="s2">"particles"</span><span class="p">,</span>
+    <span class="s2">"directions"</span><span class="p">,</span>
+    <span class="s2">"units"</span><span class="p">,</span>
+    <span class="s2">"postcodes"</span><span class="p">,</span>
+<span class="p">)</span>
 
 
 <div class="viewcode-block" id="validate_table">
@@ -820,8 +830,12 @@ window.runMermaid = runMermaid;</script>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"locale </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: order must be one of </span><span class="si">{</span><span class="n">_ORDERS</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_LISTS</span><span class="p">:</span>
             <span class="n">items</span> <span class="o">=</span> <span class="n">loc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[])</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">i</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">items</span><span class="p">):</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"locale </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> must be a list of non-empty strings"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
+                <span class="nb">isinstance</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">i</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">items</span>
+            <span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"locale </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> must be a list of non-empty strings"</span>
+                <span class="p">)</span>
         <span class="k">for</span> <span class="n">pc</span> <span class="ow">in</span> <span class="n">loc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"postcodes"</span><span class="p">,</span> <span class="p">[]):</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">pc</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="si">{WORD}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="si">{NOT_A_PLACE}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"x"</span><span class="p">))</span>
@@ -835,12 +849,19 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_gather</span><span class="p">(</span><span class="n">table</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">order</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-    <span class="k">return</span> <span class="p">[</span><span class="n">w</span> <span class="k">for</span> <span class="n">loc</span> <span class="ow">in</span> <span class="n">table</span><span class="p">[</span><span class="s2">"locales"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="n">loc</span><span class="p">[</span><span class="s2">"order"</span><span class="p">]</span> <span class="o">==</span> <span class="n">order</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">loc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[])]</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">w</span>
+        <span class="k">for</span> <span class="n">loc</span> <span class="ow">in</span> <span class="n">table</span><span class="p">[</span><span class="s2">"locales"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">loc</span><span class="p">[</span><span class="s2">"order"</span><span class="p">]</span> <span class="o">==</span> <span class="n">order</span>
+        <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">loc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[])</span>
+    <span class="p">]</span>
 
 
 <div class="viewcode-block" id="compile_streets">
 <a class="viewcode-back" href="../../_autosummary/nyms.addresses.html#nyms.addresses.compile_streets">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">compile_streets</span><span class="p">(</span><span class="n">table</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">compile_streets</span><span class="p">(</span>
+    <span class="n">table</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The street regex (all orders), and the two chain-only regexes of names without a</span>
 <span class="sd">    street word (number first, number last), built from a locale table (default: the</span>
 <span class="sd">    packaged one)."""</span>
@@ -861,7 +882,9 @@ window.runMermaid = runMermaid;</script>
         <span class="sa">r</span><span class="s2">"\d{1,4}(?:[ \t]*(?:bis|ter))?,?[ \t]+"</span> <span class="o">+</span> <span class="n">_alt</span><span class="p">(</span><span class="n">fr_words</span><span class="p">)</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"[ \t]+"</span>
         <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_alt</span><span class="p">(</span><span class="n">fr_particles</span><span class="p">)</span><span class="si">}</span><span class="s2">[ \t]*)?</span><span class="si">{</span><span class="n">_WORD</span><span class="si">}</span><span class="s2">(?:[ \t]+(?:</span><span class="si">{</span><span class="n">_WORD</span><span class="si">}</span><span class="s2">|de|du|des|la|le))</span><span class="se">{{</span><span class="s2">0,3</span><span class="se">}}</span><span class="s2">"</span>
     <span class="p">)</span>
-    <span class="n">last_suffix</span> <span class="o">=</span> <span class="n">_alt</span><span class="p">(</span><span class="n">_gather</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="s2">"number-last"</span><span class="p">,</span> <span class="s2">"suffixes"</span><span class="p">),</span> <span class="n">first_either_case</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">last_suffix</span> <span class="o">=</span> <span class="n">_alt</span><span class="p">(</span>
+        <span class="n">_gather</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="s2">"number-last"</span><span class="p">,</span> <span class="s2">"suffixes"</span><span class="p">),</span> <span class="n">first_either_case</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">)</span>
     <span class="n">free</span> <span class="o">=</span> <span class="n">_alt</span><span class="p">(</span><span class="n">_gather</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="s2">"number-last"</span><span class="p">,</span> <span class="s2">"words"</span><span class="p">))</span>
     <span class="n">prefix</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_alt</span><span class="p">(</span><span class="n">_gather</span><span class="p">(</span><span class="n">table</span><span class="p">,</span><span class="w"> </span><span class="s1">'number-last'</span><span class="p">,</span><span class="w"> </span><span class="s1">'prefixes'</span><span class="p">))</span><span class="si">}</span><span class="s2">[ \t]+)"</span>
     <span class="n">particle</span> <span class="o">=</span> <span class="n">_alt</span><span class="p">(</span><span class="n">_gather</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="s2">"number-last"</span><span class="p">,</span> <span class="s2">"particles"</span><span class="p">))</span>
@@ -950,11 +973,19 @@ window.runMermaid = runMermaid;</script>
         <span class="n">end</span> <span class="o">=</span> <span class="n">postcode_end</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">end</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">first</span> <span class="o">=</span> <span class="n">part</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">bare</span> <span class="ow">and</span> <span class="n">first</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">and</span> <span class="p">(</span><span class="n">bare</span> <span class="o">==</span> <span class="s2">"first"</span> <span class="ow">or</span> <span class="n">_YEAR_FIRST</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">first</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">bare</span>
+                <span class="ow">and</span> <span class="n">first</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span>
+                <span class="ow">and</span> <span class="p">(</span><span class="n">bare</span> <span class="o">==</span> <span class="s2">"first"</span> <span class="ow">or</span> <span class="n">_YEAR_FIRST</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">first</span><span class="p">))</span>
+            <span class="p">):</span>
                 <span class="k">break</span>
             <span class="k">return</span> <span class="p">[</span><span class="n">part</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="o">+</span> <span class="n">end</span><span class="p">]</span>
         <span class="n">words</span> <span class="o">=</span> <span class="n">part</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="p">(</span><span class="mi">1</span> <span class="k">if</span> <span class="n">bare</span> <span class="k">else</span> <span class="n">MAX_LOCALITY_PARTS</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_MIDDLE_TOKENS</span> <span class="ow">or</span> <span class="n">_STOP</span> <span class="o">&amp;</span> <span class="nb">set</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">n</span> <span class="o">==</span> <span class="p">(</span><span class="mi">1</span> <span class="k">if</span> <span class="n">bare</span> <span class="k">else</span> <span class="n">MAX_LOCALITY_PARTS</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_MIDDLE_TOKENS</span>
+            <span class="ow">or</span> <span class="n">_STOP</span> <span class="o">&amp;</span> <span class="nb">set</span><span class="p">(</span><span class="n">words</span><span class="p">)</span>
+        <span class="p">):</span>
             <span class="k">break</span>
         <span class="n">pos</span> <span class="o">=</span> <span class="n">part</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
     <span class="k">return</span> <span class="p">[]</span>

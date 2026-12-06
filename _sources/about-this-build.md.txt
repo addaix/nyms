@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-06 09:17 UTC** from commit <a href="https://github.com/addaix/nyms/commit/685c61a22d0d0283649246b3aec72c1764d3665d"><code>685c61a</code></a> on branch <code>main</code>, for **nyms 0.0.20** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 09:46 UTC** from commit <a href="https://github.com/addaix/nyms/commit/6f74807bd8cf2108e182a1cbe847caea24a7e4ca"><code>6f74807</code></a> on branch <code>main</code>, for **nyms 0.0.22** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,7 +15,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/nyms/commit/685c61a22d0d0283649246b3aec72c1764d3665d"><code>685c61a22d0d0283649246b3aec72c1764d3665d</code></a> |
+| Commit | <a href="https://github.com/addaix/nyms/commit/6f74807bd8cf2108e182a1cbe847caea24a7e4ca"><code>6f74807bd8cf2108e182a1cbe847caea24a7e4ca</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/nyms</code> |
-| Run | <a href="https://github.com/addaix/nyms/actions/runs/47632173271">47632173271</a> |
+| Run | <a href="https://github.com/addaix/nyms/actions/runs/47634723394">47634723394</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>5d482dce86fc297a97cf4b449a84d38c49a22591</code> (in the history of the built commit) |
+| Event commit | <code>6f74807bd8cf2108e182a1cbe847caea24a7e4ca</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +53,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.20/">0.0.20</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.22/">0.0.22</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 685c61a22d0d0283649246b3aec72c1764d3665d
+git checkout 6f74807bd8cf2108e182a1cbe847caea24a7e4ca
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
