@@ -667,6 +667,23 @@ def name_components(full_names: Iterable[str]) -> dict[str, str]:
 HASH_TOKEN_RE = re.compile(r"##[A-Z][A-Z_]*_[0-9a-f]{6,}##")
 
 
+#: A lower-case known value shorter than this, with no digit or ``_.-@``, is not matched
+#: inside other text: it may be a common word.
+MIN_HANDLE_CHARS = 6
+
+
+def _is_handle(value: str) -> bool:
+    """Whether a known value is a lower-case handle distinctive enough to match in any text.
+
+    >>> _is_handle("nodefan"), _is_handle("ada_l"), _is_handle("will"), _is_handle("Nodefan")
+    (True, True, False, False)
+    """
+    v = value.strip()
+    if not v or v[0].isupper():
+        return False
+    return len(v) >= MIN_HANDLE_CHARS or any(c.isdigit() or c in "_.-@" for c in v)
+
+
 def known_values_detectors(
     records: Iterable,
     *,
@@ -702,6 +719,20 @@ def known_values_detectors(
                     surname_tail=False,
                 )
             )
+            # a handle (``nodefan``) was declared a name, so it is matched whatever its case;
+            # the gazetteer above skips a lower-case head ("jan" in a date is a month), and a
+            # short common word declared a name stays out of other text for the same reason
+            handles = {v for v in values if _is_handle(v)}
+            if handles:
+                alt = "|".join(re.escape(v) for v in sorted(handles, key=len, reverse=True))
+                out.append(
+                    Detector(
+                        "known_values",
+                        entity_type,
+                        re.compile(rf"(?<![\w])(?i:{alt})(?![\w])"),
+                        score,
+                    )
+                )
         else:
             alt = "|".join(re.escape(v) for v in sorted(values, key=len, reverse=True))
             out.append(

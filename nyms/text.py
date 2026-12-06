@@ -118,6 +118,58 @@ def _guard(project: str, call):
     raise DeidentificationError(failure)
 
 
+#: The longest value a typed hint accepts: a name, a handle, an address, not a paragraph.
+MAX_TYPED_VALUE_CHARS = 200
+
+
+def _check_as_type(as_type: str | None, texts: Sequence[str]) -> None:
+    """Fail loudly before anything runs when a typed hint names no entity type, or a value is not one short line."""
+    if as_type is None:
+        return
+    from nyms.taxonomy import ENTITY_TYPES
+
+    if as_type not in ENTITY_TYPES:
+        raise ValueError(
+            f"as_type {as_type!r} is not an entity type; known: {sorted(ENTITY_TYPES)}"
+        )
+    for t in texts:
+        if len(t) > MAX_TYPED_VALUE_CHARS or "\n" in t.strip():
+            raise ValueError(
+                f"as_type says the whole value is one {as_type}, so it must be one short line "
+                f"(at most {MAX_TYPED_VALUE_CHARS} characters), not text"
+            )
+
+
+def _run_typed(texts: Sequence[str], project: str, *, learn: bool, as_type: str):
+    """Each text as one declared entity: its surrogate, no detection (surrounding spaces dropped).
+
+    The value enters the table (an overlay under ``learn=False``), so the project's detectors
+    know it in every later text. A blank value stays as it is; a value that already is a
+    token of the project stays as it is; one that holds a token among other text is refused.
+    """
+    from nyms.detect import normalise_text
+
+    def call():
+        p, lock = _pseudonymiser(project, {})
+        with lock:
+            q = p if learn else _dry(p)[0]
+            out = []
+            for t in texts:
+                value = normalise_text(t).strip()
+                if not value or q.token_re.fullmatch(value):
+                    out.append(t)
+                elif q.token_re.search(value):
+                    raise DeidentificationError(
+                        f"project {project!r}: a typed value holds a token of the project among other text"
+                    )
+                else:
+                    surrogate, _ = q.mapping.resolve(as_type, value)
+                    out.append(surrogate)
+            return out
+
+    return _guard(project, call)
+
+
 def _run(texts: Sequence[str], project: str, *, learn: bool, detection: str | None):
     overrides = {"detection": detection} if detection else {}
 
@@ -158,13 +210,25 @@ def pseudonymise_text(
     project: str = "default",
     learn: bool = True,
     detection: str | None = None,
+    as_type: str | None = None,
 ) -> str:
     """*text* with every detected identifier replaced by its surrogate.
 
     *learn*: write new values to the project's table (``False``: compute the same surrogates
     without writing anything; deterministic only under a keyed strategy). *detection*: this
     call's detection (``"deterministic"`` for no model call), else the project's.
+
+    *as_type* says what the caller already knows: the whole value is one entity of that type
+    (``"PERSON"``, ``"ORG"``, ...), as for an author field or a handle. It is replaced by its
+    surrogate whatever a detector would make of it, with no detection and no model call, and
+    entered in the table, so the same value inside any later text of the project is replaced
+    as a known value (a lower-case handle too, if it is distinctive: six characters or more,
+    or with a digit or one of ``_.-@``). The value must be one short line, and not hold one of
+    the project's own tokens.
     """
+    _check_as_type(as_type, [text])
+    if as_type is not None:
+        return _run_typed([text], project, learn=learn, as_type=as_type)[0]
     return _run([text], project, learn=learn, detection=detection)[0]
 
 
@@ -175,11 +239,16 @@ def pseudonymise_texts(
     learn: bool = True,
     detection: str | None = None,
     batch_chars: int = 24000,
+    as_type: str | None = None,
 ) -> list[str]:
     """:func:`pseudonymise_text` for many texts, in order, a model pass costing one call per
     chunk of the joined batch rather than one per text. Texts are joined up to about
-    *batch_chars* characters at a time."""
+    *batch_chars* characters at a time. *as_type*: as for :func:`pseudonymise_text`, for
+    every text (a column of authors)."""
     texts = list(texts)
+    _check_as_type(as_type, texts)
+    if as_type is not None:
+        return _run_typed(texts, project, learn=learn, as_type=as_type)
     out: list[str] = []
     group: list[str] = []
     size = 0
