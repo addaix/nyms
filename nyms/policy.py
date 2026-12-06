@@ -71,8 +71,12 @@ _ALWAYS_TIERS = (0, 1)
 def _always_types() -> set[str]:
     """The types the presets replace: tiers 0 and 1, and every special-category type."""
     return {
-        n for n, t in ENTITY_TYPES.items() if t.tier in _ALWAYS_TIERS or t.special_category
+        n
+        for n, t in ENTITY_TYPES.items()
+        if t.tier in _ALWAYS_TIERS or t.special_category
     }
+
+
 _DEFAULT_EXTRA_TYPES = ("CVR", "ORG", "AMOUNT")
 
 

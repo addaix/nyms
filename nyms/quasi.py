@@ -280,7 +280,9 @@ def shift_date_text(text: str, days: int) -> str | None:
 #: Characters kept at the end of a masked value, per type; every other type keeps none.
 #: (Last four of an account or a phone number is the convention; the last digits of a
 #: personal identity number are not kept: they carry the sex and a check digit.)
-MASK_KEEP: Mapping[str, int] = MappingProxyType({"IBAN": 4, "BANK_ACCOUNT": 4, "PHONE": 4})
+MASK_KEEP: Mapping[str, int] = MappingProxyType(
+    {"IBAN": 4, "BANK_ACCOUNT": 4, "PHONE": 4}
+)
 MASK_CHAR = "*"
 
 

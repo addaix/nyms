@@ -76,13 +76,23 @@ def _alt(words, *, first_either_case: bool = False) -> str:
     for w in sorted(set(words), key=lambda w: (-len(w), w)):
         esc = w if w.startswith("\\") or "\\" in w else re.escape(w)
         if first_either_case and w[:1].isalpha():
-            esc = f"[{w[0].upper()}{w[0].lower()}]" + (esc[1:] if esc[0] == w[0] else esc)
+            esc = f"[{w[0].upper()}{w[0].lower()}]" + (
+                esc[1:] if esc[0] == w[0] else esc
+            )
         out.append(esc)
     return "(?:" + "|".join(out) + ")"
 
 
 _ORDERS = ("number-first", "number-last")
-_LISTS = ("suffixes", "words", "prefixes", "particles", "directions", "units", "postcodes")
+_LISTS = (
+    "suffixes",
+    "words",
+    "prefixes",
+    "particles",
+    "directions",
+    "units",
+    "postcodes",
+)
 
 
 def validate_table(table: dict) -> dict:
@@ -101,8 +111,12 @@ def validate_table(table: dict) -> dict:
             raise ValueError(f"locale {name!r}: order must be one of {_ORDERS}")
         for key in _LISTS:
             items = loc.get(key, [])
-            if not isinstance(items, list) or not all(isinstance(i, str) and i.strip() for i in items):
-                raise ValueError(f"locale {name!r}: {key!r} must be a list of non-empty strings")
+            if not isinstance(items, list) or not all(
+                isinstance(i, str) and i.strip() for i in items
+            ):
+                raise ValueError(
+                    f"locale {name!r}: {key!r} must be a list of non-empty strings"
+                )
         for pc in loc.get("postcodes", []):
             try:
                 re.compile(pc.replace("{WORD}", "x").replace("{NOT_A_PLACE}", "x"))
@@ -115,10 +129,17 @@ def validate_table(table: dict) -> dict:
 
 
 def _gather(table: dict, order: str, key: str) -> list[str]:
-    return [w for loc in table["locales"].values() if loc["order"] == order for w in loc.get(key, [])]
+    return [
+        w
+        for loc in table["locales"].values()
+        if loc["order"] == order
+        for w in loc.get(key, [])
+    ]
 
 
-def compile_streets(table: dict | None = None) -> tuple[re.Pattern, re.Pattern, re.Pattern]:
+def compile_streets(
+    table: dict | None = None,
+) -> tuple[re.Pattern, re.Pattern, re.Pattern]:
     """The street regex (all orders), and the two chain-only regexes of names without a
     street word (number first, number last), built from a locale table (default: the
     packaged one)."""
@@ -139,7 +160,9 @@ def compile_streets(table: dict | None = None) -> tuple[re.Pattern, re.Pattern, 
         r"\d{1,4}(?:[ \t]*(?:bis|ter))?,?[ \t]+" + _alt(fr_words) + r"[ \t]+"
         rf"(?:{_alt(fr_particles)}[ \t]*)?{_WORD}(?:[ \t]+(?:{_WORD}|de|du|des|la|le)){{0,3}}"
     )
-    last_suffix = _alt(_gather(table, "number-last", "suffixes"), first_either_case=True)
+    last_suffix = _alt(
+        _gather(table, "number-last", "suffixes"), first_either_case=True
+    )
     free = _alt(_gather(table, "number-last", "words"))
     prefix = rf"(?:{_alt(_gather(table, 'number-last', 'prefixes'))}[ \t]+)"
     particle = _alt(_gather(table, "number-last", "particles"))
@@ -221,11 +244,19 @@ def _chain(text: str, street_end: int, *, bare: str | None = None) -> list[int]:
         end = postcode_end(part.group(0))
         if end is not None:
             first = part.group(0)
-            if bare and first[:1].isdigit() and (bare == "first" or _YEAR_FIRST.match(first)):
+            if (
+                bare
+                and first[:1].isdigit()
+                and (bare == "first" or _YEAR_FIRST.match(first))
+            ):
                 break
             return [part.start() + end]
         words = part.group(0).split()
-        if n == (1 if bare else MAX_LOCALITY_PARTS) or len(words) > MAX_MIDDLE_TOKENS or _STOP & set(words):
+        if (
+            n == (1 if bare else MAX_LOCALITY_PARTS)
+            or len(words) > MAX_MIDDLE_TOKENS
+            or _STOP & set(words)
+        ):
             break
         pos = part.end()
     return []

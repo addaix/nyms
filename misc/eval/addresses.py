@@ -82,9 +82,12 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
-    result = {**measure(), "independent": {
-        k: v for k, v in measure(INDEPENDENT).items() if k.startswith("heldout")
-    }}
+    result = {
+        **measure(),
+        "independent": {
+            k: v for k, v in measure(INDEPENDENT).items() if k.startswith("heldout")
+        },
+    }
     print(json.dumps(result, indent=1, ensure_ascii=False))
     return 0
 
