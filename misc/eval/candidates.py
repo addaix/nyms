@@ -41,9 +41,7 @@ def measure(messages: list[dict], generators) -> dict:
             for a, b in occurrences(text, item["text"]):
                 labelled.append((a, b))
                 chars = [i for i in range(a, b) if text[i].isalnum()]
-                hit = any(
-                    all(c.start <= i < c.end for i in chars) for c in cands
-                )
+                hit = any(all(c.start <= i < c.end for i in chars) for c in cands)
                 covered[item["type"]][0] += hit
                 covered[item["type"]][1] += 1
         for value in msg["optional"]:
@@ -74,8 +72,10 @@ def main(argv=None) -> int:
         print(json.dumps(result, indent=1, ensure_ascii=False))
         return 0
     for name, r in result.items():
-        print(f"{name}: candidate recall {r['candidate_recall']}, {r['candidates']} candidates "
-              f"({r['candidates_on_unlabelled_text']} on unlabelled text)")
+        print(
+            f"{name}: candidate recall {r['candidate_recall']}, {r['candidates']} candidates "
+            f"({r['candidates_on_unlabelled_text']} on unlabelled text)"
+        )
         print("   " + ", ".join(f"{t} {v}" for t, v in r["by_type"].items()))
     return 0
 

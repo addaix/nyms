@@ -131,7 +131,9 @@ def run_setup(
     setup: str, messages: list[dict], *, outdir: Path | None, generators=None
 ) -> dict:
     detectors, post = detection_detectors(setup)
-    if generators is not None:  # a judge's candidate generators: compare before and after
+    if (
+        generators is not None
+    ):  # a judge's candidate generators: compare before and after
         for d in (*detectors, *post):
             if hasattr(d, "generators"):
                 d.generators = generators

@@ -73,7 +73,9 @@ _POSTCODE_RES = tuple(
         rf"\A\d{{4,5}}[ \t]+(?!(?:{_NOT_A_PLACE})\b){_WORD}(?:[ \t]+[A-Z](?![\w]))?",
     )
 )
-_BLOCK_LINE_RE = re.compile(r"(?m)^[ \t]*(P\.?O\.?[ \t]+Box[ \t]+\d+|[^\n]{3,60})[ \t]*$")
+_BLOCK_LINE_RE = re.compile(
+    r"(?m)^[ \t]*(P\.?O\.?[ \t]+Box[ \t]+\d+|[^\n]{3,60})[ \t]*$"
+)
 _GAP_RE = re.compile(r"[ \t]*,[ \t]*|[ \t]*\n[ \t]*|[ \t]*;[ \t]*")
 
 
