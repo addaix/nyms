@@ -33,9 +33,7 @@ replaced (a public institution's name, say), ``deny`` is always replaced (the pa
 names, which no detector may know). A policy is a plain dataclass, so it serialises to and
 from a dict (:meth:`to_dict`, :meth:`from_dict`) and can live in a project file.
 
->>> from nyms.detect import detector_entity_type
-from nyms.detect import detector_entity_type
-from nyms.spans import Span
+>>> from nyms.spans import Span
 >>> p = Policy.default()
 >>> p.accepts(Span(0, 10, 'CPR', '010190-1234', 0.9))
 True
