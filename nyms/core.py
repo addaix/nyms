@@ -190,9 +190,13 @@ class Pseudonymiser:
         # the place hierarchy (postcode or town -> municipality, region, ...): data you pass
         self.places = places
         self.place_level = place_level
-        if any(
-            self.policy.action_for(t) == "generalise" for t in ("POSTCODE_CITY", "ADDRESS")
-        ) and not places:
+        if (
+            any(
+                self.policy.action_for(t) == "generalise"
+                for t in ("POSTCODE_CITY", "ADDRESS")
+            )
+            and not places
+        ):
             raise ValueError(
                 "the 'generalise' action on POSTCODE_CITY or ADDRESS needs places=, a mapping from a "
                 "postcode or town to its ancestors (nearest first)"

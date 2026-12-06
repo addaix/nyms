@@ -629,7 +629,7 @@ def split_address_tail(text: str) -> tuple[str, str, str] | None:
     from nyms.addresses import has_postcode
 
     for m in re.finditer(r"[ \t]*(?:,|\n)[ \t]*", text):
-        tail = text[m.end():]
+        tail = text[m.end() :]
         head = text[: m.start()]
         part = re.split(r"[ \t]*(?:,|\n)[ \t]*", tail, maxsplit=1)[0]
         if head.strip() and has_postcode(part):
