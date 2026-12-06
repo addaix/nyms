@@ -724,7 +724,9 @@ def known_values_detectors(
             # short common word declared a name stays out of other text for the same reason
             handles = {v for v in values if _is_handle(v)}
             if handles:
-                alt = "|".join(re.escape(v) for v in sorted(handles, key=len, reverse=True))
+                alt = "|".join(
+                    re.escape(v) for v in sorted(handles, key=len, reverse=True)
+                )
                 out.append(
                     Detector(
                         "known_values",
