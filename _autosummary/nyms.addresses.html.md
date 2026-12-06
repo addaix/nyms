@@ -37,21 +37,23 @@ The street words, orders, prefixes and postcode shapes are data, one entry per l
 
 ### Module Attributes
 
-| [`CANDIDATE_SCORE`](#nyms.addresses.CANDIDATE_SCORE)    | a judge decides, nothing here is evidence.                          |
-|---------------------------------------------------------------------|---------------------------------------------------------------------|
-| [`MAX_LOCALITY_PARTS`](#nyms.addresses.MAX_LOCALITY_PARTS) | How many locality parts a street part may be chained to.            |
-| [`MAX_MIDDLE_TOKENS`](#nyms.addresses.MAX_MIDDLE_TOKENS)  | How many words a part between the street and the postcode may have. |
-| [`LOCALES_PATH`](#nyms.addresses.LOCALES_PATH)       | street words, orders, prefixes, postcodes (data, not regex).        |
+| [`CANDIDATE_SCORE`](#nyms.addresses.CANDIDATE_SCORE)    | a judge decides, nothing here is evidence.                                |
+|---------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`MAX_LOCALITY_PARTS`](#nyms.addresses.MAX_LOCALITY_PARTS) | How many locality parts a street part may be chained to.                  |
+| [`MAX_MIDDLE_TOKENS`](#nyms.addresses.MAX_MIDDLE_TOKENS)  | How many words a part between the street and the postcode may have.       |
+| [`LOCALES_PATH`](#nyms.addresses.LOCALES_PATH)       | street words, orders, prefixes, postcodes (data, not regex).              |
+| [`STREET_RE`](#nyms.addresses.STREET_RE)          | The packaged table's compiled street regexes, kept under their old names. |
 
 ### Functions
 
-| [`address_candidates`](#nyms.addresses.address_candidates)(text)   | Whole-address candidates in *text*: street parts, street-plus-locality chains, block lines.                                                                                      |
-|-----------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`compile_streets`](#nyms.addresses.compile_streets)([table])   | The street regex (all orders), and the two chain-only regexes of names without a street word (number first, number last), built from a locale table (default: the packaged one). |
-| [`has_postcode`](#nyms.addresses.has_postcode)(fragment)     | Whether *fragment* holds a postcode in one of the supported shapes.                                                                                                              |
-| [`load_locales`](#nyms.addresses.load_locales)([path])       | The locale table as data (see the `_about` entry of `address_locales.json`).                                                                                                     |
-| [`postcode_end`](#nyms.addresses.postcode_end)(fragment)     | Where the first postcode in *fragment* ends, or `None` when it holds none.                                                                                                       |
-| [`validate_table`](#nyms.addresses.validate_table)(table)      | *table* if it is a well-formed locale table, else a `ValueError` naming the entry.                                                                                               |
+| [`address_candidates`](#nyms.addresses.address_candidates)(text)                | Whole-address candidates in *text*: street parts, street-plus-locality chains, block lines.                                                                                      |
+|------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`compile_streets`](#nyms.addresses.compile_streets)([table])                | The street regex (all orders), and the two chain-only regexes of names without a street word (number first, number last), built from a locale table (default: the packaged one). |
+| [`has_postcode`](#nyms.addresses.has_postcode)(fragment)                  | Whether *fragment* holds a postcode in one of the supported shapes.                                                                                                              |
+| [`load_locales`](#nyms.addresses.load_locales)([path])                    | The locale table as data (see the `_about` entry of `address_locales.json`).                                                                                                     |
+| [`make_address_candidates`](#nyms.addresses.make_address_candidates)([table])        | A candidate generator built from a locale table (default: the packaged one).                                                                                                     |
+| [`postcode_end`](#nyms.addresses.postcode_end)(fragment, \*[, postcodes]) | Where the first postcode in *fragment* ends, or `None` when it holds none.                                                                                                       |
+| [`validate_table`](#nyms.addresses.validate_table)(table)                   | *table* if it is a well-formed locale table, else a `ValueError` naming the entry.                                                                                               |
 
 ### nyms.addresses.CANDIDATE_SCORE *= 0.3*
 
@@ -75,9 +77,15 @@ How many locality parts a street part may be chained to.
 
 How many words a part between the street and the postcode may have.
 
+### nyms.addresses.STREET_RE *= re.compile("(?<![\\\\w])(?:(?:(?:(?:Apartment|Floor|Suite|Flat|Room|Unit|Apt|Ste|Fl|Rm|\\\\#))\\\\.?[ \\\\t]\*[\\\\w\\\\-/]{1,5},[ \\\\t]\*)?\\\\d{1,5}[A-Za-z]?(?:[-–]\\\\d{1,5})?[ \\\\t]+(?:(?:North|South|East|West|NE|NW|SE|SW|E|N|S)*
+
+The packaged table’s compiled street regexes, kept under their old names.
+
 ### nyms.addresses.address_candidates(text)
 
 Whole-address candidates in *text*: street parts, street-plus-locality chains, block lines.
+
+The packaged locale table’s [`make_address_candidates()`](#nyms.addresses.make_address_candidates).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)]
@@ -110,9 +118,33 @@ The locale table as data (see the `_about` entry of `address_locales.json`).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### nyms.addresses.postcode_end(fragment)
+### nyms.addresses.make_address_candidates(table=None)
+
+A candidate generator built from a locale table (default: the packaged one).
+
+The street words, orders, prefixes, units, directions, postcodes, stop tokens, months and
+not-a-place words all come from *table*, so a new locale is data only. The table is
+validated and compiled when the generator is made, not on every call.
+
+```pycon
+>>> text = "asuu Satamakatu 12, ZZ100 Helsinki"
+>>> [s.text for s in address_candidates(text)]
+['Satamakatu 12']
+>>> table = load_locales()
+>>> table["locales"]["fi"] = {"order": "number-last", "suffixes": ["katu"],
+...                           "postcodes": [r"ZZ\d{3}[ \t]+{WORD}"]}
+>>> [s.text for s in make_address_candidates(table)(text)]
+['Satamakatu 12, ZZ100 Helsinki', 'Satamakatu 12']
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)]]
+
+### nyms.addresses.postcode_end(fragment, , postcodes=None)
 
 Where the first postcode in *fragment* ends, or `None` when it holds none.
+
+*postcodes* are the compiled shapes of a locale table (default: the packaged ones).
 
 ```pycon
 >>> postcode_end("Edinburgh EH1 2NG Thanks"), postcode_end("Mr Jones")
@@ -127,8 +159,9 @@ Where the first postcode in *fragment* ends, or `None` when it holds none.
 *table* if it is a well-formed locale table, else a `ValueError` naming the entry.
 
 Each locale needs an `order` in `_ORDERS`; each of its lists holds non-empty
-strings (an empty one would match everywhere); the postcodes must compile; `en` must
-exist (its `directions` and `units` serve the number-first streets).
+strings (an empty one would match everywhere); the postcodes must compile. The top-level
+`stop_tokens`, `months` and `not_a_place` are lists of non-empty strings, and each
+`not_a_place` entry compiles as a regular expression.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

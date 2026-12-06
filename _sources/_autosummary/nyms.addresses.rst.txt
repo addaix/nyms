@@ -12,6 +12,7 @@ nyms.addresses
       MAX_LOCALITY_PARTS
       MAX_MIDDLE_TOKENS
       LOCALES_PATH
+      STREET_RE
    
    .. rubric:: Functions
 
@@ -21,6 +22,7 @@ nyms.addresses
       compile_streets
       has_postcode
       load_locales
+      make_address_candidates
       postcode_end
       validate_table
    
