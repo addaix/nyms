@@ -125,7 +125,7 @@ def test_a_candidate_stops_at_the_postcode_and_does_not_chain_names():
     )
 
 
-@pytest.mark.parametrize("filler", ["A-" * 20000, "Ab-Cd-" * 7000, "ABCD1234-" * 4000, "Ab Cd, " * 7000])
+@pytest.mark.parametrize("filler", ["Am " + "Ab-" * 13333, "Im " + "A-" * 10000, "A-" * 20000, "Ab-Cd-" * 7000, "ABCD1234-" * 4000, "Ab Cd, " * 7000])
 def test_adversarial_input_is_fast(filler):
     import time
 
@@ -171,10 +171,10 @@ def test_a_new_locale_is_a_table_entry_not_a_regex_edit():
     from nyms.addresses import compile_streets, load_locales
 
     table = load_locales()
-    assert not compile_streets(table)[0].search("Merikatu 7")
+    assert not compile_streets(table)[0].search("Merixyz 7")
     extended = copy.deepcopy(table)
-    extended["locales"]["fi"] = {"order": "number-last", "suffixes": ["katu", "kuja"], "postcodes": []}
-    assert compile_streets(extended)[0].search("Merikatu 7").group(0) == "Merikatu 7"
+    extended["locales"]["fi"] = {"order": "number-last", "suffixes": ["xyz", "kuja"], "postcodes": []}
+    assert compile_streets(extended)[0].search("Merixyz 7").group(0) == "Merixyz 7"
     assert compile_streets(extended)[0].search("Satamakuja 12B").group(0) == "Satamakuja 12B"
 
 
@@ -196,3 +196,38 @@ def test_a_stop_token_ends_a_longer_locality_chain():
     assert "88 Mill Lane, Headingley, Leeds, West Yorkshire, LS6 2AB" in texts(
         "Write to 88 Mill Lane, Headingley, Leeds, West Yorkshire, LS6 2AB today"
     )
+
+
+INDEPENDENT = json.loads((EVAL / "data" / "address_independent.json").read_text(encoding="utf-8"))
+#: The share of the reviewer's addresses (not the author's) held whole; the old module held 0.27.
+INDEPENDENT_RECALL_FLOOR = 0.7
+#: Candidates on its prose lines; the old module made 12, and this must not grow.
+INDEPENDENT_NOISE_CEILING = 12
+
+
+def test_the_independent_set_is_held_at_its_measured_level():
+    got = sum(a["address"] in texts(a["text"]) for a in INDEPENDENT["positive"])
+    assert got / len(INDEPENDENT["positive"]) >= INDEPENDENT_RECALL_FLOOR
+    assert sum(len(address_candidates(n["text"])) for n in INDEPENDENT["negative"]) <= INDEPENDENT_NOISE_CEILING
+
+
+@pytest.mark.parametrize(
+    "prose",
+    ["Agenda: 1 Budget Review, 2 Hiring Plan, 2025 Roadmap", "We ordered 3 Large Boxes, 1200 Labels", "Bestellung: 4 Große Kartons, 2500 Etiketten", "Windows 11, 2024 Edition", "Chapter 7, Section 2, 1984 Orwell"],
+)
+def test_a_head_with_no_street_word_is_not_chained_to_a_number_first_postcode(prose):
+    assert address_candidates(prose) == []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [{}, {"locales": {}}, {"locales": {"en": {"order": "Number-Last"}}},
+     {"locales": {"en": {"order": "number-first", "suffixes": [""]}}},
+     {"locales": {"en": {"order": "number-first", "suffixes": "weg"}}},
+     {"locales": {"en": {"order": "number-first", "postcodes": ["(\\."]}}}],
+)
+def test_a_malformed_table_is_refused_by_name(bad):
+    from nyms.addresses import compile_streets
+
+    with pytest.raises(ValueError):
+        compile_streets(bad)

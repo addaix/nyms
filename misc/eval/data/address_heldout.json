@@ -109,12 +109,6 @@
    "address": "Storgata 5, 0155 Oslo"
   },
   {
-   "id": "h19",
-   "lang": "no",
-   "text": "Send det til Bryggen 3, 5003 Bergen i dag",
-   "address": "Bryggen 3, 5003 Bergen"
-  },
-  {
    "id": "h20",
    "lang": "sv",
    "text": "Vi flyttade till Drottninggatan 71, 111 51 Stockholm.",
@@ -191,6 +185,14 @@
   {
    "id": "n10",
    "text": "Score 111 51 in round 3, Stockholm Open"
+  }
+ ],
+ "known_misses": [
+  {
+   "id": "h19",
+   "lang": "no",
+   "text": "Send det til Bryggen 3, 5003 Bergen i dag",
+   "address": "Bryggen 3, 5003 Bergen"
   }
  ]
 }

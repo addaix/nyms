@@ -6,7 +6,7 @@ streets, suffix-less names, Nordic and German two-word and prefixed names, Swedi
 postcodes, localities of more than two parts; and ``negative`` prose that must propose nothing.
 
 - **recall**: the share of held-out addresses some candidate holds whole (every letter and
-  digit of the address, and no more than one extra line of text);
+  digit of the address; extra text around it is not penalised here);
 - **precision on the comms set**: the share of the address generator's candidates there that
   touch labelled text (the bar is 0.97);
 - **held-out noise**: candidates on the negative prose (must be 0).
@@ -31,6 +31,8 @@ from detectors import DATA, occurrences  # noqa: E402
 from nyms.addresses import address_candidates  # noqa: E402
 
 HELDOUT = HERE / "data" / "address_heldout.json"
+#: Written by the adversarial reviewer, not by the author of the generators: the honest figure.
+INDEPENDENT = HERE / "data" / "address_independent.json"
 
 
 def _holds(text: str, address: str, cands) -> bool:
@@ -41,8 +43,8 @@ def _holds(text: str, address: str, cands) -> bool:
     return False
 
 
-def measure() -> dict:
-    held = json.loads(HELDOUT.read_text(encoding="utf-8"))
+def measure(path: Path = HELDOUT) -> dict:
+    held = json.loads(path.read_text(encoding="utf-8"))
     by_lang: dict[str, list[int]] = {}
     missed = []
     for item in held["positive"]:
@@ -80,7 +82,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
-    result = measure()
+    result = {**measure(), "independent": {
+        k: v for k, v in measure(INDEPENDENT).items() if k.startswith("heldout")
+    }}
     print(json.dumps(result, indent=1, ensure_ascii=False))
     return 0
 

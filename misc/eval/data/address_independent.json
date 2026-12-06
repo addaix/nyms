@@ -1,0 +1,453 @@
+{
+ "_about": "Written by the adversarial reviewer of the PR, not by the author of nyms.addresses: the independent figure. positive: whole address expected; negative: prose that should propose nothing.",
+ "positive": [
+  {
+   "id": "i01",
+   "lang": "en",
+   "text": "send it to 2400 lakeshore drive, Chicago, IL 60614 thanks",
+   "address": "2400 lakeshore drive, Chicago, IL 60614"
+  },
+  {
+   "id": "i02",
+   "lang": "en",
+   "text": "Ship to 123 Main St. Apt 4, Springfield, IL 62701 asap",
+   "address": "123 Main St. Apt 4, Springfield, IL 62701"
+  },
+  {
+   "id": "i03",
+   "lang": "en",
+   "text": "Address: 500 Oak Ave. #12, Austin, TX 78701.",
+   "address": "500 Oak Ave. #12, Austin, TX 78701"
+  },
+  {
+   "id": "i04",
+   "lang": "en",
+   "text": "HQ is 1 Market St, Suite 300, San Francisco, CA 94105 now",
+   "address": "1 Market St, Suite 300, San Francisco, CA 94105"
+  },
+  {
+   "id": "i05",
+   "lang": "en",
+   "text": "Visit 742 Evergreen Terrace, Springfield, OR 97477 soon",
+   "address": "742 Evergreen Terrace, Springfield, OR 97477"
+  },
+  {
+   "id": "i06",
+   "lang": "en",
+   "text": "Office: 200 Park Avenue South, New York, NY 10003.",
+   "address": "200 Park Avenue South, New York, NY 10003"
+  },
+  {
+   "id": "i07",
+   "lang": "en",
+   "text": "Mail to 1 Microsoft Way, Redmond, WA 98052 today",
+   "address": "1 Microsoft Way, Redmond, WA 98052"
+  },
+  {
+   "id": "i08",
+   "lang": "en",
+   "text": "We moved to 10 Hudson Yards, New York, NY 10001 in May",
+   "address": "10 Hudson Yards, New York, NY 10001"
+  },
+  {
+   "id": "i09",
+   "lang": "en",
+   "text": "Send to 233 S. Wacker Drive, Chicago, IL 60606 please",
+   "address": "233 S. Wacker Drive, Chicago, IL 60606"
+  },
+  {
+   "id": "i10",
+   "lang": "en",
+   "text": "Flat 3/2, 45 Byres Road, Glasgow G11 5RG is mine",
+   "address": "Flat 3/2, 45 Byres Road, Glasgow G11 5RG"
+  },
+  {
+   "id": "i11",
+   "lang": "en",
+   "text": "Write to 12 St. James's Square, London SW1Y 4LB",
+   "address": "12 St. James's Square, London SW1Y 4LB"
+  },
+  {
+   "id": "i12",
+   "lang": "en",
+   "text": "Sig:\nAda King\n1 Infinite Loop\nCupertino, CA 95014\n",
+   "address": "1 Infinite Loop\nCupertino, CA 95014"
+  },
+  {
+   "id": "i13",
+   "lang": "en",
+   "text": "Billing: 350 Fifth Ave, New York NY 10118.",
+   "address": "350 Fifth Ave, New York NY 10118"
+  },
+  {
+   "id": "i14",
+   "lang": "en",
+   "text": "Ship to 4 Privet Drive, Little Whinging, Surrey GU1 1AA",
+   "address": "4 Privet Drive, Little Whinging, Surrey GU1 1AA"
+  },
+  {
+   "id": "i15",
+   "lang": "en",
+   "text": "at 77 west 42nd street, New York, NY 10036",
+   "address": "77 west 42nd street, New York, NY 10036"
+  },
+  {
+   "id": "i16",
+   "lang": "en",
+   "text": "It is 1 Main Street Apt 2, Boston, MA 02108.",
+   "address": "1 Main Street Apt 2, Boston, MA 02108"
+  },
+  {
+   "id": "i17",
+   "lang": "en",
+   "text": "Return to 8 Grand Ave, Oakland, CA 94612 by Monday",
+   "address": "8 Grand Ave, Oakland, CA 94612"
+  },
+  {
+   "id": "i18",
+   "lang": "de",
+   "text": "Adresse: Lindenstrasse 12, 10969 Berlin",
+   "address": "Lindenstrasse 12, 10969 Berlin"
+  },
+  {
+   "id": "i19",
+   "lang": "de",
+   "text": "Bitte an Musterstr. 5, 12345 Musterstadt senden",
+   "address": "Musterstr. 5, 12345 Musterstadt"
+  },
+  {
+   "id": "i20",
+   "lang": "de",
+   "text": "Wir sind am Kurfürstendamm 21, 10719 Berlin.",
+   "address": "Kurfürstendamm 21, 10719 Berlin"
+  },
+  {
+   "id": "i21",
+   "lang": "de",
+   "text": "Sitz: Berliner Straße 12a, 60311 Frankfurt am Main",
+   "address": "Berliner Straße 12a, 60311 Frankfurt am Main"
+  },
+  {
+   "id": "i22",
+   "lang": "de",
+   "text": "Platz der Republik 1, 11011 Berlin ist der Bundestag",
+   "address": "Platz der Republik 1, 11011 Berlin"
+  },
+  {
+   "id": "i23",
+   "lang": "de",
+   "text": "Wien: Stephansplatz 1, 1010 Wien.",
+   "address": "Stephansplatz 1, 1010 Wien"
+  },
+  {
+   "id": "i24",
+   "lang": "de",
+   "text": "Zürich: Bahnhofstrasse 1, 8001 Zürich.",
+   "address": "Bahnhofstrasse 1, 8001 Zürich"
+  },
+  {
+   "id": "i25",
+   "lang": "de",
+   "text": "Liefern an GOETHESTRASSE 10, 60313 Frankfurt",
+   "address": "GOETHESTRASSE 10, 60313 Frankfurt"
+  },
+  {
+   "id": "i26",
+   "lang": "de",
+   "text": "Neu: Alte Landstrasse 7, 8802 Kilchberg",
+   "address": "Alte Landstrasse 7, 8802 Kilchberg"
+  },
+  {
+   "id": "i27",
+   "lang": "de",
+   "text": "Post an Hauptstr. 5, 70173 Stuttgart",
+   "address": "Hauptstr. 5, 70173 Stuttgart"
+  },
+  {
+   "id": "i28",
+   "lang": "de",
+   "text": "Goethe Straße 10, 04109 Leipzig ist neu",
+   "address": "Goethe Straße 10, 04109 Leipzig"
+  },
+  {
+   "id": "i29",
+   "lang": "da",
+   "text": "Bor på Østerbrogade 120, st. th., 2100 København Ø nu",
+   "address": "Østerbrogade 120, st. th., 2100 København Ø"
+  },
+  {
+   "id": "i30",
+   "lang": "da",
+   "text": "Mødes på Rådhuspladsen 1, 1550 København V i dag",
+   "address": "Rådhuspladsen 1, 1550 København V"
+  },
+  {
+   "id": "i31",
+   "lang": "da",
+   "text": "Hotellet: Sankt Annæ Plads 5, 1250 København K.",
+   "address": "Sankt Annæ Plads 5, 1250 København K"
+  },
+  {
+   "id": "i32",
+   "lang": "da",
+   "text": "Jagtvej 69, 4. tv., 2200 København N er adressen",
+   "address": "Jagtvej 69, 4. tv., 2200 København N"
+  },
+  {
+   "id": "i33",
+   "lang": "da",
+   "text": "Vi bor på Nr. Farimagsgade 7, 1364 København K",
+   "address": "Nr. Farimagsgade 7, 1364 København K"
+  },
+  {
+   "id": "i34",
+   "lang": "da",
+   "text": "Adresse: Nørre Voldgade 2, 1358 København K.",
+   "address": "Nørre Voldgade 2, 1358 København K"
+  },
+  {
+   "id": "i35",
+   "lang": "da",
+   "text": "kontor på vesterbrogade 4, 1620 københavn v",
+   "address": "vesterbrogade 4, 1620 københavn v"
+  },
+  {
+   "id": "i36",
+   "lang": "no",
+   "text": "Kontoret: Dronning Eufemias gate 16, 0191 Oslo.",
+   "address": "Dronning Eufemias gate 16, 0191 Oslo"
+  },
+  {
+   "id": "i37",
+   "lang": "no",
+   "text": "Bor i Thorvald Meyers gate 40, 0555 Oslo nå",
+   "address": "Thorvald Meyers gate 40, 0555 Oslo"
+  },
+  {
+   "id": "i38",
+   "lang": "no",
+   "text": "Butikken er Bogstadveien 20, 0355 Oslo",
+   "address": "Bogstadveien 20, 0355 Oslo"
+  },
+  {
+   "id": "i39",
+   "lang": "no",
+   "text": "Postboks 123 Sentrum, 0102 Oslo",
+   "address": "Postboks 123 Sentrum, 0102 Oslo"
+  },
+  {
+   "id": "i40",
+   "lang": "sv",
+   "text": "Kontor: Sveavägen 44, 111 34 Stockholm.",
+   "address": "Sveavägen 44, 111 34 Stockholm"
+  },
+  {
+   "id": "i41",
+   "lang": "sv",
+   "text": "Bor på Stora Nygatan 20, 111 27 Stockholm nu",
+   "address": "Stora Nygatan 20, 111 27 Stockholm"
+  },
+  {
+   "id": "i42",
+   "lang": "sv",
+   "text": "Götgatan 9, lgh 1102, 116 46 Stockholm är min",
+   "address": "Götgatan 9, lgh 1102, 116 46 Stockholm"
+  },
+  {
+   "id": "i43",
+   "lang": "sv",
+   "text": "Skicka till Box 7, 101 20 Stockholm",
+   "address": "Box 7, 101 20 Stockholm"
+  },
+  {
+   "id": "i44",
+   "lang": "nl",
+   "text": "Kantoor: Keizersgracht 123, 1015 CJ Amsterdam.",
+   "address": "Keizersgracht 123, 1015 CJ Amsterdam"
+  },
+  {
+   "id": "i45",
+   "lang": "nl",
+   "text": "Bezoek Damrak 1, 1012 LG Amsterdam vandaag",
+   "address": "Damrak 1, 1012 LG Amsterdam"
+  },
+  {
+   "id": "i46",
+   "lang": "fi",
+   "text": "Toimisto: Mannerheimintie 1, 00100 Helsinki.",
+   "address": "Mannerheimintie 1, 00100 Helsinki"
+  },
+  {
+   "id": "i47",
+   "lang": "fi",
+   "text": "Osoite Aleksanterinkatu 52 B 10, 00100 Helsinki",
+   "address": "Aleksanterinkatu 52 B 10, 00100 Helsinki"
+  },
+  {
+   "id": "i48",
+   "lang": "is",
+   "text": "Búð á Laugavegur 18, 101 Reykjavík í dag",
+   "address": "Laugavegur 18, 101 Reykjavík"
+  },
+  {
+   "id": "i49",
+   "lang": "fr",
+   "text": "Envoyer au 3 Av. des Champs-Élysées, 75008 Paris",
+   "address": "3 Av. des Champs-Élysées, 75008 Paris"
+  },
+  {
+   "id": "i50",
+   "lang": "fr",
+   "text": "Il habite 8 boulevard Saint-Michel, 75006 Paris.",
+   "address": "8 boulevard Saint-Michel, 75006 Paris"
+  },
+  {
+   "id": "i51",
+   "lang": "fr",
+   "text": "Au 12 bis, rue de la Paix, 75002 Paris demain",
+   "address": "12 bis, rue de la Paix, 75002 Paris"
+  }
+ ],
+ "negative": [
+  {
+   "id": "j01",
+   "text": "Invoice 2024-117: 3 Units Total 450 EUR, due 15 March 2025."
+  },
+  {
+   "id": "j02",
+   "text": "Agenda: 1 Budget Review, 2 Hiring Plan, 2025 Roadmap"
+  },
+  {
+   "id": "j03",
+   "text": "We ordered 3 Large Boxes, 1200 Labels and 40 Pens."
+  },
+  {
+   "id": "j04",
+   "text": "Bestellung: 4 Große Kartons, 2500 Etiketten und 300 Schrauben"
+  },
+  {
+   "id": "j05",
+   "text": "Wir liefern 12 Paletten, 5000 Stück bis Freitag."
+  },
+  {
+   "id": "j06",
+   "text": "Released Firefox 120, 4000 Downloads on day one."
+  },
+  {
+   "id": "j07",
+   "text": "Error 404, 5000 Requests failed in the last hour"
+  },
+  {
+   "id": "j08",
+   "text": "Python 3, 2000 Lines of code, 15 Modules"
+  },
+  {
+   "id": "j09",
+   "text": "Spring 2025 Roadmap: Engineering 3 new hires"
+  },
+  {
+   "id": "j10",
+   "text": "Meeting notes: 1 Action Item, 2 Open Questions\nAttendees: Anna, Bob"
+  },
+  {
+   "id": "j11",
+   "text": "Best regards,\nJohn Smith\nSenior Engineer\nAcme Corp\n+1 555 0100"
+  },
+  {
+   "id": "j12",
+   "text": "SKU 4421 Blue Widget, Model 2000 Pro Max"
+  },
+  {
+   "id": "j13",
+   "text": "Die Sitzung am 5. Mai, Raum 12 Berlin, mit Herrn Müller."
+  },
+  {
+   "id": "j14",
+   "text": "Gesamtbetrag 1500 Euro, Rabatt 200 Euro, MwSt 19 Prozent"
+  },
+  {
+   "id": "j15",
+   "text": "Mødet er den 12. juni kl. 10, lokale 3 Aarhus."
+  },
+  {
+   "id": "j16",
+   "text": "Vi har 2 Golden Gate billetter og 3 Hyde Park kort"
+  },
+  {
+   "id": "j17",
+   "text": "I have 2 Golden Gate tickets"
+  },
+  {
+   "id": "j18",
+   "text": "Chapter 7, Section 2, 1984 Orwell"
+  },
+  {
+   "id": "j19",
+   "text": "```\nfor i in range(10):\n    Total 100 Items\n```"
+  },
+  {
+   "id": "j20",
+   "text": "SELECT * FROM Users WHERE Id = 5 AND Region = 'EU'"
+  },
+  {
+   "id": "j21",
+   "text": "Brigade 3, 1200 Soldiers marched"
+  },
+  {
+   "id": "j22",
+   "text": "Monitoring 2, 3000 Alerts per day"
+  },
+  {
+   "id": "j23",
+   "text": "Room 101, Floor 3, 2000 Attendees expected"
+  },
+  {
+   "id": "j24",
+   "text": "Q3 2025, Revenue 4500 Million"
+  },
+  {
+   "id": "j25",
+   "text": "Order #4521 shipped. Tracking 1Z999AA10123456784, 3 Items"
+  },
+  {
+   "id": "j26",
+   "text": "Version 2.4.1, Build 1234 Release"
+  },
+  {
+   "id": "j27",
+   "text": "Team 4 Green Way forward: 3 Big Ideas"
+  },
+  {
+   "id": "j28",
+   "text": "Iteration 5, 1500 Users signed up"
+  },
+  {
+   "id": "j29",
+   "text": "Seite 3, Absatz 2, 2019 Urteil des BGH"
+  },
+  {
+   "id": "j30",
+   "text": "Kapitel 4, 1200 Wörter, 3 Bilder"
+  },
+  {
+   "id": "j31",
+   "text": "Mon 12 Dec 2025 10:00\nTue 13 Dec 2025 11:00"
+  },
+  {
+   "id": "j32",
+   "text": "Totalt 2500 Kroner, 3 Personer"
+  },
+  {
+   "id": "j33",
+   "text": "Avenue 5 is a TV show; Park 3 Hotel; Ring 2 Road"
+  },
+  {
+   "id": "j34",
+   "text": "Delegate 3, 1500 Votes counted"
+  },
+  {
+   "id": "j35",
+   "text": "Kunde 1234 Müller GmbH, 80331 München"
+  }
+ ]
+}

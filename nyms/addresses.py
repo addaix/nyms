@@ -63,9 +63,9 @@ _WORD = rf"{_CAP}[\w'’\-]*"
 _NAME_WORD = rf"{_CAP}[\w'’\-]{{0,40}}"
 _ORDINAL = r"\d{1,3}(?:st|nd|rd|th)"
 _INITIALS = rf"(?:{_CAP}\.){{1,3}}"
-_UNIT_NUMBER = r"[ \t]*[\w\-]{1,5}"
+_UNIT_NUMBER = r"[ \t]*[\w\-/]{1,5}"
 _NUMBER = r"\d{1,4}[A-Za-z]?"
-_FLOOR = r"(?:,[ \t]*\d{1,2}\.(?:[ \t]*(?:sal|th|tv|mf))*)"
+_FLOOR = r"(?:,[ \t]*(?:\d{1,2}|st)\.(?:[ \t]*(?:sal|th|tv|mf)\.?)*)"
 
 
 def _alt(words, *, first_either_case: bool = False) -> str:
@@ -81,14 +81,48 @@ def _alt(words, *, first_either_case: bool = False) -> str:
     return "(?:" + "|".join(out) + ")"
 
 
+_ORDERS = ("number-first", "number-last")
+_LISTS = ("suffixes", "words", "prefixes", "particles", "directions", "units", "postcodes")
+
+
+def validate_table(table: dict) -> dict:
+    """*table* if it is a well-formed locale table, else a ``ValueError`` naming the entry.
+
+    Each locale needs an ``order`` in :data:`_ORDERS`; each of its lists holds non-empty
+    strings (an empty one would match everywhere); the postcodes must compile; ``en`` must
+    exist (its ``directions`` and ``units`` serve the number-first streets).
+    """
+    if not isinstance(table, dict) or not isinstance(table.get("locales"), dict):
+        raise ValueError("a locale table is a dict with a 'locales' dict")
+    if "en" not in table["locales"]:
+        raise ValueError("the locale table needs an 'en' entry")
+    for name, loc in table["locales"].items():
+        if loc.get("order") not in _ORDERS:
+            raise ValueError(f"locale {name!r}: order must be one of {_ORDERS}")
+        for key in _LISTS:
+            items = loc.get(key, [])
+            if not isinstance(items, list) or not all(isinstance(i, str) and i.strip() for i in items):
+                raise ValueError(f"locale {name!r}: {key!r} must be a list of non-empty strings")
+        for pc in loc.get("postcodes", []):
+            try:
+                re.compile(pc.replace("{WORD}", "x").replace("{NOT_A_PLACE}", "x"))
+            except re.error as e:
+                raise ValueError(f"locale {name!r}: postcode {pc!r}: {e}") from e
+    for key in ("stop_tokens", "months", "not_a_place"):
+        if not isinstance(table.get(key, []), list):
+            raise ValueError(f"{key!r} must be a list")
+    return table
+
+
 def _gather(table: dict, order: str, key: str) -> list[str]:
     return [w for loc in table["locales"].values() if loc["order"] == order for w in loc.get(key, [])]
 
 
-def compile_streets(table: dict | None = None) -> tuple[re.Pattern, re.Pattern]:
-    """The street regex (all orders) and the chain-only regex of names without a street
-    word, built from a locale table (default: the packaged one)."""
-    table = table or _TABLE
+def compile_streets(table: dict | None = None) -> tuple[re.Pattern, re.Pattern, re.Pattern]:
+    """The street regex (all orders), and the two chain-only regexes of names without a
+    street word (number first, number last), built from a locale table (default: the
+    packaged one)."""
+    table = validate_table(table if table is not None else _TABLE)
     en = table["locales"]["en"]
     unit = rf"(?:{_alt(en['units'])})\.?{_UNIT_NUMBER}"
     direction = rf"(?:{_alt(en['directions'])}\.?[ \t]+)"
@@ -96,7 +130,7 @@ def compile_streets(table: dict | None = None) -> tuple[re.Pattern, re.Pattern]:
     first = _gather(table, "number-first", "suffixes")
     en_street = (
         rf"(?:{unit},[ \t]*)?\d{{1,5}}[A-Za-z]?(?:[-–]\d{{1,5}})?[ \t]+"
-        rf"{direction}?(?:{name}[ \t]+){{1,3}}{_alt(first)}\b\.?(?:,[ \t]*{unit})?"
+        rf"{direction}?(?:{name}[ \t]+){{1,3}}{_alt(first)}\b\.?(?:,?[ \t]*{unit})?"
     )
     bare = rf"\d{{1,5}}[A-Za-z]?[ \t]+(?:{_WORD}[ \t]+){{0,2}}{_WORD}"
     fr_words = _gather(table, "number-first", "words")
@@ -110,16 +144,19 @@ def compile_streets(table: dict | None = None) -> tuple[re.Pattern, re.Pattern]:
     prefix = rf"(?:{_alt(_gather(table, 'number-last', 'prefixes'))}[ \t]+)"
     particle = _alt(_gather(table, "number-last", "particles"))
     tok = rf"(?:{_INITIALS}|{_NAME_WORD})"
-    compound = rf"{prefix}?{_CAP}[^\W\d_]{{0,30}}(?:-[^\W\d_]{{1,30}}){{0,2}}-?{last_suffix}"
+    compound = rf"{prefix}?{_CAP}[^\W\d_]{{0,30}}(?:-[^\W\d_]{{1,30}}){{0,2}}-?{last_suffix}\.?"
     two_words = rf"{prefix}?(?:{tok}[ \t]+){{1,3}}{free}"
-    article = rf"{particle}[ \t]+{_WORD}(?:-{_WORD})?"
+    article = rf"{particle}[ \t]+{_NAME_WORD}(?:-{_NAME_WORD})?"
     last_street = rf"(?:{compound}|{two_words}|{article})[ \t]+{_NUMBER}{_FLOOR}?"
     street = re.compile(rf"(?<![\w])(?:{en_street}|{last_street}|{fr_street})")
-    bare_last = rf"{_NAME_WORD}(?:[ \t]+{_NAME_WORD}){{0,2}}[ \t]+{_NUMBER}{_FLOOR}?"
-    return street, re.compile(rf"(?<![\w])(?:{bare}|{bare_last})")
+    bare_last = rf"{_NAME_WORD}[ \t]+\d{{1,3}}[A-Za-z]?{_FLOOR}?"
+    return street, re.compile(rf"(?<![\w]){bare}"), re.compile(rf"(?<![\w]){bare_last}")
 
 
-STREET_RE, _BARE_RE = compile_streets()
+STREET_RE, _BARE_RE, _BARE_LAST_RE = compile_streets()
+# _BARE_LAST_RE (``Bryggen 3, 5003 Bergen``: a name with no street word, number last) is built
+# but not used: with a number-first postcode it proposes ``Error 404, 5000 Requests`` as well
+# (four such lines in the independent prose set), so those addresses are a known miss.
 
 #: Words after a 4-5 digit number that make it a sum, not a postcode.
 _NOT_A_PLACE = "|".join(_TABLE["not_a_place"])
@@ -161,11 +198,20 @@ def _span(text: str, a: int, b: int) -> Span:
     return Span(a, b, "ADDRESS", text[a:b], CANDIDATE_SCORE, "candidate")
 
 
-def _chain(text: str, street_end: int) -> list[int]:
+_YEAR_FIRST = re.compile(r"(?:19|20)\d{2}\b")
+
+
+def _chain(text: str, street_end: int, *, bare: str | None = None) -> list[int]:
     """The end of the chain that continues a street part with up to
-    :data:`MAX_LOCALITY_PARTS` short parts and a part holding a postcode, cut at the postcode."""
+    :data:`MAX_LOCALITY_PARTS` short parts and a part holding a postcode, cut at the postcode.
+
+    *bare* is set for a head with no street word (``"first"``: ``1 Broadway``; ``"last"``:
+    ``Bryggen 3``), which is believed only on thinner evidence: at most one part between it
+    and the postcode, and no number-first postcode after a number-first head (``3 Large
+    Boxes, 1200 Labels``), nor a year as a postcode after either (``Seite 3, 2019 Urteil``).
+    """
     pos = street_end
-    for n in range(MAX_LOCALITY_PARTS + 1):
+    for n in range(2 if bare else MAX_LOCALITY_PARTS + 1):
         gap = _GAP_RE.match(text, pos)
         if gap is None:
             break
@@ -174,9 +220,12 @@ def _chain(text: str, street_end: int) -> list[int]:
             break
         end = postcode_end(part.group(0))
         if end is not None:
+            first = part.group(0)
+            if bare and first[:1].isdigit() and (bare == "first" or _YEAR_FIRST.match(first)):
+                break
             return [part.start() + end]
         words = part.group(0).split()
-        if n == MAX_LOCALITY_PARTS or len(words) > MAX_MIDDLE_TOKENS or _STOP & set(words):
+        if n == (1 if bare else MAX_LOCALITY_PARTS) or len(words) > MAX_MIDDLE_TOKENS or _STOP & set(words):
             break
         pos = part.end()
     return []
@@ -189,12 +238,13 @@ def address_candidates(text: str) -> list[Span]:
         found.setdefault(m.span(), _span(text, *m.span()))
         for end in _chain(text, m.end()):
             found.setdefault((m.start(), end), _span(text, m.start(), end))
-    for m in _BARE_RE.finditer(text):
-        words = [w for w in m.group(0).split() if not w[0].isdigit()]
-        if _MONTHS & set(words) or _STOP & set(words):
-            continue
-        for end in _chain(text, m.end()):
-            found.setdefault((m.start(), end), _span(text, m.start(), end))
+    for rx, kind in ((_BARE_RE, "first"),):  # _BARE_LAST_RE: see the note on it
+        for m in rx.finditer(text):
+            words = [w for w in m.group(0).split() if not w[0].isdigit()]
+            if _MONTHS & set(words) or _STOP & set(words):
+                continue
+            for end in _chain(text, m.end(), bare=kind):
+                found.setdefault((m.start(), end), _span(text, m.start(), end))
     for m in _BLOCK_LINE_RE.finditer(text):
         line = m.group(1)
         start = m.start(1)
