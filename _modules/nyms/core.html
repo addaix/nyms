@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=2fd7553c"></script>
+    <script src="../../_static/documentation_options.js?v=056c92e6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.19" />
+  <meta name="docsearch:version" content="0.0.20" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -788,7 +788,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">file_lock</span><span class="p">,</span>
     <span class="n">project_dir</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.policy</span><span class="w"> </span><span class="kn">import</span> <span class="n">IRREVERSIBLE_ACTIONS</span><span class="p">,</span> <span class="n">Policy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.policy</span><span class="w"> </span><span class="kn">import</span> <span class="n">ACTIONS</span><span class="p">,</span> <span class="n">IRREVERSIBLE_ACTIONS</span><span class="p">,</span> <span class="n">Policy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeidentificationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.quasi</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DEFAULT_AMOUNT_SCALE_RANGE</span><span class="p">,</span>
@@ -798,6 +798,8 @@ window.runMermaid = runMermaid;</script>
     <span class="n">date_offset</span><span class="p">,</span>
     <span class="n">date_spans</span><span class="p">,</span>
     <span class="n">generalise_date_text</span><span class="p">,</span>
+    <span class="n">MASK_KEEP</span><span class="p">,</span>
+    <span class="n">mask_text</span><span class="p">,</span>
     <span class="n">generalise_place_text</span><span class="p">,</span>
     <span class="n">looks_like_code</span><span class="p">,</span>
     <span class="n">range_parts</span><span class="p">,</span>
@@ -808,7 +810,7 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.spans</span><span class="w"> </span><span class="kn">import</span> <span class="n">Span</span><span class="p">,</span> <span class="n">apply_replacements</span><span class="p">,</span> <span class="n">resolve_overlaps</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.surrogates</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span><span class="p">,</span> <span class="n">Strategy</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.taxonomy</span><span class="w"> </span><span class="kn">import</span> <span class="n">SURROGATE_TYPE</span><span class="p">,</span> <span class="n">tier_of</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.taxonomy</span><span class="w"> </span><span class="kn">import</span> <span class="n">SURROGATE_TYPE</span><span class="p">,</span> <span class="n">is_special_category</span><span class="p">,</span> <span class="n">tier_of</span>
 
 <span class="n">CAVEAT</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"Pseudonymised, not anonymous: the mapping store and key re-identify everything replaced; "</span>
@@ -886,12 +888,18 @@ window.runMermaid = runMermaid;</script>
         <span class="n">places</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">place_level</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
         <span class="n">amount_scale_range</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">DEFAULT_AMOUNT_SCALE_RANGE</span><span class="p">,</span>
+        <span class="n">mask_keep</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">project</span> <span class="o">=</span> <span class="n">project</span>
         <span class="c1"># the scope whose dates share one keyed offset (nyms.quasi): the project by default</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">quasi_scope</span> <span class="o">=</span> <span class="n">project</span> <span class="k">if</span> <span class="n">quasi_scope</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">quasi_scope</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">max_shift_days</span> <span class="o">=</span> <span class="n">max_shift_days</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">amount_scale_range</span> <span class="o">=</span> <span class="n">amount_scale_range</span>
+        <span class="c1"># characters kept at the end of a masked value, per type (nyms.quasi.MASK_KEEP)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">mask_keep</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">MASK_KEEP</span><span class="p">,</span> <span class="o">**</span><span class="p">(</span><span class="n">mask_keep</span> <span class="ow">or</span> <span class="p">{})}</span>
+        <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">mask_keep</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">t</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ACTIONS</span><span class="p">[</span><span class="s2">"mask"</span><span class="p">]</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="n">n</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"mask_keep[</span><span class="si">{</span><span class="n">t</span><span class="si">!r}</span><span class="s2">] must be a count &gt;= 0 for a maskable type, not </span><span class="si">{</span><span class="n">n</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">policy</span> <span class="o">=</span> <span class="n">Policy</span><span class="o">.</span><span class="n">default</span><span class="p">()</span> <span class="k">if</span> <span class="n">policy</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">policy</span>
         <span class="c1"># the place hierarchy (postcode or town -&gt; municipality, region, ...): data you pass</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">places</span> <span class="o">=</span> <span class="n">places</span>
@@ -1058,6 +1066,12 @@ window.runMermaid = runMermaid;</script>
                     <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">entity_type</span> <span class="ow">in</span> <span class="n">regex_found</span>
                     <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">transforms</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
                     <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">overlaps</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">regex_found</span><span class="p">[</span><span class="n">k</span><span class="o">.</span><span class="n">entity_type</span><span class="p">])</span>
+                <span class="p">]</span> <span class="o">+</span> <span class="p">[</span>
+                    <span class="n">k</span>  <span class="c1"># a masked type only the model found cannot be masked: replaced</span>
+                    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">kept_here</span>
+                    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">entity_type</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"mask"</span>
+                    <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">transforms</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="s2">"*"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">k</span><span class="o">.</span><span class="n">text</span>
                 <span class="p">]</span>
                 <span class="k">if</span> <span class="n">untouched</span><span class="p">:</span>
                     <span class="n">ids</span> <span class="o">=</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">untouched</span><span class="p">}</span>
@@ -1164,7 +1178,11 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">unread</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_Same</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">k</span><span class="p">))</span>
                 <span class="k">continue</span>
             <span class="n">action</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">entity_type</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"generalise"</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"mask"</span><span class="p">:</span>
+                <span class="n">new</span> <span class="o">=</span> <span class="n">mask_text</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">mask_keep</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+                <span class="k">if</span> <span class="n">new</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">k</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">==</span> <span class="s2">"EMAIL"</span><span class="p">:</span>
+                    <span class="n">new</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\*+"</span><span class="p">,</span> <span class="s2">"***"</span><span class="p">,</span> <span class="n">new</span><span class="p">)</span>  <span class="c1"># no lengths of the name or the domain</span>
+            <span class="k">elif</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"generalise"</span><span class="p">:</span>
                 <span class="n">new</span> <span class="o">=</span> <span class="n">generalise_place_text</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">places</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">place_level</span><span class="p">)</span>
             <span class="k">elif</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"scale"</span><span class="p">:</span>
                 <span class="n">new</span> <span class="o">=</span> <span class="p">(</span>
@@ -1224,8 +1242,12 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">)</span>
                 <span class="ow">and</span> <span class="n">k</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
                 <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">length</span> <span class="o">&lt;</span> <span class="n">k</span><span class="o">.</span><span class="n">length</span>
-                <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">accepts</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
-            <span class="p">]</span>
+                <span class="ow">and</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">accepts</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">entity_type</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"mask"</span>
+                    <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">transforms</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">transforms</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+                <span class="p">))</span>
+            <span class="p">]</span>  <span class="c1"># a masked type inside a kept container is replaced by a surrogate (fail closed)</span>
             <span class="n">accepted</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">resolve_overlaps</span><span class="p">(</span><span class="n">inner</span><span class="p">))</span>
         <span class="n">accepted</span> <span class="o">=</span> <span class="n">resolve_overlaps</span><span class="p">(</span><span class="n">accepted</span><span class="p">)</span>
         <span class="n">kept</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">rejected</span> <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">accepted</span><span class="p">)]</span>
@@ -1344,6 +1366,11 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"replaced"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">replaced</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">post</span><span class="p">),</span>
             <span class="s2">"replaced_by_type"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">by_type</span><span class="o">.</span><span class="n">items</span><span class="p">())),</span>
             <span class="s2">"replaced_by_detector"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">by_detector</span><span class="o">.</span><span class="n">items</span><span class="p">())),</span>
+            <span class="c1"># GDPR Art. 9 special-category types seen in this run (flagged in the taxonomy),</span>
+            <span class="c1"># by what happened to them: replaced, transformed or kept</span>
+            <span class="s2">"special_category"</span><span class="p">:</span> <span class="n">_special_category_counts</span><span class="p">(</span>
+                <span class="n">replaced</span><span class="p">,</span> <span class="n">post</span><span class="p">,</span> <span class="n">transformed</span><span class="p">,</span> <span class="n">kept</span>
+            <span class="p">),</span>
             <span class="c1"># quasi-identifiers transformed in place: action -&gt; count</span>
             <span class="s2">"transformed"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span>
                 <span class="nb">sorted</span><span class="p">(</span>
@@ -1402,6 +1429,21 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"ID_NUMBER"</span><span class="p">,</span>
     <span class="p">}</span>  <span class="c1"># fmt: skip</span>
 <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_special_category_counts</span><span class="p">(</span><span class="n">replaced</span><span class="p">,</span> <span class="n">post</span><span class="p">,</span> <span class="n">transformed</span><span class="p">,</span> <span class="n">kept</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">groups</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"replaced"</span><span class="p">:</span> <span class="p">[</span><span class="o">*</span><span class="n">replaced</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">post</span><span class="p">)],</span>
+        <span class="s2">"transformed"</span><span class="p">:</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">transformed</span><span class="p">],</span>
+        <span class="s2">"kept"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">kept</span><span class="p">),</span>
+    <span class="p">}</span>
+    <span class="k">for</span> <span class="n">what</span><span class="p">,</span> <span class="n">spans</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">spans</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">is_special_category</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">entity_type</span><span class="p">):</span>
+                <span class="n">row</span> <span class="o">=</span> <span class="n">out</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="p">{})</span>
+                <span class="n">row</span><span class="p">[</span><span class="n">what</span><span class="p">]</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">what</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">items</span><span class="p">()))</span>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>

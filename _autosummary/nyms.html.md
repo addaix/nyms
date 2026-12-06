@@ -101,11 +101,17 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Anything that turns text into spans. `name` and `entity_type` are optional.
 
-### *class* nyms.EntityType(name, identifier_class, tier, description='', aliases=tuple())
+### *class* nyms.EntityType(name, identifier_class, tier, description='', aliases=tuple(), special_category=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One entity type and its place in the taxonomy.
+
+#### special_category *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Whether the type is a special category of personal data under GDPR Art. 9 (health,
+ethnic origin, religion, politics, trade union, genetic, biometric, sex life).
+The presets replace such a type whatever its tier; the run report counts them.
 
 ### *class* nyms.KeyedHash(key, n_chars=10, template='##{type}_{digest}##')
 
@@ -298,7 +304,7 @@ True
 * **Return type:**
   [`Policy`](nyms.policy.html.md#nyms.policy.Policy)
 
-### *class* nyms.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1, amount_scale_range=(1.25, 2.5))
+### *class* nyms.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1, amount_scale_range=(1.25, 2.5), mask_keep=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 

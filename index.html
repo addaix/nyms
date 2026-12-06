@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=2fd7553c"></script>
+    <script src="_static/documentation_options.js?v=056c92e6"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.19" />
+  <meta name="docsearch:version" content="0.0.20" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -387,7 +387,7 @@ nyms<span class="w"> </span>readable<span class="w"> </span><span class="m">0101
          <span class="c1"># 'Hans Jensen must answer by 1 April 2023.'  a date the model computed shifts back too</span>
 </pre></div>
 </div>
-<p>Intervals and order survive, and <code class="docutils literal notranslate"><span class="pre">quasi_scope=</span></code> gives each matter its own offset (100 to 400 days either way; the year does not always change). A date nyms cannot move safely (no year, a range, one only a model found) is replaced by a surrogate instead. One known real date reveals the offset for the whole scope, so this lowers risk, it does not remove it; and a real date the model brings in from outside comes back moved. <code class="docutils literal notranslate"><span class="pre">actions={&quot;DATE&quot;:</span> <span class="pre">&quot;month&quot;}</span></code> (or <code class="docutils literal notranslate"><span class="pre">&quot;year&quot;</span></code>) generalises instead, irreversibly. <code class="docutils literal notranslate"><span class="pre">nyms.quasi</span></code> also holds <code class="docutils literal notranslate"><span class="pre">k_anonymity</span></code>, <code class="docutils literal notranslate"><span class="pre">uniqueness</span></code>, <code class="docutils literal notranslate"><span class="pre">bucket</span></code> and <code class="docutils literal notranslate"><span class="pre">generalise</span></code> for records. Design and limits: <a class="reference external" href="https://github.com/addaix/nyms/blob/HEAD/docs/adr/0007-quasi-identifier-actions-and-routes.md"><span class="xref myst">ADR 0007</span></a>.</p>
+<p>Intervals and order survive, and <code class="docutils literal notranslate"><span class="pre">quasi_scope=</span></code> gives each matter its own offset (100 to 400 days either way; the year does not always change). A date nyms cannot move safely (no year, a range, one only a model found) is replaced by a surrogate instead. One known real date reveals the offset for the whole scope, so this lowers risk, it does not remove it; and a real date the model brings in from outside comes back moved. <code class="docutils literal notranslate"><span class="pre">actions={&quot;DATE&quot;:</span> <span class="pre">&quot;month&quot;}</span></code> (or <code class="docutils literal notranslate"><span class="pre">&quot;year&quot;</span></code>) generalises instead, irreversibly. <code class="docutils literal notranslate"><span class="pre">nyms.quasi</span></code> also holds <code class="docutils literal notranslate"><span class="pre">k_anonymity</span></code>, <code class="docutils literal notranslate"><span class="pre">uniqueness</span></code>, <code class="docutils literal notranslate"><span class="pre">bucket</span></code> and <code class="docutils literal notranslate"><span class="pre">generalise</span></code> for records. <code class="docutils literal notranslate"><span class="pre">actions={&quot;PHONE&quot;:</span> <span class="pre">&quot;mask&quot;}</span></code> (also CPR, EMAIL, IBAN, BANK_ACCOUNT, ID_NUMBER, CASE_ID) writes an identifier as <code class="docutils literal notranslate"><span class="pre">*</span></code>, keeping separators and, for an IBAN, a bank account and a phone number, the last four characters; it is irreversible and reported as such. An entity type registered with <code class="docutils literal notranslate"><span class="pre">special_category=True</span></code> (GDPR Art. 9) is replaced by every preset whatever its tier, and <code class="docutils literal notranslate"><span class="pre">report[&quot;special_category&quot;]</span></code> counts such spans. Design and limits: <a class="reference external" href="https://github.com/addaix/nyms/blob/HEAD/docs/adr/0007-quasi-identifier-actions-and-routes.md"><span class="xref myst">ADR 0007</span></a>.</p>
 </section>
 <section id="which-model-may-see-which-data">
 <h3>Which model may see which data<a class="headerlink" href="#which-model-may-see-which-data" title="Link to this heading">#</a></h3>
@@ -551,7 +551,7 @@ cat<span class="w"> </span>answer.txt<span class="w"> </span><span class="p">|</
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 04:29 UTC from <a href="https://github.com/addaix/nyms/commit/a93ad2dfc53947590b05b573ee03191e9905fd8c">a93ad2d</a> (main) · nyms 0.0.19 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 09:17 UTC from <a href="https://github.com/addaix/nyms/commit/685c61a22d0d0283649246b3aec72c1764d3665d">685c61a</a> (main) · nyms 0.0.20 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               

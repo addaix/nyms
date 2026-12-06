@@ -14,6 +14,7 @@ nyms.taxonomy
 
    .. autosummary::
    
+      is_special_category
       tier_of
    
    .. rubric:: Classes

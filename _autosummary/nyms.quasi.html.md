@@ -15,6 +15,8 @@ the middle actions, all standard library:
   remove it.
 - **Generalisation** ([`generalise_date_text()`](#nyms.quasi.generalise_date_text), [`bucket()`](#nyms.quasi.bucket), [`generalise()`](#nyms.quasi.generalise)): a
   coarser value along a hierarchy (day, month, year; street, town, region). Not reversible.
+- **Masking** ([`mask_text()`](#nyms.quasi.mask_text)): letters and digits replaced by `*` with the separators
+  and, per type, the last few characters kept (`**** **** **** **62 43`). Not reversible.
 - **Risk counting on records** ([`equivalence_classes()`](#nyms.quasi.equivalence_classes), [`k_anonymity()`](#nyms.quasi.k_anonymity),
   [`uniqueness()`](#nyms.quasi.uniqueness), [`expected_candidates()`](#nyms.quasi.expected_candidates)): k-anonymity is a group-by, so no library.
 
@@ -42,31 +44,33 @@ caller, which tokenises it (fail closed, see [`nyms.core.Pseudonymiser`](nyms.co
 |-----------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`TWO_DIGIT_YEAR_PIVOT`](#nyms.quasi.TWO_DIGIT_YEAR_PIVOT)       | Two-digit years below this are 20xx, the others 19xx.                                                                                                                |
 | [`YEARLESS_REFERENCE_YEAR`](#nyms.quasi.YEARLESS_REFERENCE_YEAR)    | a leap year, so "29 February" parses.                                                                                                                                |
+| [`MASK_KEEP`](#nyms.quasi.MASK_KEEP)                  | Characters kept at the end of a masked value, per type; every other type keeps none.                                                                                 |
 | [`DEFAULT_AMOUNT_SCALE_RANGE`](#nyms.quasi.DEFAULT_AMOUNT_SCALE_RANGE) | a rounded amount then comes back exact (the error of rounding to the written decimals, divided by a factor above 1, is under half a unit of the last written digit). |
 
 ### Functions
 
-| [`amount_factor`](#nyms.quasi.amount_factor)(key, scope, \*[, scale_range])     | The factor every amount in *scope* is multiplied by: from HMAC(*key*, scope), within *scale_range* (never 1), to three decimals.                                                                                                       |
-|---------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`amount_spans`](#nyms.quasi.amount_spans)(text)                               | The AMOUNT spans the deterministic amount detector finds in *text*, minus those inside a URL or a code ([`looks_like_code()`](#nyms.quasi.looks_like_code)).                                                           |
-| [`bucket`](#nyms.quasi.bucket)(x, edges, \*[, fmt])                      | The interval of sorted *edges* that holds *x*, as text; the ends are open (top and bottom coding), so an outlier is not singled out.                                                                                                   |
-| [`date_offset`](#nyms.quasi.date_offset)(key, scope, \*[, max_days, ...])     | The number of days every date in *scope* moves: from HMAC(*key*, scope), between a quarter of *max_days* and *max_days*, either way (never a day or two).                                                                              |
-| [`date_spans`](#nyms.quasi.date_spans)(text)                                 | The DATE spans the deterministic date detector finds in *text*, minus those inside a URL (a link keeps its date).                                                                                                                      |
-| [`equivalence_classes`](#nyms.quasi.equivalence_classes)(records, quasi)              | How many *records* share each combination of the *quasi* fields.                                                                                                                                                                       |
-| [`expected_candidates`](#nyms.quasi.expected_candidates)(shares, population)          | People in a *population* expected to match every kept quasi-identifier, given each one's share of the population: `population * product(shares)`.                                                                                      |
-| [`generalise`](#nyms.quasi.generalise)(value, hierarchy, level)              | *value* replaced by its ancestor *level* steps up *hierarchy* (value -> ancestors from nearest to farthest); level 0 is the value itself, and a level beyond the top gives the top.                                                    |
-| [`generalise_date_text`](#nyms.quasi.generalise_date_text)(text, level)                | *text*, a date, written at *level* (`"month"` or `"year"`); `None` if not read or not possible (no year to keep).                                                                                                                      |
-| [`generalise_place_text`](#nyms.quasi.generalise_place_text)(text, hierarchy[, level])  | *text*, a postcode and town, replaced by its ancestor *level* steps up *hierarchy*; `None` when the place is not in the hierarchy (an unknown place is the rare one: the caller replaces it).                                          |
-| [`k_anonymity`](#nyms.quasi.k_anonymity)(records, quasi)                      | The size of the smallest equivalence class: every record is indistinguishable, on *quasi*, from at least k-1 others (Sweeney 2002).                                                                                                    |
-| [`looks_like_code`](#nyms.quasi.looks_like_code)(text, span)                      | Whether an amount span follows a letter or digit and a hyphen (`ABC-1250 kr`, `2023-500 kr`): part of a reference, not an amount to scale.                                                                                             |
-| [`parse_date_text`](#nyms.quasi.parse_date_text)(text)                            | `(date, form)` for a date written in one of the detector's forms, else `None`.                                                                                                                                                         |
-| [`range_parts`](#nyms.quasi.range_parts)(text, start, end)                    | `(start, end)` of a bare day number written next to the date at `text[start:end]` as the other end of a range or list ("3-5 March", "3 and 5 March", "March 3-5"): it is the same kind of value and must not stay when the date moves. |
-| [`render_date`](#nyms.quasi.render_date)(d, form, \*[, level])                | *d* written the way *form* (from [`parse_date_text()`](#nyms.quasi.parse_date_text)) was; `None` if it cannot be (a date with no year asked for at year level).                                                        |
-| [`scale_amount_text`](#nyms.quasi.scale_amount_text)(text, factor, \*[, divide])    | *text* (an amount: `12.500 kr.`, `DKK 1.250,50`, `$3,400`) with its number multiplied by *factor* (divided with *divide*), written in the same format: currency, separators and number of decimals as they were.                       |
-| [`scale_amounts`](#nyms.quasi.scale_amounts)(text, factor, \*[, divide, spans]) | Every amount in *text* scaled: `(new text, how many)`.                                                                                                                                                                                 |
-| [`shift_date_text`](#nyms.quasi.shift_date_text)(text, days)                      | *text*, a date, moved by *days* and written the same way; `None` if it is not read, has no year (its year is unknown, so neither the move nor the way back is), or would leave the calendar (`31.12.9999`).                            |
-| [`shift_dates`](#nyms.quasi.shift_dates)(text, days, \*[, spans])             | Every date in *text* moved by *days*: `(new text, how many moved)`.                                                                                                                                                                    |
-| [`uniqueness`](#nyms.quasi.uniqueness)(records, quasi)                       | The share of records that are unique on *quasi* (sample uniqueness, not population uniqueness, which needs a model of the population).                                                                                                 |
+| [`amount_factor`](#nyms.quasi.amount_factor)(key, scope, \*[, scale_range])     | The factor every amount in *scope* is multiplied by: from HMAC(*key*, scope), within *scale_range* (never 1), to three decimals.                                                                                                                                                                                                                                                                  |
+|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`amount_spans`](#nyms.quasi.amount_spans)(text)                               | The AMOUNT spans the deterministic amount detector finds in *text*, minus those inside a URL or a code ([`looks_like_code()`](#nyms.quasi.looks_like_code)).                                                                                                                                                                                                                      |
+| [`bucket`](#nyms.quasi.bucket)(x, edges, \*[, fmt])                      | The interval of sorted *edges* that holds *x*, as text; the ends are open (top and bottom coding), so an outlier is not singled out.                                                                                                                                                                                                                                                              |
+| [`date_offset`](#nyms.quasi.date_offset)(key, scope, \*[, max_days, ...])     | The number of days every date in *scope* moves: from HMAC(*key*, scope), between a quarter of *max_days* and *max_days*, either way (never a day or two).                                                                                                                                                                                                                                         |
+| [`date_spans`](#nyms.quasi.date_spans)(text)                                 | The DATE spans the deterministic date detector finds in *text*, minus those inside a URL (a link keeps its date).                                                                                                                                                                                                                                                                                 |
+| [`equivalence_classes`](#nyms.quasi.equivalence_classes)(records, quasi)              | How many *records* share each combination of the *quasi* fields.                                                                                                                                                                                                                                                                                                                                  |
+| [`expected_candidates`](#nyms.quasi.expected_candidates)(shares, population)          | People in a *population* expected to match every kept quasi-identifier, given each one's share of the population: `population * product(shares)`.                                                                                                                                                                                                                                                 |
+| [`generalise`](#nyms.quasi.generalise)(value, hierarchy, level)              | *value* replaced by its ancestor *level* steps up *hierarchy* (value -> ancestors from nearest to farthest); level 0 is the value itself, and a level beyond the top gives the top.                                                                                                                                                                                                               |
+| [`generalise_date_text`](#nyms.quasi.generalise_date_text)(text, level)                | *text*, a date, written at *level* (`"month"` or `"year"`); `None` if not read or not possible (no year to keep).                                                                                                                                                                                                                                                                                 |
+| [`generalise_place_text`](#nyms.quasi.generalise_place_text)(text, hierarchy[, level])  | *text*, a postcode and town, replaced by its ancestor *level* steps up *hierarchy*; `None` when the place is not in the hierarchy (an unknown place is the rare one: the caller replaces it).                                                                                                                                                                                                     |
+| [`k_anonymity`](#nyms.quasi.k_anonymity)(records, quasi)                      | The size of the smallest equivalence class: every record is indistinguishable, on *quasi*, from at least k-1 others (Sweeney 2002).                                                                                                                                                                                                                                                               |
+| [`looks_like_code`](#nyms.quasi.looks_like_code)(text, span)                      | Whether an amount span follows a letter or digit and a hyphen (`ABC-1250 kr`, `2023-500 kr`): part of a reference, not an amount to scale.                                                                                                                                                                                                                                                        |
+| [`mask_text`](#nyms.quasi.mask_text)(text[, keep, char])                    | *text* with every letter and digit but the last *keep* replaced by *char*, separators left where they are; `None` when it holds none to mask, or when *keep* would leave nothing hidden (<br/><br/>```<br/>``<br/>```<br/><br/>keep >= \`\` the number of letters and digits): the caller tokenises it. The output has the input's length and shape; for an e-mail the caller collapses the runs. |
+| [`parse_date_text`](#nyms.quasi.parse_date_text)(text)                            | `(date, form)` for a date written in one of the detector's forms, else `None`.                                                                                                                                                                                                                                                                                                                    |
+| [`range_parts`](#nyms.quasi.range_parts)(text, start, end)                    | `(start, end)` of a bare day number written next to the date at `text[start:end]` as the other end of a range or list ("3-5 March", "3 and 5 March", "March 3-5"): it is the same kind of value and must not stay when the date moves.                                                                                                                                                            |
+| [`render_date`](#nyms.quasi.render_date)(d, form, \*[, level])                | *d* written the way *form* (from [`parse_date_text()`](#nyms.quasi.parse_date_text)) was; `None` if it cannot be (a date with no year asked for at year level).                                                                                                                                                                                                                   |
+| [`scale_amount_text`](#nyms.quasi.scale_amount_text)(text, factor, \*[, divide])    | *text* (an amount: `12.500 kr.`, `DKK 1.250,50`, `$3,400`) with its number multiplied by *factor* (divided with *divide*), written in the same format: currency, separators and number of decimals as they were.                                                                                                                                                                                  |
+| [`scale_amounts`](#nyms.quasi.scale_amounts)(text, factor, \*[, divide, spans]) | Every amount in *text* scaled: `(new text, how many)`.                                                                                                                                                                                                                                                                                                                                            |
+| [`shift_date_text`](#nyms.quasi.shift_date_text)(text, days)                      | *text*, a date, moved by *days* and written the same way; `None` if it is not read, has no year (its year is unknown, so neither the move nor the way back is), or would leave the calendar (`31.12.9999`).                                                                                                                                                                                       |
+| [`shift_dates`](#nyms.quasi.shift_dates)(text, days, \*[, spans])             | Every date in *text* moved by *days*: `(new text, how many moved)`.                                                                                                                                                                                                                                                                                                                               |
+| [`uniqueness`](#nyms.quasi.uniqueness)(records, quasi)                       | The share of records that are unique on *quasi* (sample uniqueness, not population uniqueness, which needs a model of the population).                                                                                                                                                                                                                                                            |
 
 ### nyms.quasi.DEFAULT_AMOUNT_SCALE_RANGE *= (1.25, 2.5)*
 
@@ -81,6 +85,12 @@ under half a unit of the last written digit).
 
 Largest shift, in days, either way. The shift is at least a quarter of this, so a date
 never moves by a day or two; the year changes for many dates but not for all.
+
+### nyms.quasi.MASK_KEEP *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [int](https://docs.python.org/3/builtins/functions.html#int)]* *= mappingproxy({'IBAN': 4, 'BANK_ACCOUNT': 4, 'PHONE': 4})*
+
+Characters kept at the end of a masked value, per type; every other type keeps none.
+(Last four of an account or a phone number is the convention; the last digits of a
+personal identity number are not kept: they carry the sex and a check digit.)
 
 ### nyms.quasi.TWO_DIGIT_YEAR_PIVOT *= 70*
 
@@ -235,6 +245,31 @@ Whether an amount span follows a letter or digit and a hyphen (`ABC-1250 kr`,
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### nyms.quasi.mask_text(text, keep=0, , char='\*')
+
+*text* with every letter and digit but the last *keep* replaced by *char*, separators
+left where they are; `None` when it holds none to mask, or when *keep* would leave nothing
+hidden (
+
+```
+``
+```
+
+keep >= \`\` the number of letters and digits): the caller tokenises it. The
+output has the input’s length and shape; for an e-mail the caller collapses the runs.
+
+```pycon
+>>> mask_text("DK50 0040 0440 1162 43", 4)
+'**** **** **** **62 43'
+>>> mask_text("010190-1234"), mask_text("+45 12 34 56 78", 4)
+('******-****', '+** ** ** 56 78')
+>>> mask_text("---"), mask_text("1234", 4)
+(None, None)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### nyms.quasi.parse_date_text(text)
 

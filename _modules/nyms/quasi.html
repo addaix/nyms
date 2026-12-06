@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=2fd7553c"></script>
+    <script src="../../_static/documentation_options.js?v=056c92e6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.19" />
+  <meta name="docsearch:version" content="0.0.20" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -727,6 +727,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  remove it.</span>
 <span class="sd">- **Generalisation** (:func:`generalise_date_text`, :func:`bucket`, :func:`generalise`): a</span>
 <span class="sd">  coarser value along a hierarchy (day, month, year; street, town, region). Not reversible.</span>
+<span class="sd">- **Masking** (:func:`mask_text`): letters and digits replaced by ``*`` with the separators</span>
+<span class="sd">  and, per type, the last few characters kept (``**** **** **** **62 43``). Not reversible.</span>
 <span class="sd">- **Risk counting on records** (:func:`equivalence_classes`, :func:`k_anonymity`,</span>
 <span class="sd">  :func:`uniqueness`, :func:`expected_candidates`): k-anonymity is a group-by, so no library.</span>
 
@@ -754,6 +756,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">ROUND_HALF_UP</span><span class="p">,</span> <span class="n">Decimal</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">MappingProxyType</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Hashable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.surrogates</span><span class="w"> </span><span class="kn">import</span> <span class="n">keyed_digest</span>
@@ -997,6 +1000,38 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">render_date</span><span class="p">(</span><span class="n">d</span> <span class="o">+</span> <span class="n">dt</span><span class="o">.</span><span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="n">days</span><span class="p">),</span> <span class="n">form</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">OverflowError</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span></div>
+
+
+
+<span class="c1">#: Characters kept at the end of a masked value, per type; every other type keeps none.</span>
+<span class="c1">#: (Last four of an account or a phone number is the convention; the last digits of a</span>
+<span class="c1">#: personal identity number are not kept: they carry the sex and a check digit.)</span>
+<span class="n">MASK_KEEP</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="n">MappingProxyType</span><span class="p">({</span><span class="s2">"IBAN"</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">"BANK_ACCOUNT"</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">"PHONE"</span><span class="p">:</span> <span class="mi">4</span><span class="p">})</span>
+<span class="n">MASK_CHAR</span> <span class="o">=</span> <span class="s2">"*"</span>
+
+
+<div class="viewcode-block" id="mask_text">
+<a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.mask_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">mask_text</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">keep</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">char</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">MASK_CHAR</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*text* with every letter and digit but the last *keep* replaced by *char*, separators</span>
+<span class="sd">    left where they are; ``None`` when it holds none to mask, or when *keep* would leave nothing</span>
+<span class="sd">    hidden (``keep &gt;= `` the number of letters and digits): the caller tokenises it. The</span>
+<span class="sd">    output has the input's length and shape; for an e-mail the caller collapses the runs.</span>
+
+<span class="sd">    &gt;&gt;&gt; mask_text("DK50 0040 0440 1162 43", 4)</span>
+<span class="sd">    '**** **** **** **62 43'</span>
+<span class="sd">    &gt;&gt;&gt; mask_text("010190-1234"), mask_text("+45 12 34 56 78", 4)</span>
+<span class="sd">    ('******-****', '+** ** ** 56 78')</span>
+<span class="sd">    &gt;&gt;&gt; mask_text("---"), mask_text("1234", 4)</span>
+<span class="sd">    (None, None)</span>
+<span class="sd">    """</span>
+    <span class="n">spots</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">isalnum</span><span class="p">()]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">spots</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">keep</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">spots</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">hidden</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">spots</span><span class="p">[:</span> <span class="nb">len</span><span class="p">(</span><span class="n">spots</span><span class="p">)</span> <span class="o">-</span> <span class="nb">max</span><span class="p">(</span><span class="n">keep</span><span class="p">,</span> <span class="mi">0</span><span class="p">)])</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">char</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">hidden</span> <span class="k">else</span> <span class="n">c</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">text</span><span class="p">))</span></div>
 
 
 

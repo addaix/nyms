@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=2fd7553c"></script>
+    <script src="../../_static/documentation_options.js?v=056c92e6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.19" />
+  <meta name="docsearch:version" content="0.0.20" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -729,6 +729,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">  replaces the ones that identify a party (organisation numbers and names, amounts) and keeps</span>
 <span class="sd">  the ones the reader usually needs to reason (dates, postcodes, URLs), but reports them.</span>
 
+<span class="sd">A type can carry the boolean ``special_category`` (GDPR Art. 9); none of the built-in</span>
+<span class="sd">types is one, a caller or a model detector adds those it needs.</span>
+
 <span class="sd">The registry is a plain dict so a caller can add a type (``ENTITY_TYPES['POLICY_NUMBER'] =</span>
 <span class="sd">EntityType(...)``) before building detectors for it.</span>
 
@@ -757,7 +760,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">identifier_class</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">tier</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-    <span class="n">aliases</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">tuple</span><span class="p">)</span></div>
+    <span class="n">aliases</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">tuple</span><span class="p">)</span>
+    <span class="c1">#: Whether the type is a special category of personal data under GDPR Art. 9 (health,</span>
+    <span class="c1">#: ethnic origin, religion, politics, trade union, genetic, biometric, sex life).</span>
+    <span class="c1">#: The presets replace such a type whatever its tier; the run report counts them.</span>
+    <span class="n">special_category</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span></div>
 
 
 
@@ -835,6 +842,23 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: part in overlap resolution (so a surrogate is never re-detected as a name) and are then</span>
 <span class="c1">#: dropped: a policy never acts on them.</span>
 <span class="n">SURROGATE_TYPE</span> <span class="o">=</span> <span class="s2">"SURROGATE"</span>
+
+
+<div class="viewcode-block" id="is_special_category">
+<a class="viewcode-back" href="../../_autosummary/nyms.taxonomy.html#nyms.is_special_category">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_special_category</span><span class="p">(</span><span class="n">entity_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether a type is flagged as a GDPR Art. 9 special category (``False`` if unregistered).</span>
+
+<span class="sd">    &gt;&gt;&gt; is_special_category('PERSON')</span>
+<span class="sd">    False</span>
+<span class="sd">    &gt;&gt;&gt; ENTITY_TYPES['DIAGNOSIS'] = EntityType('DIAGNOSIS', SENSITIVE, 2, special_category=True)</span>
+<span class="sd">    &gt;&gt;&gt; is_special_category('DIAGNOSIS')</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; del ENTITY_TYPES['DIAGNOSIS']</span>
+<span class="sd">    """</span>
+    <span class="n">et</span> <span class="o">=</span> <span class="n">ENTITY_TYPES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">entity_type</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">et</span> <span class="ow">and</span> <span class="n">et</span><span class="o">.</span><span class="n">special_category</span><span class="p">)</span></div>
+
 
 
 <div class="viewcode-block" id="tier_of">

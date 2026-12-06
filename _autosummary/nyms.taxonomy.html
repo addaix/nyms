@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../_static/documentation_options.js?v=2fd7553c"></script>
+    <script src="../_static/documentation_options.js?v=056c92e6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.19" />
+  <meta name="docsearch:version" content="0.0.20" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -424,6 +424,8 @@ excludes the type explicitly.</p></li>
 replaces the ones that identify a party (organisation numbers and names, amounts) and keeps
 the ones the reader usually needs to reason (dates, postcodes, URLs), but reports them.</p></li>
 </ul>
+<p>A type can carry the boolean <code class="docutils literal notranslate"><span class="pre">special_category</span></code> (GDPR Art. 9); none of the built-in
+types is one, a caller or a model detector adds those it needs.</p>
 <p>The registry is a plain dict so a caller can add a type (<code class="docutils literal notranslate"><span class="pre">ENTITY_TYPES['POLICY_NUMBER']</span> <span class="pre">=</span>
 <span class="pre">EntityType(...)</span></code>) before building detectors for it.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ENTITY_TYPES</span><span class="p">[</span><span class="s1">'CPR'</span><span class="p">]</span><span class="o">.</span><span class="n">tier</span><span class="p">,</span> <span class="n">ENTITY_TYPES</span><span class="p">[</span><span class="s1">'DATE'</span><span class="p">]</span><span class="o">.</span><span class="n">tier</span>
@@ -442,7 +444,10 @@ the ones the reader usually needs to reason (dates, postcodes, URLs), but report
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.taxonomy.tier_of" title="nyms.taxonomy.tier_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tier_of</span></code></a>(entity_type)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.taxonomy.is_special_category" title="nyms.taxonomy.is_special_category"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_special_category</span></code></a>(entity_type)</p></td>
+<td><p>Whether a type is flagged as a GDPR Art.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.taxonomy.tier_of" title="nyms.taxonomy.tier_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tier_of</span></code></a>(entity_type)</p></td>
 <td><p>The tier of a type, <code class="docutils literal notranslate"><span class="pre">2</span></code> for an unregistered one (policy decides).</p></td>
 </tr>
 </tbody>
@@ -459,11 +464,19 @@ the ones the reader usually needs to reason (dates, postcodes, URLs), but report
 </div>
 <dl class="py class">
 <dt class="sig sig-object py" id="nyms.taxonomy.EntityType">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.taxonomy.</span></span><span class="sig-name descname"><span class="pre">EntityType</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">identifier_class</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tier</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">description</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">aliases</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">tuple()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/taxonomy.html#EntityType"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.taxonomy.EntityType" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.taxonomy.</span></span><span class="sig-name descname"><span class="pre">EntityType</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">identifier_class</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tier</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">description</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">aliases</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">tuple()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">special_category</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/taxonomy.html#EntityType"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.taxonomy.EntityType" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>One entity type and its place in the taxonomy.</p>
 <dl class="field-list simple">
 </dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="nyms.taxonomy.EntityType.special_category">
+<span class="sig-name descname"><span class="pre">special_category</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#nyms.taxonomy.EntityType.special_category" title="Link to this definition">#</a></dt>
+<dd><p>Whether the type is a special category of personal data under GDPR Art. 9 (health,
+ethnic origin, religion, politics, trade union, genetic, biometric, sex life).
+The presets replace such a type whatever its tier; the run report counts them.</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py data">
@@ -472,6 +485,25 @@ the ones the reader usually needs to reason (dates, postcodes, URLs), but report
 <dd><p>The pseudo-type of a span that is one of the project’s own surrogates. Such spans take
 part in overlap resolution (so a surrogate is never re-detected as a name) and are then
 dropped: a policy never acts on them.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.taxonomy.is_special_category">
+<span class="sig-prename descclassname"><span class="pre">nyms.taxonomy.</span></span><span class="sig-name descname"><span class="pre">is_special_category</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entity_type</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/taxonomy.html#is_special_category"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.taxonomy.is_special_category" title="Link to this definition">#</a></dt>
+<dd><p>Whether a type is flagged as a GDPR Art. 9 special category (<code class="docutils literal notranslate"><span class="pre">False</span></code> if unregistered).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">is_special_category</span><span class="p">(</span><span class="s1">'PERSON'</span><span class="p">)</span>
+<span class="go">False</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ENTITY_TYPES</span><span class="p">[</span><span class="s1">'DIAGNOSIS'</span><span class="p">]</span> <span class="o">=</span> <span class="n">EntityType</span><span class="p">(</span><span class="s1">'DIAGNOSIS'</span><span class="p">,</span> <span class="n">SENSITIVE</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">special_category</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">is_special_category</span><span class="p">(</span><span class="s1">'DIAGNOSIS'</span><span class="p">)</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">del</span> <span class="n">ENTITY_TYPES</span><span class="p">[</span><span class="s1">'DIAGNOSIS'</span><span class="p">]</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -538,8 +570,12 @@ dropped: a policy never acts on them.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.taxonomy.EntityType"><code class="docutils literal notranslate"><span class="pre">EntityType</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.taxonomy.EntityType"><code class="docutils literal notranslate"><span class="pre">EntityType</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.taxonomy.EntityType.special_category"><code class="docutils literal notranslate"><span class="pre">EntityType.special_category</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.taxonomy.SURROGATE_TYPE"><code class="docutils literal notranslate"><span class="pre">SURROGATE_TYPE</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.taxonomy.is_special_category"><code class="docutils literal notranslate"><span class="pre">is_special_category()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.taxonomy.tier_of"><code class="docutils literal notranslate"><span class="pre">tier_of()</span></code></a></li>
 </ul>
   </nav></div>

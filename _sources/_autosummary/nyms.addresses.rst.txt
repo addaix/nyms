@@ -11,12 +11,16 @@ nyms.addresses
       CANDIDATE_SCORE
       MAX_LOCALITY_PARTS
       MAX_MIDDLE_TOKENS
+      LOCALES_PATH
    
    .. rubric:: Functions
 
    .. autosummary::
    
       address_candidates
+      compile_streets
       has_postcode
+      load_locales
       postcode_end
+      validate_table
    

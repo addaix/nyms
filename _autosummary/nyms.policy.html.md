@@ -20,7 +20,14 @@ Four presets:
 another action for it ([`ACTIONS`](#nyms.policy.ACTIONS)): `"shift"` or `"shift_weeks"` (dates moved by the
 keyed offset, reversible), `"month"` or `"year"` (dates generalised, not reversible),
 `"generalise"` (a postcode and town replaced by a coarser place from a hierarchy you pass,
-not reversible), `"scale"` (amounts multiplied by one keyed factor, reversible).
+not reversible), `"scale"` (amounts multiplied by one keyed factor, reversible),
+`"mask"` (the letters and digits of an identifier hidden but the last few of an account or
+a phone number, not reversible).
+
+**Special categories (GDPR Art. 9).** A type flagged `special_category` in the taxonomy
+(health, religion, ethnic origin and the rest of Art. 9 (1)) is replaced by the presets like
+a tier 0 or 1 type, whatever tier it was registered at: a type added with the flag fails
+closed instead of being kept and reported.
 
 Allow and deny lists are matched on the span text, case-insensitively: `allow` is never
 replaced (a public institution’s name, say), `deny` is always replaced (the parties’
@@ -49,11 +56,11 @@ True
 | [`Policy`](#nyms.policy.Policy)([name, include, exclude, min_score, ...])   | What to do with detected spans.   |
 |-----------------------------------------------------------------------------------------------------|-----------------------------------|
 
-### nyms.policy.ACTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'generalise': frozenset({'POSTCODE_CITY'}), 'month': frozenset({'DATE'}), 'scale': frozenset({'AMOUNT'}), 'shift': frozenset({'DATE'}), 'shift_weeks': frozenset({'DATE'}), 'year': frozenset({'DATE'})}*
+### nyms.policy.ACTIONS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'generalise': frozenset({'POSTCODE_CITY'}), 'mask': frozenset({'BANK_ACCOUNT', 'CASE_ID', 'CPR', 'EMAIL', 'IBAN', 'ID_NUMBER', 'PHONE'}), 'month': frozenset({'DATE'}), 'scale': frozenset({'AMOUNT'}), 'shift': frozenset({'DATE'}), 'shift_weeks': frozenset({'DATE'}), 'year': frozenset({'DATE'})}*
 
 The actions other than replacing by a surrogate, and the types each applies to.
 
-### nyms.policy.IRREVERSIBLE_ACTIONS *= frozenset({'generalise', 'month', 'year'})*
+### nyms.policy.IRREVERSIBLE_ACTIONS *= frozenset({'generalise', 'mask', 'month', 'year'})*
 
 The actions that cannot be undone by `Pseudonymiser.reidentify()` (reported as such).
 

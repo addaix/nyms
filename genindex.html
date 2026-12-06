@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="_static/documentation_options.js?v=2fd7553c"></script>
+    <script src="_static/documentation_options.js?v=056c92e6"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.19" />
+  <meta name="docsearch:version" content="0.0.20" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -819,13 +819,15 @@ window.runMermaid = runMermaid;</script>
       </ul></li>
       <li><a href="_autosummary/nyms.routes.html#nyms.routes.check_route">check_route() (in module nyms.routes)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.model_detect.html#nyms.model_detect.chunks">chunks() (in module nyms.model_detect)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.model_detect.html#nyms.model_detect.claude_complete">claude_complete() (in module nyms.model_detect)</a>
 </li>
       <li><a href="_autosummary/nyms.model_detect.html#nyms.model_detect.claude_detector">claude_detector() (in module nyms.model_detect)</a>
+</li>
+      <li><a href="_autosummary/nyms.addresses.html#nyms.addresses.compile_streets">compile_streets() (in module nyms.addresses)</a>
 </li>
       <li><a href="_autosummary/nyms.keys.html#nyms.keys.config_dir">config_dir() (in module nyms.keys)</a>
 </li>
@@ -983,6 +985,8 @@ window.runMermaid = runMermaid;</script>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.model_detect.html#nyms.model_detect.is_loopback">is_loopback() (in module nyms.model_detect)</a>
 </li>
+      <li><a href="_autosummary/nyms.taxonomy.html#nyms.taxonomy.is_special_category">is_special_category() (in module nyms.taxonomy)</a>
+</li>
   </ul></td>
 </tr></table>
 
@@ -1035,6 +1039,8 @@ window.runMermaid = runMermaid;</script>
 <h2 id="L">L</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/nyms.addresses.html#nyms.addresses.load_locales">load_locales() (in module nyms.addresses)</a>
+</li>
       <li><a href="_autosummary/nyms.routes.html#nyms.routes.load_table">load_table() (in module nyms.routes)</a>
 </li>
       <li><a href="_autosummary/nyms.model_detect.html#nyms.model_detect.local_detector">local_detector() (in module nyms.model_detect)</a>
@@ -1053,6 +1059,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/nyms.probe.html#nyms.probe.local_probe">(in module nyms.probe)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/nyms.addresses.html#nyms.addresses.LOCALES_PATH">LOCALES_PATH (in module nyms.addresses)</a>
+</li>
       <li><a href="_autosummary/nyms.model_detect.html#nyms.model_detect.locate">locate() (in module nyms.model_detect)</a>
 </li>
       <li><a href="_autosummary/nyms.quasi.html#nyms.quasi.looks_like_code">looks_like_code() (in module nyms.quasi)</a>
@@ -1079,6 +1087,10 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/nyms.mapping.html#nyms.mapping.MappingStore">(class in nyms.mapping)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/nyms.quasi.html#nyms.quasi.MASK_KEEP">MASK_KEEP (in module nyms.quasi)</a>
+</li>
+      <li><a href="_autosummary/nyms.quasi.html#nyms.quasi.mask_text">mask_text() (in module nyms.quasi)</a>
+</li>
       <li><a href="_autosummary/nyms.addresses.html#nyms.addresses.MAX_LOCALITY_PARTS">MAX_LOCALITY_PARTS (in module nyms.addresses)</a>
 </li>
       <li><a href="_autosummary/nyms.addresses.html#nyms.addresses.MAX_MIDDLE_TOKENS">MAX_MIDDLE_TOKENS (in module nyms.addresses)</a>
@@ -1535,6 +1547,12 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/nyms.spans.html#nyms.spans.Span">(class in nyms.spans)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/nyms.html#nyms.EntityType.special_category">special_category (nyms.EntityType attribute)</a>
+
+      <ul>
+        <li><a href="_autosummary/nyms.taxonomy.html#nyms.taxonomy.EntityType.special_category">(nyms.taxonomy.EntityType attribute)</a>
+</li>
+      </ul></li>
       <li><a href="_autosummary/nyms.html#nyms.Policy.split">split() (nyms.Policy method)</a>
 
       <ul>
@@ -1621,16 +1639,20 @@ window.runMermaid = runMermaid;</script>
 <h2 id="V">V</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="_autosummary/nyms.routes.html#nyms.routes.validate_table">validate_table() (in module nyms.routes)</a>
+      <li><a href="_autosummary/nyms.addresses.html#nyms.addresses.validate_table">validate_table() (in module nyms.addresses)</a>
+
+      <ul>
+        <li><a href="_autosummary/nyms.routes.html#nyms.routes.validate_table">(in module nyms.routes)</a>
 </li>
+      </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.html#nyms.Span.value">value (nyms.Span attribute)</a>
 
       <ul>
         <li><a href="_autosummary/nyms.spans.html#nyms.spans.Span.value">(nyms.spans.Span attribute)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.surrogates.html#nyms.surrogates.Vault">Vault (class in nyms.surrogates)</a>
 </li>
   </ul></td>
