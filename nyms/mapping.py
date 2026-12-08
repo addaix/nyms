@@ -488,7 +488,12 @@ def local_mapping_store(
     else:
         write(meta, json.dumps({"codec": codec_name, "nyms": 1}).encode())
     # Windows refuses a read that meets the swap: read again
-    files = dol.Files(str(path), write_func=write, read_retry=DFLT_RETRY)
+    files = dol.Files(
+        str(path),
+        write_func=write,
+        read_retry=DFLT_RETRY,
+        strict_key_errors=True,  # a disk or permission error is not a missing record
+    )
     if codec is None:
         encode, decode = (lambda b: b), (lambda b: b)
     else:
