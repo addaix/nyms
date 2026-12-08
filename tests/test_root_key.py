@@ -25,14 +25,16 @@ def test_projects_get_different_stable_keys_from_the_root(monkeypatch, tmp_path)
 def test_the_derivation_is_fixed():
     # changing it would change every issued key: this value must never move
     assert derive_project_key(ROOT, "a").hex() == (
-        __import__("hmac")
-        .new(
-            __import__("hmac").new(bytes(32), ROOT, "sha256").digest(),
-            b"nyms project key v1:a\x01",
-            "sha256",
-        )
-        .hexdigest()
+        "9cf0049dd9c00acd6b2ac21082d47dec92498b2aef7b8292b193b796d2611ff8"
     )
+
+
+def test_two_spellings_of_a_project_are_one_key_and_a_bad_name_is_refused(monkeypatch):
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    assert resolve_key("Mail") == resolve_key("mail")
+    for name in ("../x", "", "a/b"):
+        with pytest.raises(ValueError, match="project name"):
+            resolve_key(name)
 
 
 def test_nyms_key_is_still_used_as_it_is(monkeypatch):

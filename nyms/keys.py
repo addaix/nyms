@@ -122,6 +122,8 @@ def derive_key(passphrase: str, *, salt: bytes, length: int = KEY_BYTES) -> byte
 def derive_project_key(root: bytes, project: str) -> bytes:
     """The key of *project* under the root key *root*: HKDF-SHA256 (RFC 5869) with the
     project name as context, so no project's key reveals the root or another project's.
+    The name counts without its letter case, since on a case-insensitive disk two spellings
+    are one store.
 
     >>> root = bytes(range(32))
     >>> len(derive_project_key(root, "a")), derive_project_key(root, "a") == derive_project_key(root, "b")
@@ -130,7 +132,7 @@ def derive_project_key(root: bytes, project: str) -> bytes:
     if len(root) < MIN_ROOT_KEY_BYTES:
         raise ValueError(f"a root key needs at least {MIN_ROOT_KEY_BYTES} bytes")
     pseudo_random = hmac.new(bytes(32), root, hashlib.sha256).digest()
-    info = _PROJECT_KEY_CONTEXT + project.encode("utf-8")
+    info = _PROJECT_KEY_CONTEXT + project.casefold().encode("utf-8")
     return hmac.new(pseudo_random, info + b"\x01", hashlib.sha256).digest()
 
 
@@ -170,6 +172,7 @@ def resolve_key(
     if raw:
         return decode_key(raw)
     if root:
+        _check_project_name(project)
         return derive_project_key(decode_key(root), project)
     path = key_path(project, key_dir=key_dir)
     if passphrase is not None:
