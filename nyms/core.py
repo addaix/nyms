@@ -447,6 +447,8 @@ class Pseudonymiser:
         import hashlib
         import hmac
 
+        from dol.atomic import atomic_write
+
         mark = hmac.new(self.key, what.encode(), hashlib.sha256).hexdigest()[:16]
         if path.exists():
             if path.read_text("utf-8").strip() != mark:
@@ -456,7 +458,7 @@ class Pseudonymiser:
                 )
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(mark, "utf-8")
+            atomic_write(path, mark.encode())
         self._key_ok.add(what)
 
     def _transform(

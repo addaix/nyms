@@ -16,7 +16,7 @@ authors = [
     { name = "Thor Whalen" },
 ]
 dependencies = [
-    "dol>=0.3",
+    "dol>=0.3.119",
     "cw>=0.1",
 ]
 

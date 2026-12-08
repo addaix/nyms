@@ -43,6 +43,7 @@ import threading
 import time
 from collections.abc import Mapping, Iterator, MutableMapping
 from dataclasses import dataclass, asdict, field
+from functools import partial
 from pathlib import Path
 
 from nyms.surrogates import Counter, Strategy
@@ -459,7 +460,10 @@ def local_mapping_store(
     codec the store was created with; a mismatch raises :class:`StoreError`.
     """
     import dol
+    from dol.atomic import DFLT_RETRY, atomic_write
 
+    # another process may be reading while this one writes: a record appears whole or not
+    write = partial(atomic_write, perms=0o600)
     pdir = project_dir(project, rootdir=rootdir)
     path = pdir / "mapping"
     path.mkdir(parents=True, exist_ok=True)
@@ -482,8 +486,14 @@ def local_mapping_store(
                 )
             )
     else:
-        meta.write_text(json.dumps({"codec": codec_name, "nyms": 1}), "utf-8")
-    files = dol.Files(str(path))
+        write(meta, json.dumps({"codec": codec_name, "nyms": 1}).encode())
+    # Windows refuses a read that meets the swap: read again
+    files = dol.Files(
+        str(path),
+        write_func=write,
+        read_retry=DFLT_RETRY,
+        strict_key_errors=True,  # a disk or permission error is not a missing record
+    )
     if codec is None:
         encode, decode = (lambda b: b), (lambda b: b)
     else:

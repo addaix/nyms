@@ -136,15 +136,45 @@ def derive_project_key(root: bytes, project: str) -> bytes:
     return hmac.new(pseudo_random, info + b"\x01", hashlib.sha256).digest()
 
 
-def _write_private(path: Path, data: bytes) -> None:
+def _create_private(path: Path, data: bytes) -> None:
+    """Create *path* holding *data*, readable by its owner only, unless it already exists.
+
+    It appears with its whole content: another process must never read a key that is still
+    being written. If two create it at once, the first one's content stays.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         os.chmod(path.parent, 0o700)
     except OSError:
         pass
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "wb") as f:
-        f.write(data)
+
+    def write_new(target: Path) -> None:
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+
+    staging = path.with_name(f".{secrets.token_hex(8)}.tmp")
+    write_new(staging)
+    try:
+        os.link(staging, path)  # fails if it exists, never overwrites
+    except FileExistsError:
+        pass
+    except OSError:  # a disk without hard links: create it in place
+        try:
+            write_new(path)
+        except FileExistsError:
+            pass
+    finally:
+        os.unlink(staging)
+
+
+def _read_secret(path: Path) -> bytes:
+    data = path.read_bytes()
+    if len(data) < MIN_ROOT_KEY_BYTES:
+        raise ValueError(
+            f"{path.name} holds {len(data)} bytes, too few for a key or salt: it is damaged"
+        )
+    return data
 
 
 def resolve_key(
@@ -180,12 +210,10 @@ def resolve_key(
         if not salt_path.exists():
             if not create:
                 raise FileNotFoundError(salt_path)
-            _write_private(salt_path, secrets.token_bytes(16))
-        return derive_key(passphrase, salt=salt_path.read_bytes())
-    if path.exists():
-        return path.read_bytes()
-    if not create:
-        raise FileNotFoundError(path)
-    key = secrets.token_bytes(KEY_BYTES)
-    _write_private(path, key)
-    return key
+            _create_private(salt_path, secrets.token_bytes(16))
+        return derive_key(passphrase, salt=_read_secret(salt_path))
+    if not path.exists():
+        if not create:
+            raise FileNotFoundError(path)
+        _create_private(path, secrets.token_bytes(KEY_BYTES))
+    return _read_secret(path)
