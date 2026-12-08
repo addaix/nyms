@@ -488,3 +488,37 @@ def test_a_custom_locales_postcode_reaches_address_generalisation():
     assert "Uusimaa" not in run()  # the packaged shapes do not know it
     out = run(address_locales=table)
     assert "Uusimaa" in out and "Satamakatu" not in out
+
+
+@pytest.mark.parametrize("places", [{"ZZ100": ["Uusimaa"]}, {"Helsinki": ["Uusimaa"]}])
+def test_a_custom_postcode_or_its_town_alone_is_looked_up(places):
+    """#65: the place table may name the postcode or the town, whatever the postcode's shape."""
+    from dataclasses import replace
+
+    from nyms.addresses import load_locales
+    from nyms.core import Pseudonymiser
+    from nyms.policy import Policy
+    from nyms.spans import Span
+
+    table = load_locales()
+    table["locales"]["fi"] = {"order": "number-last", "postcodes": [r"ZZ\d{3}\b"]}
+    address = "Satamakatu 12, ZZ100 Helsinki"
+
+    def detector(text):
+        start = text.find(address)
+        return [Span(start, start + len(address), "ADDRESS", address, 1.0, "t")]
+
+    out = (
+        Pseudonymiser(
+            "t",
+            detectors=[detector],
+            policy=replace(Policy.default(), actions={"ADDRESS": "generalise"}),
+            places=places,
+            address_locales=table,
+            store={},
+            key=b"k" * 32,
+        )
+        .pseudonymise(f"at {address}.")
+        .text
+    )
+    assert "Uusimaa" in out and "Satamakatu" not in out and "ZZ100" not in out

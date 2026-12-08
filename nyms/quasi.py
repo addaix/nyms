@@ -602,12 +602,19 @@ def generalise_place_text(
     ('Copenhagen', 'Capital Region')
     >>> generalise_place_text("9999 Nowhere", h) is None
     True
+
+    The postcode and the town are found by trying each split of the words, so a postcode
+    of any shape works, before or after the town (#65):
+
+    >>> h = {"10115": ["Berlin", "Germany"], "ZZ100": ["Zedland"], "Helsinki": ["Finland"]}
+    >>> [generalise_place_text(t, h) for t in ("10115 Berlin", "ZZ100 Town", "00100, Helsinki")]
+    ['Berlin', 'Zedland', 'Finland']
     """
     norm = " ".join(text.split())
-    keys = [norm, norm.casefold()]
-    m = re.match(r"(\d{4})\b\s*(.*)", norm)
-    if m:
-        keys += [m.group(1), m.group(2), m.group(2).casefold()]
+    words = [w for w in re.split(r"[\s,;]+", norm) if w]
+    keys = [norm]
+    for i in range(1, len(words)):  # head and tail of each split: postcode, town
+        keys += [" ".join(words[:i]), " ".join(words[i:])]
     lowered = {k.casefold(): k for k in hierarchy}
     for key in keys:
         found = key if key in hierarchy else lowered.get(key.casefold())
