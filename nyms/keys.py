@@ -4,7 +4,10 @@ The key is the "additional information" of GDPR Art. 4(5): whoever holds it and 
 store can re-identify. So it never sits next to the pseudonymised text, and never inside the
 mapping store's directory. Resolution order of :func:`resolve_key`:
 
-1. the environment variable (``NYMS_KEY``, hex or base64), for CI and scripted use;
+1. the environment, for CI and scripted use (hex or base64): ``NYMS_KEY``, used as it is
+   for **every** project (so under a keyed strategy one value gets one token in all of them,
+   which links the projects); or ``NYMS_ROOT_KEY``, a root from which each project gets its
+   own key (:func:`derive_project_key`). Setting both is an error;
 2. a per-project key file under the user's config dir (``~/.config/nyms/keys/<project>.key``,
    mode 0600), created with 32 random bytes on first use;
 3. a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt
@@ -29,6 +32,7 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
+import hmac
 import os
 import re
 import secrets
@@ -36,6 +40,10 @@ from pathlib import Path
 
 KEY_BYTES = 32
 DEFAULT_ENV_VAR = "NYMS_KEY"
+DEFAULT_ROOT_ENV_VAR = "NYMS_ROOT_KEY"
+#: shortest root key accepted, in bytes
+MIN_ROOT_KEY_BYTES = 16
+_PROJECT_KEY_CONTEXT = b"nyms project key v1:"
 _SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2**15, 8, 1
 _SCRYPT_MAXMEM = 2**27  # 128 MiB: 128 * r * n bytes plus headroom
 
@@ -111,6 +119,21 @@ def derive_key(passphrase: str, *, salt: bytes, length: int = KEY_BYTES) -> byte
     )
 
 
+def derive_project_key(root: bytes, project: str) -> bytes:
+    """The key of *project* under the root key *root*: HKDF-SHA256 (RFC 5869) with the
+    project name as context, so no project's key reveals the root or another project's.
+
+    >>> root = bytes(range(32))
+    >>> len(derive_project_key(root, "a")), derive_project_key(root, "a") == derive_project_key(root, "b")
+    (32, False)
+    """
+    if len(root) < MIN_ROOT_KEY_BYTES:
+        raise ValueError(f"a root key needs at least {MIN_ROOT_KEY_BYTES} bytes")
+    pseudo_random = hmac.new(bytes(32), root, hashlib.sha256).digest()
+    info = _PROJECT_KEY_CONTEXT + project.encode("utf-8")
+    return hmac.new(pseudo_random, info + b"\x01", hashlib.sha256).digest()
+
+
 def _write_private(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -126,16 +149,28 @@ def resolve_key(
     project: str = "default",
     *,
     env_var: str | None = DEFAULT_ENV_VAR,
+    root_env_var: str | None = DEFAULT_ROOT_ENV_VAR,
     key_dir: str | os.PathLike | None = None,
     passphrase: str | None = None,
     create: bool = True,
 ) -> bytes:
     """The project's key, by the resolution order in the module docstring.
 
-    Raises ``FileNotFoundError`` when no key exists and *create* is false.
+    ``env_var=None`` ignores the environment altogether, the root key included.
+    Raises ``FileNotFoundError`` when no key exists and *create* is false, ``ValueError``
+    when both environment variables are set.
     """
-    if env_var and os.environ.get(env_var):
-        return decode_key(os.environ[env_var])
+    raw = os.environ.get(env_var) if env_var else None
+    root = os.environ.get(root_env_var) if env_var and root_env_var else None
+    if raw and root:
+        raise ValueError(
+            f"both {env_var} and {root_env_var} are set: keep {env_var} to go on reading "
+            f"what was made under it, or {root_env_var} for one key per project"
+        )
+    if raw:
+        return decode_key(raw)
+    if root:
+        return derive_project_key(decode_key(root), project)
     path = key_path(project, key_dir=key_dir)
     if passphrase is not None:
         salt_path = path.with_suffix(".salt")

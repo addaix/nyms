@@ -50,12 +50,20 @@ _cache_lock = threading.Lock()
 def _pseudonymiser(project: str, overrides: dict):
     """``(pseudonymiser, lock)``: one set-up pseudonymiser per project, overrides, settings
     version, data and config dirs and key source; calls on it hold its lock."""
-    from nyms.keys import config_dir, data_dir
+    from nyms.keys import (
+        DEFAULT_ENV_VAR,
+        DEFAULT_ROOT_ENV_VAR,
+        config_dir,
+        data_dir,
+    )
     from nyms.settings import pseudonymiser, settings_path
 
     path = settings_path(project)
     stamp = path.stat().st_mtime_ns if path.exists() else None
-    key_env = hashlib.sha256(os.environ.get("NYMS_KEY", "").encode()).hexdigest()[:12]
+    key_env = tuple(
+        hashlib.sha256(os.environ.get(name, "").encode()).hexdigest()[:12]
+        for name in (DEFAULT_ENV_VAR, DEFAULT_ROOT_ENV_VAR)
+    )
     key = (
         project,
         tuple(sorted(overrides.items())),
