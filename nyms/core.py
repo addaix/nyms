@@ -340,7 +340,18 @@ class Pseudonymiser:
         # passes like stage 1, so a value the model reported once is replaced everywhere.
         post_replacements: list[tuple[Span, str]] = []
         if self.post_detectors:
-            post_raw = detect_raw(out, self.post_detectors)
+            # a span that runs over a token of stage 1 keeps only what is outside it, so no
+            # token is ever stored as part of a value (it would not come back)
+            post_raw = _outside_tokens(
+                detect_raw(out, self.post_detectors),
+                out,
+                _new_positions(replacements, transformed)
+                + [
+                    m.span()
+                    for pattern in (_TOKEN_RE, self.token_re)
+                    for m in pattern.finditer(out)
+                ],
+            )
             container_names = {detector_name(d) for d in self._containers}
 
             moved = transformed or unread
@@ -868,6 +879,51 @@ def _tolerant_pattern(
             rf"|(?P<alone>(?P<apart>{words})(?![\w]))"
         )
     return re.compile(r"(?<![\w])(?:" + body + r")")
+
+
+def _new_positions(
+    replacements: list[tuple[Span, str]], transformed: list[tuple[Span, str]]
+) -> list[tuple[int, int]]:
+    """Where the surrogates of *replacements* sit once both lists have been applied."""
+    surrogates = {id(span) for span, _ in replacements}
+    out, shift = [], 0
+    for span, new in sorted(replacements + transformed, key=lambda r: r[0].start):
+        if id(span) in surrogates:
+            out.append((span.start + shift, span.start + shift + len(new)))
+        shift += len(new) - span.length
+    return out
+
+
+def _outside_tokens(
+    spans: list[Span], text: str, tokens: list[tuple[int, int]]
+) -> list[Span]:
+    """*spans* with every character of *tokens* taken out: a span that overlaps one becomes
+    its remaining pieces, without the punctuation around them. A piece that is only a title
+    ("Dr") or has no letter or digit is dropped."""
+    tokens = sorted(tokens)
+    out = []
+    for s in spans:
+        hit = [(a, b) for a, b in tokens if a < s.end and s.start < b]
+        if not hit:
+            out.append(s)
+            continue
+        position = s.start
+        for a, b in [*hit, (s.end, s.end)]:
+            piece = re.search(r"[^\W_](?:.*[^\W_])?", text[position:a], re.DOTALL)
+            if piece and piece.group(0) not in NAME_TITLES:
+                start, end = position + piece.start(), position + piece.end()
+                out.append(
+                    Span(
+                        start,
+                        end,
+                        s.entity_type,
+                        text[start:end],
+                        s.score,
+                        s.detector,
+                    )
+                )
+            position = max(position, b)
+    return out
 
 
 def _leftover_tokens(text: str, token_re: re.Pattern | None = None) -> list[str]:
