@@ -440,8 +440,7 @@ def _heuristic_name_validate(m: re.Match):
     # more that do not open with a first name. "Tom Parent called" stays a name; a phrase
     # replaced by mistake comes back, a name left in clear does not.
     if words[-1].casefold() in HEADING_WORDS and (
-        _is_heading_or_label(m, min_words=2)
-        or (len(words) >= 3 and not first_name)
+        _is_heading_or_label(m, min_words=2) or (len(words) >= 3 and not first_name)
     ):
         return False
     if _is_heading_or_label(m, min_words=3) and not first_name:
