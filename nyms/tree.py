@@ -233,7 +233,10 @@ def _check_folders(source: Path, out: Path) -> None:
     a, b = source.resolve(), out.resolve()
     if not a.is_dir():
         raise NotADirectoryError("the source is not a folder")
-    def same(p: Path, q: Path) -> bool:  # by file identity: a case-insensitive disk spells one folder many ways
+
+    def same(
+        p: Path, q: Path
+    ) -> bool:  # by file identity: a case-insensitive disk spells one folder many ways
         try:
             return os.path.samefile(p, q)
         except OSError:
