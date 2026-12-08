@@ -7,6 +7,9 @@ not read), JSON or YAML with ``\\u`` escapes for the same reason, a file that is
 or not readable, hidden files, links. The output appears only when all of it was written,
 with a manifest (:data:`MANIFEST_NAME`) of each file's path, hash and span count.
 
+A Word document is read as text (:mod:`nyms.documents`) and written as ``<name>.docx.txt``;
+the document itself is never copied.
+
 File and folder names get tokens only (a date in a name is not shifted but replaced), from
 the first-pass detectors and from what the project knows, in any letter case, the parts of a
 person's name included; ``_``, ``-`` and ``.`` are also read as spaces. **Check names before
@@ -39,10 +42,12 @@ import re
 import shutil
 import unicodedata
 import uuid
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator, Mapping
 from pathlib import Path
+from types import MappingProxyType
 
 from nyms.core import NAME_TITLES, Pseudonymiser
+from nyms.documents import EXTRACTORS
 
 TEXT_SUFFIXES = frozenset(
     {".txt", ".md", ".markdown", ".rst", ".csv", ".tsv", ".json", ".jsonl"}
@@ -61,15 +66,22 @@ _NAME_SEPARATORS = re.compile(r"[_\-.]")
 _BRACKET_TOKEN = re.compile(r"\[[A-Z][A-Z_]*_\d+\]")
 
 
-def _read_text(path: Path, suffixes: Collection[str]) -> str | None:
+def _read_text(
+    path: Path, suffixes: Collection[str], extractors: Mapping
+) -> str | None:
     suffix = path.suffix.lower()
     if (
         path.name.startswith(".")
-        or suffix not in suffixes
+        or (suffix not in suffixes and suffix not in extractors)
         or path.is_symlink()
         or not path.is_file()  # a pipe would block for ever
     ):
         return None
+    if suffix in extractors:
+        try:
+            return extractors[suffix](path)
+        except (OSError, ValueError):
+            return None
     try:
         text = path.read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError):
@@ -80,7 +92,9 @@ def _read_text(path: Path, suffixes: Collection[str]) -> str | None:
 
 
 def _text_files(
-    root: Path, suffixes: Collection[str]
+    root: Path,
+    suffixes: Collection[str],
+    extractors: Mapping = MappingProxyType({}),
 ) -> tuple[list[tuple[Path, str]], int]:
     """``([(relative path, text), ...], number of entries left out)``, in a stable order."""
     found, left_out = [], 0
@@ -100,7 +114,7 @@ def _text_files(
             path = Path(folder, name)
             if name == MANIFEST_NAME and path.parent == root:
                 continue  # nyms' own
-            text = _read_text(path, suffixes)
+            text = _read_text(path, suffixes, extractors)
             if text is None:
                 left_out += 1
             else:
@@ -280,12 +294,16 @@ def pseudonymise_tree(
     *,
     pseudonymiser: Pseudonymiser,
     suffixes: Collection[str] = TEXT_SUFFIXES,
+    extractors: Mapping[str, Callable[[Path], str]] = EXTRACTORS,
 ) -> dict:
     """Write the pseudonymised copy of *source* into the new folder *out*; return the manifest
-    with ``left_out``, the number of entries that were not copied."""
+    with ``left_out``, the number of entries that were not copied.
+
+    *extractors* (``suffix -> path -> text``) reads files that are not text themselves; an
+    extractor raises ``ValueError`` for a file it cannot read, which is then left out."""
     source, out, p = Path(source), Path(out), pseudonymiser
     _check_folders(source, out)
-    files, left_out = _text_files(source, suffixes)
+    files, left_out = _text_files(source, suffixes, extractors)
     for _, text in files:  # first reading: learn every value, from the texts first
         p.pseudonymise(text)
     for relative, _ in files:
@@ -296,6 +314,8 @@ def pseudonymise_tree(
         names, spans = [], 0
         for stem, suffix in _parts(relative):
             new, n = _pseudonymise_name(stem, p)
+            if suffix.lower() in extractors:
+                suffix += ".txt"  # what is written is its text
             if not _is_one_component(new + suffix):
                 raise ValueError("a surrogate is not usable in a file name")
             names.append(new + suffix)
