@@ -1,0 +1,101 @@
+"""Text out of a .docx, and a .docx inside a folder run."""
+
+import zipfile
+
+import pytest
+
+from nyms.core import Pseudonymiser
+from nyms.documents import docx_text
+from nyms.tree import pseudonymise_tree
+
+NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+
+
+def _part(body, tag="document"):
+    return f"<w:{tag} {NS}>{body}</w:{tag}>"
+
+
+def _p(*runs):
+    return "<w:p>" + "".join(f"<w:r><w:t>{r}</w:t></w:r>" for r in runs) + "</w:p>"
+
+
+def _docx(path, **parts):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as z:
+        for name, xml in parts.items():
+            z.writestr(f"word/{name}.xml", xml)
+        z.writestr("docProps/core.xml", "<c>Secret Author</c>")
+    return path
+
+
+def test_every_text_part_comes_out_and_nothing_else(tmp_path):
+    body = (
+        _p("Han", "s Jen", "sen")  # a name split over runs
+        + "<w:tbl><w:tr><w:tc>"
+        + _p("in a cell")
+        + "</w:tc></w:tr></w:tbl>"
+        + "<w:p><w:r><w:t>a</w:t><w:tab/><w:t>b</w:t></w:r></w:p>"
+        + "<w:p><w:del><w:r><w:delText>removed</w:delText></w:r></w:del></w:p>"
+    )
+    path = _docx(
+        tmp_path / "a.docx",
+        comments=_part(_p("a comment"), "comments"),
+        document=_part(f"<w:body>{body}</w:body>"),
+        header1=_part(_p("the header"), "hdr"),
+        footnotes=_part(_p("a footnote"), "footnotes"),
+    )
+    assert docx_text(path).split("\n") == [
+        "the header",
+        "Hans Jensen",
+        "in a cell",
+        "a\tb",
+        "",
+        "a footnote",
+        "a comment",
+        "",
+    ]
+
+
+@pytest.mark.parametrize(
+    "xml",
+    ['<!DOCTYPE d [<!ENTITY a "b">]><d>&a;</d>', "<not closed", None],
+)
+def test_what_is_not_a_readable_document_is_refused_without_its_name(tmp_path, xml):
+    path = tmp_path / "Hans Jensen.docx"
+    if xml is None:
+        path.write_bytes(b"not a zip")
+    else:
+        _docx(path, document=xml)
+    with pytest.raises(ValueError, match="not a readable") as caught:
+        docx_text(path)
+    assert (
+        "Hans" not in str(caught.value)
+        and caught.value.__context__ is None
+        or (caught.value.__suppress_context__)
+    )
+
+
+def test_in_a_folder_run_it_becomes_pseudonymised_text(tmp_path):
+    _docx(
+        tmp_path / "in" / "Hans Jensen.docx",
+        document=_part("<w:body>" + _p("Dear Hans Jensen") + "</w:body>"),
+    )
+    (tmp_path / "in" / "broken.docx").write_bytes(b"x")
+    nym = Pseudonymiser("t", names=["Hans Jensen"], store={}, key=b"k" * 32)
+    result = pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
+    written = tmp_path / "out" / "[PERSON_1].docx.txt"
+    assert written.read_text() == "Dear [PERSON_1]\n"
+    assert result["left_out"] == 1
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == [
+        "[PERSON_1].docx.txt",
+        "nyms-manifest.json",
+    ]
+
+
+def test_extraction_can_be_switched_off(tmp_path):
+    _docx(tmp_path / "in" / "a.docx", document=_part("<w:body/>"))
+    nym = Pseudonymiser("t", store={}, key=b"k" * 32)
+    result = pseudonymise_tree(
+        tmp_path / "in", tmp_path / "out", pseudonymiser=nym, extractors={}
+    )
+    assert result["left_out"] == 1 and result["files"] == []
