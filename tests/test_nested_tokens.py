@@ -84,3 +84,22 @@ def test_words_beside_a_name_are_not_stored_as_values(text, pattern):
 def test_a_vowel_sign_at_the_end_of_a_name_is_not_left_behind():
     out, back = _round_trip("Hans Jensen सीता, bye.", r"\[PERSON_1\] [^,]+")
     assert out == "[PERSON_1] [PERSON_2], bye." and back == "Hans Jensen सीता, bye."
+
+
+# -- #65: a capital possessive, and finding issued tokens in one scan ---------------------
+
+
+def test_a_capital_possessive_letter_is_not_stored_as_a_name():
+    out, back = _round_trip("HANS JENSEN'S car. S is a letter.", r"\[PERSON_1\]'S")
+    assert out == "[PERSON_1]'S car. S is a letter."
+    assert back == "HANS JENSEN'S car. S is a letter."
+
+
+def test_issued_tokens_are_found_by_shape_and_an_odd_one_by_itself():
+    nym = Pseudonymiser("t", names=["Hans Jensen"], store={}, key=b"k" * 32)
+    out = nym.pseudonymise("Hans Jensen came.").text
+    token = out.split()[0]
+    assert nym._issued_positions(f"x {token} y [NOT_ISSUED_9]") == [(2, 2 + len(token))]
+    nym.mapping.add("PERSON", "Odd Original", surrogate="#odd shape#")
+    text = "a #odd shape# b"
+    assert nym._issued_positions(text) == [(2, 13)]

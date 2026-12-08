@@ -280,6 +280,33 @@ class Pseudonymiser:
     def _token_shape(self) -> re.Pattern:
         return getattr(self.mapping.strategy, "token_re", HASH_TOKEN_RE)
 
+    def _issued_positions(self, text: str) -> list[tuple[int, int]]:
+        """Where tokens nyms issued stand in *text* (bracketed or ``#`` ones only: a label
+        the author wrote may hold a name). One scan for the token shapes and a set lookup,
+        not one scan per record; a token of no known shape is still looked for by itself."""
+
+        def issued():
+            tokens = {
+                r.surrogate
+                for r in self.mapping.records()
+                if r.surrogate.startswith(("[", "#"))
+            }
+            shapes = (_TOKEN_RE, self.token_re)
+            odd = sorted(t for t in tokens if not any(p.fullmatch(t) for p in shapes))
+            return frozenset(tokens), tuple(odd)
+
+        tokens, odd = self.mapping.memo(("issued", self.token_re.pattern), issued)
+        found = {
+            (m.start(), m.end())
+            for shape in (_TOKEN_RE, self.token_re)
+            for m in shape.finditer(text)
+            if m.group(0) in tokens
+        }
+        found.update(
+            (m.start(), m.end()) for t in odd for m in re.finditer(re.escape(t), text)
+        )
+        return sorted(found)
+
     def _known(self, extra_names=()) -> list:
         """The known-value detectors, compiled once per table state (the mapping's
         :attr:`signature`), not once per pass: rebuilt only when a record is added or changed."""
@@ -344,20 +371,10 @@ class Pseudonymiser:
             # a span that runs over a token of stage 1 keeps only what is outside it, so no
             # token is ever stored as part of a value (it would not come back)
             # only tokens nyms issued: a bracketed label the author wrote may hold a name
-            issued = [
-                r.surrogate
-                for r in self.mapping.records()
-                if r.surrogate.startswith(("[", "#"))
-            ]
             post_raw = _outside_tokens(
                 detect_raw(out, self.post_detectors),
                 out,
-                _new_positions(replacements, transformed)
-                + [
-                    (m.start(), m.end())
-                    for token in issued
-                    for m in re.finditer(re.escape(token), out)
-                ],
+                _new_positions(replacements, transformed) + self._issued_positions(out),
             )
             container_names = {detector_name(d) for d in self._containers}
 
@@ -913,6 +930,9 @@ _BESIDE_NAMES = frozenset(
 )
 
 
+_APOSTROPHES = frozenset("'\u2019")
+
+
 def _trimmed(text: str, start: int, end: int) -> tuple[int, int]:
     """``text[start:end]`` without punctuation, symbols and space at its ends (the marks
     that belong to a letter stay)."""
@@ -932,7 +952,8 @@ def _outside_tokens(
 ) -> list[Span]:
     """*spans* with every character of *tokens* taken out: a span that overlaps one becomes
     its remaining pieces, without the punctuation around them. Dropped: a piece that is only
-    a title, a greeting or a conjunction, and a lone small letter (a possessive "s")."""
+    a title, a greeting or a conjunction, a lone small letter, and a lone letter after an
+    apostrophe (a possessive "s" or "S": stored, it would replace every "S" from then on)."""
     tokens = sorted(tokens)
     out = []
     for s in spans:
@@ -947,7 +968,10 @@ def _outside_tokens(
             if (
                 piece
                 and piece.casefold() not in _BESIDE_NAMES
-                and not (len(piece) == 1 and piece.islower())
+                and not (
+                    len(piece) == 1
+                    and (piece.islower() or text[start - 1 : start] in _APOSTROPHES)
+                )
             ):
                 out.append(Span(start, end, s.entity_type, piece, s.score, s.detector))
             position = max(position, b)

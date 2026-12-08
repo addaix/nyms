@@ -32,6 +32,9 @@ MAX_UNPACKED_BYTES = 32 * 1024 * 1024
 MAX_PARTS = 100
 MAX_PARAGRAPHS = 200_000
 _WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+#: the same vocabulary in a file saved as "Strict Open XML": read as the one above, or such
+#: a file would come out empty, its names unread and nothing said
+_STRICT_WORD = "{http://purl.oclc.org/ooxml/wordprocessingml/main}"
 _FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
 #: elements that stand between words: without a character for them, words run together
 #: and a name hides inside the result
@@ -40,7 +43,10 @@ _MARKS = {f"{_WORD}tab": "\t", f"{_WORD}ptab": "\t", f"{_WORD}br": "\n",
           f"{_WORD}noBreakHyphen": "-"}  # fmt: skip
 #: not read: a paragraph inside another (a text box) is its own line, a ruby reading would
 #: run into its base text, and a fallback repeats what was just read
-_SKIPPED = frozenset({f"{_WORD}p", f"{_WORD}rt", _FALLBACK})
+#: (and paragraph or run properties hold tab-stop definitions, not tabs)
+_SKIPPED = frozenset(
+    {f"{_WORD}p", f"{_WORD}rt", f"{_WORD}pPr", f"{_WORD}rPr", _FALLBACK}
+)
 
 
 def _paragraphs(root: ElementTree.Element) -> Iterator[str]:
@@ -67,6 +73,9 @@ def _parse(data: bytes) -> ElementTree.Element:
     check.StartDoctypeDeclHandler = refuse
     check.Parse(data, True)
     root = ElementTree.fromstring(data)
+    for element in root.iter():
+        if element.tag.startswith(_STRICT_WORD):
+            element.tag = _WORD + element.tag[len(_STRICT_WORD) :]
     for parent in list(root.iter()):
         for child in [c for c in parent if c.tag == _FALLBACK]:
             parent.remove(child)
