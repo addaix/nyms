@@ -227,3 +227,12 @@ def test_one_person_has_one_token_in_names_and_text(tmp_path):
         "[PERSON_1]s_kontrakt.md": "x",
     }
     assert [r.original for r in nym.mapping.records()] == ["Hans Jensen"]
+
+
+def test_the_output_cannot_hide_inside_the_source_by_letter_case(tmp_path):
+    _make(tmp_path / "data", {"a.txt": "x"})
+    if not (tmp_path / "DATA").exists():
+        pytest.skip("a case-sensitive disk: the two spellings are two folders")
+    with pytest.raises(ValueError, match="outside"):
+        pseudonymise_tree(tmp_path / "data", tmp_path / "DATA" / "shared", pseudonymiser=_nym())
+    assert not (tmp_path / "data" / "shared").exists()

@@ -233,7 +233,19 @@ def _check_folders(source: Path, out: Path) -> None:
     a, b = source.resolve(), out.resolve()
     if not a.is_dir():
         raise NotADirectoryError("the source is not a folder")
-    if a == b or a in b.parents or b in a.parents:
+    def same(p: Path, q: Path) -> bool:  # by file identity: a case-insensitive disk spells one folder many ways
+        try:
+            return os.path.samefile(p, q)
+        except OSError:
+            return False
+
+    if (
+        a == b
+        or a in b.parents
+        or b in a.parents
+        or any(same(p, a) for p in (b, *b.parents))
+        or any(same(p, b) for p in (a, *a.parents))
+    ):
         raise ValueError("the output folder must be outside the source folder")
     if b.exists() and any(b.iterdir()):
         raise ValueError("the output folder must be new or empty")
