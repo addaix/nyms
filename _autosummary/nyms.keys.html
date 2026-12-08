@@ -557,7 +557,7 @@ are one store.</p>
 <dd><p>The project’s key, by the resolution order in the module docstring.</p>
 <p><code class="docutils literal notranslate"><span class="pre">env_var=None</span></code> ignores the environment altogether, the root key included.
 Raises <code class="docutils literal notranslate"><span class="pre">FileNotFoundError</span></code> when no key exists and <em>create</em> is false, <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>
-when both environment variables are set, when the root variable is set but empty, when
+when both environment variables are set, when either is set but empty, when
 a <em>passphrase</em> is given while the root is set, or when the root is set for a project
 keyed by a passphrase.</p>
 <dl class="field-list simple">

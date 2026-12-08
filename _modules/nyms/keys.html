@@ -924,12 +924,14 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    ``env_var=None`` ignores the environment altogether, the root key included.</span>
 <span class="sd">    Raises ``FileNotFoundError`` when no key exists and *create* is false, ``ValueError``</span>
-<span class="sd">    when both environment variables are set, when the root variable is set but empty, when</span>
+<span class="sd">    when both environment variables are set, when either is set but empty, when</span>
 <span class="sd">    a *passphrase* is given while the root is set, or when the root is set for a project</span>
 <span class="sd">    keyed by a passphrase.</span>
 <span class="sd">    """</span>
     <span class="n">raw</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">env_var</span><span class="p">)</span> <span class="k">if</span> <span class="n">env_var</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="n">root</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">root_env_var</span><span class="p">)</span> <span class="k">if</span> <span class="n">env_var</span> <span class="ow">and</span> <span class="n">root_env_var</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">raw</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">raw</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>  <span class="c1"># e.g. `export NYMS_KEY=$(cmd)` where cmd failed</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">env_var</span><span class="si">}</span><span class="s2"> is set but empty"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">raw</span> <span class="ow">and</span> <span class="n">root</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"both </span><span class="si">{</span><span class="n">env_var</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">root_env_var</span><span class="si">}</span><span class="s2"> are set: keep </span><span class="si">{</span><span class="n">env_var</span><span class="si">}</span><span class="s2"> to go on reading "</span>

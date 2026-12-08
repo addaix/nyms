@@ -107,7 +107,7 @@ The project’s key, by the resolution order in the module docstring.
 
 `env_var=None` ignores the environment altogether, the root key included.
 Raises `FileNotFoundError` when no key exists and *create* is false, `ValueError`
-when both environment variables are set, when the root variable is set but empty, when
+when both environment variables are set, when either is set but empty, when
 a *passphrase* is given while the root is set, or when the root is set for a project
 keyed by a passphrase.
 

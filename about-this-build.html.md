@@ -2,18 +2,16 @@
 
 # About this build
 
-This documentation was built on **2026-12-08 12:23 UTC** from commit <a href="https://github.com/addaix/nyms/commit/828e87a876c1e1aff8754e1a525303ee40916e2b"><code>828e87a</code></a> on branch <code>main</code>, for **nyms 0.0.39** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 12:40 UTC** from commit <a href="https://github.com/addaix/nyms/commit/6c3d19196e3d93175a55d5ea3f982f7184b24f7e"><code>6c3d191</code></a> on branch <code>main</code>, for **nyms 0.0.39** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.39) is ahead of the latest release on PyPI (0.0.38): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/828e87a876c1e1aff8754e1a525303ee40916e2b"><code>828e87a876c1e1aff8754e1a525303ee40916e2b</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/6c3d19196e3d93175a55d5ea3f982f7184b24f7e"><code>6c3d19196e3d93175a55d5ea3f982f7184b24f7e</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -24,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48058792137">48058792137</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48061834857">48061834857</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>3a9f8f37a46cc578e4d52fde3686b24ed0b8f77e</code> (in the history of the built commit) |
+| Event commit | <code>6c3d19196e3d93175a55d5ea3f982f7184b24f7e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -51,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.38/">0.0.38</a>, older than the documented version (0.0.39).
+Latest release: <a href="https://pypi.org/project/nyms/0.0.39/">0.0.39</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 828e87a876c1e1aff8754e1a525303ee40916e2b
+git checkout 6c3d19196e3d93175a55d5ea3f982f7184b24f7e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
