@@ -199,7 +199,9 @@ def resolve_key(
     """
     raw = os.environ.get(env_var) if env_var else None
     root = os.environ.get(root_env_var) if env_var and root_env_var else None
-    if raw is not None and not raw.strip():  # e.g. `export NYMS_KEY=$(cmd)` where cmd failed
+    if (
+        raw is not None and not raw.strip()
+    ):  # e.g. `export NYMS_KEY=$(cmd)` where cmd failed
         raise ValueError(f"{env_var} is set but empty")
     if raw and root:
         raise ValueError(
