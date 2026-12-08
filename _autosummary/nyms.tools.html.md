@@ -32,7 +32,7 @@ Originals of *project* that occur in the text: what would leak if this text were
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### nyms.tools.configure(, project='default', detection=None, strategy=None, policy=None, encrypt=False, claude_model=None, local_model=None, jev_model=None, ollama_url=None, names=None)
+### nyms.tools.configure(, project='default', detection=None, strategy=None, policy=None, encrypt=False, claude_model=None, local_model=None, jev_model=None, gliner_model=None, ollama_url=None, names=None)
 
 Set a project’s defaults (detection, surrogate strategy, policy, encryption, models); prints them all.
 

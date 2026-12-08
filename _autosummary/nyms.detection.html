@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=cee5022b"></script>
+    <script src="../_static/documentation_options.js?v=26ffa1e9"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.27" />
+  <meta name="docsearch:version" content="0.0.28" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -338,6 +338,7 @@
 <li class="toctree-l2"><a class="reference internal" href="nyms.quasi.html">nyms.quasi</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.routes.html">nyms.routes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.settings.html">nyms.settings</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.span_detect.html">nyms.span_detect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.spans.html">nyms.spans</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.surrogates.html">nyms.surrogates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.taxonomy.html">nyms.taxonomy</a></li>
@@ -435,19 +436,23 @@ for a filled pair, <code class="docutils literal notranslate"><span class="pre">
 <td><p>a local Ollama model</p></td>
 <td><p>none</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">jev</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">gliner</span></code></p></td>
+<td><p>a GLiNER span model on this machine</p></td>
+<td><p>none</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">jev</span></code></p></td>
 <td><p>Jev judging broad candidates</p></td>
 <td><p>none</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deterministic+claude</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deterministic+claude</span></code></p></td>
 <td><p>regex, checksum, gazetteer</p></td>
 <td><p>Claude</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deterministic+local</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deterministic+local</span></code></p></td>
 <td><p>regex, checksum, gazetteer</p></td>
 <td><p>a local Ollama model</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deterministic+jev</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deterministic+jev</span></code></p></td>
 <td><p>regex, checksum, gazetteer</p></td>
 <td><p>Jev</p></td>
 </tr>
@@ -460,14 +465,14 @@ entry in <a class="reference internal" href="#nyms.detection.DETECTOR_FACTORIES"
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">first</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">10</span><span class="p">,</span> <span class="n">then</span>
 <span class="go">(True, [])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">DETECTOR_FACTORIES</span><span class="p">)</span>
-<span class="go">['claude', 'deterministic', 'jev', 'local']</span>
+<span class="go">['claude', 'deterministic', 'gliner', 'jev', 'local']</span>
 </pre></div>
 </div>
 <p class="rubric">Module Attributes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.detection.DETECTOR_FACTORIES" title="nyms.detection.DETECTOR_FACTORIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DETECTOR_FACTORIES</span></code></a></p></td>
-<td><p>names, claude_model, local_model, ollama_url, jev_model (each factory takes what it needs).</p></td>
+<td><p>names, claude_model, local_model, ollama_url, jev_model, gliner_model (each factory takes what it needs).</p></td>
 </tr>
 </tbody>
 </table>
@@ -486,9 +491,9 @@ entry in <a class="reference internal" href="#nyms.detection.DETECTOR_FACTORIES"
 </div>
 <dl class="py data">
 <dt class="sig sig-object py" id="nyms.detection.DETECTOR_FACTORIES">
-<span class="sig-prename descclassname"><span class="pre">nyms.detection.</span></span><span class="sig-name descname"><span class="pre">DETECTOR_FACTORIES</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'claude':</span> <span class="pre">&lt;function</span> <span class="pre">_claude&gt;,</span> <span class="pre">'deterministic':</span> <span class="pre">&lt;function</span> <span class="pre">_deterministic&gt;,</span> <span class="pre">'jev':</span> <span class="pre">&lt;function</span> <span class="pre">_jev&gt;,</span> <span class="pre">'local':</span> <span class="pre">&lt;function</span> <span class="pre">_local&gt;}</span></span><a class="headerlink" href="#nyms.detection.DETECTOR_FACTORIES" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.detection.</span></span><span class="sig-name descname"><span class="pre">DETECTOR_FACTORIES</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'claude':</span> <span class="pre">&lt;function</span> <span class="pre">_claude&gt;,</span> <span class="pre">'deterministic':</span> <span class="pre">&lt;function</span> <span class="pre">_deterministic&gt;,</span> <span class="pre">'gliner':</span> <span class="pre">&lt;function</span> <span class="pre">_gliner&gt;,</span> <span class="pre">'jev':</span> <span class="pre">&lt;function</span> <span class="pre">_jev&gt;,</span> <span class="pre">'local':</span> <span class="pre">&lt;function</span> <span class="pre">_local&gt;}</span></span><a class="headerlink" href="#nyms.detection.DETECTOR_FACTORIES" title="Link to this definition">#</a></dt>
 <dd><p>names, claude_model,
-local_model, ollama_url, jev_model (each factory takes what it needs).</p>
+local_model, ollama_url, jev_model, gliner_model (each factory takes what it needs).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>name -&gt; factory(**options) -&gt; list of detectors. Options</p>

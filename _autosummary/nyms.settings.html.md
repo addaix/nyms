@@ -11,7 +11,7 @@ name, and every caller of one project issues the same surrogates.
 
 Keys and defaults (`DEFAULTS`): `detection` `"deterministic"`, `strategy`
 `"counter"`, `policy` `"default"`, `encrypt` `False`, `claude_model`,
-`local_model`, `jev_model`, `ollama_url` (`None`: the backend’s default), `names`
+`local_model`, `jev_model`, `gliner_model`, `ollama_url` (`None`: the backend’s default), `names`
 (the parties you know).
 
 Choose the strategy before the first text is processed: the mapping keeps every surrogate it

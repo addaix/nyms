@@ -1,4 +1,4 @@
-> built 2026-12-08 09:53 UTC from 4d1ad7e (main) · nyms 0.0.27. Details: build_info.json
+> built 2026-12-08 10:01 UTC from abfecca (main) · nyms 0.0.28. Details: build_info.json
 
 # index.html.md
 
@@ -101,15 +101,16 @@ Re-identification is tolerant of what models do to bracketed tokens (case, spaci
 
 What decides “this is sensitive” is a seam too, with two slots: `detectors` run on the original text, `post_detectors` run on the text the first slot already pseudonymised, so a model there never sees what the deterministic pass caught. Named set-ups fill both:
 
-| detection                 | first pass (sees the original)                    | second pass (sees surrogates)   | what leaves the machine, and to whom                                     |
-|---------------------------|---------------------------------------------------|---------------------------------|--------------------------------------------------------------------------|
-| `deterministic` (default) | regex, checksums, gazetteers                      | none                            | nothing                                                                  |
-| `local`                   | a local model through Ollama (JSON-schema output) | none                            | nothing (a server on another host is refused unless `allow_remote=True`) |
-| `local+claude`            | a local model                                     | Claude                          | what the local model left, to Anthropic                                  |
-| `deterministic+claude`    | regex, checksums, gazetteers                      | Claude                          | what the regex pass left, to Anthropic                                   |
-| `deterministic+local`     | regex, checksums, gazetteers                      | a local model                   | nothing                                                                  |
-| `deterministic+jev`       | regex, checksums, gazetteers                      | Jev judging candidate spans     | what the regex pass left, to TypeSafe (US)                               |
-| `claude`, `jev`           | the model alone                                   | none                            | the original text, to Anthropic or TypeSafe                              |
+| detection                        | first pass (sees the original)                                       | second pass (sees surrogates)   | what leaves the machine, and to whom                                                                                                                                                                 |
+|----------------------------------|----------------------------------------------------------------------|---------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `deterministic` (default)        | regex, checksums, gazetteers                                         | none                            | nothing                                                                                                                                                                                              |
+| `local`                          | a local model through Ollama (JSON-schema output)                    | none                            | nothing (a server on another host is refused unless `allow_remote=True`)                                                                                                                             |
+| `local+claude`                   | a local model                                                        | Claude                          | what the local model left, to Anthropic                                                                                                                                                              |
+| `deterministic+claude`           | regex, checksums, gazetteers                                         | Claude                          | what the regex pass left, to Anthropic                                                                                                                                                               |
+| `deterministic+local`            | regex, checksums, gazetteers                                         | a local model                   | nothing                                                                                                                                                                                              |
+| `deterministic+jev`              | regex, checksums, gazetteers                                         | Jev judging candidate spans     | what the regex pass left, to TypeSafe (US)                                                                                                                                                           |
+| `claude`, `jev`                  | the model alone                                                      | none                            | the original text, to Anthropic or TypeSafe                                                                                                                                                          |
+| `gliner`, `deterministic+gliner` | a GLiNER span model on this machine (alone, or after the regex pass) | none, or GLiNER                 | nothing; needs the `gliner` extra; prefer `deterministic+gliner` (the model cannot report an entity longer than a dozen words); the default model’s card lists no Danish, and it is not yet measured |
 
 Claude is reached through the Claude Code CLI on your own subscription, so Anthropic’s terms for your account apply (on a consumer plan, check whether your data may be used for training). The text goes once per chunk of about 6,000 characters. Jev receives each chunk once per batch of 48 candidate spans, under TypeSafe’s terms, hosted in the US.
 
@@ -565,6 +566,7 @@ for a filled pair, `"<stage 1>[+<stage 2>...]"`:
 | `deterministic`        | regex, checksum, gazetteer (no model) | none                        |
 | `claude`               | Claude via the subscription           | none                        |
 | `local`                | a local Ollama model                  | none                        |
+| `gliner`               | a GLiNER span model on this machine   | none                        |
 | `jev`                  | Jev judging broad candidates          | none                        |
 | `deterministic+claude` | regex, checksum, gazetteer            | Claude                      |
 | `deterministic+local`  | regex, checksum, gazetteer            | a local Ollama model        |
@@ -578,13 +580,13 @@ entry in [`DETECTOR_FACTORIES`](_autosummary/nyms.detection.html.md#nyms.detecti
 >>> len(first) > 10, then
 (True, [])
 >>> sorted(DETECTOR_FACTORIES)
-['claude', 'deterministic', 'jev', 'local']
+['claude', 'deterministic', 'gliner', 'jev', 'local']
 ```
 
 ### Module Attributes
 
-| [`DETECTOR_FACTORIES`](_autosummary/nyms.detection.html.md#nyms.detection.DETECTOR_FACTORIES)   | names, claude_model, local_model, ollama_url, jev_model (each factory takes what it needs).   |
-|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| [`DETECTOR_FACTORIES`](_autosummary/nyms.detection.html.md#nyms.detection.DETECTOR_FACTORIES)   | names, claude_model, local_model, ollama_url, jev_model, gliner_model (each factory takes what it needs).   |
+|-----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
 
 ### Functions
 
@@ -592,10 +594,10 @@ entry in [`DETECTOR_FACTORIES`](_autosummary/nyms.detection.html.md#nyms.detecti
 |-------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
 | [`parse_detection`](_autosummary/nyms.detection.html.md#nyms.detection.parse_detection)(detection)         | `"deterministic+claude"` -> `["deterministic", "claude"]`, each name checked. |
 
-### nyms.detection.DETECTOR_FACTORIES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [list](https://docs.python.org/3/builtins/stdtypes.html#list)]]* *= {'claude': <function \_claude>, 'deterministic': <function \_deterministic>, 'jev': <function \_jev>, 'local': <function \_local>}*
+### nyms.detection.DETECTOR_FACTORIES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [list](https://docs.python.org/3/builtins/stdtypes.html#list)]]* *= {'claude': <function \_claude>, 'deterministic': <function \_deterministic>, 'gliner': <function \_gliner>, 'jev': <function \_jev>, 'local': <function \_local>}*
 
 names, claude_model,
-local_model, ollama_url, jev_model (each factory takes what it needs).
+local_model, ollama_url, jev_model, gliner_model (each factory takes what it needs).
 
 * **Type:**
   name -> factory(\*\*options) -> list of detectors. Options
@@ -1253,6 +1255,7 @@ two words identify about 1.7 million values and three about 2.2 billion.
 | [`quasi`](_autosummary/nyms.quasi.html.md#module-nyms.quasi)               | Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted.                                                |
 | [`routes`](_autosummary/nyms.routes.html.md#module-nyms.routes)             | Model routes by data class: which kind of model may see which data, and on what terms.                                                               |
 | [`settings`](_autosummary/nyms.settings.html.md#module-nyms.settings)         | Per-project settings: how a project pseudonymises when the caller says nothing more.                                                                 |
+| [`span_detect`](_autosummary/nyms.span_detect.html.md#module-nyms.span_detect)   | A span-classification model as a detector (GLiNER): labels spans directly, on this machine.                                                          |
 | [`spans`](_autosummary/nyms.spans.html.md#module-nyms.spans)               | Spans: where a detector found something, and how findings are merged and applied.                                                                    |
 | [`surrogates`](_autosummary/nyms.surrogates.html.md#module-nyms.surrogates)     | Surrogate (pseudonym) generation: what replaces a detected value.                                                                                    |
 | [`taxonomy`](_autosummary/nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.                                                                   |
@@ -2743,7 +2746,7 @@ name, and every caller of one project issues the same surrogates.
 
 Keys and defaults (`DEFAULTS`): `detection` `"deterministic"`, `strategy`
 `"counter"`, `policy` `"default"`, `encrypt` `False`, `claude_model`,
-`local_model`, `jev_model`, `ollama_url` (`None`: the backend’s default), `names`
+`local_model`, `jev_model`, `gliner_model`, `ollama_url` (`None`: the backend’s default), `names`
 (the parties you know).
 
 Choose the strategy before the first text is processed: the mapping keeps every surrogate it
@@ -2787,6 +2790,104 @@ A [`nyms.Pseudonymiser`](_autosummary/nyms.html.md#nyms.Pseudonymiser) set up fr
 
 Overrides use the settings’ keys (`detection="deterministic"`, `strategy=...`), plus
 `store=` and `rootdir=` for tests.
+
+
+# _autosummary/nyms.span_detect.html.md
+
+# nyms.span_detect
+
+A span-classification model as a detector (GLiNER): labels spans directly, on this machine.
+
+Unlike a generative model, GLiNER returns character offsets, so there is nothing to locate
+afterwards, and it runs on a CPU. The text does not leave the machine; the weights are
+downloaded from the Hugging Face hub the first time the detector reads a text, never when it
+is built. Needs the `gliner` extra of this package.
+
+The default model, `urchade/gliner_multi_pii-v1` (Apache-2.0 on its model card), names
+English, French, German, Spanish, Portuguese and Italian as its languages: **not Danish**.
+Its accuracy on this package’s labelled sets has not been measured.
+
+Such a model reads a limited number of words and drops the rest without saying so, which
+here would be a leak, so the text is read in overlapping windows of `max_words`. What two
+windows report over the same characters becomes one span covering both, so a name cut by a
+window’s edge is never preferred to the whole name.
+
+It also cannot report an entity longer than a dozen words (`max_width` in the default
+model’s configuration), which a long address or e-mail address reaches: use
+`deterministic+gliner`, not `gliner` alone, unless names are all you are after.
+
+```pycon
+>>> class Fake:
+...     def predict_entities(self, text, labels, *, threshold):
+...         i = text.index("Ada")
+...         return [{"start": i, "end": i + 3, "label": "person", "score": 0.9}]
+>>> detector = GlinerDetector(load=lambda model: Fake())
+>>> [(s.text, s.entity_type) for s in detector("Mail from Ada today.")]
+[('Ada', 'PERSON')]
+```
+
+### Module Attributes
+
+| [`DEFAULT_MAX_WORDS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.DEFAULT_MAX_WORDS)   | words per window, well under what the model reads, and the words two windows share   |
+|----------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`GLINER_LABELS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GLINER_LABELS)       | model label -> nyms entity type                                                      |
+
+### Functions
+
+| [`load_gliner`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.load_gliner)(model)                         | The GLiNER model called *model*: anything with `predict_entities`.                |
+|---------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`word_windows`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.word_windows)(text, \*, max_words, overlap) | `(offset, piece)` windows of at most *max_words* words, *overlap* of them shared. |
+
+### Classes
+
+| [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
+|-----------------------------------------------------------------------------------------------|----------------------------------------|
+
+### nyms.span_detect.DEFAULT_MAX_WORDS *= 200*
+
+words per window, well under what the model reads, and the words two windows share
+
+### nyms.span_detect.GLINER_LABELS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= mappingproxy({'person': 'PERSON', 'organization': 'ORG', 'email': 'EMAIL', 'phone number': 'PHONE', 'address': 'ADDRESS', 'national id number': 'ID_NUMBER', 'passport number': 'ID_NUMBER', 'iban': 'IBAN', 'password': 'CREDENTIAL', 'api key': 'CREDENTIAL'})*
+
+model label -> nyms entity type
+
+### *class* nyms.span_detect.GlinerDetector(model='urchade/gliner_multi_pii-v1', load=<functools._lru_cache_wrapper object>, labels=<factory>, threshold=0.5, max_words=200, overlap_words=30, name='gliner', entity_type=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+`text -> spans` from a GLiNER model. See the module docstring.
+
+*load* turns the model name into the model; it runs once, on the first text. Any
+failure, or an answer that does not fit the text, raises
+[`DeidentificationError`](_autosummary/nyms.errors.html.md#nyms.errors.DeidentificationError), whose message never quotes the text.
+
+#### load()
+
+The GLiNER model called *model*: anything with `predict_entities`. Kept for the
+process, since every new detector would otherwise load the weights again.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
+
+### nyms.span_detect.load_gliner(model)
+
+The GLiNER model called *model*: anything with `predict_entities`. Kept for the
+process, since every new detector would otherwise load the weights again.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
+
+### nyms.span_detect.word_windows(text, , max_words, overlap)
+
+`(offset, piece)` windows of at most *max_words* words, *overlap* of them shared.
+
+```pycon
+>>> list(word_windows("a b c d e", max_words=3, overlap=1))
+[(0, 'a b c'), (4, 'c d e')]
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 
 # _autosummary/nyms.spans.html.md
@@ -3389,7 +3490,7 @@ Originals of *project* that occur in the text: what would leak if this text were
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### nyms.tools.configure(, project='default', detection=None, strategy=None, policy=None, encrypt=False, claude_model=None, local_model=None, jev_model=None, ollama_url=None, names=None)
+### nyms.tools.configure(, project='default', detection=None, strategy=None, policy=None, encrypt=False, claude_model=None, local_model=None, jev_model=None, gliner_model=None, ollama_url=None, names=None)
 
 Set a project’s defaults (detection, surrogate strategy, policy, encryption, models); prints them all.
 
@@ -3479,18 +3580,18 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-08 09:53 UTC** from commit <a href="https://github.com/addaix/nyms/commit/4d1ad7e4609703f22f38cccb5e0f391157ad2083"><code>4d1ad7e</code></a> on branch <code>main</code>, for **nyms 0.0.27** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 10:01 UTC** from commit <a href="https://github.com/addaix/nyms/commit/abfecca73be21c5ade52fa69c32e265947753442"><code>abfecca</code></a> on branch <code>main</code>, for **nyms 0.0.28** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.27) is behind the latest release on PyPI (0.0.28): `pip install nyms` gives newer code than these docs describe.
+- The documented version (0.0.28) is behind the latest release on PyPI (0.0.29): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/4d1ad7e4609703f22f38cccb5e0f391157ad2083"><code>4d1ad7e4609703f22f38cccb5e0f391157ad2083</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/abfecca73be21c5ade52fa69c32e265947753442"><code>abfecca73be21c5ade52fa69c32e265947753442</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3501,9 +3602,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48033703177">48033703177</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48035006623">48035006623</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>4d1ad7e4609703f22f38cccb5e0f391157ad2083</code> (in the history of the built commit) |
+| Event commit | <code>abfecca73be21c5ade52fa69c32e265947753442</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3528,13 +3629,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.28/">0.0.28</a>, newer than the documented version (0.0.27).
+Latest release: <a href="https://pypi.org/project/nyms/0.0.29/">0.0.29</a>, newer than the documented version (0.0.28).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 4d1ad7e4609703f22f38cccb5e0f391157ad2083
+git checkout abfecca73be21c5ade52fa69c32e265947753442
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

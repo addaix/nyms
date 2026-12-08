@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=cee5022b"></script>
+    <script src="../../_static/documentation_options.js?v=26ffa1e9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.27" />
+  <meta name="docsearch:version" content="0.0.28" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -725,6 +725,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">``deterministic``           regex, checksum, gazetteer (no model)       none</span>
 <span class="sd">``claude``                  Claude via the subscription                 none</span>
 <span class="sd">``local``                   a local Ollama model                        none</span>
+<span class="sd">``gliner``                  a GLiNER span model on this machine         none</span>
 <span class="sd">``jev``                     Jev judging broad candidates                none</span>
 <span class="sd">``deterministic+claude``    regex, checksum, gazetteer                  Claude</span>
 <span class="sd">``deterministic+local``     regex, checksum, gazetteer                  a local Ollama model</span>
@@ -738,7 +739,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">&gt;&gt;&gt; len(first) &gt; 10, then</span>
 <span class="sd">(True, [])</span>
 <span class="sd">&gt;&gt;&gt; sorted(DETECTOR_FACTORIES)</span>
-<span class="sd">['claude', 'deterministic', 'jev', 'local']</span>
+<span class="sd">['claude', 'deterministic', 'gliner', 'jev', 'local']</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
@@ -774,13 +775,20 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="p">[</span><span class="n">JevDetector</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="n">jev_model</span> <span class="ow">or</span> <span class="n">DEFAULT_JEV_MODEL</span><span class="p">)]</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_gliner</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">gliner_model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">_</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.span_detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">DEFAULT_GLINER_MODEL</span><span class="p">,</span> <span class="n">GlinerDetector</span>
+
+    <span class="k">return</span> <span class="p">[</span><span class="n">GlinerDetector</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="n">gliner_model</span> <span class="ow">or</span> <span class="n">DEFAULT_GLINER_MODEL</span><span class="p">)]</span>
+
+
 <span class="c1">#: name -&gt; factory(**options) -&gt; list of detectors. Options: names, claude_model,</span>
-<span class="c1">#: local_model, ollama_url, jev_model (each factory takes what it needs).</span>
+<span class="c1">#: local_model, ollama_url, jev_model, gliner_model (each factory takes what it needs).</span>
 <span class="n">DETECTOR_FACTORIES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">list</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"deterministic"</span><span class="p">:</span> <span class="n">_deterministic</span><span class="p">,</span>
     <span class="s2">"claude"</span><span class="p">:</span> <span class="n">_claude</span><span class="p">,</span>
     <span class="s2">"local"</span><span class="p">:</span> <span class="n">_local</span><span class="p">,</span>
     <span class="s2">"jev"</span><span class="p">:</span> <span class="n">_jev</span><span class="p">,</span>
+    <span class="s2">"gliner"</span><span class="p">:</span> <span class="n">_gliner</span><span class="p">,</span>
 <span class="p">}</span>
 
 

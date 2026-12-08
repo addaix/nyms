@@ -1,0 +1,26 @@
+nyms.span\_detect
+=================
+
+.. automodule:: nyms.span_detect
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DEFAULT_MAX_WORDS
+      GLINER_LABELS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      load_gliner
+      word_windows
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      GlinerDetector
+   

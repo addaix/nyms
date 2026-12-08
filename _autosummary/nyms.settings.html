@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=cee5022b"></script>
+    <script src="../_static/documentation_options.js?v=26ffa1e9"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -53,12 +53,12 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="nyms.spans" href="nyms.spans.html" />
+    <link rel="next" title="nyms.span_detect" href="nyms.span_detect.html" />
     <link rel="prev" title="nyms.routes" href="nyms.routes.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.27" />
+  <meta name="docsearch:version" content="0.0.28" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -338,6 +338,7 @@
 <li class="toctree-l2"><a class="reference internal" href="nyms.quasi.html">nyms.quasi</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.routes.html">nyms.routes</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">nyms.settings</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.span_detect.html">nyms.span_detect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.spans.html">nyms.spans</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.surrogates.html">nyms.surrogates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.taxonomy.html">nyms.taxonomy</a></li>
@@ -419,7 +420,7 @@ functions other programs call (<a class="reference internal" href="nyms.text.htm
 name, and every caller of one project issues the same surrogates.</p>
 <p>Keys and defaults (<code class="xref py py-data docutils literal notranslate"><span class="pre">DEFAULTS</span></code>): <code class="docutils literal notranslate"><span class="pre">detection</span></code> <code class="docutils literal notranslate"><span class="pre">&quot;deterministic&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">strategy</span></code>
 <code class="docutils literal notranslate"><span class="pre">&quot;counter&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">policy</span></code> <code class="docutils literal notranslate"><span class="pre">&quot;default&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">encrypt</span></code> <code class="docutils literal notranslate"><span class="pre">False</span></code>, <code class="docutils literal notranslate"><span class="pre">claude_model</span></code>,
-<code class="docutils literal notranslate"><span class="pre">local_model</span></code>, <code class="docutils literal notranslate"><span class="pre">jev_model</span></code>, <code class="docutils literal notranslate"><span class="pre">ollama_url</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code>: the backend’s default), <code class="docutils literal notranslate"><span class="pre">names</span></code>
+<code class="docutils literal notranslate"><span class="pre">local_model</span></code>, <code class="docutils literal notranslate"><span class="pre">jev_model</span></code>, <code class="docutils literal notranslate"><span class="pre">gliner_model</span></code>, <code class="docutils literal notranslate"><span class="pre">ollama_url</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code>: the backend’s default), <code class="docutils literal notranslate"><span class="pre">names</span></code>
 (the parties you know).</p>
 <p>Choose the strategy before the first text is processed: the mapping keeps every surrogate it
 issued, so changing it later leaves a project with two surrogate forms.</p>
@@ -510,11 +511,11 @@ issued, so changing it later leaves a project with two surrogate forms.</p>
       </div>
     </a>
     <a class="right-next"
-       href="nyms.spans.html"
+       href="nyms.span_detect.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">nyms.spans</p>
+        <p class="prev-next-title">nyms.span_detect</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=cee5022b"></script>
+    <script src="../_static/documentation_options.js?v=26ffa1e9"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.27" />
+  <meta name="docsearch:version" content="0.0.28" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -338,6 +338,7 @@
 <li class="toctree-l2"><a class="reference internal" href="nyms.quasi.html">nyms.quasi</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.routes.html">nyms.routes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.settings.html">nyms.settings</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.span_detect.html">nyms.span_detect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.spans.html">nyms.spans</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.surrogates.html">nyms.surrogates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.taxonomy.html">nyms.taxonomy</a></li>
@@ -1290,19 +1291,22 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="nyms.settings.html#module-nyms.settings" title="nyms.settings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings</span></code></a></p></td>
 <td><p>Per-project settings: how a project pseudonymises when the caller says nothing more.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="nyms.spans.html#module-nyms.spans" title="nyms.spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spans</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.span_detect.html#module-nyms.span_detect" title="nyms.span_detect"><code class="xref py py-obj docutils literal notranslate"><span class="pre">span_detect</span></code></a></p></td>
+<td><p>A span-classification model as a detector (GLiNER): labels spans directly, on this machine.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.spans.html#module-nyms.spans" title="nyms.spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spans</span></code></a></p></td>
 <td><p>Spans: where a detector found something, and how findings are merged and applied.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="nyms.surrogates.html#module-nyms.surrogates" title="nyms.surrogates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">surrogates</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.surrogates.html#module-nyms.surrogates" title="nyms.surrogates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">surrogates</span></code></a></p></td>
 <td><p>Surrogate (pseudonym) generation: what replaces a detected value.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="nyms.taxonomy.html#module-nyms.taxonomy" title="nyms.taxonomy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">taxonomy</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.taxonomy.html#module-nyms.taxonomy" title="nyms.taxonomy"><code class="xref py py-obj docutils literal notranslate"><span class="pre">taxonomy</span></code></a></p></td>
 <td><p>The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="nyms.text.html#module-nyms.text" title="nyms.text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">text</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="nyms.text.html#module-nyms.text" title="nyms.text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">text</span></code></a></p></td>
 <td><p>The functions other programs call: text in, text out, one function per direction.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="nyms.tools.html#module-nyms.tools" title="nyms.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="nyms.tools.html#module-nyms.tools" title="nyms.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
 <td><p>The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.</p></td>
 </tr>
 </tbody>

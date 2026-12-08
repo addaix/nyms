@@ -1,0 +1,94 @@
+# nyms.span_detect
+
+A span-classification model as a detector (GLiNER): labels spans directly, on this machine.
+
+Unlike a generative model, GLiNER returns character offsets, so there is nothing to locate
+afterwards, and it runs on a CPU. The text does not leave the machine; the weights are
+downloaded from the Hugging Face hub the first time the detector reads a text, never when it
+is built. Needs the `gliner` extra of this package.
+
+The default model, `urchade/gliner_multi_pii-v1` (Apache-2.0 on its model card), names
+English, French, German, Spanish, Portuguese and Italian as its languages: **not Danish**.
+Its accuracy on this package’s labelled sets has not been measured.
+
+Such a model reads a limited number of words and drops the rest without saying so, which
+here would be a leak, so the text is read in overlapping windows of `max_words`. What two
+windows report over the same characters becomes one span covering both, so a name cut by a
+window’s edge is never preferred to the whole name.
+
+It also cannot report an entity longer than a dozen words (`max_width` in the default
+model’s configuration), which a long address or e-mail address reaches: use
+`deterministic+gliner`, not `gliner` alone, unless names are all you are after.
+
+```pycon
+>>> class Fake:
+...     def predict_entities(self, text, labels, *, threshold):
+...         i = text.index("Ada")
+...         return [{"start": i, "end": i + 3, "label": "person", "score": 0.9}]
+>>> detector = GlinerDetector(load=lambda model: Fake())
+>>> [(s.text, s.entity_type) for s in detector("Mail from Ada today.")]
+[('Ada', 'PERSON')]
+```
+
+### Module Attributes
+
+| [`DEFAULT_MAX_WORDS`](#nyms.span_detect.DEFAULT_MAX_WORDS)   | words per window, well under what the model reads, and the words two windows share   |
+|----------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`GLINER_LABELS`](#nyms.span_detect.GLINER_LABELS)       | model label -> nyms entity type                                                      |
+
+### Functions
+
+| [`load_gliner`](#nyms.span_detect.load_gliner)(model)                         | The GLiNER model called *model*: anything with `predict_entities`.                |
+|---------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`word_windows`](#nyms.span_detect.word_windows)(text, \*, max_words, overlap) | `(offset, piece)` windows of at most *max_words* words, *overlap* of them shared. |
+
+### Classes
+
+| [`GlinerDetector`](#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
+|-----------------------------------------------------------------------------------------------|----------------------------------------|
+
+### nyms.span_detect.DEFAULT_MAX_WORDS *= 200*
+
+words per window, well under what the model reads, and the words two windows share
+
+### nyms.span_detect.GLINER_LABELS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= mappingproxy({'person': 'PERSON', 'organization': 'ORG', 'email': 'EMAIL', 'phone number': 'PHONE', 'address': 'ADDRESS', 'national id number': 'ID_NUMBER', 'passport number': 'ID_NUMBER', 'iban': 'IBAN', 'password': 'CREDENTIAL', 'api key': 'CREDENTIAL'})*
+
+model label -> nyms entity type
+
+### *class* nyms.span_detect.GlinerDetector(model='urchade/gliner_multi_pii-v1', load=<functools._lru_cache_wrapper object>, labels=<factory>, threshold=0.5, max_words=200, overlap_words=30, name='gliner', entity_type=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+`text -> spans` from a GLiNER model. See the module docstring.
+
+*load* turns the model name into the model; it runs once, on the first text. Any
+failure, or an answer that does not fit the text, raises
+[`DeidentificationError`](nyms.errors.html.md#nyms.errors.DeidentificationError), whose message never quotes the text.
+
+#### load()
+
+The GLiNER model called *model*: anything with `predict_entities`. Kept for the
+process, since every new detector would otherwise load the weights again.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
+
+### nyms.span_detect.load_gliner(model)
+
+The GLiNER model called *model*: anything with `predict_entities`. Kept for the
+process, since every new detector would otherwise load the weights again.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
+
+### nyms.span_detect.word_windows(text, , max_words, overlap)
+
+`(offset, piece)` windows of at most *max_words* words, *overlap* of them shared.
+
+```pycon
+>>> list(word_windows("a b c d e", max_words=3, overlap=1))
+[(0, 'a b c'), (4, 'c d e')]
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]

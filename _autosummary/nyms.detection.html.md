@@ -12,6 +12,7 @@ for a filled pair, `"<stage 1>[+<stage 2>...]"`:
 | `deterministic`        | regex, checksum, gazetteer (no model) | none                        |
 | `claude`               | Claude via the subscription           | none                        |
 | `local`                | a local Ollama model                  | none                        |
+| `gliner`               | a GLiNER span model on this machine   | none                        |
 | `jev`                  | Jev judging broad candidates          | none                        |
 | `deterministic+claude` | regex, checksum, gazetteer            | Claude                      |
 | `deterministic+local`  | regex, checksum, gazetteer            | a local Ollama model        |
@@ -25,13 +26,13 @@ entry in [`DETECTOR_FACTORIES`](#nyms.detection.DETECTOR_FACTORIES).
 >>> len(first) > 10, then
 (True, [])
 >>> sorted(DETECTOR_FACTORIES)
-['claude', 'deterministic', 'jev', 'local']
+['claude', 'deterministic', 'gliner', 'jev', 'local']
 ```
 
 ### Module Attributes
 
-| [`DETECTOR_FACTORIES`](#nyms.detection.DETECTOR_FACTORIES)   | names, claude_model, local_model, ollama_url, jev_model (each factory takes what it needs).   |
-|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| [`DETECTOR_FACTORIES`](#nyms.detection.DETECTOR_FACTORIES)   | names, claude_model, local_model, ollama_url, jev_model, gliner_model (each factory takes what it needs).   |
+|-----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
 
 ### Functions
 
@@ -39,10 +40,10 @@ entry in [`DETECTOR_FACTORIES`](#nyms.detection.DETECTOR_FACTORIES).
 |-------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
 | [`parse_detection`](#nyms.detection.parse_detection)(detection)         | `"deterministic+claude"` -> `["deterministic", "claude"]`, each name checked. |
 
-### nyms.detection.DETECTOR_FACTORIES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [list](https://docs.python.org/3/builtins/stdtypes.html#list)]]* *= {'claude': <function \_claude>, 'deterministic': <function \_deterministic>, 'jev': <function \_jev>, 'local': <function \_local>}*
+### nyms.detection.DETECTOR_FACTORIES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [list](https://docs.python.org/3/builtins/stdtypes.html#list)]]* *= {'claude': <function \_claude>, 'deterministic': <function \_deterministic>, 'gliner': <function \_gliner>, 'jev': <function \_jev>, 'local': <function \_local>}*
 
 names, claude_model,
-local_model, ollama_url, jev_model (each factory takes what it needs).
+local_model, ollama_url, jev_model, gliner_model (each factory takes what it needs).
 
 * **Type:**
   name -> factory(\*\*options) -> list of detectors. Options

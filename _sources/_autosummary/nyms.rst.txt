@@ -67,6 +67,7 @@
    quasi
    routes
    settings
+   span_detect
    spans
    surrogates
    taxonomy
