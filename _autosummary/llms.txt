@@ -28,6 +28,7 @@
 - [nyms.taxonomy](nyms.taxonomy.html.md): The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.
 - [nyms.text](nyms.text.html.md): The functions other programs call: text in, text out, one function per direction.
 - [nyms.tools](nyms.tools.html.md): The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.
+- [nyms.tree](nyms.tree.html.md): A folder in, a pseudonymised sibling folder and a manifest out, and the way back.
 
 ## Optional
 

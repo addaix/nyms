@@ -1,4 +1,4 @@
-> built 2026-12-08 10:18 UTC from d7d1d22 (main) · nyms 0.0.30. Details: build_info.json
+> built 2026-12-08 10:21 UTC from 34190ff (main) · nyms 0.0.31. Details: build_info.json
 
 # index.html.md
 
@@ -121,6 +121,15 @@ p = Pseudonymiser("case-2026", detectors=detectors, post_detectors=post)
 ```
 
 The Claude pass needs the `claude` extra (`nyms[claude]`): it goes through [aix](https://github.com/thorwhalen/aix)’s isolated `claude -p` call (no API key, no tools, no session kept). Ollama needs only a running server on this machine (`OLLAMA_HOST`; model `qwen3.6:35b-a3b-coding` by default). Jev reads `TYPESAFE_API_KEY`. A model pass that fails raises `nyms.errors.DeidentificationError` and returns nothing partial. Measured false-negative and false-positive rates of each set-up, on a synthetic labelled set of e-mail and chat messages, are in [`docs/research/detectors-measured-2026-12-02.md`](); the evaluation reruns with `python misc/eval/detectors.py`.
+
+## Whole folders
+
+```bash
+nyms pseudonymise-tree notes/ --out notes-shared/ --project case42 --names "Hans Jensen"
+nyms reidentify-tree answer/ --out answer-restored/ --project case42
+```
+
+The output is a new folder: the UTF-8 text files rewritten under one project, names of files and folders included, and `nyms-manifest.json` (path, hash and span count of each file written). Anything else is left out, never copied: other suffixes (e-mail and HTML included), JSON or YAML with `\u` escapes, non-UTF-8, hidden files, links. **Check file names before sharing**: a name no detector can read there (`HansJensen.txt`) stays. From Python and for the exact rules: `nyms.tree`.
 
 ## For other programs: one function per direction
 
@@ -1256,6 +1265,7 @@ two words identify about 1.7 million values and three about 2.2 billion.
 | [`taxonomy`](_autosummary/nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.                                                                   |
 | [`text`](_autosummary/nyms.text.html.md#module-nyms.text)                 | The functions other programs call: text in, text out, one function per direction.                                                                    |
 | [`tools`](_autosummary/nyms.tools.html.md#module-nyms.tools)               | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.                                                                     |
+| [`tree`](_autosummary/nyms.tree.html.md#module-nyms.tree)                 | A folder in, a pseudonymised sibling folder and a manifest out, and the way back.                                                                    |
 
 
 # _autosummary/nyms.keys.html.md
@@ -3473,9 +3483,11 @@ existing path is still text. The project key is touched only when a verb needs i
 | [`policies`](_autosummary/nyms.tools.html.md#nyms.tools.policies)()                                         | The policy presets: the entity types each replaces, and any other action it takes (`{"DATE": "shift"}`).                |
 | [`pseudonymise`](_autosummary/nyms.tools.html.md#nyms.tools.pseudonymise)([text, path, project, out, ...])      | Replace detected identifiers in the text (or the file at *path*) with surrogates; the project's mapping remembers them. |
 | [`pseudonymise_text`](_autosummary/nyms.tools.html.md#nyms.tools.pseudonymise_text)([text, path, project, ...])      | The pseudonymised text alone (stdin to stdout with `--path -`), under the project's settings.                           |
+| [`pseudonymise_tree`](_autosummary/nyms.tools.html.md#nyms.tools.pseudonymise_tree)(source, \*, out[, project, ...]) | Pseudonymise the text files of the folder *source* into the new folder *out*, with a manifest.                          |
 | [`readable`](_autosummary/nyms.tools.html.md#nyms.tools.readable)(value, \*[, project, entity_type, ...])   | A keyed hash of *value* under the project's key, rendered as readable words.                                            |
 | [`reidentify`](_autosummary/nyms.tools.html.md#nyms.tools.reidentify)([text, path, project, out, encrypt])    | Put the originals back into the text (an AI's answer, say).                                                             |
 | [`reidentify_text`](_autosummary/nyms.tools.html.md#nyms.tools.reidentify_text)([text, path, project])             | The re-identified text alone (stdin to stdout with `--path -`).                                                         |
+| [`reidentify_tree`](_autosummary/nyms.tools.html.md#nyms.tools.reidentify_tree)(source, \*, out[, project, ...])   | Put the originals back into the folder *source*, writing the new folder *out*.                                          |
 | [`settings`](_autosummary/nyms.tools.html.md#nyms.tools.settings)(\*[, project])                            | A project's settings, defaults filled in.                                                                               |
 
 ### nyms.tools.check(text='', , path='', project='default', encrypt=False)
@@ -3540,6 +3552,16 @@ settings. `--dry-run` computes the surrogates without adding new values to the t
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### nyms.tools.pseudonymise_tree(source, , out, project='default', policy=None, names='', strategy=None, encrypt=False, detection=None)
+
+Pseudonymise the text files of the folder *source* into the new folder *out*, with a manifest.
+
+File and folder names are pseudonymised too; anything that is not a UTF-8 text file is
+left out, never copied (`left_out` counts them). See [`nyms.tree`](_autosummary/nyms.tree.html.md#module-nyms.tree).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### nyms.tools.readable(value, , project='default', entity_type='VALUE', n_words=2)
 
 A keyed hash of *value* under the project’s key, rendered as readable words.
@@ -3561,9 +3583,78 @@ The re-identified text alone (stdin to stdout with `--path -`).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### nyms.tools.reidentify_tree(source, , out, project='default', encrypt=False)
+
+Put the originals back into the folder *source*, writing the new folder *out*.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### nyms.tools.settings(, project='default')
 
 A project’s settings, defaults filled in.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
+# _autosummary/nyms.tree.html.md
+
+# nyms.tree
+
+A folder in, a pseudonymised sibling folder and a manifest out, and the way back.
+
+Text files (`TEXT_SUFFIXES`, UTF-8) are rewritten under one project, so a person gets
+one token in every file. **Everything else is left out of the output**, never copied: another
+suffix (e-mail and HTML files included, since they hide text in encodings the detectors do
+not read), JSON or YAML with `\u` escapes for the same reason, a file that is not UTF-8
+or not readable, hidden files, links. The output appears only when all of it was written,
+with a manifest (`MANIFEST_NAME`) of each file’s path, hash and span count.
+
+File and folder names get tokens only (a date in a name is not shifted but replaced), from
+the first-pass detectors and from what the project knows, in any letter case, the parts of a
+person’s name included; `_`, `-` and `.` are also read as spaces. \*\*Check names before
+sharing\*\*: a new value no detector sees there stays (`HansJensen.txt`). A known value in a
+name comes back spelt as the mapping knows it. Encodings inside an accepted file (HTML
+entities, percent escapes) are not decoded, so what they hide is not seen. Text already shaped like a token in the source
+is taken for one, and is filled in on the way back.
+
+Line endings and Unicode form are normalised, as for any text. The tree is read twice, so
+that a value first seen in the last file is also replaced in the first: a model detector is
+called twice per file.
+
+```pycon
+>>> from tempfile import TemporaryDirectory
+>>> from nyms.core import Pseudonymiser
+>>> p = Pseudonymiser("demo", names=["Hans Jensen"], store={}, key=b"k" * 32)
+>>> with TemporaryDirectory() as tmp:
+...     _ = (Path(tmp) / "in").mkdir()
+...     _ = (Path(tmp) / "in" / "hans_jensen.md").write_text("Hans Jensen called.")
+...     _ = pseudonymise_tree(Path(tmp) / "in", Path(tmp) / "out", pseudonymiser=p)
+...     [(f.name, f.read_text()) for f in (Path(tmp) / "out").glob("*.md")]
+[('[PERSON_1].md', '[PERSON_1] called.')]
+```
+
+### Functions
+
+| [`pseudonymise_tree`](_autosummary/nyms.tree.html.md#nyms.tree.pseudonymise_tree)(source, out, \*, pseudonymiser)   | Write the pseudonymised copy of *source* into the new folder *out*; return the manifest with `left_out`, the number of entries that were not copied.   |
+|------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`reidentify_tree`](_autosummary/nyms.tree.html.md#nyms.tree.reidentify_tree)(source, out, \*, pseudonymiser)     | Put the originals back into every text file and name of *source* (edited or new files included), writing into the new folder *out*.                    |
+
+### nyms.tree.pseudonymise_tree(source, out, , pseudonymiser, suffixes=frozenset({'.csv', '.json', '.jsonl', '.log', '.markdown', '.md', '.rst', '.tsv', '.txt', '.yaml', '.yml'}))
+
+Write the pseudonymised copy of *source* into the new folder *out*; return the manifest
+with `left_out`, the number of entries that were not copied.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### nyms.tree.reidentify_tree(source, out, , pseudonymiser, suffixes=frozenset({'.csv', '.json', '.jsonl', '.log', '.markdown', '.md', '.rst', '.tsv', '.txt', '.yaml', '.yml'}))
+
+Put the originals back into every text file and name of *source* (edited or new files
+included), writing into the new folder *out*.
+
+A name whose original would not be one plain path component keeps its token.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3575,18 +3666,18 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-08 10:18 UTC** from commit <a href="https://github.com/addaix/nyms/commit/d7d1d22f00fed71e85513207b598ab15d2242c04"><code>d7d1d22</code></a> on branch <code>main</code>, for **nyms 0.0.30** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 10:21 UTC** from commit <a href="https://github.com/addaix/nyms/commit/34190ff0bfa1052e7057578b37b1208aeb69ac5e"><code>34190ff</code></a> on branch <code>main</code>, for **nyms 0.0.31** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.30) is behind the latest release on PyPI (0.0.31): `pip install nyms` gives newer code than these docs describe.
+- The documented version (0.0.31) is ahead of the latest release on PyPI (0.0.30): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/d7d1d22f00fed71e85513207b598ab15d2242c04"><code>d7d1d22f00fed71e85513207b598ab15d2242c04</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/34190ff0bfa1052e7057578b37b1208aeb69ac5e"><code>34190ff0bfa1052e7057578b37b1208aeb69ac5e</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3597,9 +3688,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48038095849">48038095849</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48038523532">48038523532</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>d7d1d22f00fed71e85513207b598ab15d2242c04</code> (in the history of the built commit) |
+| Event commit | <code>34190ff0bfa1052e7057578b37b1208aeb69ac5e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3624,13 +3715,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.31/">0.0.31</a>, newer than the documented version (0.0.30).
+Latest release: <a href="https://pypi.org/project/nyms/0.0.30/">0.0.30</a>, older than the documented version (0.0.31).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout d7d1d22f00fed71e85513207b598ab15d2242c04
+git checkout 34190ff0bfa1052e7057578b37b1208aeb69ac5e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

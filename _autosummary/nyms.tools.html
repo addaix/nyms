@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=61a342a2"></script>
+    <script src="../_static/documentation_options.js?v=c5dbc6bb"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -53,12 +53,12 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="For AI agents" href="../ai-agents.html" />
+    <link rel="next" title="nyms.tree" href="nyms.tree.html" />
     <link rel="prev" title="nyms.text" href="nyms.text.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.30" />
+  <meta name="docsearch:version" content="0.0.31" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -344,6 +344,7 @@
 <li class="toctree-l2"><a class="reference internal" href="nyms.taxonomy.html">nyms.taxonomy</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.text.html">nyms.text</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">nyms.tools</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.tree.html">nyms.tree</a></li>
 </ul>
 </details></li>
 </ul>
@@ -442,14 +443,20 @@ existing path is still text. The project key is touched only when a verb needs i
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tools.pseudonymise_text" title="nyms.tools.pseudonymise_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pseudonymise_text</span></code></a>([text, path, project, ...])</p></td>
 <td><p>The pseudonymised text alone (stdin to stdout with <code class="docutils literal notranslate"><span class="pre">--path</span> <span class="pre">-</span></code>), under the project's settings.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.tools.readable" title="nyms.tools.readable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">readable</span></code></a>(value, *[, project, entity_type, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.tools.pseudonymise_tree" title="nyms.tools.pseudonymise_tree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pseudonymise_tree</span></code></a>(source, *, out[, project, ...])</p></td>
+<td><p>Pseudonymise the text files of the folder <em>source</em> into the new folder <em>out</em>, with a manifest.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tools.readable" title="nyms.tools.readable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">readable</span></code></a>(value, *[, project, entity_type, ...])</p></td>
 <td><p>A keyed hash of <em>value</em> under the project's key, rendered as readable words.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tools.reidentify" title="nyms.tools.reidentify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reidentify</span></code></a>([text, path, project, out, encrypt])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.tools.reidentify" title="nyms.tools.reidentify"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reidentify</span></code></a>([text, path, project, out, encrypt])</p></td>
 <td><p>Put the originals back into the text (an AI's answer, say).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.tools.reidentify_text" title="nyms.tools.reidentify_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reidentify_text</span></code></a>([text, path, project])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tools.reidentify_text" title="nyms.tools.reidentify_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reidentify_text</span></code></a>([text, path, project])</p></td>
 <td><p>The re-identified text alone (stdin to stdout with <code class="docutils literal notranslate"><span class="pre">--path</span> <span class="pre">-</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.tools.reidentify_tree" title="nyms.tools.reidentify_tree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reidentify_tree</span></code></a>(source, *, out[, project, ...])</p></td>
+<td><p>Put the originals back into the folder <em>source</em>, writing the new folder <em>out</em>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tools.settings" title="nyms.tools.settings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings</span></code></a>(*[, project])</p></td>
 <td><p>A project's settings, defaults filled in.</p></td>
@@ -546,6 +553,19 @@ settings. <code class="docutils literal notranslate"><span class="pre">--dry-run
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="nyms.tools.pseudonymise_tree">
+<span class="sig-prename descclassname"><span class="pre">nyms.tools.</span></span><span class="sig-name descname"><span class="pre">pseudonymise_tree</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">out</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">policy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">encrypt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detection</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/tools.html#pseudonymise_tree"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.tools.pseudonymise_tree" title="Link to this definition">#</a></dt>
+<dd><p>Pseudonymise the text files of the folder <em>source</em> into the new folder <em>out</em>, with a manifest.</p>
+<p>File and folder names are pseudonymised too; anything that is not a UTF-8 text file is
+left out, never copied (<code class="docutils literal notranslate"><span class="pre">left_out</span></code> counts them). See <a class="reference internal" href="nyms.tree.html#module-nyms.tree" title="nyms.tree"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nyms.tree</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="nyms.tools.readable">
 <span class="sig-prename descclassname"><span class="pre">nyms.tools.</span></span><span class="sig-name descname"><span class="pre">readable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entity_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'VALUE'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_words</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/tools.html#readable"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.tools.readable" title="Link to this definition">#</a></dt>
 <dd><p>A keyed hash of <em>value</em> under the project’s key, rendered as readable words.</p>
@@ -574,6 +594,17 @@ settings. <code class="docutils literal notranslate"><span class="pre">--dry-run
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.tools.reidentify_tree">
+<span class="sig-prename descclassname"><span class="pre">nyms.tools.</span></span><span class="sig-name descname"><span class="pre">reidentify_tree</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">out</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">encrypt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/tools.html#reidentify_tree"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.tools.reidentify_tree" title="Link to this definition">#</a></dt>
+<dd><p>Put the originals back into the folder <em>source</em>, writing the new folder <em>out</em>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -611,11 +642,11 @@ settings. <code class="docutils literal notranslate"><span class="pre">--dry-run
       </div>
     </a>
     <a class="right-next"
-       href="../ai-agents.html"
+       href="nyms.tree.html"
        title="next page">
       <div class="prev-next-info">
         <p class="prev-next-subtitle">next</p>
-        <p class="prev-next-title">For AI agents</p>
+        <p class="prev-next-title">nyms.tree</p>
       </div>
       <i class="fa-solid fa-angle-right"></i>
     </a>
@@ -645,9 +676,11 @@ settings. <code class="docutils literal notranslate"><span class="pre">--dry-run
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.policies"><code class="docutils literal notranslate"><span class="pre">policies()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.pseudonymise"><code class="docutils literal notranslate"><span class="pre">pseudonymise()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.pseudonymise_text"><code class="docutils literal notranslate"><span class="pre">pseudonymise_text()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.pseudonymise_tree"><code class="docutils literal notranslate"><span class="pre">pseudonymise_tree()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.readable"><code class="docutils literal notranslate"><span class="pre">readable()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.reidentify"><code class="docutils literal notranslate"><span class="pre">reidentify()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.reidentify_text"><code class="docutils literal notranslate"><span class="pre">reidentify_text()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.reidentify_tree"><code class="docutils literal notranslate"><span class="pre">reidentify_tree()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.settings"><code class="docutils literal notranslate"><span class="pre">settings()</span></code></a></li>
 </ul>
   </nav></div>

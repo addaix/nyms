@@ -15,8 +15,10 @@ nyms.tools
       policies
       pseudonymise
       pseudonymise_text
+      pseudonymise_tree
       readable
       reidentify
       reidentify_text
+      reidentify_tree
       settings
    

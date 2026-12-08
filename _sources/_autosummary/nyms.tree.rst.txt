@@ -1,0 +1,13 @@
+nyms.tree
+=========
+
+.. automodule:: nyms.tree
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      pseudonymise_tree
+      reidentify_tree
+   

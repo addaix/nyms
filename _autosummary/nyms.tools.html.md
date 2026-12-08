@@ -20,9 +20,11 @@ existing path is still text. The project key is touched only when a verb needs i
 | [`policies`](#nyms.tools.policies)()                                         | The policy presets: the entity types each replaces, and any other action it takes (`{"DATE": "shift"}`).                |
 | [`pseudonymise`](#nyms.tools.pseudonymise)([text, path, project, out, ...])      | Replace detected identifiers in the text (or the file at *path*) with surrogates; the project's mapping remembers them. |
 | [`pseudonymise_text`](#nyms.tools.pseudonymise_text)([text, path, project, ...])      | The pseudonymised text alone (stdin to stdout with `--path -`), under the project's settings.                           |
+| [`pseudonymise_tree`](#nyms.tools.pseudonymise_tree)(source, \*, out[, project, ...]) | Pseudonymise the text files of the folder *source* into the new folder *out*, with a manifest.                          |
 | [`readable`](#nyms.tools.readable)(value, \*[, project, entity_type, ...])   | A keyed hash of *value* under the project's key, rendered as readable words.                                            |
 | [`reidentify`](#nyms.tools.reidentify)([text, path, project, out, encrypt])    | Put the originals back into the text (an AI's answer, say).                                                             |
 | [`reidentify_text`](#nyms.tools.reidentify_text)([text, path, project])             | The re-identified text alone (stdin to stdout with `--path -`).                                                         |
+| [`reidentify_tree`](#nyms.tools.reidentify_tree)(source, \*, out[, project, ...])   | Put the originals back into the folder *source*, writing the new folder *out*.                                          |
 | [`settings`](#nyms.tools.settings)(\*[, project])                            | A project's settings, defaults filled in.                                                                               |
 
 ### nyms.tools.check(text='', , path='', project='default', encrypt=False)
@@ -87,6 +89,16 @@ settings. `--dry-run` computes the surrogates without adding new values to the t
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### nyms.tools.pseudonymise_tree(source, , out, project='default', policy=None, names='', strategy=None, encrypt=False, detection=None)
+
+Pseudonymise the text files of the folder *source* into the new folder *out*, with a manifest.
+
+File and folder names are pseudonymised too; anything that is not a UTF-8 text file is
+left out, never copied (`left_out` counts them). See [`nyms.tree`](nyms.tree.html.md#module-nyms.tree).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### nyms.tools.readable(value, , project='default', entity_type='VALUE', n_words=2)
 
 A keyed hash of *value* under the project’s key, rendered as readable words.
@@ -107,6 +119,13 @@ The re-identified text alone (stdin to stdout with `--path -`).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### nyms.tools.reidentify_tree(source, , out, project='default', encrypt=False)
+
+Put the originals back into the folder *source*, writing the new folder *out*.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### nyms.tools.settings(, project='default')
 

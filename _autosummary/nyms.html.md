@@ -611,3 +611,4 @@ two words identify about 1.7 million values and three about 2.2 billion.
 | [`taxonomy`](nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.                                                                   |
 | [`text`](nyms.text.html.md#module-nyms.text)                 | The functions other programs call: text in, text out, one function per direction.                                                                    |
 | [`tools`](nyms.tools.html.md#module-nyms.tools)               | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.                                                                     |
+| [`tree`](nyms.tree.html.md#module-nyms.tree)                 | A folder in, a pseudonymised sibling folder and a manifest out, and the way back.                                                                    |

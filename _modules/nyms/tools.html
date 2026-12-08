@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=61a342a2"></script>
+    <script src="../../_static/documentation_options.js?v=c5dbc6bb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.30" />
+  <meta name="docsearch:version" content="0.0.31" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -852,6 +852,57 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<div class="viewcode-block" id="pseudonymise_tree">
+<a class="viewcode-back" href="../../_autosummary/nyms.tools.html#nyms.tools.pseudonymise_tree">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">pseudonymise_tree</span><span class="p">(</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">project</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"default"</span><span class="p">,</span>
+    <span class="n">policy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">names</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="n">strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">encrypt</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">detection</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Pseudonymise the text files of the folder *source* into the new folder *out*, with a manifest.</span>
+
+<span class="sd">    File and folder names are pseudonymised too; anything that is not a UTF-8 text file is</span>
+<span class="sd">    left out, never copied (``left_out`` counts them). See :mod:`nyms.tree`.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.tree</span><span class="w"> </span><span class="kn">import</span> <span class="n">pseudonymise_tree</span> <span class="k">as</span> <span class="n">run</span>
+
+    <span class="n">p</span> <span class="o">=</span> <span class="n">_pseudonymiser</span><span class="p">(</span>
+        <span class="n">project</span><span class="p">,</span>
+        <span class="n">policy</span><span class="o">=</span><span class="n">policy</span><span class="p">,</span>
+        <span class="n">names</span><span class="o">=</span><span class="n">names</span><span class="p">,</span>
+        <span class="n">strategy</span><span class="o">=</span><span class="n">strategy</span><span class="p">,</span>
+        <span class="n">encrypt</span><span class="o">=</span><span class="n">encrypt</span><span class="p">,</span>
+        <span class="n">detection</span><span class="o">=</span><span class="n">detection</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">manifest</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">pseudonymiser</span><span class="o">=</span><span class="n">p</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"out"</span><span class="p">:</span> <span class="n">out</span><span class="p">,</span>
+        <span class="s2">"files"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">manifest</span><span class="p">[</span><span class="s2">"files"</span><span class="p">]),</span>
+        <span class="s2">"spans"</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="s2">"spans"</span><span class="p">]</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">manifest</span><span class="p">[</span><span class="s2">"files"</span><span class="p">]),</span>
+        <span class="s2">"left_out"</span><span class="p">:</span> <span class="n">manifest</span><span class="p">[</span><span class="s2">"left_out"</span><span class="p">],</span>
+    <span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="reidentify_tree">
+<a class="viewcode-back" href="../../_autosummary/nyms.tools.html#nyms.tools.reidentify_tree">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">reidentify_tree</span><span class="p">(</span>
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">out</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">project</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"default"</span><span class="p">,</span> <span class="n">encrypt</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Put the originals back into the folder *source*, writing the new folder *out*."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.tree</span><span class="w"> </span><span class="kn">import</span> <span class="n">reidentify_tree</span> <span class="k">as</span> <span class="n">run</span>
+
+    <span class="n">p</span> <span class="o">=</span> <span class="n">_pseudonymiser</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">encrypt</span><span class="o">=</span><span class="n">encrypt</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"out"</span><span class="p">:</span> <span class="n">out</span><span class="p">,</span> <span class="o">**</span><span class="n">run</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">pseudonymiser</span><span class="o">=</span><span class="n">p</span><span class="p">)}</span></div>
+
+
+
 <div class="viewcode-block" id="detect">
 <a class="viewcode-back" href="../../_autosummary/nyms.tools.html#nyms.tools.detect">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">detect</span><span class="p">(</span>
@@ -1009,6 +1060,8 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_dispatch_funcs</span> <span class="o">=</span> <span class="p">[</span>
     <span class="n">pseudonymise</span><span class="p">,</span>
     <span class="n">reidentify</span><span class="p">,</span>
+    <span class="n">pseudonymise_tree</span><span class="p">,</span>
+    <span class="n">reidentify_tree</span><span class="p">,</span>
     <span class="n">pseudonymise_text</span><span class="p">,</span>
     <span class="n">reidentify_text</span><span class="p">,</span>
     <span class="n">detect</span><span class="p">,</span>
