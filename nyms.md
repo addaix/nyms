@@ -1,4 +1,4 @@
-> built 2026-12-08 12:06 UTC from 1996747 (main) · nyms 0.0.36. Details: build_info.json
+> built 2026-12-08 12:15 UTC from eeb7208 (main) · nyms 0.0.37. Details: build_info.json
 
 # index.html.md
 
@@ -3781,7 +3781,7 @@ A name whose original would not be one plain path component keeps its token.
 
 # About this build
 
-This documentation was built on **2026-12-08 12:06 UTC** from commit <a href="https://github.com/addaix/nyms/commit/19967477e4555515c9b579c7cc33522cb3f51280"><code>1996747</code></a> on branch <code>main</code>, for **nyms 0.0.36** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 12:15 UTC** from commit <a href="https://github.com/addaix/nyms/commit/eeb720841cecb4fce4b7cb0d5a7bb79652879aaa"><code>eeb7208</code></a> on branch <code>main</code>, for **nyms 0.0.37** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3790,7 +3790,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/19967477e4555515c9b579c7cc33522cb3f51280"><code>19967477e4555515c9b579c7cc33522cb3f51280</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/eeb720841cecb4fce4b7cb0d5a7bb79652879aaa"><code>eeb720841cecb4fce4b7cb0d5a7bb79652879aaa</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3801,9 +3801,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48055872769">48055872769</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48057521354">48057521354</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>19967477e4555515c9b579c7cc33522cb3f51280</code> (in the history of the built commit) |
+| Event commit | <code>eeb720841cecb4fce4b7cb0d5a7bb79652879aaa</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3828,13 +3828,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.36/">0.0.36</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.37/">0.0.37</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 19967477e4555515c9b579c7cc33522cb3f51280
+git checkout eeb720841cecb4fce4b7cb0d5a7bb79652879aaa
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
