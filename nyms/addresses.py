@@ -252,6 +252,22 @@ def postcode_end(
     return min(ends) if ends else None
 
 
+def make_has_postcode(table: dict | None = None) -> Callable[[str], bool]:
+    """:func:`has_postcode` for a locale table (default: the packaged one), compiled once.
+
+    >>> table = load_locales()
+    >>> table["locales"]["x"] = {"order": "number-last", "postcodes": [r"ZZ\\d{3}\\b"]}
+    >>> make_has_postcode(table)("ZZ100 Helsinki"), has_postcode("ZZ100 Helsinki")
+    (True, False)
+    """
+    postcodes = _compile(table).postcodes
+
+    def check(fragment: str) -> bool:
+        return postcode_end(fragment, postcodes=postcodes) is not None
+
+    return check
+
+
 def has_postcode(fragment: str) -> bool:
     """Whether *fragment* holds a postcode in one of the supported shapes.
 

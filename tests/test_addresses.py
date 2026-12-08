@@ -19,15 +19,39 @@ def texts(s):
 @pytest.mark.parametrize(
     "text, whole",
     [
-        ("shipped to 221 Quillon Street, Apt 4B, Portland, OR 97205. Call", "221 Quillon Street, Apt 4B, Portland, OR 97205"),
-        ("at 1600 Pennsylvania Avenue, Washington, DC 20500 today", "1600 Pennsylvania Avenue, Washington, DC 20500"),
-        ("write to 10 Downing Street, London SW1A 2AA.", "10 Downing Street, London SW1A 2AA"),
-        ("bor på Tjørnekrogvej 7, 2. tv, 8000 Aarhus C, og", "Tjørnekrogvej 7, 2. tv, 8000 Aarhus C"),
-        ("kontoret i Nørregade 10, 1165 København K.", "Nørregade 10, 1165 København K"),
+        (
+            "shipped to 221 Quillon Street, Apt 4B, Portland, OR 97205. Call",
+            "221 Quillon Street, Apt 4B, Portland, OR 97205",
+        ),
+        (
+            "at 1600 Pennsylvania Avenue, Washington, DC 20500 today",
+            "1600 Pennsylvania Avenue, Washington, DC 20500",
+        ),
+        (
+            "write to 10 Downing Street, London SW1A 2AA.",
+            "10 Downing Street, London SW1A 2AA",
+        ),
+        (
+            "bor på Tjørnekrogvej 7, 2. tv, 8000 Aarhus C, og",
+            "Tjørnekrogvej 7, 2. tv, 8000 Aarhus C",
+        ),
+        (
+            "kontoret i Nørregade 10, 1165 København K.",
+            "Nørregade 10, 1165 København K",
+        ),
         ("Adresse: Hauptstraße 5, 10115 Berlin", "Hauptstraße 5, 10115 Berlin"),
-        ("Son adresse est 14 rue des Ormeaux-Bleus, 75011 Paris. Le", "14 rue des Ormeaux-Bleus, 75011 Paris"),
-        ("return to 37 Fernmoor Road, Ranelagh, Dublin 6, D06 X2P4 by Friday", "37 Fernmoor Road, Ranelagh, Dublin 6, D06 X2P4"),
-        ("changed to Flat 2, 18 Thistlewick Lane, Leeds LS6 3JQ.", "Flat 2, 18 Thistlewick Lane, Leeds LS6 3JQ"),
+        (
+            "Son adresse est 14 rue des Ormeaux-Bleus, 75011 Paris. Le",
+            "14 rue des Ormeaux-Bleus, 75011 Paris",
+        ),
+        (
+            "return to 37 Fernmoor Road, Ranelagh, Dublin 6, D06 X2P4 by Friday",
+            "37 Fernmoor Road, Ranelagh, Dublin 6, D06 X2P4",
+        ),
+        (
+            "changed to Flat 2, 18 Thistlewick Lane, Leeds LS6 3JQ.",
+            "Flat 2, 18 Thistlewick Lane, Leeds LS6 3JQ",
+        ),
     ],
 )
 def test_a_whole_address_is_one_candidate(text, whole):
@@ -66,13 +90,20 @@ def test_a_french_street_name_stops_at_the_end_of_the_name_not_the_sentence():
 
 
 def test_postcode_shapes():
-    assert all(map(has_postcode, ["EH1 2NG", "D06 X2P4", "OR 97205", "8000 Aarhus", "75011 Paris"]))
+    assert all(
+        map(
+            has_postcode,
+            ["EH1 2NG", "D06 X2P4", "OR 97205", "8000 Aarhus", "75011 Paris"],
+        )
+    )
     assert not any(map(has_postcode, ["Mr Jones", "Dublin 6", "Apt 4B"]))
 
 
 def test_candidate_spans_has_the_address_generator_by_default_and_a_seam_to_drop_it():
     text = "Ship to 9 Corvane Wynd, Edinburgh EH1 2NG now"
-    assert "9 Corvane Wynd, Edinburgh EH1 2NG" in {s.text for s in candidate_spans(text)}
+    assert "9 Corvane Wynd, Edinburgh EH1 2NG" in {
+        s.text for s in candidate_spans(text)
+    }
     base = {s.text for s in candidate_spans(text, generators=BASE_GENERATORS)}
     assert "9 Corvane Wynd, Edinburgh EH1 2NG" not in base
 
@@ -110,14 +141,23 @@ def test_on_the_comms_set_every_gold_address_is_a_candidate_and_the_base_has_non
     messages = json.loads((EVAL / "data" / "comms_synthetic.json").read_text())
     default = candidates.measure(messages, candidates.DEFAULT_GENERATORS)
     base = candidates.measure(messages, candidates.BASE_GENERATORS)
-    assert base["by_type"]["ADDRESS"] == "0/7" and default["by_type"]["ADDRESS"] == "7/7"
+    assert (
+        base["by_type"]["ADDRESS"] == "0/7" and default["by_type"]["ADDRESS"] == "7/7"
+    )
     assert default["candidate_recall"] > base["candidate_recall"]
-    assert default["candidates_on_unlabelled_text"] == base["candidates_on_unlabelled_text"]
+    assert (
+        default["candidates_on_unlabelled_text"]
+        == base["candidates_on_unlabelled_text"]
+    )
 
 
 def test_a_candidate_stops_at_the_postcode_and_does_not_chain_names():
-    assert "9 Corvane Wynd, Edinburgh EH1 2NG" in texts("9 Corvane Wynd, Edinburgh EH1 2NG Thanks Bob")
-    assert all("Thanks" not in t for t in texts("9 Corvane Wynd, Edinburgh EH1 2NG Thanks Bob"))
+    assert "9 Corvane Wynd, Edinburgh EH1 2NG" in texts(
+        "9 Corvane Wynd, Edinburgh EH1 2NG Thanks Bob"
+    )
+    assert all(
+        "Thanks" not in t for t in texts("9 Corvane Wynd, Edinburgh EH1 2NG Thanks Bob")
+    )
     assert all("Acme" not in t for t in texts("London SW1A 2AA Acme Ltd"))
     assert all(
         "Acme" not in t
@@ -125,7 +165,17 @@ def test_a_candidate_stops_at_the_postcode_and_does_not_chain_names():
     )
 
 
-@pytest.mark.parametrize("filler", ["Am " + "Ab-" * 13333, "Im " + "A-" * 10000, "A-" * 20000, "Ab-Cd-" * 7000, "ABCD1234-" * 4000, "Ab Cd, " * 7000])
+@pytest.mark.parametrize(
+    "filler",
+    [
+        "Am " + "Ab-" * 13333,
+        "Im " + "A-" * 10000,
+        "A-" * 20000,
+        "Ab-Cd-" * 7000,
+        "ABCD1234-" * 4000,
+        "Ab Cd, " * 7000,
+    ],
+)
 def test_adversarial_input_is_fast(filler):
     import time
 
@@ -135,13 +185,17 @@ def test_adversarial_input_is_fast(filler):
 
 
 def test_generators_may_be_a_one_shot_iterator():
-    judge = JevDetector(post=lambda p: {"answers": {}}, generators=iter(BASE_GENERATORS))
+    judge = JevDetector(
+        post=lambda p: {"answers": {}}, generators=iter(BASE_GENERATORS)
+    )
     assert isinstance(judge.generators, tuple)
 
 
 # ---- the held-out set and the locale table (nyms#42) ----------------------------------------
 
-HELDOUT = json.loads((EVAL / "data" / "address_heldout.json").read_text(encoding="utf-8"))
+HELDOUT = json.loads(
+    (EVAL / "data" / "address_heldout.json").read_text(encoding="utf-8")
+)
 
 
 @pytest.mark.parametrize("item", HELDOUT["positive"], ids=lambda i: i["id"])
@@ -173,15 +227,25 @@ def test_a_new_locale_is_a_table_entry_not_a_regex_edit():
     table = load_locales()
     assert not compile_streets(table)[0].search("Merixyz 7")
     extended = copy.deepcopy(table)
-    extended["locales"]["fi"] = {"order": "number-last", "suffixes": ["xyz", "kuja"], "postcodes": []}
+    extended["locales"]["fi"] = {
+        "order": "number-last",
+        "suffixes": ["xyz", "kuja"],
+        "postcodes": [],
+    }
     assert compile_streets(extended)[0].search("Merixyz 7").group(0) == "Merixyz 7"
-    assert compile_streets(extended)[0].search("Satamakuja 12B").group(0) == "Satamakuja 12B"
+    assert (
+        compile_streets(extended)[0].search("Satamakuja 12B").group(0)
+        == "Satamakuja 12B"
+    )
 
 
 @pytest.mark.parametrize(
     "text, whole",
     [
-        ("at 4 N Wacker Dr., Chicago, IL 60606 now", "4 N Wacker Dr., Chicago, IL 60606"),
+        (
+            "at 4 N Wacker Dr., Chicago, IL 60606 now",
+            "4 N Wacker Dr., Chicago, IL 60606",
+        ),
         ("Gl. Kongevej 5 er lukket", "Gl. Kongevej 5"),
         ("Unter den Linden 77 liegt in Mitte", "Unter den Linden 77"),
         ("Karl-Marx-Allee 1 ist lang", "Karl-Marx-Allee 1"),
@@ -192,13 +256,18 @@ def test_street_parts_without_a_postcode(text, whole):
 
 
 def test_a_stop_token_ends_a_longer_locality_chain():
-    assert all("Acme" not in t for t in texts("1 Main Street, Springfield, Region, CEO, Acme Ltd, 8000 Aarhus"))
+    assert all(
+        "Acme" not in t
+        for t in texts("1 Main Street, Springfield, Region, CEO, Acme Ltd, 8000 Aarhus")
+    )
     assert "88 Mill Lane, Headingley, Leeds, West Yorkshire, LS6 2AB" in texts(
         "Write to 88 Mill Lane, Headingley, Leeds, West Yorkshire, LS6 2AB today"
     )
 
 
-INDEPENDENT = json.loads((EVAL / "data" / "address_independent.json").read_text(encoding="utf-8"))
+INDEPENDENT = json.loads(
+    (EVAL / "data" / "address_independent.json").read_text(encoding="utf-8")
+)
 #: The share of the reviewer's addresses (not the author's) held whole; the old module held 0.27.
 INDEPENDENT_RECALL_FLOOR = 0.7
 #: Candidates on its prose lines; the old module made 12, and this must not grow.
@@ -208,12 +277,21 @@ INDEPENDENT_NOISE_CEILING = 12
 def test_the_independent_set_is_held_at_its_measured_level():
     got = sum(a["address"] in texts(a["text"]) for a in INDEPENDENT["positive"])
     assert got / len(INDEPENDENT["positive"]) >= INDEPENDENT_RECALL_FLOOR
-    assert sum(len(address_candidates(n["text"])) for n in INDEPENDENT["negative"]) <= INDEPENDENT_NOISE_CEILING
+    assert (
+        sum(len(address_candidates(n["text"])) for n in INDEPENDENT["negative"])
+        <= INDEPENDENT_NOISE_CEILING
+    )
 
 
 @pytest.mark.parametrize(
     "prose",
-    ["Agenda: 1 Budget Review, 2 Hiring Plan, 2025 Roadmap", "We ordered 3 Large Boxes, 1200 Labels", "Bestellung: 4 Große Kartons, 2500 Etiketten", "Windows 11, 2024 Edition", "Chapter 7, Section 2, 1984 Orwell"],
+    [
+        "Agenda: 1 Budget Review, 2 Hiring Plan, 2025 Roadmap",
+        "We ordered 3 Large Boxes, 1200 Labels",
+        "Bestellung: 4 Große Kartons, 2500 Etiketten",
+        "Windows 11, 2024 Edition",
+        "Chapter 7, Section 2, 1984 Orwell",
+    ],
 )
 def test_a_head_with_no_street_word_is_not_chained_to_a_number_first_postcode(prose):
     assert address_candidates(prose) == []
@@ -221,10 +299,14 @@ def test_a_head_with_no_street_word_is_not_chained_to_a_number_first_postcode(pr
 
 @pytest.mark.parametrize(
     "bad",
-    [{}, {"locales": {}}, {"locales": {"en": {"order": "Number-Last"}}},
-     {"locales": {"en": {"order": "number-first", "suffixes": [""]}}},
-     {"locales": {"en": {"order": "number-first", "suffixes": "weg"}}},
-     {"locales": {"en": {"order": "number-first", "postcodes": ["(\\."]}}}],
+    [
+        {},
+        {"locales": {}},
+        {"locales": {"en": {"order": "Number-Last"}}},
+        {"locales": {"en": {"order": "number-first", "suffixes": [""]}}},
+        {"locales": {"en": {"order": "number-first", "suffixes": "weg"}}},
+        {"locales": {"en": {"order": "number-first", "postcodes": ["(\\."]}}},
+    ],
 )
 def test_a_malformed_table_is_refused_by_name(bad):
     from nyms.addresses import compile_streets
@@ -258,7 +340,10 @@ def test_the_packaged_function_is_the_factory_on_the_packaged_table():
     from nyms.addresses import load_locales, make_address_candidates
 
     find = make_address_candidates(load_locales())
-    for text in ("sent to 9 Corvane Wynd, Edinburgh EH1 2NG today", "på Karl Johans gate 1, 0154 Oslo."):
+    for text in (
+        "sent to 9 Corvane Wynd, Edinburgh EH1 2NG today",
+        "på Karl Johans gate 1, 0154 Oslo.",
+    ):
         assert find(text) == address_candidates(text)
 
 
@@ -266,8 +351,16 @@ def test_a_new_locale_is_data_only_postcodes_included():
     from nyms.addresses import make_address_candidates
 
     text = "asuu Satamakatu 12, ZZ100 Helsinki"
-    assert _texts(address_candidates, text) == ["Satamakatu 12"]  # no such postcode in the packaged table
-    fi = {"fi": {"order": "number-last", "suffixes": ["katu"], "postcodes": [r"ZZ\d{3}[ \t]+{WORD}"]}}
+    assert _texts(address_candidates, text) == [
+        "Satamakatu 12"
+    ]  # no such postcode in the packaged table
+    fi = {
+        "fi": {
+            "order": "number-last",
+            "suffixes": ["katu"],
+            "postcodes": [r"ZZ\d{3}[ \t]+{WORD}"],
+        }
+    }
     found = _texts(make_address_candidates(_table(locale=fi)), text)
     assert found == ["Satamakatu 12, ZZ100 Helsinki", "Satamakatu 12"]
 
@@ -293,21 +386,39 @@ def test_not_a_place_words_come_from_the_table():
     from nyms.addresses import make_address_candidates
 
     text = "9 Corvane Wynd, 5003 Kroner"
-    assert _texts(address_candidates, text) == ["9 Corvane Wynd"]  # 5003 Kroner is a sum
-    assert text in _texts(make_address_candidates(_table(not_a_place=[])), text)  # none: excludes nothing
+    assert _texts(address_candidates, text) == [
+        "9 Corvane Wynd"
+    ]  # 5003 Kroner is a sum
+    assert text in _texts(
+        make_address_candidates(_table(not_a_place=[])), text
+    )  # none: excludes nothing
 
 
 def test_units_and_directions_are_read_from_every_number_first_locale():
     from nyms.addresses import make_address_candidates
 
-    xx = {"xx": {"order": "number-first", "suffixes": [], "units": ["Zimmer"], "directions": ["Nord"], "postcodes": []}}
+    xx = {
+        "xx": {
+            "order": "number-first",
+            "suffixes": [],
+            "units": ["Zimmer"],
+            "directions": ["Nord"],
+            "postcodes": [],
+        }
+    }
     unit = "Zimmer 4, 12 Baker Street"
     assert not any("Zimmer 4" in t for t in _texts(address_candidates, unit))
-    assert any("Zimmer 4, 12 Baker Street" in t for t in _texts(make_address_candidates(_table(locale=xx)), unit))
+    assert any(
+        "Zimmer 4, 12 Baker Street" in t
+        for t in _texts(make_address_candidates(_table(locale=xx)), unit)
+    )
     lower = {"xx": {**xx["xx"], "directions": ["nord"]}}
     text = "12 nord Baker Street"  # only a direction word can stand before the name in lower case
     assert not any(t.startswith("12 nord") for t in _texts(address_candidates, text))
-    assert any(t.startswith("12 nord") for t in _texts(make_address_candidates(_table(locale=lower)), text))
+    assert any(
+        t.startswith("12 nord")
+        for t in _texts(make_address_candidates(_table(locale=lower)), text)
+    )
 
 
 def test_a_table_needs_no_en_locale():
@@ -320,8 +431,13 @@ def test_a_table_needs_no_en_locale():
 
 @pytest.mark.parametrize(
     "key,bad",
-    [("not_a_place", ["Kroner", ""]), ("not_a_place", ["("]), ("not_a_place", [5]),
-     ("months", [["a"]]), ("stop_tokens", [1, None])],
+    [
+        ("not_a_place", ["Kroner", ""]),
+        ("not_a_place", ["("]),
+        ("not_a_place", [5]),
+        ("months", [["a"]]),
+        ("stop_tokens", [1, None]),
+    ],
 )
 def test_top_level_lists_are_validated_with_a_value_error(key, bad):
     from nyms.addresses import make_address_candidates
@@ -335,3 +451,40 @@ def test_a_malformed_table_is_refused_when_the_generator_is_made():
 
     with pytest.raises(ValueError):
         make_address_candidates({"locales": {"en": {"order": "sideways"}}})
+
+
+def test_a_custom_locales_postcode_reaches_address_generalisation():
+    from dataclasses import replace
+
+    from nyms.addresses import load_locales
+    from nyms.core import Pseudonymiser
+    from nyms.policy import Policy
+    from nyms.spans import Span
+
+    table = load_locales()
+    table["locales"]["fi"] = {"order": "number-last", "postcodes": [r"ZZ\d{3}\b"]}
+    address = "Satamakatu 12, ZZ100 Helsinki"
+
+    def detector(text):
+        start = text.find(address)
+        return [Span(start, start + len(address), "ADDRESS", address, 1.0, "t")]
+
+    def run(**kwargs):
+        policy = replace(Policy.default(), actions={"ADDRESS": "generalise"})
+        return (
+            Pseudonymiser(
+                "t",
+                detectors=[detector],
+                policy=policy,
+                places={"ZZ100 Helsinki": ["Uusimaa"]},
+                store={},
+                key=b"k" * 32,
+                **kwargs,
+            )
+            .pseudonymise(f"at {address}.")
+            .text
+        )
+
+    assert "Uusimaa" not in run()  # the packaged shapes do not know it
+    out = run(address_locales=table)
+    assert "Uusimaa" in out and "Satamakatu" not in out

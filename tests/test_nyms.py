@@ -198,7 +198,7 @@ def test_cli_smoke(tmp_path, monkeypatch, capsys):
     assert "Hans Jensen" in out.getvalue()
     out = io.StringIO()
     assert cw.dispatch(_dispatch_funcs, convention=cw.Convention(naming=cw.BY_NAME_IF_KWONLY), argv=["readable", "010190-1234", "--project", "t1"], out=out) == 0
-    assert re.fullmatch(r"[a-z]+-[a-z]+\n", out.getvalue())
+    assert re.fullmatch(r"([a-z]+|yo-yo)-([a-z]+|yo-yo)\n", out.getvalue())  # the list has "yo-yo"
 
 
 # --------------------------------------------------------------------------- review regressions
