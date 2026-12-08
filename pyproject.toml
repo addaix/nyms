@@ -38,6 +38,9 @@ claude = [
 mcp = [
     "py2mcp",
 ]
+gliner = [
+    "gliner>=0.2",
+]
 dev = [
     "cryptography>=42",
     "py2mcp",

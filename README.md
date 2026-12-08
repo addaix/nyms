@@ -104,6 +104,7 @@ What decides "this is sensitive" is a seam too, with two slots: `detectors` run 
 | `deterministic+local` | regex, checksums, gazetteers | a local model | nothing |
 | `deterministic+jev` | regex, checksums, gazetteers | Jev judging candidate spans | what the regex pass left, to TypeSafe (US) |
 | `claude`, `jev` | the model alone | none | the original text, to Anthropic or TypeSafe |
+| `gliner`, `deterministic+gliner` | a GLiNER span model on this machine (alone, or after the regex pass) | none, or GLiNER | nothing; needs the `gliner` extra; the default model's card lists no Danish, and it is not yet measured |
 
 Claude is reached through the Claude Code CLI on your own subscription, so Anthropic's terms for your account apply (on a consumer plan, check whether your data may be used for training). The text goes once per chunk of about 6,000 characters. Jev receives each chunk once per batch of 48 candidate spans, under TypeSafe's terms, hosted in the US.
 
