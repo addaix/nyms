@@ -142,3 +142,89 @@ def test_the_real_loader_keeps_the_model_for_the_process(monkeypatch):
     GlinerDetector(model="m")("two")
     load_gliner.cache_clear()
     assert loads == ["m"]
+
+
+# -- #65: windows sized by the model's subwords, and the type of a joined span -----------
+
+
+class Subwords(Fake):
+    """A fake whose tokenizer cuts at ``max_tokens`` subwords, as GLiNER's does: one subword
+    per 3 characters of a word, the label prompt first."""
+
+    def __init__(self, *words, max_tokens=512):
+        super().__init__(*words, limit=10**9)
+        self.max_tokens = max_tokens
+        tokenizer = type("Tok", (), {"tokenize": staticmethod(self.tokenize)})()
+        self.data_processor = type("Proc", (), {"transformer_tokenizer": tokenizer})()
+
+    @staticmethod
+    def tokenize(word):
+        return ["t"] * max(1, -(-len(word) // 3))
+
+    def predict_entities(self, text, labels, *, threshold):
+        used = (
+            sum(
+                1 + sum(len(self.tokenize(w)) for w in label.split())
+                for label in labels
+            )
+            + 3
+        )
+        kept = []
+        for word in text.split(" "):
+            used += len(self.tokenize(word))
+            if used > self.max_tokens:
+                break
+            kept.append(word)
+        return super().predict_entities(" ".join(kept), labels, threshold=threshold)
+
+
+DENSE = " ".join(f"DK{n:02d}12345678901234" for n in range(150))  # 6 subwords each
+
+
+def test_a_name_after_dense_identifiers_is_read_within_the_subword_limit():
+    text = DENSE + " Ada came."
+    assert [s.text for s in _detector(Subwords("Ada"))(text)] == ["Ada"]
+    # counted in words only (as before #65), the tokenizer cuts the name off
+    assert _detector(Subwords("Ada"), max_tokens=None)(text) == []
+
+
+def test_every_window_fits_the_subword_budget():
+    fake = Subwords("Ada")
+    detector = _detector(fake)
+    detector(DENSE + " Ada")
+    cost, budget = detector._budget()
+    assert len(fake.calls) > 1
+    for piece in fake.calls:
+        assert sum(cost(w) for w in piece.split(" ")) <= budget
+
+
+def test_a_model_without_a_tokenizer_is_windowed_in_words():
+    fake = Fake("Ada")
+    detector = _detector(fake)
+    detector("Ada " * 10)
+    assert detector._budget() == (None, None)
+
+
+def test_labels_that_fill_the_limit_are_refused():
+    with pytest.raises(DeidentificationError, match="no room"):
+        _detector(Subwords("Ada"), max_tokens=20)("Ada")
+
+
+def test_a_person_joined_with_an_organisation_stays_a_person():
+    class TwoWindows:
+        def predict_entities(self, text, labels, *, threshold):
+            out = []
+            if "Hans Jensen" in text:
+                i = text.index("Hans Jensen")
+                out.append({"start": i, "end": i + 11, "label": "person", "score": 0.9})
+            if "Jensen Consulting ApS" in text:
+                i = text.index("Jensen Consulting ApS")
+                out.append(
+                    {"start": i, "end": i + 21, "label": "organization", "score": 0.8}
+                )
+            return out
+
+    spans = _detector(TwoWindows())("Hans Jensen Consulting ApS")
+    assert [(s.text, s.entity_type) for s in spans] == [
+        ("Hans Jensen Consulting ApS", "PERSON")
+    ]

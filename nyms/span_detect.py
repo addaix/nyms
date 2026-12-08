@@ -10,9 +10,14 @@ English, French, German, Spanish, Portuguese and Italian as its languages: **not
 Its accuracy on this package's labelled sets has not been measured.
 
 Such a model reads a limited number of words and drops the rest without saying so, which
-here would be a leak, so the text is read in overlapping windows of ``max_words``. What two
-windows report over the same characters becomes one span covering both, so a name cut by a
-window's edge is never preferred to the whole name.
+here would be a leak, so the text is read in overlapping windows of ``max_words``. Its
+tokenizer also cuts silently at ``max_tokens`` subwords (512 for the default model), which a
+window of identifiers (IBANs, e-mail addresses, ids) reaches long before 200 words, so when
+the loaded model exposes its tokenizer a window also stops before its subwords and the label
+prompt would pass that limit (#65). What two windows report over the same characters becomes
+one span covering both, so a name cut by a window's edge is never preferred to the whole
+name; its type is the most identifying of theirs (the lowest tier), so a person inside an
+organisation's name is never kept as the organisation.
 
 It also cannot report an entity longer than a dozen words (``max_width`` in the default
 model's configuration), which a long address or e-mail address reaches: use
@@ -39,12 +44,17 @@ from typing import Any, ClassVar
 
 from nyms.errors import DeidentificationError
 from nyms.spans import Span
+from nyms.taxonomy import tier_of
 
 DEFAULT_GLINER_MODEL = "urchade/gliner_multi_pii-v1"
 DEFAULT_THRESHOLD = 0.5
 #: words per window, well under what the model reads, and the words two windows share
 DEFAULT_MAX_WORDS = 200
 DEFAULT_OVERLAP_WORDS = 30
+#: subwords the model's tokenizer keeps (it cuts the rest without a word), and the subwords
+#: kept free on top of the label prompt's own count
+DEFAULT_MAX_TOKENS = 512
+TOKEN_MARGIN = 16
 #: model label -> nyms entity type
 GLINER_LABELS: Mapping[str, str] = MappingProxyType(
     {
@@ -60,6 +70,7 @@ GLINER_LABELS: Mapping[str, str] = MappingProxyType(
         "api key": "CREDENTIAL",
     }
 )
+_UNSET = object()
 #: how the model counts words
 _WORD_RE = re.compile(r"\w+(?:[-_]\w+)*|\S")
 
@@ -78,43 +89,87 @@ def load_gliner(model: str) -> Any:
 
 
 def word_windows(
-    text: str, *, max_words: int, overlap: int
+    text: str,
+    *,
+    max_words: int,
+    overlap: int,
+    cost: Callable[[str], int] | None = None,
+    budget: int | None = None,
 ) -> Iterator[tuple[int, str]]:
     """``(offset, piece)`` windows of at most *max_words* words, *overlap* of them shared.
 
+    With *cost* (a word's subwords) and *budget*, a window also ends before its words'
+    cost would pass *budget*; a window always holds at least one word, and the next one
+    always starts at least one word further on.
+
     >>> list(word_windows("a b c d e", max_words=3, overlap=1))
     [(0, 'a b c'), (4, 'c d e')]
+    >>> list(word_windows("a bb c dd e", max_words=9, overlap=1, cost=len, budget=3))
+    [(0, 'a bb'), (2, 'bb c'), (5, 'c dd'), (7, 'dd e')]
     """
     if not 0 <= overlap < max_words:
         raise ValueError("overlap must be at least 0 and less than max_words")
     words = [m.span() for m in _WORD_RE.finditer(text)]
-    for first in range(0, len(words), max_words - overlap):
-        window = words[first : first + max_words]
-        start = window[0][0]
-        yield start, text[start : window[-1][1]]
-        if first + max_words >= len(words):
+    first = 0
+    while first < len(words):
+        end, used = first, 0
+        while end < len(words) and end - first < max_words:
+            step = cost(text[slice(*words[end])]) if cost is not None else 0
+            if budget is not None and end > first and used + step > budget:
+                break
+            used += step
+            end += 1
+        start = words[first][0]
+        yield start, text[start : words[end - 1][1]]
+        if end >= len(words):
             break
+        first = max(first + 1, end - overlap)
+
+
+def subword_counter(model: Any) -> Callable[[str], int] | None:
+    """``word -> subwords`` from the tokenizer a GLiNER model reads with, or ``None`` when
+    the model does not expose one (then windows are counted in words only)."""
+    processor = getattr(model, "data_processor", None)
+    tokenizer = getattr(processor, "transformer_tokenizer", None)
+    tokenize = getattr(tokenizer, "tokenize", None)
+    if not callable(tokenize):
+        return None
+    return lru_cache(maxsize=65536)(lambda word: max(1, len(tokenize(word))))
 
 
 def _join_overlapping(spans: list[Span], text: str) -> list[Span]:
-    """One span for each run of overlapping ones: all their characters, the type of the
-    longest of them and the best score among them."""
-    out: list[tuple[Span, int]] = []  # (joined span, length of its longest part)
+    """One span for each run of overlapping ones: all their characters, the best score
+    among them and the type of the most identifying of them (the lowest tier, then the
+    longest): a PERSON joined with an ORG stays a PERSON, which every policy replaces.
+
+    >>> a = Span(0, 11, "PERSON", "Hans Jensen", 0.9, "g")
+    >>> b = Span(5, 26, "ORG", "Jensen Consulting ApS", 0.8, "g")
+    >>> [(s.text, s.entity_type) for s in _join_overlapping([a, b], "Hans Jensen Consulting ApS")]
+    [('Hans Jensen Consulting ApS', 'PERSON')]
+    """
+
+    def rank(s: Span) -> tuple[int, int]:
+        return (tier_of(s.entity_type), -s.length)
+
+    out: list[
+        tuple[Span, tuple[int, int]]
+    ] = []  # (joined span, rank of its type's part)
     for s in sorted(spans, key=lambda s: (s.start, -s.end)):
         if not out or s.start >= out[-1][0].end:
-            out.append((s, s.length))
+            out.append((s, rank(s)))
             continue
-        joined, longest = out[-1]
+        joined, best = out[-1]
         end = max(joined.end, s.end)
+        better = rank(s) < best
         out[-1] = (
             replace(
                 joined,
                 end=end,
                 text=text[joined.start : end],
                 score=max(joined.score, s.score),
-                entity_type=s.entity_type if s.length > longest else joined.entity_type,
+                entity_type=s.entity_type if better else joined.entity_type,
             ),
-            max(longest, s.length),
+            min(best, rank(s)),
         )
     return [s for s, _ in out]
 
@@ -134,12 +189,17 @@ class GlinerDetector:
     threshold: float = DEFAULT_THRESHOLD
     max_words: int = DEFAULT_MAX_WORDS
     overlap_words: int = DEFAULT_OVERLAP_WORDS
+    #: subwords the model reads; ``None`` counts words only
+    max_tokens: int | None = DEFAULT_MAX_TOKENS
+    #: ``model -> (word -> subwords)``, or ``None`` where the model gives no tokenizer
+    subwords: Callable[[Any], Callable[[str], int] | None] = subword_counter
     name: str = "gliner"
     is_model: ClassVar[bool] = True
     entity_type: str | None = None  # it emits several types
 
     def __post_init__(self) -> None:
         self._loaded: Any = None
+        self._cost: Any = _UNSET  # the model's word -> subwords, once read
         self._lock = threading.Lock()
 
     def _model(self) -> Any:
@@ -152,8 +212,13 @@ class GlinerDetector:
         found: list[Span] = []
         failure = None
         try:
+            cost, budget = self._budget()
             for offset, piece in word_windows(
-                text, max_words=self.max_words, overlap=self.overlap_words
+                text,
+                max_words=self.max_words,
+                overlap=self.overlap_words,
+                cost=cost,
+                budget=budget,
             ):
                 answers = self._model().predict_entities(
                     piece, list(self.labels), threshold=self.threshold
@@ -171,6 +236,25 @@ class GlinerDetector:
             # the text) rides along as the exception's context
             raise DeidentificationError(failure)
         return _join_overlapping(found, text)
+
+    def _budget(self) -> tuple[Callable[[str], int] | None, int | None]:
+        """The words' cost and the subwords a window may spend: what the model reads less
+        the label prompt (a marker and the label's subwords per label, a separator and the
+        tokenizer's own markers) and :data:`TOKEN_MARGIN`; ``(None, None)`` without one."""
+        if self.max_tokens is None:
+            return None, None
+        if self._cost is _UNSET:
+            self._cost = self.subwords(self._model())
+        cost = self._cost
+        if cost is None:
+            return None, None
+        prompt = sum(1 + sum(map(cost, label.split())) for label in self.labels) + 3
+        budget = self.max_tokens - prompt - TOKEN_MARGIN
+        if budget < 1:
+            raise DeidentificationError(
+                f"{self.name}: the labels leave no room for text in {self.max_tokens} subwords"
+            )
+        return cost, budget
 
     def _span(self, answer: Mapping, piece: str, offset: int) -> Span:
         start, end = answer["start"], answer["end"]
