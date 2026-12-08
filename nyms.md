@@ -1,4 +1,4 @@
-> built 2026-12-08 11:52 UTC from a7dcf9c (main) · nyms 0.0.35. Details: build_info.json
+> built 2026-12-08 12:06 UTC from 1996747 (main) · nyms 0.0.36. Details: build_info.json
 
 # index.html.md
 
@@ -2517,6 +2517,15 @@ ancestors from nearest to farthest, e.g. municipality, region, country.
 True
 ```
 
+The postcode and the town are found by trying each split of the words, so a postcode
+of any shape works, before or after the town (#65):
+
+```pycon
+>>> h = {"10115": ["Berlin", "Germany"], "ZZ100": ["Zedland"], "Helsinki": ["Finland"]}
+>>> [generalise_place_text(t, h) for t in ("10115 Berlin", "ZZ100 Town", "00100, Helsinki")]
+['Berlin', 'Zedland', 'Finland']
+```
+
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
@@ -2864,9 +2873,16 @@ English, French, German, Spanish, Portuguese and Italian as its languages: **not
 Its accuracy on this package’s labelled sets has not been measured.
 
 Such a model reads a limited number of words and drops the rest without saying so, which
-here would be a leak, so the text is read in overlapping windows of `max_words`. What two
-windows report over the same characters becomes one span covering both, so a name cut by a
-window’s edge is never preferred to the whole name.
+here would be a leak, so the text is read in overlapping windows of `max_words`. GLiNER
+also tokenizes with truncation, so a backbone whose tokenizer states a limit cuts silently
+there, which a window of identifiers (IBANs, e-mail addresses, ids) reaches long before 200
+words. So when the loaded model exposes its tokenizer, a window also stops before its
+subwords and the label prompt would pass the smaller of `max_tokens` and the tokenizer’s
+own `model_max_length` (#65). (The default model’s mDeBERTa tokenizer states no limit;
+GLiNER’s own limit is then its `max_len` of 384 words, under which `max_words` stays.) What two windows report over the same characters becomes
+one span covering both, so a name cut by a window’s edge is never preferred to the whole
+name; its type is the most identifying of theirs (the lowest tier), so a person inside an
+organisation’s name is never kept as the organisation.
 
 It also cannot report an entity longer than a dozen words (`max_width` in the default
 model’s configuration), which a long address or e-mail address reaches: use
@@ -2884,20 +2900,28 @@ model’s configuration), which a long address or e-mail address reaches: use
 
 ### Module Attributes
 
-| [`DEFAULT_MAX_WORDS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.DEFAULT_MAX_WORDS)   | words per window, well under what the model reads, and the words two windows share   |
-|----------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`GLINER_LABELS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GLINER_LABELS)       | model label -> nyms entity type                                                      |
+| [`DEFAULT_MAX_WORDS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.DEFAULT_MAX_WORDS)   | words per window, well under what the model reads, and the words two windows share                                                                                              |
+|----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DEFAULT_MAX_TOKENS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.DEFAULT_MAX_TOKENS)  | the most subwords a window may fill (with the label prompt); a tokenizer that states a lower limit lowers it, and the subwords kept free on top of the label prompt's own count |
+| [`GLINER_LABELS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GLINER_LABELS)       | model label -> nyms entity type                                                                                                                                                 |
 
 ### Functions
 
-| [`load_gliner`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.load_gliner)(model)                         | The GLiNER model called *model*: anything with `predict_entities`.                |
-|---------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
-| [`word_windows`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.word_windows)(text, \*, max_words, overlap) | `(offset, piece)` windows of at most *max_words* words, *overlap* of them shared. |
+| [`load_gliner`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.load_gliner)(model)                                | The GLiNER model called *model*: anything with `predict_entities`.                                                                                                      |
+|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`subword_counter`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.subword_counter)(model)                            | `word -> subwords` from the tokenizer a GLiNER model reads with, or `None` when the model does not expose one (then windows are counted in words only, with a warning). |
+| [`tokenizer_limit`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.tokenizer_limit)(model)                            | The subwords the model's tokenizer keeps, when it states a finite limit (a tokenizer without one reports a huge `model_max_length` and cuts nothing).                   |
+| [`word_windows`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.word_windows)(text, \*, max_words, overlap[, ...]) | `(offset, piece)` windows of at most *max_words* words, *overlap* of them shared.                                                                                       |
 
 ### Classes
 
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
+
+### nyms.span_detect.DEFAULT_MAX_TOKENS *= 512*
+
+the most subwords a window may fill (with the label prompt); a tokenizer that states a
+lower limit lowers it, and the subwords kept free on top of the label prompt’s own count
 
 ### nyms.span_detect.DEFAULT_MAX_WORDS *= 200*
 
@@ -2907,7 +2931,7 @@ words per window, well under what the model reads, and the words two windows sha
 
 model label -> nyms entity type
 
-### *class* nyms.span_detect.GlinerDetector(model='urchade/gliner_multi_pii-v1', load=<functools._lru_cache_wrapper object>, labels=<factory>, threshold=0.5, max_words=200, overlap_words=30, name='gliner', entity_type=None)
+### *class* nyms.span_detect.GlinerDetector(model='urchade/gliner_multi_pii-v1', load=<functools._lru_cache_wrapper object>, labels=<factory>, threshold=0.5, max_words=200, overlap_words=30, max_tokens=512, subwords=<function subword_counter>, name='gliner', entity_type=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -2925,6 +2949,17 @@ process, since every new detector would otherwise load the weights again.
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
+#### max_tokens *: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= 512*
+
+subwords the model reads; `None` counts words only
+
+#### subwords()
+
+`model -> (word -> subwords)`, or `None` where the model gives no tokenizer
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`int`](https://docs.python.org/3/builtins/functions.html#int)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### nyms.span_detect.load_gliner(model)
 
 The GLiNER model called *model*: anything with `predict_entities`. Kept for the
@@ -2933,13 +2968,36 @@ process, since every new detector would otherwise load the weights again.
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-### nyms.span_detect.word_windows(text, , max_words, overlap)
+### nyms.span_detect.subword_counter(model)
+
+`word -> subwords` from the tokenizer a GLiNER model reads with, or `None` when
+the model does not expose one (then windows are counted in words only, with a warning).
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`int`](https://docs.python.org/3/builtins/functions.html#int)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### nyms.span_detect.tokenizer_limit(model)
+
+The subwords the model’s tokenizer keeps, when it states a finite limit (a tokenizer
+without one reports a huge `model_max_length` and cuts nothing).
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### nyms.span_detect.word_windows(text, , max_words, overlap, cost=None, budget=None)
 
 `(offset, piece)` windows of at most *max_words* words, *overlap* of them shared.
+
+With *cost* (a word’s subwords) and *budget*, a window also ends before its words’
+cost would pass *budget*; a window always holds at least one word, the next one
+always starts at least one word further on, and the shared words are at most half of
+a short window (so windows of dense identifiers do not crawl one word at a time).
 
 ```pycon
 >>> list(word_windows("a b c d e", max_words=3, overlap=1))
 [(0, 'a b c'), (4, 'c d e')]
+>>> list(word_windows("a bb c dd e", max_words=9, overlap=1, cost=len, budget=3))
+[(0, 'a bb'), (2, 'bb c'), (5, 'c dd'), (7, 'dd e')]
 ```
 
 * **Return type:**
@@ -3723,7 +3781,7 @@ A name whose original would not be one plain path component keeps its token.
 
 # About this build
 
-This documentation was built on **2026-12-08 11:52 UTC** from commit <a href="https://github.com/addaix/nyms/commit/a7dcf9ccb7f9032d13041d3f2dd4d4354eb4929a"><code>a7dcf9c</code></a> on branch <code>main</code>, for **nyms 0.0.35** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 12:06 UTC** from commit <a href="https://github.com/addaix/nyms/commit/19967477e4555515c9b579c7cc33522cb3f51280"><code>1996747</code></a> on branch <code>main</code>, for **nyms 0.0.36** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3732,7 +3790,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/a7dcf9ccb7f9032d13041d3f2dd4d4354eb4929a"><code>a7dcf9ccb7f9032d13041d3f2dd4d4354eb4929a</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/19967477e4555515c9b579c7cc33522cb3f51280"><code>19967477e4555515c9b579c7cc33522cb3f51280</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3743,9 +3801,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48053630839">48053630839</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48055872769">48055872769</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>a7dcf9ccb7f9032d13041d3f2dd4d4354eb4929a</code> (in the history of the built commit) |
+| Event commit | <code>19967477e4555515c9b579c7cc33522cb3f51280</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3770,13 +3828,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.35/">0.0.35</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.36/">0.0.36</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout a7dcf9ccb7f9032d13041d3f2dd4d4354eb4929a
+git checkout 19967477e4555515c9b579c7cc33522cb3f51280
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

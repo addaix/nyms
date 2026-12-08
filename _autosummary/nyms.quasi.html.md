@@ -246,6 +246,15 @@ ancestors from nearest to farthest, e.g. municipality, region, country.
 True
 ```
 
+The postcode and the town are found by trying each split of the words, so a postcode
+of any shape works, before or after the town (#65):
+
+```pycon
+>>> h = {"10115": ["Berlin", "Germany"], "ZZ100": ["Zedland"], "Helsinki": ["Finland"]}
+>>> [generalise_place_text(t, h) for t in ("10115 Berlin", "ZZ100 Town", "00100, Helsinki")]
+['Berlin', 'Zedland', 'Finland']
+```
+
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 

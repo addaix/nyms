@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=39aadc1c"></script>
+    <script src="../_static/documentation_options.js?v=0e525676"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.35" />
+  <meta name="docsearch:version" content="0.0.36" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -760,6 +760,13 @@ ancestors from nearest to farthest, e.g. municipality, region, country.</p>
 <span class="go">('Copenhagen', 'Capital Region')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">generalise_place_text</span><span class="p">(</span><span class="s2">"9999 Nowhere"</span><span class="p">,</span> <span class="n">h</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
 <span class="go">True</span>
+</pre></div>
+</div>
+<p>The postcode and the town are found by trying each split of the words, so a postcode
+of any shape works, before or after the town (#65):</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">h</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"10115"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"Berlin"</span><span class="p">,</span> <span class="s2">"Germany"</span><span class="p">],</span> <span class="s2">"ZZ100"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"Zedland"</span><span class="p">],</span> <span class="s2">"Helsinki"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"Finland"</span><span class="p">]}</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">generalise_place_text</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">h</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"10115 Berlin"</span><span class="p">,</span> <span class="s2">"ZZ100 Town"</span><span class="p">,</span> <span class="s2">"00100, Helsinki"</span><span class="p">)]</span>
+<span class="go">['Berlin', 'Zedland', 'Finland']</span>
 </pre></div>
 </div>
 <dl class="field-list simple">

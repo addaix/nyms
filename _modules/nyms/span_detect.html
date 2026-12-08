@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=39aadc1c"></script>
+    <script src="../../_static/documentation_options.js?v=0e525676"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.35" />
+  <meta name="docsearch:version" content="0.0.36" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -724,9 +724,16 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">Its accuracy on this package's labelled sets has not been measured.</span>
 
 <span class="sd">Such a model reads a limited number of words and drops the rest without saying so, which</span>
-<span class="sd">here would be a leak, so the text is read in overlapping windows of ``max_words``. What two</span>
-<span class="sd">windows report over the same characters becomes one span covering both, so a name cut by a</span>
-<span class="sd">window's edge is never preferred to the whole name.</span>
+<span class="sd">here would be a leak, so the text is read in overlapping windows of ``max_words``. GLiNER</span>
+<span class="sd">also tokenizes with truncation, so a backbone whose tokenizer states a limit cuts silently</span>
+<span class="sd">there, which a window of identifiers (IBANs, e-mail addresses, ids) reaches long before 200</span>
+<span class="sd">words. So when the loaded model exposes its tokenizer, a window also stops before its</span>
+<span class="sd">subwords and the label prompt would pass the smaller of ``max_tokens`` and the tokenizer's</span>
+<span class="sd">own ``model_max_length`` (#65). (The default model's mDeBERTa tokenizer states no limit;</span>
+<span class="sd">GLiNER's own limit is then its ``max_len`` of 384 words, under which ``max_words`` stays.) What two windows report over the same characters becomes</span>
+<span class="sd">one span covering both, so a name cut by a window's edge is never preferred to the whole</span>
+<span class="sd">name; its type is the most identifying of theirs (the lowest tier), so a person inside an</span>
+<span class="sd">organisation's name is never kept as the organisation.</span>
 
 <span class="sd">It also cannot report an entity longer than a dozen words (``max_width`` in the default</span>
 <span class="sd">model's configuration), which a long address or e-mail address reaches: use</span>
@@ -743,6 +750,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span>
@@ -753,12 +761,19 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeidentificationError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.spans</span><span class="w"> </span><span class="kn">import</span> <span class="n">Span</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.taxonomy</span><span class="w"> </span><span class="kn">import</span> <span class="n">tier_of</span>
+
+<span class="n">_log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 <span class="n">DEFAULT_GLINER_MODEL</span> <span class="o">=</span> <span class="s2">"urchade/gliner_multi_pii-v1"</span>
 <span class="n">DEFAULT_THRESHOLD</span> <span class="o">=</span> <span class="mf">0.5</span>
 <span class="c1">#: words per window, well under what the model reads, and the words two windows share</span>
 <span class="n">DEFAULT_MAX_WORDS</span> <span class="o">=</span> <span class="mi">200</span>
 <span class="n">DEFAULT_OVERLAP_WORDS</span> <span class="o">=</span> <span class="mi">30</span>
+<span class="c1">#: the most subwords a window may fill (with the label prompt); a tokenizer that states a</span>
+<span class="c1">#: lower limit lowers it, and the subwords kept free on top of the label prompt's own count</span>
+<span class="n">DEFAULT_MAX_TOKENS</span> <span class="o">=</span> <span class="mi">512</span>
+<span class="n">TOKEN_MARGIN</span> <span class="o">=</span> <span class="mi">16</span>
 <span class="c1">#: model label -&gt; nyms entity type</span>
 <span class="n">GLINER_LABELS</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">MappingProxyType</span><span class="p">(</span>
     <span class="p">{</span>
@@ -774,6 +789,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"api key"</span><span class="p">:</span> <span class="s2">"CREDENTIAL"</span><span class="p">,</span>
     <span class="p">}</span>
 <span class="p">)</span>
+<span class="n">_UNSET</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
 <span class="c1">#: how the model counts words</span>
 <span class="n">_WORD_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\w+(?:[-_]\w+)*|\S"</span><span class="p">)</span>
 
@@ -797,44 +813,109 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="word_windows">
 <a class="viewcode-back" href="../../_autosummary/nyms.span_detect.html#nyms.span_detect.word_windows">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">word_windows</span><span class="p">(</span>
-    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">max_words</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">overlap</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">max_words</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">overlap</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">cost</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">budget</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""``(offset, piece)`` windows of at most *max_words* words, *overlap* of them shared.</span>
 
+<span class="sd">    With *cost* (a word's subwords) and *budget*, a window also ends before its words'</span>
+<span class="sd">    cost would pass *budget*; a window always holds at least one word, the next one</span>
+<span class="sd">    always starts at least one word further on, and the shared words are at most half of</span>
+<span class="sd">    a short window (so windows of dense identifiers do not crawl one word at a time).</span>
+
 <span class="sd">    &gt;&gt;&gt; list(word_windows("a b c d e", max_words=3, overlap=1))</span>
 <span class="sd">    [(0, 'a b c'), (4, 'c d e')]</span>
+<span class="sd">    &gt;&gt;&gt; list(word_windows("a bb c dd e", max_words=9, overlap=1, cost=len, budget=3))</span>
+<span class="sd">    [(0, 'a bb'), (2, 'bb c'), (5, 'c dd'), (7, 'dd e')]</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">overlap</span> <span class="o">&lt;</span> <span class="n">max_words</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"overlap must be at least 0 and less than max_words"</span><span class="p">)</span>
     <span class="n">words</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">span</span><span class="p">()</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_WORD_RE</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
-    <span class="k">for</span> <span class="n">first</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">),</span> <span class="n">max_words</span> <span class="o">-</span> <span class="n">overlap</span><span class="p">):</span>
-        <span class="n">window</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="n">first</span> <span class="p">:</span> <span class="n">first</span> <span class="o">+</span> <span class="n">max_words</span><span class="p">]</span>
-        <span class="n">start</span> <span class="o">=</span> <span class="n">window</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
-        <span class="k">yield</span> <span class="n">start</span><span class="p">,</span> <span class="n">text</span><span class="p">[</span><span class="n">start</span> <span class="p">:</span> <span class="n">window</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]]</span>
-        <span class="k">if</span> <span class="n">first</span> <span class="o">+</span> <span class="n">max_words</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
-            <span class="k">break</span></div>
+    <span class="n">first</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">while</span> <span class="n">first</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
+        <span class="n">end</span><span class="p">,</span> <span class="n">used</span> <span class="o">=</span> <span class="n">first</span><span class="p">,</span> <span class="mi">0</span>
+        <span class="k">while</span> <span class="n">end</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="ow">and</span> <span class="n">end</span> <span class="o">-</span> <span class="n">first</span> <span class="o">&lt;</span> <span class="n">max_words</span><span class="p">:</span>
+            <span class="n">step</span> <span class="o">=</span> <span class="n">cost</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="nb">slice</span><span class="p">(</span><span class="o">*</span><span class="n">words</span><span class="p">[</span><span class="n">end</span><span class="p">])])</span> <span class="k">if</span> <span class="n">cost</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+            <span class="k">if</span> <span class="n">budget</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">end</span> <span class="o">&gt;</span> <span class="n">first</span> <span class="ow">and</span> <span class="n">used</span> <span class="o">+</span> <span class="n">step</span> <span class="o">&gt;</span> <span class="n">budget</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="n">used</span> <span class="o">+=</span> <span class="n">step</span>
+            <span class="n">end</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="n">first</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">yield</span> <span class="n">start</span><span class="p">,</span> <span class="n">text</span><span class="p">[</span><span class="n">start</span> <span class="p">:</span> <span class="n">words</span><span class="p">[</span><span class="n">end</span> <span class="o">-</span> <span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]]</span>
+        <span class="k">if</span> <span class="n">end</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">):</span>
+            <span class="k">break</span>
+        <span class="n">first</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">first</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">end</span> <span class="o">-</span> <span class="nb">min</span><span class="p">(</span><span class="n">overlap</span><span class="p">,</span> <span class="p">(</span><span class="n">end</span> <span class="o">-</span> <span class="n">first</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span><span class="p">))</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tokenizer</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span>
+        <span class="nb">getattr</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="s2">"data_processor"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="s2">"transformer_tokenizer"</span><span class="p">,</span> <span class="kc">None</span>
+    <span class="p">)</span>
+
+
+<div class="viewcode-block" id="subword_counter">
+<a class="viewcode-back" href="../../_autosummary/nyms.span_detect.html#nyms.span_detect.subword_counter">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">subword_counter</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``word -&gt; subwords`` from the tokenizer a GLiNER model reads with, or ``None`` when</span>
+<span class="sd">    the model does not expose one (then windows are counted in words only, with a warning)."""</span>
+    <span class="n">tokenize</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">_tokenizer</span><span class="p">(</span><span class="n">model</span><span class="p">),</span> <span class="s2">"tokenize"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">tokenize</span><span class="p">):</span>
+        <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+            <span class="s2">"gliner: the model exposes no tokenizer; windows are counted in words only"</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">4096</span><span class="p">)(</span><span class="k">lambda</span> <span class="n">word</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">tokenize</span><span class="p">(</span><span class="n">word</span><span class="p">))))</span></div>
+
+
+
+<div class="viewcode-block" id="tokenizer_limit">
+<a class="viewcode-back" href="../../_autosummary/nyms.span_detect.html#nyms.span_detect.tokenizer_limit">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">tokenizer_limit</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The subwords the model's tokenizer keeps, when it states a finite limit (a tokenizer</span>
+<span class="sd">    without one reports a huge ``model_max_length`` and cuts nothing)."""</span>
+    <span class="n">limit</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">_tokenizer</span><span class="p">(</span><span class="n">model</span><span class="p">),</span> <span class="s2">"model_max_length"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">limit</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">limit</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">limit</span> <span class="o">&lt;</span> <span class="mi">10</span><span class="o">**</span><span class="mi">6</span> <span class="k">else</span> <span class="kc">None</span></div>
 
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_join_overlapping</span><span class="p">(</span><span class="n">spans</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">],</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""One span for each run of overlapping ones: all their characters, the type of the</span>
-<span class="sd">    longest of them and the best score among them."""</span>
-    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Span</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># (joined span, length of its longest part)</span>
+<span class="w">    </span><span class="sd">"""One span for each run of overlapping ones: all their characters, the best score</span>
+<span class="sd">    among them and the type of the most identifying of them (the lowest tier, then the</span>
+<span class="sd">    longest): a PERSON joined with an ORG stays a PERSON, which every policy replaces.</span>
+
+<span class="sd">    &gt;&gt;&gt; a = Span(0, 11, "PERSON", "Hans Jensen", 0.9, "g")</span>
+<span class="sd">    &gt;&gt;&gt; b = Span(5, 26, "ORG", "Jensen Consulting ApS", 0.8, "g")</span>
+<span class="sd">    &gt;&gt;&gt; [(s.text, s.entity_type) for s in _join_overlapping([a, b], "Hans Jensen Consulting ApS")]</span>
+<span class="sd">    [('Hans Jensen Consulting ApS', 'PERSON')]</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">rank</span><span class="p">(</span><span class="n">s</span><span class="p">:</span> <span class="n">Span</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">tier_of</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">entity_type</span><span class="p">),</span> <span class="o">-</span><span class="n">s</span><span class="o">.</span><span class="n">length</span><span class="p">)</span>
+
+    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span>
+        <span class="nb">tuple</span><span class="p">[</span><span class="n">Span</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span>
+    <span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># (joined span, rank of its type's part)</span>
     <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">spans</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="o">-</span><span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">)):</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">out</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">start</span> <span class="o">&gt;=</span> <span class="n">out</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">end</span><span class="p">:</span>
-            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">s</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">length</span><span class="p">))</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">s</span><span class="p">,</span> <span class="n">rank</span><span class="p">(</span><span class="n">s</span><span class="p">)))</span>
             <span class="k">continue</span>
-        <span class="n">joined</span><span class="p">,</span> <span class="n">longest</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">joined</span><span class="p">,</span> <span class="n">best</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">end</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">joined</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">)</span>
+        <span class="n">better</span> <span class="o">=</span> <span class="n">rank</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">best</span>
         <span class="n">out</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
             <span class="n">replace</span><span class="p">(</span>
                 <span class="n">joined</span><span class="p">,</span>
                 <span class="n">end</span><span class="o">=</span><span class="n">end</span><span class="p">,</span>
                 <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">[</span><span class="n">joined</span><span class="o">.</span><span class="n">start</span> <span class="p">:</span> <span class="n">end</span><span class="p">],</span>
                 <span class="n">score</span><span class="o">=</span><span class="nb">max</span><span class="p">(</span><span class="n">joined</span><span class="o">.</span><span class="n">score</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">score</span><span class="p">),</span>
-                <span class="n">entity_type</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">entity_type</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">length</span> <span class="o">&gt;</span> <span class="n">longest</span> <span class="k">else</span> <span class="n">joined</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span>
+                <span class="n">entity_type</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">entity_type</span> <span class="k">if</span> <span class="n">better</span> <span class="k">else</span> <span class="n">joined</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span>
             <span class="p">),</span>
-            <span class="nb">max</span><span class="p">(</span><span class="n">longest</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">length</span><span class="p">),</span>
+            <span class="nb">min</span><span class="p">(</span><span class="n">best</span><span class="p">,</span> <span class="n">rank</span><span class="p">(</span><span class="n">s</span><span class="p">)),</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">out</span><span class="p">]</span>
 
@@ -856,12 +937,18 @@ window.runMermaid = runMermaid;</script>
     <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DEFAULT_THRESHOLD</span>
     <span class="n">max_words</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DEFAULT_MAX_WORDS</span>
     <span class="n">overlap_words</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DEFAULT_OVERLAP_WORDS</span>
+    <span class="c1">#: subwords the model reads; ``None`` counts words only</span>
+    <span class="n">max_tokens</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">DEFAULT_MAX_TOKENS</span>
+    <span class="c1">#: ``model -&gt; (word -&gt; subwords)``, or ``None`` where the model gives no tokenizer</span>
+    <span class="n">subwords</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">],</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">subword_counter</span>
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"gliner"</span>
     <span class="n">is_model</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="n">entity_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># it emits several types</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_loaded</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_cost</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_UNSET</span>  <span class="c1"># the model's word -&gt; subwords, once read</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># its tokenizer's own limit, when it states one</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_model</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
@@ -873,9 +960,16 @@ window.runMermaid = runMermaid;</script>
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]:</span>
         <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">failure</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">_WORD_RE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">[]</span>
         <span class="k">try</span><span class="p">:</span>
+            <span class="n">cost</span><span class="p">,</span> <span class="n">budget</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_budget</span><span class="p">()</span>
             <span class="k">for</span> <span class="n">offset</span><span class="p">,</span> <span class="n">piece</span> <span class="ow">in</span> <span class="n">word_windows</span><span class="p">(</span>
-                <span class="n">text</span><span class="p">,</span> <span class="n">max_words</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">max_words</span><span class="p">,</span> <span class="n">overlap</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">overlap_words</span>
+                <span class="n">text</span><span class="p">,</span>
+                <span class="n">max_words</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">max_words</span><span class="p">,</span>
+                <span class="n">overlap</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">overlap_words</span><span class="p">,</span>
+                <span class="n">cost</span><span class="o">=</span><span class="n">cost</span><span class="p">,</span>
+                <span class="n">budget</span><span class="o">=</span><span class="n">budget</span><span class="p">,</span>
             <span class="p">):</span>
                 <span class="n">answers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_model</span><span class="p">()</span><span class="o">.</span><span class="n">predict_entities</span><span class="p">(</span>
                     <span class="n">piece</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">labels</span><span class="p">),</span> <span class="n">threshold</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">threshold</span>
@@ -893,6 +987,27 @@ window.runMermaid = runMermaid;</script>
             <span class="c1"># the text) rides along as the exception's context</span>
             <span class="k">raise</span> <span class="n">DeidentificationError</span><span class="p">(</span><span class="n">failure</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">_join_overlapping</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_budget</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The words' cost and the subwords a window may spend: what the model reads less</span>
+<span class="sd">        the label prompt (a marker and the label's subwords per label, a separator and the</span>
+<span class="sd">        tokenizer's own markers) and :data:`TOKEN_MARGIN`; ``(None, None)`` without one."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_tokens</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cost</span> <span class="ow">is</span> <span class="n">_UNSET</span><span class="p">:</span>
+            <span class="n">model</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_model</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_cost</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_limit</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">subwords</span><span class="p">(</span><span class="n">model</span><span class="p">),</span> <span class="n">tokenizer_limit</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+        <span class="n">cost</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cost</span>
+        <span class="k">if</span> <span class="n">cost</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span>
+        <span class="n">limit</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">max_tokens</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_limit</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_tokens</span><span class="p">)</span>
+        <span class="n">prompt</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">cost</span><span class="p">,</span> <span class="n">label</span><span class="o">.</span><span class="n">split</span><span class="p">()))</span> <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">labels</span><span class="p">)</span> <span class="o">+</span> <span class="mi">3</span>
+        <span class="n">budget</span> <span class="o">=</span> <span class="n">limit</span> <span class="o">-</span> <span class="n">prompt</span> <span class="o">-</span> <span class="n">TOKEN_MARGIN</span>
+        <span class="k">if</span> <span class="n">budget</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">DeidentificationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: the labels leave no room for text in </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">max_tokens</span><span class="si">}</span><span class="s2"> subwords"</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">cost</span><span class="p">,</span> <span class="n">budget</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_span</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">answer</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">piece</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">offset</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Span</span><span class="p">:</span>
         <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">answer</span><span class="p">[</span><span class="s2">"start"</span><span class="p">],</span> <span class="n">answer</span><span class="p">[</span><span class="s2">"end"</span><span class="p">]</span>

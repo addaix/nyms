@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=39aadc1c"></script>
+    <script src="../_static/documentation_options.js?v=0e525676"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.35" />
+  <meta name="docsearch:version" content="0.0.36" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -422,9 +422,16 @@ is built. Needs the <code class="docutils literal notranslate"><span class="pre"
 English, French, German, Spanish, Portuguese and Italian as its languages: <strong>not Danish</strong>.
 Its accuracy on this package’s labelled sets has not been measured.</p>
 <p>Such a model reads a limited number of words and drops the rest without saying so, which
-here would be a leak, so the text is read in overlapping windows of <code class="docutils literal notranslate"><span class="pre">max_words</span></code>. What two
-windows report over the same characters becomes one span covering both, so a name cut by a
-window’s edge is never preferred to the whole name.</p>
+here would be a leak, so the text is read in overlapping windows of <code class="docutils literal notranslate"><span class="pre">max_words</span></code>. GLiNER
+also tokenizes with truncation, so a backbone whose tokenizer states a limit cuts silently
+there, which a window of identifiers (IBANs, e-mail addresses, ids) reaches long before 200
+words. So when the loaded model exposes its tokenizer, a window also stops before its
+subwords and the label prompt would pass the smaller of <code class="docutils literal notranslate"><span class="pre">max_tokens</span></code> and the tokenizer’s
+own <code class="docutils literal notranslate"><span class="pre">model_max_length</span></code> (#65). (The default model’s mDeBERTa tokenizer states no limit;
+GLiNER’s own limit is then its <code class="docutils literal notranslate"><span class="pre">max_len</span></code> of 384 words, under which <code class="docutils literal notranslate"><span class="pre">max_words</span></code> stays.) What two windows report over the same characters becomes
+one span covering both, so a name cut by a window’s edge is never preferred to the whole
+name; its type is the most identifying of theirs (the lowest tier), so a person inside an
+organisation’s name is never kept as the organisation.</p>
 <p>It also cannot report an entity longer than a dozen words (<code class="docutils literal notranslate"><span class="pre">max_width</span></code> in the default
 model’s configuration), which a long address or e-mail address reaches: use
 <code class="docutils literal notranslate"><span class="pre">deterministic+gliner</span></code>, not <code class="docutils literal notranslate"><span class="pre">gliner</span></code> alone, unless names are all you are after.</p>
@@ -443,7 +450,10 @@ model’s configuration), which a long address or e-mail address reaches: use
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.span_detect.DEFAULT_MAX_WORDS" title="nyms.span_detect.DEFAULT_MAX_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_MAX_WORDS</span></code></a></p></td>
 <td><p>words per window, well under what the model reads, and the words two windows share</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.span_detect.GLINER_LABELS" title="nyms.span_detect.GLINER_LABELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GLINER_LABELS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.span_detect.DEFAULT_MAX_TOKENS" title="nyms.span_detect.DEFAULT_MAX_TOKENS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_MAX_TOKENS</span></code></a></p></td>
+<td><p>the most subwords a window may fill (with the label prompt); a tokenizer that states a lower limit lowers it, and the subwords kept free on top of the label prompt's own count</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.span_detect.GLINER_LABELS" title="nyms.span_detect.GLINER_LABELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GLINER_LABELS</span></code></a></p></td>
 <td><p>model label -&gt; nyms entity type</p></td>
 </tr>
 </tbody>
@@ -455,7 +465,13 @@ model’s configuration), which a long address or e-mail address reaches: use
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.span_detect.load_gliner" title="nyms.span_detect.load_gliner"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_gliner</span></code></a>(model)</p></td>
 <td><p>The GLiNER model called <em>model</em>: anything with <code class="docutils literal notranslate"><span class="pre">predict_entities</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.span_detect.word_windows" title="nyms.span_detect.word_windows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">word_windows</span></code></a>(text, *, max_words, overlap)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.span_detect.subword_counter" title="nyms.span_detect.subword_counter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">subword_counter</span></code></a>(model)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">word</span> <span class="pre">-&gt;</span> <span class="pre">subwords</span></code> from the tokenizer a GLiNER model reads with, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when the model does not expose one (then windows are counted in words only, with a warning).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.span_detect.tokenizer_limit" title="nyms.span_detect.tokenizer_limit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tokenizer_limit</span></code></a>(model)</p></td>
+<td><p>The subwords the model's tokenizer keeps, when it states a finite limit (a tokenizer without one reports a huge <code class="docutils literal notranslate"><span class="pre">model_max_length</span></code> and cuts nothing).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.span_detect.word_windows" title="nyms.span_detect.word_windows"><code class="xref py py-obj docutils literal notranslate"><span class="pre">word_windows</span></code></a>(text, *, max_words, overlap[, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(offset,</span> <span class="pre">piece)</span></code> windows of at most <em>max_words</em> words, <em>overlap</em> of them shared.</p></td>
 </tr>
 </tbody>
@@ -471,6 +487,13 @@ model’s configuration), which a long address or e-mail address reaches: use
 </table>
 </div>
 <dl class="py data">
+<dt class="sig sig-object py" id="nyms.span_detect.DEFAULT_MAX_TOKENS">
+<span class="sig-prename descclassname"><span class="pre">nyms.span_detect.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_MAX_TOKENS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">512</span></span><a class="headerlink" href="#nyms.span_detect.DEFAULT_MAX_TOKENS" title="Link to this definition">#</a></dt>
+<dd><p>the most subwords a window may fill (with the label prompt); a tokenizer that states a
+lower limit lowers it, and the subwords kept free on top of the label prompt’s own count</p>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="nyms.span_detect.DEFAULT_MAX_WORDS">
 <span class="sig-prename descclassname"><span class="pre">nyms.span_detect.</span></span><span class="sig-name descname"><span class="pre">DEFAULT_MAX_WORDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">200</span></span><a class="headerlink" href="#nyms.span_detect.DEFAULT_MAX_WORDS" title="Link to this definition">#</a></dt>
 <dd><p>words per window, well under what the model reads, and the words two windows share</p>
@@ -484,7 +507,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 
 <dl class="py class">
 <dt class="sig sig-object py" id="nyms.span_detect.GlinerDetector">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.span_detect.</span></span><span class="sig-name descname"><span class="pre">GlinerDetector</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'urchade/gliner_multi_pii-v1'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">load</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;functools._lru_cache_wrapper</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">labels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_words</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overlap_words</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'gliner'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entity_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/span_detect.html#GlinerDetector"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.span_detect.GlinerDetector" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.span_detect.</span></span><span class="sig-name descname"><span class="pre">GlinerDetector</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'urchade/gliner_multi_pii-v1'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">load</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;functools._lru_cache_wrapper</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">labels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_words</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overlap_words</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_tokens</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">512</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subwords</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">subword_counter&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'gliner'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entity_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/span_detect.html#GlinerDetector"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.span_detect.GlinerDetector" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p><code class="docutils literal notranslate"><span class="pre">text</span> <span class="pre">-&gt;</span> <span class="pre">spans</span></code> from a GLiNER model. See the module docstring.</p>
 <p><em>load</em> turns the model name into the model; it runs once, on the first text. Any
@@ -504,6 +527,23 @@ process, since every new detector would otherwise load the weights again.</p>
 </dl>
 </dd></dl>
 
+<dl class="py attribute">
+<dt class="sig sig-object py" id="nyms.span_detect.GlinerDetector.max_tokens">
+<span class="sig-name descname"><span class="pre">max_tokens</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">512</span></span><a class="headerlink" href="#nyms.span_detect.GlinerDetector.max_tokens" title="Link to this definition">#</a></dt>
+<dd><p>subwords the model reads; <code class="docutils literal notranslate"><span class="pre">None</span></code> counts words only</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="nyms.span_detect.GlinerDetector.subwords">
+<span class="sig-name descname"><span class="pre">subwords</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#nyms.span_detect.GlinerDetector.subwords" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">model</span> <span class="pre">-&gt;</span> <span class="pre">(word</span> <span class="pre">-&gt;</span> <span class="pre">subwords)</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> where the model gives no tokenizer</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py function">
@@ -519,11 +559,41 @@ process, since every new detector would otherwise load the weights again.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="nyms.span_detect.subword_counter">
+<span class="sig-prename descclassname"><span class="pre">nyms.span_detect.</span></span><span class="sig-name descname"><span class="pre">subword_counter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/span_detect.html#subword_counter"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.span_detect.subword_counter" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">word</span> <span class="pre">-&gt;</span> <span class="pre">subwords</span></code> from the tokenizer a GLiNER model reads with, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when
+the model does not expose one (then windows are counted in words only, with a warning).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>], <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.span_detect.tokenizer_limit">
+<span class="sig-prename descclassname"><span class="pre">nyms.span_detect.</span></span><span class="sig-name descname"><span class="pre">tokenizer_limit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/span_detect.html#tokenizer_limit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.span_detect.tokenizer_limit" title="Link to this definition">#</a></dt>
+<dd><p>The subwords the model’s tokenizer keeps, when it states a finite limit (a tokenizer
+without one reports a huge <code class="docutils literal notranslate"><span class="pre">model_max_length</span></code> and cuts nothing).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="nyms.span_detect.word_windows">
-<span class="sig-prename descclassname"><span class="pre">nyms.span_detect.</span></span><span class="sig-name descname"><span class="pre">word_windows</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_words</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overlap</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/span_detect.html#word_windows"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.span_detect.word_windows" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.span_detect.</span></span><span class="sig-name descname"><span class="pre">word_windows</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_words</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overlap</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cost</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">budget</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/span_detect.html#word_windows"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.span_detect.word_windows" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">(offset,</span> <span class="pre">piece)</span></code> windows of at most <em>max_words</em> words, <em>overlap</em> of them shared.</p>
+<p>With <em>cost</em> (a word’s subwords) and <em>budget</em>, a window also ends before its words’
+cost would pass <em>budget</em>; a window always holds at least one word, the next one
+always starts at least one word further on, and the shared words are at most half of
+a short window (so windows of dense identifiers do not crawl one word at a time).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="nb">list</span><span class="p">(</span><span class="n">word_windows</span><span class="p">(</span><span class="s2">"a b c d e"</span><span class="p">,</span> <span class="n">max_words</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">overlap</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
 <span class="go">[(0, 'a b c'), (4, 'c d e')]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">list</span><span class="p">(</span><span class="n">word_windows</span><span class="p">(</span><span class="s2">"a bb c dd e"</span><span class="p">,</span> <span class="n">max_words</span><span class="o">=</span><span class="mi">9</span><span class="p">,</span> <span class="n">overlap</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">cost</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">budget</span><span class="o">=</span><span class="mi">3</span><span class="p">))</span>
+<span class="go">[(0, 'a bb'), (2, 'bb c'), (5, 'c dd'), (7, 'dd e')]</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
@@ -582,13 +652,18 @@ process, since every new detector would otherwise load the weights again.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.span_detect.DEFAULT_MAX_TOKENS"><code class="docutils literal notranslate"><span class="pre">DEFAULT_MAX_TOKENS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.span_detect.DEFAULT_MAX_WORDS"><code class="docutils literal notranslate"><span class="pre">DEFAULT_MAX_WORDS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.span_detect.GLINER_LABELS"><code class="docutils literal notranslate"><span class="pre">GLINER_LABELS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.span_detect.GlinerDetector"><code class="docutils literal notranslate"><span class="pre">GlinerDetector</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.span_detect.GlinerDetector.load"><code class="docutils literal notranslate"><span class="pre">GlinerDetector.load()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.span_detect.GlinerDetector.max_tokens"><code class="docutils literal notranslate"><span class="pre">GlinerDetector.max_tokens</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.span_detect.GlinerDetector.subwords"><code class="docutils literal notranslate"><span class="pre">GlinerDetector.subwords()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.span_detect.load_gliner"><code class="docutils literal notranslate"><span class="pre">load_gliner()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.span_detect.subword_counter"><code class="docutils literal notranslate"><span class="pre">subword_counter()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.span_detect.tokenizer_limit"><code class="docutils literal notranslate"><span class="pre">tokenizer_limit()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.span_detect.word_windows"><code class="docutils literal notranslate"><span class="pre">word_windows()</span></code></a></li>
 </ul>
   </nav></div>

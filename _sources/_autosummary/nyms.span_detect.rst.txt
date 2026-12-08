@@ -9,6 +9,7 @@ nyms.span\_detect
    .. autosummary::
    
       DEFAULT_MAX_WORDS
+      DEFAULT_MAX_TOKENS
       GLINER_LABELS
    
    .. rubric:: Functions
@@ -16,6 +17,8 @@ nyms.span\_detect
    .. autosummary::
    
       load_gliner
+      subword_counter
+      tokenizer_limit
       word_windows
    
    .. rubric:: Classes
