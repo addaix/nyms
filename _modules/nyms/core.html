@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=26ffa1e9"></script>
+    <script src="../../_static/documentation_options.js?v=828725f0"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.28" />
+  <meta name="docsearch:version" content="0.0.29" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -762,6 +762,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">unicodedata</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span> <span class="k">as</span> <span class="n">_Counter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">is_dataclass</span><span class="p">,</span> <span class="n">replace</span>
@@ -1062,7 +1063,24 @@ window.runMermaid = runMermaid;</script>
         <span class="c1"># passes like stage 1, so a value the model reported once is replaced everywhere.</span>
         <span class="n">post_replacements</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Span</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">post_detectors</span><span class="p">:</span>
-            <span class="n">post_raw</span> <span class="o">=</span> <span class="n">detect_raw</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">post_detectors</span><span class="p">)</span>
+            <span class="c1"># a span that runs over a token of stage 1 keeps only what is outside it, so no</span>
+            <span class="c1"># token is ever stored as part of a value (it would not come back)</span>
+            <span class="c1"># only tokens nyms issued: a bracketed label the author wrote may hold a name</span>
+            <span class="n">issued</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="n">r</span><span class="o">.</span><span class="n">surrogate</span>
+                <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">records</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">surrogate</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"["</span><span class="p">,</span> <span class="s2">"#"</span><span class="p">))</span>
+            <span class="p">]</span>
+            <span class="n">post_raw</span> <span class="o">=</span> <span class="n">_outside_tokens</span><span class="p">(</span>
+                <span class="n">detect_raw</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">post_detectors</span><span class="p">),</span>
+                <span class="n">out</span><span class="p">,</span>
+                <span class="n">_new_positions</span><span class="p">(</span><span class="n">replacements</span><span class="p">,</span> <span class="n">transformed</span><span class="p">)</span>
+                <span class="o">+</span> <span class="p">[</span>
+                    <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">())</span>
+                    <span class="k">for</span> <span class="n">token</span> <span class="ow">in</span> <span class="n">issued</span>
+                    <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">token</span><span class="p">),</span> <span class="n">out</span><span class="p">)</span>
+                <span class="p">],</span>
+            <span class="p">)</span>
             <span class="n">container_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">detector_name</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_containers</span><span class="p">}</span>
 
             <span class="n">moved</span> <span class="o">=</span> <span class="n">transformed</span> <span class="ow">or</span> <span class="n">unread</span>
@@ -1508,7 +1526,6 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="c1">#: titles after which a model may keep one part of a person's name ("Mr Zodiac")</span>
-<span class="n">NAME_TITLES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"Mr"</span><span class="p">,</span> <span class="s2">"Mrs"</span><span class="p">,</span> <span class="s2">"Ms"</span><span class="p">,</span> <span class="s2">"Miss"</span><span class="p">,</span> <span class="s2">"Mx"</span><span class="p">,</span> <span class="s2">"Dr"</span><span class="p">,</span> <span class="s2">"Prof"</span><span class="p">,</span> <span class="s2">"hr"</span><span class="p">,</span> <span class="s2">"fru"</span><span class="p">,</span> <span class="s2">"Hr"</span><span class="p">,</span> <span class="s2">"Fru"</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_name_part_index</span><span class="p">(</span><span class="n">records</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]:</span>
@@ -1594,6 +1611,71 @@ window.runMermaid = runMermaid;</script>
             <span class="sa">rf</span><span class="s2">"|(?P&lt;alone&gt;(?P&lt;apart&gt;</span><span class="si">{</span><span class="n">words</span><span class="si">}</span><span class="s2">)(?![\w]))"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;![\w])(?:"</span> <span class="o">+</span> <span class="n">body</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">")"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_new_positions</span><span class="p">(</span>
+    <span class="n">replacements</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Span</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span> <span class="n">transformed</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Span</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Where the surrogates of *replacements* sit once both lists have been applied."""</span>
+    <span class="n">surrogates</span> <span class="o">=</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">span</span><span class="p">)</span> <span class="k">for</span> <span class="n">span</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">replacements</span><span class="p">}</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">shift</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">span</span><span class="p">,</span> <span class="n">new</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">replacements</span> <span class="o">+</span> <span class="n">transformed</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">start</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">span</span><span class="p">)</span> <span class="ow">in</span> <span class="n">surrogates</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">span</span><span class="o">.</span><span class="n">start</span> <span class="o">+</span> <span class="n">shift</span><span class="p">,</span> <span class="n">span</span><span class="o">.</span><span class="n">start</span> <span class="o">+</span> <span class="n">shift</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">new</span><span class="p">)))</span>
+        <span class="n">shift</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">new</span><span class="p">)</span> <span class="o">-</span> <span class="n">span</span><span class="o">.</span><span class="n">length</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="n">NAME_TITLES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"Mr"</span><span class="p">,</span> <span class="s2">"Mrs"</span><span class="p">,</span> <span class="s2">"Ms"</span><span class="p">,</span> <span class="s2">"Miss"</span><span class="p">,</span> <span class="s2">"Mx"</span><span class="p">,</span> <span class="s2">"Dr"</span><span class="p">,</span> <span class="s2">"Prof"</span><span class="p">,</span> <span class="s2">"hr"</span><span class="p">,</span> <span class="s2">"fru"</span><span class="p">,</span> <span class="s2">"Hr"</span><span class="p">,</span> <span class="s2">"Fru"</span><span class="p">)</span>
+
+<span class="c1">#: words that stand beside a name without being part of one: stored as a value, they would</span>
+<span class="c1">#: be replaced everywhere in the project from then on</span>
+<span class="n">_BESIDE_NAMES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">NAME_TITLES</span><span class="p">,</span> <span class="s2">"Sir"</span><span class="p">,</span> <span class="s2">"Madam"</span><span class="p">,</span> <span class="s2">"Mme"</span><span class="p">,</span> <span class="s2">"Mlle"</span><span class="p">,</span> <span class="s2">"Herr"</span><span class="p">,</span> <span class="s2">"Frau"</span><span class="p">,</span> <span class="s2">"frk"</span><span class="p">)</span>
+    <span class="o">+</span> <span class="p">(</span><span class="s2">"and"</span><span class="p">,</span> <span class="s2">"og"</span><span class="p">,</span> <span class="s2">"und"</span><span class="p">,</span> <span class="s2">"et"</span><span class="p">,</span> <span class="s2">"or"</span><span class="p">,</span> <span class="s2">"eller"</span><span class="p">,</span> <span class="s2">"Dear"</span><span class="p">,</span> <span class="s2">"Kære"</span><span class="p">,</span> <span class="s2">"Hi"</span><span class="p">,</span> <span class="s2">"Hej"</span><span class="p">)</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_trimmed</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``text[start:end]`` without punctuation, symbols and space at its ends (the marks</span>
+<span class="sd">    that belong to a letter stay)."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">edge</span><span class="p">(</span><span class="n">c</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">unicodedata</span><span class="o">.</span><span class="n">category</span><span class="p">(</span><span class="n">c</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="s2">"PZSC"</span>
+
+    <span class="k">while</span> <span class="n">start</span> <span class="o">&lt;</span> <span class="n">end</span> <span class="ow">and</span> <span class="n">edge</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">start</span><span class="p">]):</span>
+        <span class="n">start</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">while</span> <span class="n">end</span> <span class="o">&gt;</span> <span class="n">start</span> <span class="ow">and</span> <span class="n">edge</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">end</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]):</span>
+        <span class="n">end</span> <span class="o">-=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_outside_tokens</span><span class="p">(</span>
+    <span class="n">spans</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">],</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">tokens</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""*spans* with every character of *tokens* taken out: a span that overlaps one becomes</span>
+<span class="sd">    its remaining pieces, without the punctuation around them. Dropped: a piece that is only</span>
+<span class="sd">    a title, a greeting or a conjunction, and a lone small letter (a possessive "s")."""</span>
+    <span class="n">tokens</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">tokens</span><span class="p">)</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">spans</span><span class="p">:</span>
+        <span class="n">hit</span> <span class="o">=</span> <span class="p">[(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">tokens</span> <span class="k">if</span> <span class="n">a</span> <span class="o">&lt;</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">start</span> <span class="o">&lt;</span> <span class="n">b</span><span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">hit</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">position</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">start</span>
+        <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="p">[</span><span class="o">*</span><span class="n">hit</span><span class="p">,</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">)]:</span>
+            <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">_trimmed</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">position</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">a</span><span class="p">))</span>
+            <span class="n">piece</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">piece</span>
+                <span class="ow">and</span> <span class="n">piece</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_BESIDE_NAMES</span>
+                <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">piece</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">piece</span><span class="o">.</span><span class="n">islower</span><span class="p">())</span>
+            <span class="p">):</span>
+                <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Span</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">piece</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">score</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">detector</span><span class="p">))</span>
+            <span class="n">position</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">position</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_leftover_tokens</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">token_re</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>

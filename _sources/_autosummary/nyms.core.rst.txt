@@ -12,7 +12,6 @@ nyms.core
       DATE_YIELDING_TYPES
       SHIELD_TYPES
       PROMOTABLE_TYPES
-      NAME_TITLES
    
    .. rubric:: Classes
 

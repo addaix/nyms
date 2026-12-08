@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-08T10:01:09Z",
+  "built_at": "2026-12-08T10:10:08Z",
   "package": {
     "name": "nyms",
-    "version": "0.0.28",
+    "version": "0.0.29",
     "display_name": "nyms",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "abfecca73be21c5ade52fa69c32e265947753442",
-    "short_commit": "abfecca",
+    "commit": "ea05c5b47472d407f4b802a27468e0da540b1b4a",
+    "short_commit": "ea05c5b",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/nyms",
-    "commit_url": "https://github.com/addaix/nyms/commit/abfecca73be21c5ade52fa69c32e265947753442",
+    "commit_url": "https://github.com/addaix/nyms/commit/ea05c5b47472d407f4b802a27468e0da540b1b4a",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/nyms",
-    "sha": "abfecca73be21c5ade52fa69c32e265947753442",
+    "sha": "ea05c5b47472d407f4b802a27468e0da540b1b4a",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "48035006623",
-    "run_url": "https://github.com/addaix/nyms/actions/runs/48035006623",
+    "run_id": "48036630591",
+    "run_url": "https://github.com/addaix/nyms/actions/runs/48036630591",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,20 +56,18 @@
   },
   "site": {
     "modules_documented": 23,
-    "objects_documented": 263
+    "objects_documented": 262
   },
   "pypi": {
     "checked": true,
     "latest": "0.0.29",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout abfecca73be21c5ade52fa69c32e265947753442\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout ea05c5b47472d407f4b802a27468e0da540b1b4a\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.28) is behind the latest release on PyPI (0.0.29): `pip install nyms` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

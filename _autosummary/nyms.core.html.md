@@ -44,7 +44,6 @@ True
 | [`DATE_YIELDING_TYPES`](#nyms.core.DATE_YIELDING_TYPES)    | Types a date beats outright when they overlap it (the date detector is the more specific).                      |
 | [`SHIELD_TYPES`](#nyms.core.SHIELD_TYPES)           | Kept types whose spans shield their inside from the stage-2 (model) pass.                                       |
 | [`PROMOTABLE_TYPES`](#nyms.core.PROMOTABLE_TYPES)       | structured identifiers, whose match is unambiguous.                                                             |
-| [`NAME_TITLES`](#nyms.core.NAME_TITLES)            | titles after which a model may keep one part of a person's name ("Mr Zodiac")                                   |
 
 ### Classes
 
@@ -64,10 +63,6 @@ inside a kept span (“2023 Hans Jensen” read as a postcode and town) is still
 
 * **Type:**
   Detectors of names the project knows (the parties, its table)
-
-### nyms.core.NAME_TITLES *= ('Mr', 'Mrs', 'Ms', 'Miss', 'Mx', 'Dr', 'Prof', 'hr', 'fru', 'Hr', 'Fru')*
-
-titles after which a model may keep one part of a person’s name (“Mr Zodiac”)
 
 ### nyms.core.PROMOTABLE_TYPES *= frozenset({'BANK_ACCOUNT', 'CASE_ID', 'CPR', 'CREDENTIAL', 'CVR', 'EMAIL', 'IBAN', 'ID_NUMBER', 'PHONE'})*
 
