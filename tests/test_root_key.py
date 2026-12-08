@@ -92,3 +92,10 @@ def test_an_empty_root_is_an_error_not_a_fallback(monkeypatch, tmp_path):
 def test_derive_project_key_checks_the_name():
     with pytest.raises(ValueError, match="project name"):
         derive_project_key(ROOT, "Straße")
+
+
+def test_an_empty_nyms_key_is_refused_not_replaced_by_a_random_key(monkeypatch, tmp_path):
+    monkeypatch.setenv("NYMS_KEY", "  ")
+    with pytest.raises(ValueError, match="NYMS_KEY is set but empty"):
+        resolve_key("p")
+    assert not (tmp_path / "cfg").exists()
