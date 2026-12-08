@@ -127,3 +127,26 @@ def test_a_document_beyond_the_limits_is_refused(tmp_path, monkeypatch, limit):
     monkeypatch.setattr(nyms.documents, limit, 0)
     with pytest.raises(ValueError):
         docx_text(path)
+
+
+# -- #65: Strict Open XML, and tab-stop definitions ---------------------------------------
+
+STRICT_NS = 'xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"'
+
+
+def test_a_strict_open_xml_docx_is_read_not_emptied(tmp_path):
+    body = "<w:body>" + _p("Hans Jensen") + "</w:body>"
+    path = _docx(
+        tmp_path / "s.docx", document=f"<w:document {STRICT_NS}>{body}</w:document>"
+    )
+    assert docx_text(path) == "Hans Jensen\n"
+
+
+def test_tab_stop_definitions_are_not_tabs(tmp_path):
+    p = (
+        '<w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/>'
+        '<w:tab w:val="left" w:pos="1440"/></w:tabs></w:pPr>'
+        "<w:r><w:rPr><w:b/></w:rPr><w:t>Hans Jensen</w:t></w:r></w:p>"
+    )
+    path = _docx(tmp_path / "t.docx", document=_part(f"<w:body>{p}</w:body>"))
+    assert docx_text(path) == "Hans Jensen\n"
