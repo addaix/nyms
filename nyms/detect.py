@@ -269,7 +269,12 @@ _DK_STREET_SUFFIX = (
     r"centret|center|krogen|krog|hegnet|hegn|gyde|gyden|led|leddet|husene|huse)"
 )
 # A street named after a person may open with initials: "H.C. Andersens Boulevard".
-_DK_STREET = rf"(?:{_INITIALS})?{_CAP_WORD}(?:\s{_CAP_WORD}){{0,3}}"
+# Initials here are followed by horizontal white space only (a space, a no-break space, a
+# tab): across a line break, a stray capital ("Bilag A." above the address) would be
+# pulled into the street.
+_HSPACE = r"[^\S\r\n\v\f\x85\u2028\u2029]"
+_STREET_INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
+_DK_STREET = rf"(?:{_STREET_INITIALS})?{_CAP_WORD}(?:\s{_CAP_WORD}){{0,3}}"
 # A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor).
 _DK_FLOOR = r"(?:,?\s(?:st|kl|\d{1,2})\.(?:\s?(?:th|tv|mf|sal)\.?)?)?"
 # Danish towns may end in a compass letter: "København N", "København SV".
@@ -435,7 +440,8 @@ def _heuristic_name_validate(m: re.Match):
     # more that do not open with a first name. "Tom Parent called" stays a name; a phrase
     # replaced by mistake comes back, a name left in clear does not.
     if words[-1].casefold() in HEADING_WORDS and (
-        _is_heading_or_label(m, min_words=2) or (len(words) >= 3 and not first_name)
+        _is_heading_or_label(m, min_words=2)
+        or (len(words) >= 3 and not first_name)
     ):
         return False
     if _is_heading_or_label(m, min_words=3) and not first_name:

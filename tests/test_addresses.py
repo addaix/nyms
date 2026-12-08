@@ -538,3 +538,47 @@ def test_a_street_named_with_initials_is_replaced_whole(text, street):
     address ("H.C. [ADDRESS_1]"), which narrows it to a street or two."""
     out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
     assert street not in out and "ADDRESS" in out
+
+
+@pytest.mark.parametrize(
+    "text, kept",
+    [
+        ("Bilag A.\nStrandvejen 4, 2100 København Ø", "Bilag A.\n"),  # not across lines
+    ],
+)
+def test_initials_join_a_street_only_on_one_line(text, kept):
+    out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
+    assert kept in out
+
+
+@pytest.mark.parametrize(
+    "text", ["Bor på H.C. Ørstedsvej 5.", "Bor på H.P. Hansensvej 12.", "Bor på H.C.Ørstedsvej 5."]
+)
+def test_initials_before_a_one_word_street_compound_stay_in_the_address(text):
+    out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
+    assert out == "Bor på [ADDRESS_1]."
+
+
+@pytest.mark.parametrize(
+    "text, gone",
+    [
+        ("Kontakt A. Holm 3 gange.", "Holm"),
+        ("Ask J. Holm 3 times.", "Holm"),
+        ("Advokat J. Holm 3 gange tidligere.", "Holm"),
+    ],
+)
+def test_initials_and_a_street_word_surname_are_never_left_half_hidden(text, gone):
+    """'J. Holm' may be a person or a street: either way the initials go with it."""
+    out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
+    assert gone not in out and " J. " not in out and " A. " not in out
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Kontakt J.\xa0Holm 3 gange.", "Bor på H.C.\xa0Andersens Boulevard 27.", "Bor på H.C.\u202fØrstedsvej 5.", "Bor på A.\tStrandvej 4."],
+)
+def test_initials_join_a_street_after_a_no_break_space_or_tab(text):
+    """Word and PDF text often has a no-break space after an initial."""
+    out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
+    before = out.split("[ADDRESS_1]")[0]
+    assert "[ADDRESS_1]" in out and "." not in before  # no initial left in front
