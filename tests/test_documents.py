@@ -68,11 +68,7 @@ def test_what_is_not_a_readable_document_is_refused_without_its_name(tmp_path, x
         _docx(path, document=xml)
     with pytest.raises(ValueError, match="not a readable") as caught:
         docx_text(path)
-    assert (
-        "Hans" not in str(caught.value)
-        and caught.value.__context__ is None
-        or (caught.value.__suppress_context__)
-    )
+    assert "Hans" not in str(caught.value) and caught.value.__suppress_context__
 
 
 def test_in_a_folder_run_it_becomes_pseudonymised_text(tmp_path):
@@ -99,3 +95,35 @@ def test_extraction_can_be_switched_off(tmp_path):
         tmp_path / "in", tmp_path / "out", pseudonymiser=nym, extractors={}
     )
     assert result["left_out"] == 1 and result["files"] == []
+
+
+def test_what_stands_between_words_keeps_them_apart(tmp_path):
+    mc = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
+    run = "<w:r><w:t>{}</w:t></w:r>".format
+    body = (
+        f"<w:p>{run('Contact')}<w:r><w:ptab/></w:r>{run('Mette')}</w:p>"
+        f"<w:p>{run('Tel')}<w:r><w:sym/></w:r>{run('Mette')}</w:p>"
+        f"<w:p><w:r><w:ruby><w:rt>{run('reading')}</w:rt>"
+        f"<w:rubyBase>{run('base')}</w:rubyBase></w:ruby></w:r></w:p>"
+        f"<w:p><mc:AlternateContent {mc}><mc:Choice>{run('once')}</mc:Choice>"
+        f"<mc:Fallback>{run('once')}</mc:Fallback></mc:AlternateContent></w:p>"
+    )
+    path = _docx(tmp_path / "a.docx", document=_part(f"<w:body>{body}</w:body>"))
+    assert docx_text(path) == "Contact\tMette\nTel Mette\nbase\nonce\n"
+
+
+def test_a_document_type_is_refused_in_any_encoding(tmp_path):
+    xml = '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE d [<!ENTITY a "b">]><d>&a;</d>'
+    path = _docx(tmp_path / "a.docx", document=xml.encode("utf-16"))
+    with pytest.raises(ValueError):
+        docx_text(path)
+
+
+@pytest.mark.parametrize("limit", ["MAX_UNPACKED_BYTES", "MAX_PARAGRAPHS", "MAX_PARTS"])
+def test_a_document_beyond_the_limits_is_refused(tmp_path, monkeypatch, limit):
+    import nyms.documents
+
+    path = _docx(tmp_path / "a.docx", document=_part(_p("a") + _p("b")))
+    monkeypatch.setattr(nyms.documents, limit, 0)
+    with pytest.raises(ValueError):
+        docx_text(path)
