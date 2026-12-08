@@ -269,9 +269,11 @@ _DK_STREET_SUFFIX = (
     r"centret|center|krogen|krog|hegnet|hegn|gyde|gyden|led|leddet|husene|huse)"
 )
 # A street named after a person may open with initials: "H.C. Andersens Boulevard".
-# Initials here are followed by a space only: across a line break, a stray capital
-# ("Bilag A." above the address) would be pulled into the street.
-_STREET_INITIALS = rf"(?:[{_UC}]\. ?){{1,3}}"
+# Initials here are followed by horizontal white space only (a space, a no-break space, a
+# tab): across a line break, a stray capital ("Bilag A." above the address) would be
+# pulled into the street.
+_HSPACE = r"[^\S\r\n\v\f\x85\u2028\u2029]"
+_STREET_INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
 _DK_STREET = rf"(?:{_STREET_INITIALS})?{_CAP_WORD}(?:\s{_CAP_WORD}){{0,3}}"
 # A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor).
 _DK_FLOOR = r"(?:,?\s(?:st|kl|\d{1,2})\.(?:\s?(?:th|tv|mf|sal)\.?)?)?"

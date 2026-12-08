@@ -571,3 +571,14 @@ def test_initials_and_a_street_word_surname_are_never_left_half_hidden(text, gon
     """'J. Holm' may be a person or a street: either way the initials go with it."""
     out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
     assert gone not in out and " J. " not in out and " A. " not in out
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Kontakt J.\xa0Holm 3 gange.", "Bor på H.C.\xa0Andersens Boulevard 27.", "Bor på H.C.\u202fØrstedsvej 5.", "Bor på A.\tStrandvej 4."],
+)
+def test_initials_join_a_street_after_a_no_break_space_or_tab(text):
+    """Word and PDF text often has a no-break space after an initial."""
+    out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
+    before = out.split("[ADDRESS_1]")[0]
+    assert "[ADDRESS_1]" in out and "." not in before  # no initial left in front
