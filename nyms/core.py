@@ -48,6 +48,7 @@ True
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter as _Counter
 from collections.abc import Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, is_dataclass, replace
@@ -342,14 +343,20 @@ class Pseudonymiser:
         if self.post_detectors:
             # a span that runs over a token of stage 1 keeps only what is outside it, so no
             # token is ever stored as part of a value (it would not come back)
+            # only tokens nyms issued: a bracketed label the author wrote may hold a name
+            issued = [
+                r.surrogate
+                for r in self.mapping.records()
+                if r.surrogate.startswith(("[", "#"))
+            ]
             post_raw = _outside_tokens(
                 detect_raw(out, self.post_detectors),
                 out,
                 _new_positions(replacements, transformed)
                 + [
-                    m.span()
-                    for pattern in (_TOKEN_RE, self.token_re)
-                    for m in pattern.finditer(out)
+                    (m.start(), m.end())
+                    for token in issued
+                    for m in re.finditer(re.escape(token), out)
                 ],
             )
             container_names = {detector_name(d) for d in self._containers}
@@ -793,7 +800,6 @@ def _looks_bracketed(s: str) -> bool:
 
 
 #: titles after which a model may keep one part of a person's name ("Mr Zodiac")
-NAME_TITLES = ("Mr", "Mrs", "Ms", "Miss", "Mx", "Dr", "Prof", "hr", "fru", "Hr", "Fru")
 
 
 def _name_part_index(records) -> dict[str, dict[str, set[str]]]:
@@ -894,12 +900,37 @@ def _new_positions(
     return out
 
 
+NAME_TITLES = ("Mr", "Mrs", "Ms", "Miss", "Mx", "Dr", "Prof", "hr", "fru", "Hr", "Fru")
+
+#: words that stand beside a name without being part of one: stored as a value, they would
+#: be replaced everywhere in the project from then on
+_BESIDE_NAMES = frozenset(
+    w.casefold()
+    for w in (*NAME_TITLES, "Sir", "Madam", "Mme", "Mlle", "Herr", "Frau", "frk")
+    + ("and", "og", "und", "et", "or", "eller", "Dear", "Kære", "Hi", "Hej")
+)
+
+
+def _trimmed(text: str, start: int, end: int) -> tuple[int, int]:
+    """``text[start:end]`` without punctuation, symbols and space at its ends (the marks
+    that belong to a letter stay)."""
+
+    def edge(c: str) -> bool:
+        return unicodedata.category(c)[0] in "PZSC"
+
+    while start < end and edge(text[start]):
+        start += 1
+    while end > start and edge(text[end - 1]):
+        end -= 1
+    return start, end
+
+
 def _outside_tokens(
     spans: list[Span], text: str, tokens: list[tuple[int, int]]
 ) -> list[Span]:
     """*spans* with every character of *tokens* taken out: a span that overlaps one becomes
-    its remaining pieces, without the punctuation around them. A piece that is only a title
-    ("Dr") or has no letter or digit is dropped."""
+    its remaining pieces, without the punctuation around them. Dropped: a piece that is only
+    a title, a greeting or a conjunction, and a lone small letter (a possessive "s")."""
     tokens = sorted(tokens)
     out = []
     for s in spans:
@@ -909,19 +940,14 @@ def _outside_tokens(
             continue
         position = s.start
         for a, b in [*hit, (s.end, s.end)]:
-            piece = re.search(r"[^\W_](?:.*[^\W_])?", text[position:a], re.DOTALL)
-            if piece and piece.group(0) not in NAME_TITLES:
-                start, end = position + piece.start(), position + piece.end()
-                out.append(
-                    Span(
-                        start,
-                        end,
-                        s.entity_type,
-                        text[start:end],
-                        s.score,
-                        s.detector,
-                    )
-                )
+            start, end = _trimmed(text, position, max(position, a))
+            piece = text[start:end]
+            if (
+                piece
+                and piece.casefold() not in _BESIDE_NAMES
+                and not (len(piece) == 1 and piece.islower())
+            ):
+                out.append(Span(start, end, s.entity_type, piece, s.score, s.detector))
             position = max(position, b)
     return out
 

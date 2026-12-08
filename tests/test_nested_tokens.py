@@ -53,3 +53,34 @@ def test_a_token_after_a_shifted_length_is_still_found():
         "Mail a@b.example, then mette Hans Jensen.", r"mette \[PERSON_\d\]"
     )
     assert "mette" not in out and back == "Mail a@b.example, then mette Hans Jensen."
+
+
+def test_a_bracketed_label_the_author_wrote_still_has_its_name_replaced():
+    out, back = _round_trip("Note [CC: Quist] about it.", r"Quist")
+    assert "Quist" not in out and back == "Note [CC: Quist] about it."
+
+
+@pytest.mark.parametrize(
+    "text, pattern",
+    [
+        ("Hans Jensen og Hans Jensen.", r"\[PERSON_1\] og \[PERSON_1\]"),
+        ("mr. Hans Jensen came.", r"mr\. \[PERSON_1\]"),
+        ("Hans Jensen's car.", r"\[PERSON_1\]'s"),
+    ],
+)
+def test_words_beside_a_name_are_not_stored_as_values(text, pattern):
+    nym = Pseudonymiser(
+        "t",
+        names=["Hans Jensen"],
+        post_detectors=[_reports(pattern)],
+        store={},
+        key=b"k" * 32,
+    )
+    out = nym.pseudonymise(text).text
+    assert nym.reidentify(out).text == text
+    assert [r.original for r in nym.mapping.records()] == ["Hans Jensen"]
+
+
+def test_a_vowel_sign_at_the_end_of_a_name_is_not_left_behind():
+    out, back = _round_trip("Hans Jensen सीता, bye.", r"\[PERSON_1\] [^,]+")
+    assert out == "[PERSON_1] [PERSON_2], bye." and back == "Hans Jensen सीता, bye."
