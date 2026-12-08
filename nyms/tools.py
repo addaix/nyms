@@ -132,6 +132,51 @@ def reidentify(
     return {**_emit(r.text, out), "restored": r.restored, "unmatched": r.unmatched}
 
 
+def pseudonymise_tree(
+    source: str,
+    *,
+    out: str,
+    project: str = "default",
+    policy: str | None = None,
+    names: str = "",
+    strategy: str | None = None,
+    encrypt: bool = False,
+    detection: str | None = None,
+) -> dict:
+    """Pseudonymise the text files of the folder *source* into the new folder *out*, with a manifest.
+
+    File and folder names are pseudonymised too; anything that is not a UTF-8 text file is
+    left out, never copied (``left_out`` counts them). See :mod:`nyms.tree`.
+    """
+    from nyms.tree import pseudonymise_tree as run
+
+    p = _pseudonymiser(
+        project,
+        policy=policy,
+        names=names,
+        strategy=strategy,
+        encrypt=encrypt,
+        detection=detection,
+    )
+    manifest = run(source, out, pseudonymiser=p)
+    return {
+        "out": out,
+        "files": len(manifest["files"]),
+        "spans": sum(f["spans"] for f in manifest["files"]),
+        "left_out": manifest["left_out"],
+    }
+
+
+def reidentify_tree(
+    source: str, *, out: str, project: str = "default", encrypt: bool = False
+) -> dict:
+    """Put the originals back into the folder *source*, writing the new folder *out*."""
+    from nyms.tree import reidentify_tree as run
+
+    p = _pseudonymiser(project, encrypt=encrypt)
+    return {"out": out, **run(source, out, pseudonymiser=p)}
+
+
 def detect(
     text: str = "", *, path: str = "", names: str = "", policy: str = "default"
 ) -> list[dict]:
@@ -262,6 +307,8 @@ def settings(*, project: str = "default") -> dict:
 _dispatch_funcs = [
     pseudonymise,
     reidentify,
+    pseudonymise_tree,
+    reidentify_tree,
     pseudonymise_text,
     reidentify_text,
     detect,

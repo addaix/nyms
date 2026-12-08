@@ -116,6 +116,15 @@ p = Pseudonymiser("case-2026", detectors=detectors, post_detectors=post)
 
 The Claude pass needs the `claude` extra (`nyms[claude]`): it goes through [aix](https://github.com/thorwhalen/aix)'s isolated `claude -p` call (no API key, no tools, no session kept). Ollama needs only a running server on this machine (`OLLAMA_HOST`; model `qwen3.6:35b-a3b-coding` by default). Jev reads `TYPESAFE_API_KEY`. A model pass that fails raises `nyms.errors.DeidentificationError` and returns nothing partial. Measured false-negative and false-positive rates of each set-up, on a synthetic labelled set of e-mail and chat messages, are in [`docs/research/detectors-measured-2026-12-02.md`](docs/research/detectors-measured-2026-12-02.md); the evaluation reruns with `python misc/eval/detectors.py`.
 
+## Whole folders
+
+```bash
+nyms pseudonymise-tree notes/ --out notes-shared/ --project case42 --names "Hans Jensen"
+nyms reidentify-tree answer/ --out answer-restored/ --project case42
+```
+
+The output is a new folder: the UTF-8 text files rewritten under one project, names of files and folders included, and `nyms-manifest.json` (path, hash and span count of each file written; nothing from the source). Anything else (other suffixes, non-UTF-8, hidden files, links) is left out, never copied. Check file names before sharing: a name no detector can read there (`HansJensen.txt`) stays. From Python: `nyms.tree`.
+
 ## For other programs: one function per direction
 
 A program that stores or sends text needs a project name and two functions. The project's settings decide detection, surrogate form, policy and encryption, so every caller of a project issues the same surrogates:
