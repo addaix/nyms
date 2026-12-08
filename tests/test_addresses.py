@@ -543,11 +543,10 @@ def test_a_street_named_with_initials_is_replaced_whole(text, street):
 @pytest.mark.parametrize(
     "text, kept",
     [
-        ("Advokat J. Holm 3 gange tidligere.", "3 gange"),  # a person, not a street
         ("Bilag A.\nStrandvejen 4, 2100 København Ø", "Bilag A.\n"),  # not across lines
     ],
 )
-def test_initials_join_a_street_only_on_one_line_and_before_two_words(text, kept):
+def test_initials_join_a_street_only_on_one_line(text, kept):
     out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
     assert kept in out
 
@@ -558,3 +557,17 @@ def test_initials_join_a_street_only_on_one_line_and_before_two_words(text, kept
 def test_initials_before_a_one_word_street_compound_stay_in_the_address(text):
     out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
     assert out == "Bor på [ADDRESS_1]."
+
+
+@pytest.mark.parametrize(
+    "text, gone",
+    [
+        ("Kontakt A. Holm 3 gange.", "Holm"),
+        ("Ask J. Holm 3 times.", "Holm"),
+        ("Advokat J. Holm 3 gange tidligere.", "Holm"),
+    ],
+)
+def test_initials_and_a_street_word_surname_are_never_left_half_hidden(text, gone):
+    """'J. Holm' may be a person or a street: either way the initials go with it."""
+    out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
+    assert gone not in out and " J. " not in out and " A. " not in out
