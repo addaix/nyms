@@ -1,4 +1,4 @@
-> built 2026-12-08 10:30 UTC from 61a85ea (main) · nyms 0.0.32. Details: build_info.json
+> built 2026-12-08 11:21 UTC from 316f510 (main) · nyms 0.0.33. Details: build_info.json
 
 # index.html.md
 
@@ -1328,7 +1328,9 @@ mapping store’s directory. Resolution order of [`resolve_key()`](_autosummary/
 1. the environment, for CI and scripted use (hex or base64): `NYMS_KEY`, used as it is
    for **every** project (so under a keyed strategy one value gets one token in all of them,
    which links the projects); or `NYMS_ROOT_KEY`, a root from which each project gets its
-   own key ([`derive_project_key()`](_autosummary/nyms.keys.html.md#nyms.keys.derive_project_key)). Setting both is an error;
+   own key ([`derive_project_key()`](_autosummary/nyms.keys.html.md#nyms.keys.derive_project_key)). Setting both is an error. The root never replaces
+   a key a project already has: a project with a key file keeps using it, and one keyed by a
+   passphrase is refused, so what was made before the root stays readable;
 2. a per-project key file under the user’s config dir (`~/.config/nyms/keys/<project>.key`,
    mode 0600), created with 32 random bytes on first use;
 3. a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt
@@ -1424,7 +1426,9 @@ The project’s key, by the resolution order in the module docstring.
 
 `env_var=None` ignores the environment altogether, the root key included.
 Raises `FileNotFoundError` when no key exists and *create* is false, `ValueError`
-when both environment variables are set.
+when both environment variables are set, when the root variable is set but empty, when
+a *passphrase* is given while the root is set, or when the root is set for a project
+keyed by a passphrase.
 
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
@@ -3719,7 +3723,7 @@ A name whose original would not be one plain path component keeps its token.
 
 # About this build
 
-This documentation was built on **2026-12-08 10:30 UTC** from commit <a href="https://github.com/addaix/nyms/commit/61a85ea09dd6a909aa7fe88d5661a7be0c4ad5bb"><code>61a85ea</code></a> on branch <code>main</code>, for **nyms 0.0.32** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 11:21 UTC** from commit <a href="https://github.com/addaix/nyms/commit/316f5108c458fa48ecdce67668dcc0809d84dcd7"><code>316f510</code></a> on branch <code>main</code>, for **nyms 0.0.33** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3728,7 +3732,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/61a85ea09dd6a909aa7fe88d5661a7be0c4ad5bb"><code>61a85ea09dd6a909aa7fe88d5661a7be0c4ad5bb</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/316f5108c458fa48ecdce67668dcc0809d84dcd7"><code>316f5108c458fa48ecdce67668dcc0809d84dcd7</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3739,9 +3743,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48040102073">48040102073</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48048598008">48048598008</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>61a85ea09dd6a909aa7fe88d5661a7be0c4ad5bb</code> (in the history of the built commit) |
+| Event commit | <code>316f5108c458fa48ecdce67668dcc0809d84dcd7</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3766,13 +3770,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.32/">0.0.32</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.33/">0.0.33</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 61a85ea09dd6a909aa7fe88d5661a7be0c4ad5bb
+git checkout 316f5108c458fa48ecdce67668dcc0809d84dcd7
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

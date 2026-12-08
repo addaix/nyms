@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=f2234cd1"></script>
+    <script src="../_static/documentation_options.js?v=565bc8c8"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.32" />
+  <meta name="docsearch:version" content="0.0.33" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -421,7 +421,9 @@ mapping store’s directory. Resolution order of <a class="reference internal" h
 <li><p>the environment, for CI and scripted use (hex or base64): <code class="docutils literal notranslate"><span class="pre">NYMS_KEY</span></code>, used as it is
 for <strong>every</strong> project (so under a keyed strategy one value gets one token in all of them,
 which links the projects); or <code class="docutils literal notranslate"><span class="pre">NYMS_ROOT_KEY</span></code>, a root from which each project gets its
-own key (<a class="reference internal" href="#nyms.keys.derive_project_key" title="nyms.keys.derive_project_key"><code class="xref py py-func docutils literal notranslate"><span class="pre">derive_project_key()</span></code></a>). Setting both is an error;</p></li>
+own key (<a class="reference internal" href="#nyms.keys.derive_project_key" title="nyms.keys.derive_project_key"><code class="xref py py-func docutils literal notranslate"><span class="pre">derive_project_key()</span></code></a>). Setting both is an error. The root never replaces
+a key a project already has: a project with a key file keeps using it, and one keyed by a
+passphrase is refused, so what was made before the root stays readable;</p></li>
 <li><p>a per-project key file under the user’s config dir (<code class="docutils literal notranslate"><span class="pre">~/.config/nyms/keys/&lt;project&gt;.key</span></code>,
 mode 0600), created with 32 random bytes on first use;</p></li>
 <li><p>a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt
@@ -555,7 +557,9 @@ are one store.</p>
 <dd><p>The project’s key, by the resolution order in the module docstring.</p>
 <p><code class="docutils literal notranslate"><span class="pre">env_var=None</span></code> ignores the environment altogether, the root key included.
 Raises <code class="docutils literal notranslate"><span class="pre">FileNotFoundError</span></code> when no key exists and <em>create</em> is false, <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>
-when both environment variables are set.</p>
+when both environment variables are set, when the root variable is set but empty, when
+a <em>passphrase</em> is given while the root is set, or when the root is set for a project
+keyed by a passphrase.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></a></span></p>

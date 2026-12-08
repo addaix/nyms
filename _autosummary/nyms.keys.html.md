@@ -9,7 +9,9 @@ mapping store’s directory. Resolution order of [`resolve_key()`](#nyms.keys.re
 1. the environment, for CI and scripted use (hex or base64): `NYMS_KEY`, used as it is
    for **every** project (so under a keyed strategy one value gets one token in all of them,
    which links the projects); or `NYMS_ROOT_KEY`, a root from which each project gets its
-   own key ([`derive_project_key()`](#nyms.keys.derive_project_key)). Setting both is an error;
+   own key ([`derive_project_key()`](#nyms.keys.derive_project_key)). Setting both is an error. The root never replaces
+   a key a project already has: a project with a key file keeps using it, and one keyed by a
+   passphrase is refused, so what was made before the root stays readable;
 2. a per-project key file under the user’s config dir (`~/.config/nyms/keys/<project>.key`,
    mode 0600), created with 32 random bytes on first use;
 3. a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt
@@ -105,7 +107,9 @@ The project’s key, by the resolution order in the module docstring.
 
 `env_var=None` ignores the environment altogether, the root key included.
 Raises `FileNotFoundError` when no key exists and *create* is false, `ValueError`
-when both environment variables are set.
+when both environment variables are set, when the root variable is set but empty, when
+a *passphrase* is given while the root is set, or when the root is set for a project
+keyed by a passphrase.
 
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
