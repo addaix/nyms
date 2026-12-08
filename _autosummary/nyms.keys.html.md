@@ -6,7 +6,10 @@ The key is the “additional information” of GDPR Art. 4(5): whoever holds it 
 store can re-identify. So it never sits next to the pseudonymised text, and never inside the
 mapping store’s directory. Resolution order of [`resolve_key()`](#nyms.keys.resolve_key):
 
-1. the environment variable (`NYMS_KEY`, hex or base64), for CI and scripted use;
+1. the environment, for CI and scripted use (hex or base64): `NYMS_KEY`, used as it is
+   for **every** project (so under a keyed strategy one value gets one token in all of them,
+   which links the projects); or `NYMS_ROOT_KEY`, a root from which each project gets its
+   own key ([`derive_project_key()`](#nyms.keys.derive_project_key)). Setting both is an error;
 2. a per-project key file under the user’s config dir (`~/.config/nyms/keys/<project>.key`,
    mode 0600), created with 32 random bytes on first use;
 3. a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt
@@ -27,15 +30,25 @@ counter surrogates survive it, since they live in the store).
 True
 ```
 
+### Module Attributes
+
+| [`MIN_ROOT_KEY_BYTES`](#nyms.keys.MIN_ROOT_KEY_BYTES)   | shortest root key accepted, in bytes   |
+|-----------------------------------------------------------------------|----------------------------------------|
+
 ### Functions
 
-| [`config_dir`](#nyms.keys.config_dir)()                                  | `$XDG_CONFIG_HOME/nyms` or `~/.config/nyms`.                                          |
-|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`data_dir`](#nyms.keys.data_dir)()                                    | `$XDG_DATA_HOME/nyms` or `~/.local/share/nyms`: where mapping stores live by default. |
-| [`decode_key`](#nyms.keys.decode_key)(text)                              | A key from its hex or base64 text form.                                               |
-| [`derive_key`](#nyms.keys.derive_key)(passphrase, \*, salt[, length])    | scrypt key derivation (stdlib).                                                       |
-| `key_path`(project, \*[, key_dir])                                                             |                                                                                       |
-| [`resolve_key`](#nyms.keys.resolve_key)([project, env_var, key_dir, ...]) | The project's key, by the resolution order in the module docstring.                   |
+| [`config_dir`](#nyms.keys.config_dir)()                               | `$XDG_CONFIG_HOME/nyms` or `~/.config/nyms`.                                                                                                                        |
+|---------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`data_dir`](#nyms.keys.data_dir)()                                 | `$XDG_DATA_HOME/nyms` or `~/.local/share/nyms`: where mapping stores live by default.                                                                               |
+| [`decode_key`](#nyms.keys.decode_key)(text)                           | A key from its hex or base64 text form.                                                                                                                             |
+| [`derive_key`](#nyms.keys.derive_key)(passphrase, \*, salt[, length]) | scrypt key derivation (stdlib).                                                                                                                                     |
+| [`derive_project_key`](#nyms.keys.derive_project_key)(root, project)          | The key of *project* under the root key *root*: HKDF-SHA256 (RFC 5869) with the project name as context, so no project's key reveals the root or another project's. |
+| `key_path`(project, \*[, key_dir])                                                          |                                                                                                                                                                     |
+| [`resolve_key`](#nyms.keys.resolve_key)([project, env_var, ...])       | The project's key, by the resolution order in the module docstring.                                                                                                 |
+
+### nyms.keys.MIN_ROOT_KEY_BYTES *= 16*
+
+shortest root key accepted, in bytes
 
 ### nyms.keys.config_dir()
 
@@ -70,11 +83,29 @@ scrypt key derivation (stdlib). Argon2id is the replacement when `argon2-cffi` i
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
 
-### nyms.keys.resolve_key(project='default', , env_var='NYMS_KEY', key_dir=None, passphrase=None, create=True)
+### nyms.keys.derive_project_key(root, project)
+
+The key of *project* under the root key *root*: HKDF-SHA256 (RFC 5869) with the
+project name as context, so no project’s key reveals the root or another project’s.
+The name counts without its letter case, since on a case-insensitive disk two spellings
+are one store.
+
+```pycon
+>>> root = bytes(range(32))
+>>> len(derive_project_key(root, "a")), derive_project_key(root, "a") == derive_project_key(root, "b")
+(32, False)
+```
+
+* **Return type:**
+  [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
+
+### nyms.keys.resolve_key(project='default', , env_var='NYMS_KEY', root_env_var='NYMS_ROOT_KEY', key_dir=None, passphrase=None, create=True)
 
 The project’s key, by the resolution order in the module docstring.
 
-Raises `FileNotFoundError` when no key exists and *create* is false.
+`env_var=None` ignores the environment altogether, the root key included.
+Raises `FileNotFoundError` when no key exists and *create* is false, `ValueError`
+when both environment variables are set.
 
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=6a9d8632"></script>
+    <script src="../../_static/documentation_options.js?v=cee5022b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.26" />
+  <meta name="docsearch:version" content="0.0.27" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -718,7 +718,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">store can re-identify. So it never sits next to the pseudonymised text, and never inside the</span>
 <span class="sd">mapping store's directory. Resolution order of :func:`resolve_key`:</span>
 
-<span class="sd">1. the environment variable (``NYMS_KEY``, hex or base64), for CI and scripted use;</span>
+<span class="sd">1. the environment, for CI and scripted use (hex or base64): ``NYMS_KEY``, used as it is</span>
+<span class="sd">   for **every** project (so under a keyed strategy one value gets one token in all of them,</span>
+<span class="sd">   which links the projects); or ``NYMS_ROOT_KEY``, a root from which each project gets its</span>
+<span class="sd">   own key (:func:`derive_project_key`). Setting both is an error;</span>
 <span class="sd">2. a per-project key file under the user's config dir (``~/.config/nyms/keys/&lt;project&gt;.key``,</span>
 <span class="sd">   mode 0600), created with 32 random bytes on first use;</span>
 <span class="sd">3. a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt</span>
@@ -743,6 +746,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">base64</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">binascii</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hmac</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">secrets</span>
@@ -750,6 +754,10 @@ window.runMermaid = runMermaid;</script>
 
 <span class="n">KEY_BYTES</span> <span class="o">=</span> <span class="mi">32</span>
 <span class="n">DEFAULT_ENV_VAR</span> <span class="o">=</span> <span class="s2">"NYMS_KEY"</span>
+<span class="n">DEFAULT_ROOT_ENV_VAR</span> <span class="o">=</span> <span class="s2">"NYMS_ROOT_KEY"</span>
+<span class="c1">#: shortest root key accepted, in bytes</span>
+<span class="n">MIN_ROOT_KEY_BYTES</span> <span class="o">=</span> <span class="mi">16</span>
+<span class="n">_PROJECT_KEY_CONTEXT</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">"nyms project key v1:"</span>
 <span class="n">_SCRYPT_N</span><span class="p">,</span> <span class="n">_SCRYPT_R</span><span class="p">,</span> <span class="n">_SCRYPT_P</span> <span class="o">=</span> <span class="mi">2</span><span class="o">**</span><span class="mi">15</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">1</span>
 <span class="n">_SCRYPT_MAXMEM</span> <span class="o">=</span> <span class="mi">2</span><span class="o">**</span><span class="mi">27</span>  <span class="c1"># 128 MiB: 128 * r * n bytes plus headroom</span>
 
@@ -837,6 +845,26 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<div class="viewcode-block" id="derive_project_key">
+<a class="viewcode-back" href="../../_autosummary/nyms.keys.html#nyms.keys.derive_project_key">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">derive_project_key</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">project</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The key of *project* under the root key *root*: HKDF-SHA256 (RFC 5869) with the</span>
+<span class="sd">    project name as context, so no project's key reveals the root or another project's.</span>
+<span class="sd">    The name counts without its letter case, since on a case-insensitive disk two spellings</span>
+<span class="sd">    are one store.</span>
+
+<span class="sd">    &gt;&gt;&gt; root = bytes(range(32))</span>
+<span class="sd">    &gt;&gt;&gt; len(derive_project_key(root, "a")), derive_project_key(root, "a") == derive_project_key(root, "b")</span>
+<span class="sd">    (32, False)</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">MIN_ROOT_KEY_BYTES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a root key needs at least </span><span class="si">{</span><span class="n">MIN_ROOT_KEY_BYTES</span><span class="si">}</span><span class="s2"> bytes"</span><span class="p">)</span>
+    <span class="n">pseudo_random</span> <span class="o">=</span> <span class="n">hmac</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="nb">bytes</span><span class="p">(</span><span class="mi">32</span><span class="p">),</span> <span class="n">root</span><span class="p">,</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">)</span><span class="o">.</span><span class="n">digest</span><span class="p">()</span>
+    <span class="n">info</span> <span class="o">=</span> <span class="n">_PROJECT_KEY_CONTEXT</span> <span class="o">+</span> <span class="n">project</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">hmac</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="n">pseudo_random</span><span class="p">,</span> <span class="n">info</span> <span class="o">+</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\x01</span><span class="s2">"</span><span class="p">,</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">)</span><span class="o">.</span><span class="n">digest</span><span class="p">()</span></div>
+
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_write_private</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
@@ -854,16 +882,29 @@ window.runMermaid = runMermaid;</script>
     <span class="n">project</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"default"</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">env_var</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">DEFAULT_ENV_VAR</span><span class="p">,</span>
+    <span class="n">root_env_var</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">DEFAULT_ROOT_ENV_VAR</span><span class="p">,</span>
     <span class="n">key_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">passphrase</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">create</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The project's key, by the resolution order in the module docstring.</span>
 
-<span class="sd">    Raises ``FileNotFoundError`` when no key exists and *create* is false.</span>
+<span class="sd">    ``env_var=None`` ignores the environment altogether, the root key included.</span>
+<span class="sd">    Raises ``FileNotFoundError`` when no key exists and *create* is false, ``ValueError``</span>
+<span class="sd">    when both environment variables are set.</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="n">env_var</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">env_var</span><span class="p">):</span>
-        <span class="k">return</span> <span class="n">decode_key</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="n">env_var</span><span class="p">])</span>
+    <span class="n">raw</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">env_var</span><span class="p">)</span> <span class="k">if</span> <span class="n">env_var</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">root</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">root_env_var</span><span class="p">)</span> <span class="k">if</span> <span class="n">env_var</span> <span class="ow">and</span> <span class="n">root_env_var</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">raw</span> <span class="ow">and</span> <span class="n">root</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"both </span><span class="si">{</span><span class="n">env_var</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">root_env_var</span><span class="si">}</span><span class="s2"> are set: keep </span><span class="si">{</span><span class="n">env_var</span><span class="si">}</span><span class="s2"> to go on reading "</span>
+            <span class="sa">f</span><span class="s2">"what was made under it, or </span><span class="si">{</span><span class="n">root_env_var</span><span class="si">}</span><span class="s2"> for one key per project"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">raw</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">decode_key</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">root</span><span class="p">:</span>
+        <span class="n">_check_project_name</span><span class="p">(</span><span class="n">project</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">derive_project_key</span><span class="p">(</span><span class="n">decode_key</span><span class="p">(</span><span class="n">root</span><span class="p">),</span> <span class="n">project</span><span class="p">)</span>
     <span class="n">path</span> <span class="o">=</span> <span class="n">key_path</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">key_dir</span><span class="o">=</span><span class="n">key_dir</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">passphrase</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">salt_path</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".salt"</span><span class="p">)</span>

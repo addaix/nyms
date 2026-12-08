@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=6a9d8632"></script>
+    <script src="_static/documentation_options.js?v=cee5022b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -57,7 +57,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.26" />
+  <meta name="docsearch:version" content="0.0.27" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -524,7 +524,8 @@ cat<span class="w"> </span>answer.txt<span class="w"> </span><span class="p">|</
 </section>
 <section id="where-the-mapping-and-the-key-live">
 <h2>Where the mapping and the key live<a class="headerlink" href="#where-the-mapping-and-the-key-live" title="Link to this heading">#</a></h2>
-<p>The mapping store (surrogate, original, type) is the key to the text. By default it is a set of JSON files under <code class="docutils literal notranslate"><span class="pre">~/.local/share/nyms/&lt;project&gt;/mapping/</span></code>, and the project key is 32 random bytes in <code class="docutils literal notranslate"><span class="pre">~/.config/nyms/keys/&lt;project&gt;.key</span></code> (mode 0600), created on first use; <code class="docutils literal notranslate"><span class="pre">NYMS_KEY</span></code> in the environment overrides it, and <code class="docutils literal notranslate"><span class="pre">Pseudonymiser(...,</span> <span class="pre">key=...)</span></code> accepts any bytes. With <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;nyms[crypto]&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">encrypt=True</span></code> the records are Fernet-encrypted under the key before they hit disk; without it they are plaintext in your user directory, which is the trade-off of needing no dependency. Lose the store and <code class="docutils literal notranslate"><span class="pre">[PERSON_1]</span></code> cannot be reversed; lose the key and an encrypted store cannot be read. Back both up, apart from each other.</p>
+<p>The mapping store (surrogate, original, type) is the key to the text. By default it is a set of JSON files under <code class="docutils literal notranslate"><span class="pre">~/.local/share/nyms/&lt;project&gt;/mapping/</span></code>, and the project key is 32 random bytes in <code class="docutils literal notranslate"><span class="pre">~/.config/nyms/keys/&lt;project&gt;.key</span></code> (mode 0600), created on first use; <code class="docutils literal notranslate"><span class="pre">NYMS_KEY</span></code> in the environment overrides it (one key for every project, so keyed tokens can be linked across projects), or <code class="docutils literal notranslate"><span class="pre">NYMS_ROOT_KEY</span></code> does with a separate key derived for each project, and <code class="docutils literal notranslate"><span class="pre">Pseudonymiser(...,</span> <span class="pre">key=...)</span></code> accepts any bytes. With <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;nyms[crypto]&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">encrypt=True</span></code> the records are Fernet-encrypted under the key before they hit disk; without it they are plaintext in your user directory, which is the trade-off of needing no dependency. Lose the store and <code class="docutils literal notranslate"><span class="pre">[PERSON_1]</span></code> cannot be reversed; lose the key and an encrypted store cannot be read. Back both up, apart from each other.</p>
+<p>Moving a project from <code class="docutils literal notranslate"><span class="pre">NYMS_KEY</span></code> to <code class="docutils literal notranslate"><span class="pre">NYMS_ROOT_KEY</span></code> changes its key. An encrypted store, and dates or amounts moved under the old key, are then no longer readable. With the default store nyms refuses rather than returning wrong values; with your own <code class="docutils literal notranslate"><span class="pre">store=</span></code> there is no such check, and shifted dates and scaled amounts come back silently wrong. So finish re-identifying with <code class="docutils literal notranslate"><span class="pre">NYMS_KEY</span></code>, or keep it for that project, and use the root key for new projects.</p>
 <p>Any <code class="docutils literal notranslate"><span class="pre">MutableMapping</span></code> works as the store (<code class="docutils literal notranslate"><span class="pre">store=</span></code>), so <a class="reference external" href="https://github.com/i2mint/dol">dol</a> backends (SQLite, S3) drop in, and <code class="docutils literal notranslate"><span class="pre">store={}</span></code> keeps a run in memory.</p>
 </section>
 <section id="for-ai-agents">
@@ -560,7 +561,7 @@ cat<span class="w"> </span>answer.txt<span class="w"> </span><span class="p">|</
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-08 09:49 UTC from <a href="https://github.com/addaix/nyms/commit/73f9f39b05d4236a0e89e32a95a0bda019042b2d">73f9f39</a> (main) · nyms 0.0.26 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-08 09:53 UTC from <a href="https://github.com/addaix/nyms/commit/4d1ad7e4609703f22f38cccb5e0f391157ad2083">4d1ad7e</a> (main) · nyms 0.0.27 · <a href="about-this-build.html">about this build</a></p>
 
                 </article>
               

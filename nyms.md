@@ -1,4 +1,4 @@
-> built 2026-12-08 09:49 UTC from 73f9f39 (main) · nyms 0.0.26. Details: build_info.json
+> built 2026-12-08 09:53 UTC from 4d1ad7e (main) · nyms 0.0.27. Details: build_info.json
 
 # index.html.md
 
@@ -152,7 +152,9 @@ cat answer.txt | nyms reidentify-text --path - --project mail
 
 ## Where the mapping and the key live
 
-The mapping store (surrogate, original, type) is the key to the text. By default it is a set of JSON files under `~/.local/share/nyms/<project>/mapping/`, and the project key is 32 random bytes in `~/.config/nyms/keys/<project>.key` (mode 0600), created on first use; `NYMS_KEY` in the environment overrides it, and `Pseudonymiser(..., key=...)` accepts any bytes. With `pip install "nyms[crypto]"` and `encrypt=True` the records are Fernet-encrypted under the key before they hit disk; without it they are plaintext in your user directory, which is the trade-off of needing no dependency. Lose the store and `[PERSON_1]` cannot be reversed; lose the key and an encrypted store cannot be read. Back both up, apart from each other.
+The mapping store (surrogate, original, type) is the key to the text. By default it is a set of JSON files under `~/.local/share/nyms/<project>/mapping/`, and the project key is 32 random bytes in `~/.config/nyms/keys/<project>.key` (mode 0600), created on first use; `NYMS_KEY` in the environment overrides it (one key for every project, so keyed tokens can be linked across projects), or `NYMS_ROOT_KEY` does with a separate key derived for each project, and `Pseudonymiser(..., key=...)` accepts any bytes. With `pip install "nyms[crypto]"` and `encrypt=True` the records are Fernet-encrypted under the key before they hit disk; without it they are plaintext in your user directory, which is the trade-off of needing no dependency. Lose the store and `[PERSON_1]` cannot be reversed; lose the key and an encrypted store cannot be read. Back both up, apart from each other.
+
+Moving a project from `NYMS_KEY` to `NYMS_ROOT_KEY` changes its key. An encrypted store, and dates or amounts moved under the old key, are then no longer readable. With the default store nyms refuses rather than returning wrong values; with your own `store=` there is no such check, and shifted dates and scaled amounts come back silently wrong. So finish re-identifying with `NYMS_KEY`, or keep it for that project, and use the root key for new projects.
 
 Any `MutableMapping` works as the store (`store=`), so [dol](https://github.com/i2mint/dol) backends (SQLite, S3) drop in, and `store={}` keeps a run in memory.
 
@@ -1268,7 +1270,10 @@ The key is the “additional information” of GDPR Art. 4(5): whoever holds it 
 store can re-identify. So it never sits next to the pseudonymised text, and never inside the
 mapping store’s directory. Resolution order of [`resolve_key()`](_autosummary/nyms.keys.html.md#nyms.keys.resolve_key):
 
-1. the environment variable (`NYMS_KEY`, hex or base64), for CI and scripted use;
+1. the environment, for CI and scripted use (hex or base64): `NYMS_KEY`, used as it is
+   for **every** project (so under a keyed strategy one value gets one token in all of them,
+   which links the projects); or `NYMS_ROOT_KEY`, a root from which each project gets its
+   own key ([`derive_project_key()`](_autosummary/nyms.keys.html.md#nyms.keys.derive_project_key)). Setting both is an error;
 2. a per-project key file under the user’s config dir (`~/.config/nyms/keys/<project>.key`,
    mode 0600), created with 32 random bytes on first use;
 3. a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt
@@ -1289,15 +1294,25 @@ counter surrogates survive it, since they live in the store).
 True
 ```
 
+### Module Attributes
+
+| [`MIN_ROOT_KEY_BYTES`](_autosummary/nyms.keys.html.md#nyms.keys.MIN_ROOT_KEY_BYTES)   | shortest root key accepted, in bytes   |
+|-----------------------------------------------------------------------|----------------------------------------|
+
 ### Functions
 
-| [`config_dir`](_autosummary/nyms.keys.html.md#nyms.keys.config_dir)()                                  | `$XDG_CONFIG_HOME/nyms` or `~/.config/nyms`.                                          |
-|------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`data_dir`](_autosummary/nyms.keys.html.md#nyms.keys.data_dir)()                                    | `$XDG_DATA_HOME/nyms` or `~/.local/share/nyms`: where mapping stores live by default. |
-| [`decode_key`](_autosummary/nyms.keys.html.md#nyms.keys.decode_key)(text)                              | A key from its hex or base64 text form.                                               |
-| [`derive_key`](_autosummary/nyms.keys.html.md#nyms.keys.derive_key)(passphrase, \*, salt[, length])    | scrypt key derivation (stdlib).                                                       |
-| `key_path`(project, \*[, key_dir])                                                             |                                                                                       |
-| [`resolve_key`](_autosummary/nyms.keys.html.md#nyms.keys.resolve_key)([project, env_var, key_dir, ...]) | The project's key, by the resolution order in the module docstring.                   |
+| [`config_dir`](_autosummary/nyms.keys.html.md#nyms.keys.config_dir)()                               | `$XDG_CONFIG_HOME/nyms` or `~/.config/nyms`.                                                                                                                        |
+|---------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`data_dir`](_autosummary/nyms.keys.html.md#nyms.keys.data_dir)()                                 | `$XDG_DATA_HOME/nyms` or `~/.local/share/nyms`: where mapping stores live by default.                                                                               |
+| [`decode_key`](_autosummary/nyms.keys.html.md#nyms.keys.decode_key)(text)                           | A key from its hex or base64 text form.                                                                                                                             |
+| [`derive_key`](_autosummary/nyms.keys.html.md#nyms.keys.derive_key)(passphrase, \*, salt[, length]) | scrypt key derivation (stdlib).                                                                                                                                     |
+| [`derive_project_key`](_autosummary/nyms.keys.html.md#nyms.keys.derive_project_key)(root, project)          | The key of *project* under the root key *root*: HKDF-SHA256 (RFC 5869) with the project name as context, so no project's key reveals the root or another project's. |
+| `key_path`(project, \*[, key_dir])                                                          |                                                                                                                                                                     |
+| [`resolve_key`](_autosummary/nyms.keys.html.md#nyms.keys.resolve_key)([project, env_var, ...])       | The project's key, by the resolution order in the module docstring.                                                                                                 |
+
+### nyms.keys.MIN_ROOT_KEY_BYTES *= 16*
+
+shortest root key accepted, in bytes
 
 ### nyms.keys.config_dir()
 
@@ -1332,11 +1347,29 @@ scrypt key derivation (stdlib). Argon2id is the replacement when `argon2-cffi` i
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
 
-### nyms.keys.resolve_key(project='default', , env_var='NYMS_KEY', key_dir=None, passphrase=None, create=True)
+### nyms.keys.derive_project_key(root, project)
+
+The key of *project* under the root key *root*: HKDF-SHA256 (RFC 5869) with the
+project name as context, so no project’s key reveals the root or another project’s.
+The name counts without its letter case, since on a case-insensitive disk two spellings
+are one store.
+
+```pycon
+>>> root = bytes(range(32))
+>>> len(derive_project_key(root, "a")), derive_project_key(root, "a") == derive_project_key(root, "b")
+(32, False)
+```
+
+* **Return type:**
+  [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
+
+### nyms.keys.resolve_key(project='default', , env_var='NYMS_KEY', root_env_var='NYMS_ROOT_KEY', key_dir=None, passphrase=None, create=True)
 
 The project’s key, by the resolution order in the module docstring.
 
-Raises `FileNotFoundError` when no key exists and *create* is false.
+`env_var=None` ignores the environment altogether, the root key included.
+Raises `FileNotFoundError` when no key exists and *create* is false, `ValueError`
+when both environment variables are set.
 
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
@@ -3446,16 +3479,18 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-08 09:49 UTC** from commit <a href="https://github.com/addaix/nyms/commit/73f9f39b05d4236a0e89e32a95a0bda019042b2d"><code>73f9f39</code></a> on branch <code>main</code>, for **nyms 0.0.26** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 09:53 UTC** from commit <a href="https://github.com/addaix/nyms/commit/4d1ad7e4609703f22f38cccb5e0f391157ad2083"><code>4d1ad7e</code></a> on branch <code>main</code>, for **nyms 0.0.27** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.27) is behind the latest release on PyPI (0.0.28): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/73f9f39b05d4236a0e89e32a95a0bda019042b2d"><code>73f9f39b05d4236a0e89e32a95a0bda019042b2d</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/4d1ad7e4609703f22f38cccb5e0f391157ad2083"><code>4d1ad7e4609703f22f38cccb5e0f391157ad2083</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3466,9 +3501,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48033100424">48033100424</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48033703177">48033703177</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>73f9f39b05d4236a0e89e32a95a0bda019042b2d</code> (in the history of the built commit) |
+| Event commit | <code>4d1ad7e4609703f22f38cccb5e0f391157ad2083</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3493,13 +3528,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.26/">0.0.26</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.28/">0.0.28</a>, newer than the documented version (0.0.27).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 73f9f39b05d4236a0e89e32a95a0bda019042b2d
+git checkout 4d1ad7e4609703f22f38cccb5e0f391157ad2083
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

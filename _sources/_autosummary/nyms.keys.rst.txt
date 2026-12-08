@@ -4,6 +4,12 @@ nyms.keys
 .. automodule:: nyms.keys
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MIN_ROOT_KEY_BYTES
+   
    .. rubric:: Functions
 
    .. autosummary::
@@ -12,6 +18,7 @@ nyms.keys
       data_dir
       decode_key
       derive_key
+      derive_project_key
       key_path
       resolve_key
    
