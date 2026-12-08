@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e648f5b4"></script>
+    <script src="../../_static/documentation_options.js?v=84bd753f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.39" />
+  <meta name="docsearch:version" content="0.0.40" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -992,7 +992,12 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">r</span><span class="s2">"centret|center|krogen|krog|hegnet|hegn|gyde|gyden|led|leddet|husene|huse)"</span>
 <span class="p">)</span>
 <span class="c1"># A street named after a person may open with initials: "H.C. Andersens Boulevard".</span>
-<span class="n">_DK_STREET</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_INITIALS</span><span class="si">}</span><span class="s2">)?</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">(?:\s</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">)</span><span class="se">{{</span><span class="s2">0,3</span><span class="se">}}</span><span class="s2">"</span>
+<span class="c1"># Initials here are followed by horizontal white space only (a space, a no-break space, a</span>
+<span class="c1"># tab): across a line break, a stray capital ("Bilag A." above the address) would be</span>
+<span class="c1"># pulled into the street.</span>
+<span class="n">_HSPACE</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[^\S\r\n\v\f\x85\u2028\u2029]"</span>
+<span class="n">_STREET_INITIALS</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">]\.</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">?)</span><span class="se">{{</span><span class="s2">1,3</span><span class="se">}}</span><span class="s2">"</span>
+<span class="n">_DK_STREET</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_STREET_INITIALS</span><span class="si">}</span><span class="s2">)?</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">(?:\s</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">)</span><span class="se">{{</span><span class="s2">0,3</span><span class="se">}}</span><span class="s2">"</span>
 <span class="c1"># A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor).</span>
 <span class="n">_DK_FLOOR</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?:,?\s(?:st|kl|\d{1,2})\.(?:\s?(?:th|tv|mf|sal)\.?)?)?"</span>
 <span class="c1"># Danish towns may end in a compass letter: "København N", "København SV".</span>
@@ -1158,7 +1163,8 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># more that do not open with a first name. "Tom Parent called" stays a name; a phrase</span>
     <span class="c1"># replaced by mistake comes back, a name left in clear does not.</span>
     <span class="k">if</span> <span class="n">words</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">in</span> <span class="n">HEADING_WORDS</span> <span class="ow">and</span> <span class="p">(</span>
-        <span class="n">_is_heading_or_label</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">min_words</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">3</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">first_name</span><span class="p">)</span>
+        <span class="n">_is_heading_or_label</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">min_words</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">3</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">first_name</span><span class="p">)</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="kc">False</span>
     <span class="k">if</span> <span class="n">_is_heading_or_label</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">min_words</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">first_name</span><span class="p">:</span>
