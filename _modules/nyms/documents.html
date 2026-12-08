@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=9dd25805"></script>
+    <script src="../../_static/documentation_options.js?v=39aadc1c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.34" />
+  <meta name="docsearch:version" content="0.0.35" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -746,6 +746,9 @@ window.runMermaid = runMermaid;</script>
 <span class="n">MAX_PARTS</span> <span class="o">=</span> <span class="mi">100</span>
 <span class="n">MAX_PARAGRAPHS</span> <span class="o">=</span> <span class="mi">200_000</span>
 <span class="n">_WORD</span> <span class="o">=</span> <span class="s2">"{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"</span>
+<span class="c1">#: the same vocabulary in a file saved as "Strict Open XML": read as the one above, or such</span>
+<span class="c1">#: a file would come out empty, its names unread and nothing said</span>
+<span class="n">_STRICT_WORD</span> <span class="o">=</span> <span class="s2">"{http://purl.oclc.org/ooxml/wordprocessingml/main}"</span>
 <span class="n">_FALLBACK</span> <span class="o">=</span> <span class="s2">"{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"</span>
 <span class="c1">#: elements that stand between words: without a character for them, words run together</span>
 <span class="c1">#: and a name hides inside the result</span>
@@ -754,7 +757,10 @@ window.runMermaid = runMermaid;</script>
           <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_WORD</span><span class="si">}</span><span class="s2">noBreakHyphen"</span><span class="p">:</span> <span class="s2">"-"</span><span class="p">}</span>  <span class="c1"># fmt: skip</span>
 <span class="c1">#: not read: a paragraph inside another (a text box) is its own line, a ruby reading would</span>
 <span class="c1">#: run into its base text, and a fallback repeats what was just read</span>
-<span class="n">_SKIPPED</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_WORD</span><span class="si">}</span><span class="s2">p"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_WORD</span><span class="si">}</span><span class="s2">rt"</span><span class="p">,</span> <span class="n">_FALLBACK</span><span class="p">})</span>
+<span class="c1">#: (and paragraph or run properties hold tab-stop definitions, not tabs)</span>
+<span class="n">_SKIPPED</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_WORD</span><span class="si">}</span><span class="s2">p"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_WORD</span><span class="si">}</span><span class="s2">rt"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_WORD</span><span class="si">}</span><span class="s2">pPr"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_WORD</span><span class="si">}</span><span class="s2">rPr"</span><span class="p">,</span> <span class="n">_FALLBACK</span><span class="p">}</span>
+<span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_paragraphs</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="n">ElementTree</span><span class="o">.</span><span class="n">Element</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -781,6 +787,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">check</span><span class="o">.</span><span class="n">StartDoctypeDeclHandler</span> <span class="o">=</span> <span class="n">refuse</span>
     <span class="n">check</span><span class="o">.</span><span class="n">Parse</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
     <span class="n">root</span> <span class="o">=</span> <span class="n">ElementTree</span><span class="o">.</span><span class="n">fromstring</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">element</span> <span class="ow">in</span> <span class="n">root</span><span class="o">.</span><span class="n">iter</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">element</span><span class="o">.</span><span class="n">tag</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">_STRICT_WORD</span><span class="p">):</span>
+            <span class="n">element</span><span class="o">.</span><span class="n">tag</span> <span class="o">=</span> <span class="n">_WORD</span> <span class="o">+</span> <span class="n">element</span><span class="o">.</span><span class="n">tag</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">_STRICT_WORD</span><span class="p">)</span> <span class="p">:]</span>
     <span class="k">for</span> <span class="n">parent</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">root</span><span class="o">.</span><span class="n">iter</span><span class="p">()):</span>
         <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">parent</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">tag</span> <span class="o">==</span> <span class="n">_FALLBACK</span><span class="p">]:</span>
             <span class="n">parent</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">child</span><span class="p">)</span>
