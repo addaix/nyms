@@ -225,6 +225,7 @@ def configure(
     claude_model: str | None = None,
     local_model: str | None = None,
     jev_model: str | None = None,
+    gliner_model: str | None = None,
     ollama_url: str | None = None,
     names: str | None = None,
 ) -> dict:
@@ -245,6 +246,7 @@ def configure(
         claude_model=claude_model,
         local_model=local_model,
         jev_model=jev_model,
+        gliner_model=gliner_model,
         ollama_url=ollama_url,
         names=_split(names) if names is not None else None,
     )

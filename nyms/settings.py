@@ -9,7 +9,7 @@ name, and every caller of one project issues the same surrogates.
 
 Keys and defaults (:data:`DEFAULTS`): ``detection`` ``"deterministic"``, ``strategy``
 ``"counter"``, ``policy`` ``"default"``, ``encrypt`` ``False``, ``claude_model``,
-``local_model``, ``jev_model``, ``ollama_url`` (``None``: the backend's default), ``names``
+``local_model``, ``jev_model``, ``gliner_model``, ``ollama_url`` (``None``: the backend's default), ``names``
 (the parties you know).
 
 Choose the strategy before the first text is processed: the mapping keeps every surrogate it
@@ -34,6 +34,7 @@ DEFAULTS: dict = {
     "claude_model": None,
     "local_model": None,
     "jev_model": None,
+    "gliner_model": None,
     "ollama_url": None,
     "names": [],
 }
@@ -133,6 +134,7 @@ def pseudonymiser(project: str = "default", **overrides):
         claude_model=s["claude_model"],
         local_model=s["local_model"],
         jev_model=s["jev_model"],
+        gliner_model=s["gliner_model"],
         ollama_url=s["ollama_url"],
     )
     p = Pseudonymiser(

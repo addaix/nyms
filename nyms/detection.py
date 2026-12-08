@@ -11,6 +11,7 @@ detection                   stage 1 (sees the original)                 stage 2 
 ``deterministic``           regex, checksum, gazetteer (no model)       none
 ``claude``                  Claude via the subscription                 none
 ``local``                   a local Ollama model                        none
+``gliner``                  a GLiNER span model on this machine         none
 ``jev``                     Jev judging broad candidates                none
 ``deterministic+claude``    regex, checksum, gazetteer                  Claude
 ``deterministic+local``     regex, checksum, gazetteer                  a local Ollama model
@@ -24,7 +25,7 @@ entry in :data:`DETECTOR_FACTORIES`.
 >>> len(first) > 10, then
 (True, [])
 >>> sorted(DETECTOR_FACTORIES)
-['claude', 'deterministic', 'jev', 'local']
+['claude', 'deterministic', 'gliner', 'jev', 'local']
 """
 
 from __future__ import annotations
@@ -60,13 +61,20 @@ def _jev(*, jev_model: str | None = None, **_) -> list:
     return [JevDetector(model=jev_model or DEFAULT_JEV_MODEL)]
 
 
+def _gliner(*, gliner_model: str | None = None, **_) -> list:
+    from nyms.span_detect import DEFAULT_GLINER_MODEL, GlinerDetector
+
+    return [GlinerDetector(model=gliner_model or DEFAULT_GLINER_MODEL)]
+
+
 #: name -> factory(**options) -> list of detectors. Options: names, claude_model,
-#: local_model, ollama_url, jev_model (each factory takes what it needs).
+#: local_model, ollama_url, jev_model, gliner_model (each factory takes what it needs).
 DETECTOR_FACTORIES: dict[str, Callable[..., list]] = {
     "deterministic": _deterministic,
     "claude": _claude,
     "local": _local,
     "jev": _jev,
+    "gliner": _gliner,
 }
 
 
