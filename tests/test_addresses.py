@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from nyms.addresses import address_candidates, has_postcode
+from nyms.core import Pseudonymiser
 from nyms.model_detect import BASE_GENERATORS, JevDetector, candidate_spans
 
 EVAL = Path(__file__).parent.parent / "misc" / "eval"
@@ -522,3 +523,18 @@ def test_a_custom_postcode_or_its_town_alone_is_looked_up(places):
         .text
     )
     assert "Uusimaa" in out and "Satamakatu" not in out and "ZZ100" not in out
+
+
+@pytest.mark.parametrize(
+    "text, street",
+    [
+        ("Adresse: H.C. Andersens Boulevard 27, 1553 København V", "H.C."),
+        ("Bor på H. C. Ørsteds Vej 4.", "H. C."),
+        ("Hun bor på C.F. Richs Vej 12, 2000 Frederiksberg.", "C.F."),
+    ],
+)
+def test_a_street_named_with_initials_is_replaced_whole(text, street):
+    """The initials of a street named after a person were left before the replaced
+    address ("H.C. [ADDRESS_1]"), which narrows it to a street or two."""
+    out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
+    assert street not in out and "ADDRESS" in out
