@@ -422,6 +422,21 @@ def test_names_alone_on_a_line_are_still_replaced(text):
     assert r.text != text and "PERSON" in r.text
 
 
+@pytest.mark.parametrize(
+    "text, name",
+    [
+        ("We wrote to Tom Parent about it.", "Tom Parent"),
+        ("We wrote to Bo Reading about it.", "Bo Reading"),
+        ("We met Kit Price there.", "Kit Price"),
+    ],
+)
+def test_a_surname_that_is_also_a_heading_word_is_still_a_name(text, name):
+    """A heading word at the end of two words in running text is a surname (Parent,
+    Reading, Price): such a name was left in clear."""
+    out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
+    assert name not in out and "PERSON" in out
+
+
 # --------------------------------------------------------------------------- one token shape
 
 
