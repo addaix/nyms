@@ -6,14 +6,11 @@ import json
 import pytest
 
 from nyms.core import Pseudonymiser
-from nyms.detect import default_detectors
 from nyms.tree import MANIFEST_NAME, pseudonymise_tree, reidentify_tree
 
 
 def _nym(*names):
-    return Pseudonymiser(
-        "t", detectors=default_detectors(names=names), store={}, key=b"k" * 32
-    )
+    return Pseudonymiser("t", names=names, store={}, key=b"k" * 32)
 
 
 def _make(root, files):

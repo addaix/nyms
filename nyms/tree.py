@@ -16,9 +16,7 @@ called twice per file.
 
 >>> from tempfile import TemporaryDirectory
 >>> from nyms.core import Pseudonymiser
->>> from nyms.detect import default_detectors
->>> p = Pseudonymiser("demo", detectors=default_detectors(names=["Hans Jensen"]),
-...                   store={}, key=b"k" * 32)
+>>> p = Pseudonymiser("demo", names=["Hans Jensen"], store={}, key=b"k" * 32)
 >>> with TemporaryDirectory() as tmp:
 ...     _ = (Path(tmp) / "in").mkdir()
 ...     _ = (Path(tmp) / "in" / "hans_jensen.md").write_text("Hans Jensen called.")
@@ -121,7 +119,7 @@ def _replace_known(stem: str, p: Pseudonymiser) -> tuple[str, int]:
             rf"(?<![^\W_]){re.escape(words)}(?![^\W_])", spaced, re.IGNORECASE
         ):
             if not any(m.start() < end and start < m.end() for start, end, _ in found):
-                surrogate = p.mapping.resolve(entity_type, value)
+                surrogate, _ = p.mapping.resolve(entity_type, value)
                 found.append((m.start(), m.end(), surrogate))
     return _splice(stem, found), len(found)
 
