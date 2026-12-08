@@ -7,7 +7,9 @@ mapping store's directory. Resolution order of :func:`resolve_key`:
 1. the environment, for CI and scripted use (hex or base64): ``NYMS_KEY``, used as it is
    for **every** project (so under a keyed strategy one value gets one token in all of them,
    which links the projects); or ``NYMS_ROOT_KEY``, a root from which each project gets its
-   own key (:func:`derive_project_key`). Setting both is an error;
+   own key (:func:`derive_project_key`). Setting both is an error. The root never replaces
+   a key a project already has: a project with a key file keeps using it, and one keyed by a
+   passphrase is refused, so what was made before the root stays readable;
 2. a per-project key file under the user's config dir (``~/.config/nyms/keys/<project>.key``,
    mode 0600), created with 32 random bytes on first use;
 3. a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt
@@ -129,6 +131,7 @@ def derive_project_key(root: bytes, project: str) -> bytes:
     >>> len(derive_project_key(root, "a")), derive_project_key(root, "a") == derive_project_key(root, "b")
     (32, False)
     """
+    _check_project_name(project)
     if len(root) < MIN_ROOT_KEY_BYTES:
         raise ValueError(f"a root key needs at least {MIN_ROOT_KEY_BYTES} bytes")
     pseudo_random = hmac.new(bytes(32), root, hashlib.sha256).digest()
@@ -190,7 +193,9 @@ def resolve_key(
 
     ``env_var=None`` ignores the environment altogether, the root key included.
     Raises ``FileNotFoundError`` when no key exists and *create* is false, ``ValueError``
-    when both environment variables are set.
+    when both environment variables are set, when the root variable is set but empty, when
+    a *passphrase* is given while the root is set, or when the root is set for a project
+    keyed by a passphrase.
     """
     raw = os.environ.get(env_var) if env_var else None
     root = os.environ.get(root_env_var) if env_var and root_env_var else None
@@ -201,10 +206,22 @@ def resolve_key(
         )
     if raw:
         return decode_key(raw)
-    if root:
-        _check_project_name(project)
-        return derive_project_key(decode_key(root), project)
     path = key_path(project, key_dir=key_dir)
+    if root is not None:
+        if not root.strip():  # e.g. `export NYMS_ROOT_KEY=$(cmd)` where cmd failed
+            raise ValueError(f"{root_env_var} is set but empty")
+        if passphrase is not None:
+            raise ValueError(
+                f"a passphrase was given while {root_env_var} is set: unset one of them"
+            )
+        if path.exists():  # a key made before the root: keep reading what it made
+            return _read_secret(path)
+        if path.with_suffix(".salt").exists():
+            raise ValueError(
+                f"project {project!r} is keyed by a passphrase: unset {root_env_var} "
+                "and pass the passphrase"
+            )
+        return derive_project_key(decode_key(root), project)
     if passphrase is not None:
         salt_path = path.with_suffix(".salt")
         if not salt_path.exists():

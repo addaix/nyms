@@ -59,3 +59,36 @@ def test_a_short_root_is_refused(monkeypatch):
     monkeypatch.setenv("NYMS_ROOT_KEY", "00" * 8)
     with pytest.raises(ValueError, match="at least"):
         resolve_key("a")
+
+
+def test_an_existing_key_file_wins_over_the_root(monkeypatch, tmp_path):
+    old = resolve_key("old")  # made before the root
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    assert resolve_key("old") == old != derive_project_key(ROOT, "old")
+    assert resolve_key("new") == derive_project_key(ROOT, "new")
+    assert not (tmp_path / "cfg" / "nyms" / "keys" / "new.key").exists()
+
+
+def test_the_root_refuses_a_passphrase_project(monkeypatch):
+    resolve_key("p", passphrase="correct horse")
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    with pytest.raises(ValueError, match="passphrase"):
+        resolve_key("p")
+
+
+def test_a_passphrase_with_the_root_is_an_error(monkeypatch):
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    with pytest.raises(ValueError, match="passphrase"):
+        resolve_key("a", passphrase="correct horse")
+
+
+def test_an_empty_root_is_an_error_not_a_fallback(monkeypatch, tmp_path):
+    monkeypatch.setenv("NYMS_ROOT_KEY", "  ")
+    with pytest.raises(ValueError, match="empty"):
+        resolve_key("a")
+    assert not (tmp_path / "cfg").exists()
+
+
+def test_derive_project_key_checks_the_name():
+    with pytest.raises(ValueError, match="project name"):
+        derive_project_key(ROOT, "Straße")
