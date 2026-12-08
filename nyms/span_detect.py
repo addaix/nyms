@@ -10,7 +10,13 @@ English, French, German, Spanish, Portuguese and Italian as its languages: **not
 Its accuracy on this package's labelled sets has not been measured.
 
 Such a model reads a limited number of words and drops the rest without saying so, which
-here would be a leak, so the text is read in overlapping windows of ``max_words``.
+here would be a leak, so the text is read in overlapping windows of ``max_words``. What two
+windows report over the same characters becomes one span covering both, so a name cut by a
+window's edge is never preferred to the whole name.
+
+It also cannot report an entity longer than a dozen words (``max_width`` in the default
+model's configuration), which a long address or e-mail address reaches: use
+``deterministic+gliner``, not ``gliner`` alone, unless names are all you are after.
 
 >>> class Fake:
 ...     def predict_entities(self, text, labels, *, threshold):
@@ -26,7 +32,8 @@ from __future__ import annotations
 import re
 import threading
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from types import MappingProxyType
 from typing import Any, ClassVar
 
@@ -57,8 +64,10 @@ GLINER_LABELS: Mapping[str, str] = MappingProxyType(
 _WORD_RE = re.compile(r"\w+(?:[-_]\w+)*|\S")
 
 
+@lru_cache(maxsize=2)
 def load_gliner(model: str) -> Any:
-    """The GLiNER model called *model*: anything with ``predict_entities``."""
+    """The GLiNER model called *model*: anything with ``predict_entities``. Kept for the
+    process, since every new detector would otherwise load the weights again."""
     try:
         from gliner import GLiNER
     except ImportError as e:
@@ -85,6 +94,29 @@ def word_windows(
         yield start, text[start : window[-1][1]]
         if first + max_words >= len(words):
             break
+
+
+def _join_overlapping(spans: list[Span], text: str) -> list[Span]:
+    """One span for each run of overlapping ones: all their characters, the type of the
+    longest of them and the best score among them."""
+    out: list[tuple[Span, int]] = []  # (joined span, length of its longest part)
+    for s in sorted(spans, key=lambda s: (s.start, -s.end)):
+        if not out or s.start >= out[-1][0].end:
+            out.append((s, s.length))
+            continue
+        joined, longest = out[-1]
+        end = max(joined.end, s.end)
+        out[-1] = (
+            replace(
+                joined,
+                end=end,
+                text=text[joined.start : end],
+                score=max(joined.score, s.score),
+                entity_type=s.entity_type if s.length > longest else joined.entity_type,
+            ),
+            max(longest, s.length),
+        )
+    return [s for s, _ in out]
 
 
 @dataclass
@@ -117,7 +149,7 @@ class GlinerDetector:
             return self._loaded
 
     def __call__(self, text: str) -> list[Span]:
-        found: dict[tuple[int, int], Span] = {}
+        found: list[Span] = []
         failure = None
         try:
             for offset, piece in word_windows(
@@ -126,20 +158,19 @@ class GlinerDetector:
                 answers = self._model().predict_entities(
                     piece, list(self.labels), threshold=self.threshold
                 )
-                for answer in answers:
-                    span = self._span(answer, piece, offset)
-                    key = (span.start, span.end)
-                    if key not in found or span.score > found[key].score:
-                        found[key] = span
+                found.extend(self._span(a, piece, offset) for a in answers)
         except DeidentificationError as e:
             failure = str(e)
         except Exception as e:  # the library's own failure, whatever its type
-            failure = f"{self.name}: the model call failed ({type(e).__name__})"
+            failure = (
+                f"{self.name}: loading or calling {self.model!r} failed "
+                f"({type(e).__name__})"
+            )
         if failure:
             # raised outside the except block, so no library message (which may quote
             # the text) rides along as the exception's context
             raise DeidentificationError(failure)
-        return sorted(found.values(), key=lambda s: (s.start, -s.end))
+        return _join_overlapping(found, text)
 
     def _span(self, answer: Mapping, piece: str, offset: int) -> Span:
         start, end = answer["start"], answer["end"]

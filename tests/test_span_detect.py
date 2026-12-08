@@ -108,3 +108,37 @@ def test_as_a_second_pass_it_leaves_the_first_pass_tokens_alone():
     result = nym.pseudonymise("Hans Jensen wrote to Ada.")
     assert result.text == "[PERSON_1] wrote to [PERSON_2]."
     assert nym.reidentify(result.text).text == "Hans Jensen wrote to Ada."
+
+
+def test_a_name_cut_by_a_window_edge_is_replaced_whole():
+    whole, cut = "Anna Maria Berg", "Anna Maria"
+
+    class Cut:
+        def predict_entities(self, text, labels, *, threshold):
+            for needle, score in ((whole, 0.55), (cut, 0.9)):
+                i = text.find(needle)
+                if i >= 0:
+                    span = {"start": i, "end": i + len(needle)}
+                    return [{**span, "label": "person", "score": score}]
+            return []
+
+    (found,) = _detector(Cut())("x " * 198 + whole + " wrote.")
+    assert found.text == whole and found.score == 0.9
+
+
+def test_the_real_loader_keeps_the_model_for_the_process(monkeypatch):
+    import types
+
+    from nyms.span_detect import load_gliner
+
+    loads = []
+    module = types.ModuleType("gliner")
+    module.GLiNER = types.SimpleNamespace(
+        from_pretrained=lambda name: loads.append(name) or Fake()
+    )
+    monkeypatch.setitem(sys.modules, "gliner", module)
+    load_gliner.cache_clear()
+    GlinerDetector(model="m")("one")
+    GlinerDetector(model="m")("two")
+    load_gliner.cache_clear()
+    assert loads == ["m"]
