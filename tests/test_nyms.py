@@ -439,11 +439,18 @@ def test_a_surname_that_is_also_a_heading_word_is_still_a_name(text, name):
 
 @pytest.mark.parametrize(
     "text",
-    ["Please read the Quarterly Report today.", "Send the Bank Account details.", "Vi har brug for din Medical Record."],
+    [
+        "I confirm that Tom Parent attended.",
+        "We know that Kit Price signed it.",
+        "Ask our Tom Parent about it.",
+    ],
 )
-def test_a_heading_phrase_after_a_determiner_is_not_a_name(text):
-    """"the Quarterly Report": names rarely follow an article or a determiner."""
-    assert Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text == text
+def test_a_name_with_a_heading_surname_is_redacted_after_any_word(text):
+    """A person after "that", "our" or "den" stays a person: a determiner rule for
+    "the Quarterly Report" let these names through, and a leaked name costs more than
+    a phrase replaced by mistake."""
+    out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
+    assert "[PERSON_" in out and "Parent" not in out and "Price" not in out
 
 
 # --------------------------------------------------------------------------- one token shape

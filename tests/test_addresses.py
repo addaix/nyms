@@ -545,9 +545,16 @@ def test_a_street_named_with_initials_is_replaced_whole(text, street):
     [
         ("Advokat J. Holm 3 gange tidligere.", "3 gange"),  # a person, not a street
         ("Bilag A.\nStrandvejen 4, 2100 København Ø", "Bilag A.\n"),  # not across lines
-        ("Se punkt B. Nørregade 4", "Se punkt B. "),  # the street without the "B."
     ],
 )
 def test_initials_join_a_street_only_on_one_line_and_before_two_words(text, kept):
     out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
     assert kept in out
+
+
+@pytest.mark.parametrize(
+    "text", ["Bor på H.C. Ørstedsvej 5.", "Bor på H.P. Hansensvej 12.", "Bor på H.C.Ørstedsvej 5."]
+)
+def test_initials_before_a_one_word_street_compound_stay_in_the_address(text):
+    out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
+    assert out == "Bor på [ADDRESS_1]."
