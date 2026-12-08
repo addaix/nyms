@@ -460,7 +460,7 @@ def local_mapping_store(
     codec the store was created with; a mismatch raises :class:`StoreError`.
     """
     import dol
-    from dol.atomic import atomic_write
+    from dol.atomic import DFLT_RETRY, atomic_write
 
     # another process may be reading while this one writes: a record appears whole or not
     write = partial(atomic_write, perms=0o600)
@@ -487,7 +487,8 @@ def local_mapping_store(
             )
     else:
         write(meta, json.dumps({"codec": codec_name, "nyms": 1}).encode())
-    files = dol.Files(str(path), write_func=write)
+    # Windows refuses a read that meets the swap: read again
+    files = dol.Files(str(path), write_func=write, read_retry=DFLT_RETRY)
     if codec is None:
         encode, decode = (lambda b: b), (lambda b: b)
     else:

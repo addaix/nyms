@@ -3,6 +3,7 @@
 import os
 import sys
 import threading
+import time
 
 from nyms.mapping import local_mapping_store
 
@@ -19,6 +20,7 @@ def test_a_rewritten_record_is_never_seen_half_written(tmp_path):
             except Exception as e:  # a truncated file does not parse
                 failures.append(type(e).__name__)
                 return
+            time.sleep(0.001)  # Windows cannot swap a file that is always open
 
     reader = threading.Thread(target=read)
     reader.start()
