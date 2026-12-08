@@ -268,7 +268,8 @@ _DK_STREET_SUFFIX = (
     r"kær|kæret|skoven|skov|ager|ageren|toften|toft|engen|eng|bro|broen|strand|stranden|kvarter|kvarteret|"
     r"centret|center|krogen|krog|hegnet|hegn|gyde|gyden|led|leddet|husene|huse)"
 )
-_DK_STREET = rf"{_CAP_WORD}(?:\s{_CAP_WORD}){{0,3}}"
+# A street named after a person may open with initials: "H.C. Andersens Boulevard".
+_DK_STREET = rf"(?:{_INITIALS})?{_CAP_WORD}(?:\s{_CAP_WORD}){{0,3}}"
 # A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor).
 _DK_FLOOR = r"(?:,?\s(?:st|kl|\d{1,2})\.(?:\s?(?:th|tv|mf|sal)\.?)?)?"
 # Danish towns may end in a compass letter: "København N", "København SV".
