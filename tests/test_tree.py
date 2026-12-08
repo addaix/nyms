@@ -208,3 +208,22 @@ def test_a_file_and_a_folder_under_one_name_write_nothing(tmp_path):
     for targets in (["a.md", "A.md/z.txt"], ["Jos\u00e9.md", "Jose\u0301.md"]):
         with pytest.raises(ValueError, match="under one name"):
             _check_targets(targets)
+
+
+def test_one_person_has_one_token_in_names_and_text(tmp_path):
+    nym = _nym("Hans Jensen")
+    _make(
+        tmp_path / "in",
+        {
+            "HANS-JENSEN.md": "Hans Jensen wrote.",
+            "sub/jensen_cv.md": "Jensen",
+            "jensens_kontrakt.md": "x",
+        },
+    )
+    pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
+    assert _read(tmp_path / "out") == {
+        "[PERSON_1].md": "[PERSON_1] wrote.",
+        "sub/[PERSON_1]_cv.md": "[PERSON_1]",
+        "[PERSON_1]s_kontrakt.md": "x",
+    }
+    assert [r.original for r in nym.mapping.records()] == ["Hans Jensen"]

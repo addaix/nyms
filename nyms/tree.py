@@ -11,7 +11,8 @@ File and folder names get tokens only (a date in a name is not shifted but repla
 the first-pass detectors and from what the project knows, in any letter case, the parts of a
 person's name included; ``_``, ``-`` and ``.`` are also read as spaces. **Check names before
 sharing**: a new value no detector sees there stays (``HansJensen.txt``). A known value in a
-name comes back spelt as the mapping knows it. Text already shaped like a token in the source
+name comes back spelt as the mapping knows it. Encodings inside an accepted file (HTML
+entities, percent escapes) are not decoded, so what they hide is not seen. Text already shaped like a token in the source
 is taken for one, and is filled in on the way back.
 
 Line endings and Unicode form are normalised, as for any text. The tree is read twice, so
@@ -53,6 +54,7 @@ _ESCAPE = re.compile(r"\\u[0-9a-fA-F]{4}|\\U[0-9a-fA-F]{8}|\\x[0-9a-fA-F]{2}")
 #: a shorter part of a person's name is not looked for in file names
 _MIN_NAME_PART = 3
 _MAX_NAME_BYTES = 255
+_GENITIVE = r"(?:['’]?s)?"
 MANIFEST_NAME = "nyms-manifest.json"
 MANIFEST_VERSION = 1
 _NAME_SEPARATORS = re.compile(r"[_\-.]")
@@ -118,22 +120,27 @@ def _spaced(stem: str) -> str:
     return _NAME_SEPARATORS.sub(" ", stem)
 
 
-def _known_values(p: Pseudonymiser) -> list[tuple[str, str]]:
-    """``(value, type)`` of what the project knows, with the parts of persons' names."""
+def _known_values(p: Pseudonymiser) -> list[tuple[str, str, str]]:
+    """``(what to look for, type, value it stands for)`` from what the project knows. A part
+    of a person's name stands for the whole name when only one person has it, as in text."""
     known = [(r.original, r.entity_type) for r in p.mapping.records()]
     known += [(name, "PERSON") for name in p.names]
+    people: dict[str, set[str]] = {}
+    for value, entity_type in known:
+        if entity_type == "PERSON":
+            for part in re.split(r"[\s\-]+", value):
+                if len(part) >= _MIN_NAME_PART and part not in NAME_TITLES:
+                    people.setdefault(part.casefold(), set()).add(value)
     parts = [
-        (part, "PERSON")
-        for value, entity_type in known
-        if entity_type == "PERSON"
-        for part in value.split()
-        if len(part) >= _MIN_NAME_PART and part.rstrip(".") not in NAME_TITLES
+        (part, "PERSON", next(iter(whole)) if len(whole) == 1 else part)
+        for part, whole in people.items()
     ]
-    return known + parts
+    return [(value, entity_type, value) for value, entity_type in known] + parts
 
 
 def _name_findings(stem: str, p: Pseudonymiser) -> list[tuple[int, int, str, str]]:
-    """``(start, end, type, value)`` of everything in a name that must not be shared."""
+    """``(start, end, type, value)`` of everything in a name that must not be shared, what
+    the project already knows first."""
 
     def sensitive(spans):
         accepted, rejected = p.policy.split(spans)
@@ -146,13 +153,21 @@ def _name_findings(stem: str, p: Pseudonymiser) -> list[tuple[int, int, str, str
     spans = sensitive(as_written) + sensitive(
         s for s in p.detect(spaced) if not any(s.overlaps(d) for d in dates)
     )
-    found = [(s.start, s.end, s.entity_type, stem[s.start : s.end]) for s in spans]
-    for value, entity_type in _known_values(p):
-        pattern = rf"(?<![^\W_]){re.escape(_spaced(value))}(?![^\W_])"
+    found = []
+    for sought, entity_type, value in _known_values(p):
+        # a genitive ending on a name stays outside what is replaced
+        ending = _GENITIVE if entity_type in ("PERSON", "ORG") else ""
+        pattern = rf"(?<![^\W_]){re.escape(_spaced(sought))}(?={ending}(?![^\W_]))"
         found += [
             (m.start(), m.end(), entity_type, value)
             for m in re.finditer(pattern, spaced, re.IGNORECASE)
         ]
+    covered = [(start, end) for start, end, *_ in found]
+    for span in spans:  # a detector adds what is not known, or reaches further
+        if not any(a <= span.start and span.end <= b + 1 for a, b in covered):
+            found.append(
+                (span.start, span.end, span.entity_type, stem[span.start : span.end])
+            )
     return found
 
 
@@ -236,8 +251,8 @@ def _write_all(out: Path, files: list[tuple[str, bytes]]) -> None:
     """Write every file into *out*, or none: a partial folder never takes its place."""
     _check_targets([target for target, _ in files])
     out.parent.mkdir(parents=True, exist_ok=True)
-    staging = out.parent / f".{out.name}.partial-{uuid.uuid4().hex}"
-    failure = None
+    staging = out.parent / f".nyms-partial-{uuid.uuid4().hex}"
+    failed, failure = False, None
     try:
         staging.mkdir()
         for target, data in files:
@@ -249,11 +264,11 @@ def _write_all(out: Path, files: list[tuple[str, bytes]]) -> None:
             out.rmdir()  # checked empty
         staging.rename(out)
     except OSError as e:
-        failure = e.errno
+        failed, failure = True, e.errno
     finally:
         if staging.exists():
             shutil.rmtree(staging)  # only what this call made
-    if failure is not None:  # raised here so that no path travels with the error
+    if failed:  # raised here so that no path travels with the error
         raise OSError(
             failure, f"the output folder could not be written (errno {failure})"
         )
@@ -271,8 +286,9 @@ def pseudonymise_tree(
     source, out, p = Path(source), Path(out), pseudonymiser
     _check_folders(source, out)
     files, left_out = _text_files(source, suffixes)
-    for relative, text in files:  # first reading: learn every value
+    for _, text in files:  # first reading: learn every value, from the texts first
         p.pseudonymise(text)
+    for relative, _ in files:
         for stem, _ in _parts(relative):
             _pseudonymise_name(stem, p)
     planned = []
