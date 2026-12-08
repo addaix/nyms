@@ -426,12 +426,18 @@ def _heuristic_name_validate(m: re.Match):
         return False
     if all(w.casefold() in NAME_STOPWORDS for w in words):
         return False
-    if (
-        words[-1].casefold() in HEADING_WORDS or words[0].casefold() in HEADING_WORDS
-    ) or (
-        _is_heading_or_label(m, min_words=3)
-        and words[0].casefold() not in bundled_first_names()
+    first_name = words[0].casefold() in bundled_first_names()
+    if words[0].casefold() in HEADING_WORDS:
+        return False
+    # A heading word at the end is also a surname often enough (Price, Parent, Reading,
+    # Order): it makes a heading only on a line or label of its own, or in three words or
+    # more that do not open with a first name. "Tom Parent called" stays a name; a phrase
+    # replaced by mistake comes back, a name left in clear does not.
+    if words[-1].casefold() in HEADING_WORDS and (
+        _is_heading_or_label(m, min_words=2) or (len(words) >= 3 and not first_name)
     ):
+        return False
+    if _is_heading_or_label(m, min_words=3) and not first_name:
         return False
     before = m.string[: m.start()].rstrip()
     sentence_start = not before or before[-1] in ".!?:\n"
