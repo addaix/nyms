@@ -47,7 +47,7 @@ def test_round_trip_with_one_token_across_files_and_names(tmp_path):
         assert entry["sha256"] == hashlib.sha256(data).hexdigest()
     written = (tmp_path / "out" / MANIFEST_NAME).read_text()
     assert "Hans" not in written and "hans@" not in written
-    assert json.loads(written)["mapping_records"] == 2
+    assert set(json.loads(written)) == {"version", "files"}
     done = reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=nym)
     assert _read(tmp_path / "back") == files and done["unmatched"] == []
 
@@ -101,7 +101,7 @@ def test_the_output_folder_must_be_new_and_apart(tmp_path, out):
 
 def test_two_files_that_would_share_a_name_write_nothing(tmp_path):
     _make(tmp_path / "in", {"Hans Jensen.txt": "a", "[PERSON_1].txt": "b"})
-    with pytest.raises(ValueError, match="both be written"):
+    with pytest.raises(ValueError, match="under one name"):
         pseudonymise_tree(
             tmp_path / "in", tmp_path / "out", pseudonymiser=_nym("Hans Jensen")
         )
@@ -131,3 +131,80 @@ def test_a_known_name_in_any_case_is_replaced_in_a_file_name(tmp_path, name, exp
         tmp_path / "in", tmp_path / "out", pseudonymiser=_nym("Hans Jensen")
     )
     assert list(_read(tmp_path / "out")) == [expected]
+
+
+def test_dates_in_names_get_tokens_once_and_come_back_exactly(tmp_path):
+    from nyms.policy import Policy
+
+    nym = Pseudonymiser("t", policy=Policy.narrative(), store={}, key=b"k" * 32)
+    files = {"05.03.2024.md": "x", "11 February 1985/a.md": "y"}
+    _make(tmp_path / "in", files)
+    pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
+    names = " ".join(_read(tmp_path / "out"))
+    assert "2024" not in names and "1985" not in names and "PHONE" not in names
+    reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=nym)
+    assert _read(tmp_path / "back") == files
+
+
+def test_a_kept_date_in_a_name_is_not_read_as_a_phone_number(tmp_path):
+    nym = _nym()
+    _make(tmp_path / "in", {"2024-03-05.md": "x"})
+    pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
+    assert list(_read(tmp_path / "out")) == ["2024-03-05.md"]
+    assert not list(nym.mapping.records())
+
+
+def test_an_address_in_a_name_goes_whole_and_so_does_a_surname(tmp_path):
+    _make(
+        tmp_path / "in",
+        {"from hans.jensen@jensenbyg.dk/a.md": "x", "mr_jensen.md": "y"},
+    )
+    pseudonymise_tree(
+        tmp_path / "in", tmp_path / "out", pseudonymiser=_nym("Hans Jensen")
+    )
+    names = " ".join(_read(tmp_path / "out")).lower()
+    assert "jensen" not in names and "hans" not in names
+
+
+def test_encoded_text_is_left_out(tmp_path):
+    _make(
+        tmp_path / "in",
+        {
+            "a.json": '{"n": "J\\u00f8rgen"}',
+            "m.eml": "x",
+            "p.html": "x",
+            "ok.json": "{}",
+        },
+    )
+    result = pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=_nym())
+    assert list(_read(tmp_path / "out")) == ["ok.json"] and result["left_out"] == 3
+
+
+def test_a_pipe_does_not_hang_the_run(tmp_path):
+    import os
+
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("no pipes here")
+    _make(tmp_path / "in", {"ok.txt": "x"})
+    os.mkfifo(tmp_path / "in" / "pipe.txt")
+    result = pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=_nym())
+    assert result["left_out"] == 1
+
+
+def test_a_restore_that_cannot_finish_writes_nothing(tmp_path):
+    nym = _nym()
+    long = "n" * 300
+    token, _ = nym.mapping.resolve("PERSON", long)
+    _make(tmp_path / "in", {"a.txt": "x", f"{token}.txt": "y"})
+    with pytest.raises(ValueError, match="too long") as caught:
+        reidentify_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
+    assert long not in str(caught.value) and not (tmp_path / "out").exists()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["in"]
+
+
+def test_a_file_and_a_folder_under_one_name_write_nothing(tmp_path):
+    from nyms.tree import _check_targets
+
+    for targets in (["a.md", "A.md/z.txt"], ["Jos\u00e9.md", "Jose\u0301.md"]):
+        with pytest.raises(ValueError, match="under one name"):
+            _check_targets(targets)

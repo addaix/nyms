@@ -1,16 +1,20 @@
 """A folder in, a pseudonymised sibling folder and a manifest out, and the way back.
 
 Text files (:data:`TEXT_SUFFIXES`, UTF-8) are rewritten under one project, so a person gets
-one token in every file; file and folder names go through the same detectors. **Everything
-else is left out of the output**, never copied: another suffix, a file that is not UTF-8,
-hidden files and symlinks. The output holds a manifest (:data:`MANIFEST_NAME`) of each
-written file's path, hash and span count; it names nothing of the source.
+one token in every file. **Everything else is left out of the output**, never copied: another
+suffix (e-mail and HTML files included, since they hide text in encodings the detectors do
+not read), JSON or YAML with ``\\u`` escapes for the same reason, a file that is not UTF-8
+or not readable, hidden files, links. The output appears only when all of it was written,
+with a manifest (:data:`MANIFEST_NAME`) of each file's path, hash and span count.
 
-Limits. In a file or folder name, ``_``, ``-`` and ``.`` are also read as spaces, and a
-value the project already knows is matched in any letter case. A new value no detector sees
-there stays (``HansJensen.txt`` is not seen), and a replaced one comes back spelt as the
-mapping knows it, not necessarily with the name's own case and separators. Line endings and
-Unicode form are normalised, as for any text. The tree is read twice, so
+File and folder names get tokens only (a date in a name is not shifted but replaced), from
+the first-pass detectors and from what the project knows, in any letter case, the parts of a
+person's name included; ``_``, ``-`` and ``.`` are also read as spaces. **Check names before
+sharing**: a new value no detector sees there stays (``HansJensen.txt``). A known value in a
+name comes back spelt as the mapping knows it. Text already shaped like a token in the source
+is taken for one, and is filled in on the way back.
+
+Line endings and Unicode form are normalised, as for any text. The tree is read twice, so
 that a value first seen in the last file is also replaced in the first: a model detector is
 called twice per file.
 
@@ -31,19 +35,46 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import unicodedata
+import uuid
 from collections.abc import Collection, Iterator
 from pathlib import Path
 
-from nyms.core import Pseudonymiser
+from nyms.core import NAME_TITLES, Pseudonymiser
 
 TEXT_SUFFIXES = frozenset(
     {".txt", ".md", ".markdown", ".rst", ".csv", ".tsv", ".json", ".jsonl"}
-    | {".yaml", ".yml", ".xml", ".html", ".htm", ".log", ".eml"}
+    | {".yaml", ".yml", ".log"}
 )
+#: suffixes whose strings may be written as escapes, which the detectors cannot read
+_ESCAPING_SUFFIXES = frozenset({".json", ".jsonl", ".yaml", ".yml"})
+_ESCAPE = re.compile(r"\\u[0-9a-fA-F]{4}|\\U[0-9a-fA-F]{8}|\\x[0-9a-fA-F]{2}")
+#: a shorter part of a person's name is not looked for in file names
+_MIN_NAME_PART = 3
+_MAX_NAME_BYTES = 255
 MANIFEST_NAME = "nyms-manifest.json"
 MANIFEST_VERSION = 1
 _NAME_SEPARATORS = re.compile(r"[_\-.]")
 _BRACKET_TOKEN = re.compile(r"\[[A-Z][A-Z_]*_\d+\]")
+
+
+def _read_text(path: Path, suffixes: Collection[str]) -> str | None:
+    suffix = path.suffix.lower()
+    if (
+        path.name.startswith(".")
+        or suffix not in suffixes
+        or path.is_symlink()
+        or not path.is_file()  # a pipe would block for ever
+    ):
+        return None
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    if suffix in _ESCAPING_SUFFIXES and _ESCAPE.search(text):
+        return None
+    return text
 
 
 def _text_files(
@@ -51,7 +82,11 @@ def _text_files(
 ) -> tuple[list[tuple[Path, str]], int]:
     """``([(relative path, text), ...], number of entries left out)``, in a stable order."""
     found, left_out = [], 0
-    for folder, dirs, files in os.walk(root):
+
+    def unreadable_folder(error):
+        raise OSError(error.errno, "a folder of the source cannot be read")
+
+    for folder, dirs, files in os.walk(root, onerror=unreadable_folder):
         keep = [
             d
             for d in dirs
@@ -62,17 +97,8 @@ def _text_files(
         for name in sorted(files):
             path = Path(folder, name)
             if name == MANIFEST_NAME and path.parent == root:
-                continue
-            text = None
-            if (
-                not name.startswith(".")
-                and path.suffix.lower() in suffixes
-                and not path.is_symlink()
-            ):
-                try:
-                    text = path.read_bytes().decode("utf-8")
-                except UnicodeDecodeError:
-                    pass
+                continue  # nyms' own
+            text = _read_text(path, suffixes)
             if text is None:
                 left_out += 1
             else:
@@ -87,57 +113,81 @@ def _parts(relative: Path) -> Iterator[tuple[str, str]]:
     yield Path(name).stem, Path(name).suffix
 
 
-def _spaced(stem: str, p: Pseudonymiser) -> str:
-    """*stem* with separators read as spaces, tokens left whole; the length is unchanged."""
+def _spaced(stem: str) -> str:
+    """*stem* with separators read as spaces; the length is unchanged."""
+    return _NAME_SEPARATORS.sub(" ", stem)
+
+
+def _known_values(p: Pseudonymiser) -> list[tuple[str, str]]:
+    """``(value, type)`` of what the project knows, with the parts of persons' names."""
+    known = [(r.original, r.entity_type) for r in p.mapping.records()]
+    known += [(name, "PERSON") for name in p.names]
+    parts = [
+        (part, "PERSON")
+        for value, entity_type in known
+        if entity_type == "PERSON"
+        for part in value.split()
+        if len(part) >= _MIN_NAME_PART and part.rstrip(".") not in NAME_TITLES
+    ]
+    return known + parts
+
+
+def _name_findings(stem: str, p: Pseudonymiser) -> list[tuple[int, int, str, str]]:
+    """``(start, end, type, value)`` of everything in a name that must not be shared."""
+
+    def sensitive(spans):
+        accepted, rejected = p.policy.split(spans)
+        # what the policy would move (a date, an amount) is replaced here instead
+        return accepted + [k for k in rejected if p.policy.transforms(k)]
+
+    spaced = _spaced(stem)
+    as_written = p.detect(stem)
+    dates = [s for s in as_written if s.entity_type == "DATE"]
+    spans = sensitive(as_written) + sensitive(
+        s for s in p.detect(spaced) if not any(s.overlaps(d) for d in dates)
+    )
+    found = [(s.start, s.end, s.entity_type, stem[s.start : s.end]) for s in spans]
+    for value, entity_type in _known_values(p):
+        pattern = rf"(?<![^\W_]){re.escape(_spaced(value))}(?![^\W_])"
+        found += [
+            (m.start(), m.end(), entity_type, value)
+            for m in re.finditer(pattern, spaced, re.IGNORECASE)
+        ]
+    return found
+
+
+def _pseudonymise_name(stem: str, p: Pseudonymiser) -> tuple[str, int]:
+    """*stem* with tokens for what is sensitive in it, and how many were put in."""
+    stem = unicodedata.normalize("NFC", stem)
     tokens = [
         m.span()
         for pattern in (_BRACKET_TOKEN, p.token_re)
         for m in pattern.finditer(stem)
     ]
-    return "".join(
-        " "
-        if _NAME_SEPARATORS.match(c) and not any(a <= i < b for a, b in tokens)
-        else c
-        for i, c in enumerate(stem)
-    )
+    runs: list[list] = []  # [start, end, length of the longest finding, type, value]
+    for start, end, entity_type, value in sorted(
+        _name_findings(stem, p), key=lambda f: (f[0], -f[1])
+    ):
+        if any(start < b and a < end for a, b in tokens):
+            continue
+        if runs and start < runs[-1][1]:  # overlapping findings: replace all they cover
+            run = runs[-1]
+            if end > run[1]:
+                run[1], run[4] = end, stem[run[0] : end]
+            continue
+        runs.append([start, end, end - start, entity_type, value])
+    out = stem
+    for start, end, _, entity_type, value in reversed(runs):
+        surrogate, suffix = p.mapping.resolve(entity_type, value)
+        out = out[:start] + surrogate + suffix + out[end:]
+    return out, len(runs)
 
 
-def _splice(stem: str, replacements: list[tuple[int, int, str]]) -> str:
-    for start, end, new in sorted(replacements, reverse=True):
-        stem = stem[:start] + new + stem[end:]
+def _restore_name(stem: str, p: Pseudonymiser) -> str:
+    """Tokens back to their values; nothing else in a name is touched (no date moves)."""
+    for record in sorted(p.mapping.records(), key=lambda r: -len(r.surrogate)):
+        stem = stem.replace(record.surrogate, record.original)
     return stem
-
-
-def _replace_known(stem: str, p: Pseudonymiser) -> tuple[str, int]:
-    """Values the project knows (and its listed names), in any letter case."""
-    known = [(r.original, r.entity_type) for r in p.mapping.records()]
-    known += [(name, "PERSON") for name in p.names]
-    spaced, found = _spaced(stem, p), []
-    for value, entity_type in sorted(known, key=lambda k: -len(k[0])):
-        words = _NAME_SEPARATORS.sub(" ", value)
-        for m in re.finditer(
-            rf"(?<![^\W_]){re.escape(words)}(?![^\W_])", spaced, re.IGNORECASE
-        ):
-            if not any(m.start() < end and start < m.end() for start, end, _ in found):
-                surrogate, _ = p.mapping.resolve(entity_type, value)
-                found.append((m.start(), m.end(), surrogate))
-    return _splice(stem, found), len(found)
-
-
-def _pseudonymise_name(stem: str, p: Pseudonymiser) -> tuple[str, int]:
-    stem, count = _replace_known(stem, p)
-    result = p.pseudonymise(stem)  # as written, so that a date still reads as one
-    stem, count = result.text, count + _span_count(result)
-    spaced = _spaced(stem, p)
-    result = p.pseudonymise(spaced)
-    if result.text == spaced:
-        return stem, count
-    count += _span_count(result)
-    if result.post_replacements or result.transformed:
-        return result.text, count  # offsets no longer line up: keep the spaced form
-    return _splice(
-        stem, [(s.start, s.end, new) for s, new in result.replacements]
-    ), count
 
 
 def _span_count(result) -> int:
@@ -160,11 +210,53 @@ def _check_folders(source: Path, out: Path) -> None:
         raise ValueError("the output folder must be new or empty")
 
 
-def _write(out: Path, relative: str, data: bytes) -> None:
-    path = out / relative
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "xb") as f:  # never over another file
-        f.write(data)
+def _folded(name: str) -> str:
+    """What a case- and form-insensitive disk would take as the same name."""
+    return unicodedata.normalize("NFD", name).casefold()
+
+
+def _check_targets(targets: list[str]) -> None:
+    """Raise, before anything is written, if the files could not all be written. The messages
+    name no file: on the way back the names are the originals."""
+    files, folders = set(), set()
+    for target in targets:
+        parts = target.split("/")
+        if any(len(part.encode()) > _MAX_NAME_BYTES for part in parts):
+            raise ValueError("a file or folder name would be too long")
+        key = tuple(map(_folded, parts))
+        if key in files:
+            raise ValueError("two source files would both be written under one name")
+        files.add(key)
+        folders.update(key[:i] for i in range(1, len(key)))
+    if files & folders:
+        raise ValueError("a file and a folder would be written under one name")
+
+
+def _write_all(out: Path, files: list[tuple[str, bytes]]) -> None:
+    """Write every file into *out*, or none: a partial folder never takes its place."""
+    _check_targets([target for target, _ in files])
+    out.parent.mkdir(parents=True, exist_ok=True)
+    staging = out.parent / f".{out.name}.partial-{uuid.uuid4().hex}"
+    failure = None
+    try:
+        staging.mkdir()
+        for target, data in files:
+            path = staging / target
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with open(path, "xb") as f:  # never over another file
+                f.write(data)
+        if out.exists():
+            out.rmdir()  # checked empty
+        staging.rename(out)
+    except OSError as e:
+        failure = e.errno
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging)  # only what this call made
+    if failure is not None:  # raised here so that no path travels with the error
+        raise OSError(
+            failure, f"the output folder could not be written (errno {failure})"
+        )
 
 
 def pseudonymise_tree(
@@ -183,7 +275,7 @@ def pseudonymise_tree(
         p.pseudonymise(text)
         for stem, _ in _parts(relative):
             _pseudonymise_name(stem, p)
-    planned, seen = [], {MANIFEST_NAME.casefold()}
+    planned = []
     for relative, text in files:
         names, spans = [], 0
         for stem, suffix in _parts(relative):
@@ -192,25 +284,19 @@ def pseudonymise_tree(
                 raise ValueError("a surrogate is not usable in a file name")
             names.append(new + suffix)
             spans += n
-        target = "/".join(names)
-        if target.casefold() in seen:
-            raise ValueError(f"two source files would both be written as {target!r}")
-        seen.add(target.casefold())
         result = p.pseudonymise(text)
-        planned.append((target, result.text.encode(), spans + _span_count(result)))
-    out.mkdir(parents=True, exist_ok=True)
-    for target, data, _ in planned:
-        _write(out, target, data)
+        planned.append(
+            ("/".join(names), result.text.encode(), spans + _span_count(result))
+        )
     manifest = {
         "version": MANIFEST_VERSION,
-        "project": p.project,
-        "mapping_records": sum(1 for _ in p.mapping.records()),
         "files": [
             {"path": t, "sha256": hashlib.sha256(d).hexdigest(), "spans": n}
             for t, d, n in planned
         ],
     }
-    _write(out, MANIFEST_NAME, (json.dumps(manifest, indent=2) + "\n").encode())
+    listing = (json.dumps(manifest, indent=2) + "\n").encode()
+    _write_all(out, [(t, d) for t, d, _ in planned] + [(MANIFEST_NAME, listing)])
     return {**manifest, "left_out": left_out}
 
 
@@ -229,23 +315,17 @@ def reidentify_tree(
     source, out, p = Path(source), Path(out), pseudonymiser
     _check_folders(source, out)
     files, left_out = _text_files(source, suffixes)
-    restored, unmatched, planned, seen = 0, set(), [], set()
+    restored, unmatched, planned = 0, set(), []
     for relative, text in files:
         names = []
         for stem, suffix in _parts(relative):
-            name = p.reidentify(stem).text + suffix
+            name = _restore_name(stem, p) + suffix
             names.append(name if _is_one_component(name) else stem + suffix)
-        target = "/".join(names)
-        if target.casefold() in seen:
-            raise ValueError("two files would be restored under one name")
-        seen.add(target.casefold())
         result = p.reidentify(text)
         restored += result.restored
         unmatched.update(result.unmatched)
-        planned.append((target, result.text.encode()))
-    out.mkdir(parents=True, exist_ok=True)
-    for target, data in planned:
-        _write(out, target, data)
+        planned.append(("/".join(names), result.text.encode()))
+    _write_all(out, planned)
     return {
         "files": len(planned),
         "restored": restored,
