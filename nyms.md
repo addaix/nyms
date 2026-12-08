@@ -1,4 +1,4 @@
-> built 2026-12-08 10:10 UTC from ea05c5b (main) · nyms 0.0.29. Details: build_info.json
+> built 2026-12-08 10:18 UTC from d7d1d22 (main) · nyms 0.0.30. Details: build_info.json
 
 # index.html.md
 
@@ -3575,16 +3575,18 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-08 10:10 UTC** from commit <a href="https://github.com/addaix/nyms/commit/ea05c5b47472d407f4b802a27468e0da540b1b4a"><code>ea05c5b</code></a> on branch <code>main</code>, for **nyms 0.0.29** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 10:18 UTC** from commit <a href="https://github.com/addaix/nyms/commit/d7d1d22f00fed71e85513207b598ab15d2242c04"><code>d7d1d22</code></a> on branch <code>main</code>, for **nyms 0.0.30** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.30) is behind the latest release on PyPI (0.0.31): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/ea05c5b47472d407f4b802a27468e0da540b1b4a"><code>ea05c5b47472d407f4b802a27468e0da540b1b4a</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/d7d1d22f00fed71e85513207b598ab15d2242c04"><code>d7d1d22f00fed71e85513207b598ab15d2242c04</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3595,9 +3597,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48036630591">48036630591</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48038095849">48038095849</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>ea05c5b47472d407f4b802a27468e0da540b1b4a</code> (in the history of the built commit) |
+| Event commit | <code>d7d1d22f00fed71e85513207b598ab15d2242c04</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3622,13 +3624,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.29/">0.0.29</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.31/">0.0.31</a>, newer than the documented version (0.0.30).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout ea05c5b47472d407f4b802a27468e0da540b1b4a
+git checkout d7d1d22f00fed71e85513207b598ab15d2242c04
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
