@@ -57,6 +57,7 @@
    core
    data
    detection
+   documents
    errors
    keys
    mapping

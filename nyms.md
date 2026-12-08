@@ -1,4 +1,4 @@
-> built 2026-12-08 10:21 UTC from 34190ff (main) · nyms 0.0.31. Details: build_info.json
+> built 2026-12-08 10:30 UTC from 61a85ea (main) · nyms 0.0.32. Details: build_info.json
 
 # index.html.md
 
@@ -129,7 +129,7 @@ nyms pseudonymise-tree notes/ --out notes-shared/ --project case42 --names "Hans
 nyms reidentify-tree answer/ --out answer-restored/ --project case42
 ```
 
-The output is a new folder: the UTF-8 text files rewritten under one project, names of files and folders included, and `nyms-manifest.json` (path, hash and span count of each file written). Anything else is left out, never copied: other suffixes (e-mail and HTML included), JSON or YAML with `\u` escapes, non-UTF-8, hidden files, links. **Check file names before sharing**: a name no detector can read there (`HansJensen.txt`) stays. From Python and for the exact rules: `nyms.tree`.
+The output is a new folder: the UTF-8 text files rewritten under one project (and each `.docx` read as text, written as `<name>.docx.txt`; the document itself, its pictures and properties stay behind), names of files and folders included, and `nyms-manifest.json` (path, hash and span count of each file written). Anything else is left out, never copied: other suffixes (e-mail and HTML included), JSON or YAML with `\u` escapes, non-UTF-8, hidden files, links. **Check file names before sharing**: a name no detector can read there (`HansJensen.txt`) stays. From Python and for the exact rules: `nyms.tree`.
 
 ## For other programs: one function per direction
 
@@ -625,6 +625,52 @@ lazily here, but nothing is called until text is processed.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
+# _autosummary/nyms.documents.html.md
+
+# nyms.documents
+
+The text of a document file, for reading only: a `.docx` with the standard library.
+
+What comes out is the text of the body, headers, footers, footnotes, endnotes and comments,
+one paragraph a line, table cells included. Nothing else of the file is carried over:
+formatting, pictures, charts, document properties (author, company) and tracked deletions
+stay behind, which is what pseudonymising a copy wants. There is no way back into the
+original layout; a re-identified answer is text. Ruby readings are dropped. Text shown in
+capitals by its style is stored as typed, so a name typed in lower case comes out in lower
+case, where detectors see it less well.
+
+[`EXTRACTORS`](_autosummary/nyms.documents.html.md#nyms.documents.EXTRACTORS) maps a suffix to such a function; another format (PDF, say) is one more
+`path -> str` entry, given to [`nyms.tree.pseudonymise_tree()`](_autosummary/nyms.tree.html.md#nyms.tree.pseudonymise_tree).
+
+### Module Attributes
+
+| [`MAX_UNPACKED_BYTES`](_autosummary/nyms.documents.html.md#nyms.documents.MAX_UNPACKED_BYTES)   | limits on what is unpacked (a zip bomb is far beyond them, a long book well within)   |
+|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`EXTRACTORS`](_autosummary/nyms.documents.html.md#nyms.documents.EXTRACTORS)           | suffix -> `path -> text`, for files whose text is not the file itself                 |
+
+### Functions
+
+| [`docx_text`](_autosummary/nyms.documents.html.md#nyms.documents.docx_text)(path)   | The running text of the `.docx` file at *path*.   |
+|--------------------------------------------------------------------|---------------------------------------------------|
+
+### nyms.documents.EXTRACTORS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)], [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'.docx': <function docx_text>})*
+
+suffix -> `path -> text`, for files whose text is not the file itself
+
+### nyms.documents.MAX_UNPACKED_BYTES *= 33554432*
+
+limits on what is unpacked (a zip bomb is far beyond them, a long book well within)
+
+### nyms.documents.docx_text(path)
+
+The running text of the `.docx` file at *path*.
+
+Raises `ValueError` (naming no file) for anything that is not a readable document.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/nyms.errors.html.md
@@ -1249,6 +1295,7 @@ two words identify about 1.7 million values and three about 2.2 billion.
 | [`core`](_autosummary/nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                                                                                |
 | [`data`](_autosummary/nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                                                                                 |
 | [`detection`](_autosummary/nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.                                                             |
+| [`documents`](_autosummary/nyms.documents.html.md#module-nyms.documents)       | The text of a document file, for reading only: a `.docx` with the standard library.                                                                  |
 | [`errors`](_autosummary/nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                                                                           |
 | [`keys`](_autosummary/nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.                                                                  |
 | [`mapping`](_autosummary/nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.                                                                 |
@@ -3611,6 +3658,9 @@ not read), JSON or YAML with `\u` escapes for the same reason, a file that is no
 or not readable, hidden files, links. The output appears only when all of it was written,
 with a manifest (`MANIFEST_NAME`) of each file’s path, hash and span count.
 
+A Word document is read as text ([`nyms.documents`](_autosummary/nyms.documents.html.md#module-nyms.documents)) and written as `<name>.docx.txt`;
+the document itself is never copied.
+
 File and folder names get tokens only (a date in a name is not shifted but replaced), from
 the first-pass detectors and from what the project knows, in any letter case, the parts of a
 person’s name included; `_`, `-` and `.` are also read as spaces. \*\*Check names before
@@ -3641,10 +3691,13 @@ called twice per file.
 |------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`reidentify_tree`](_autosummary/nyms.tree.html.md#nyms.tree.reidentify_tree)(source, out, \*, pseudonymiser)     | Put the originals back into every text file and name of *source* (edited or new files included), writing into the new folder *out*.                    |
 
-### nyms.tree.pseudonymise_tree(source, out, , pseudonymiser, suffixes=frozenset({'.csv', '.json', '.jsonl', '.log', '.markdown', '.md', '.rst', '.tsv', '.txt', '.yaml', '.yml'}))
+### nyms.tree.pseudonymise_tree(source, out, \*, pseudonymiser, suffixes=frozenset({'.csv', '.json', '.jsonl', '.log', '.markdown', '.md', '.rst', '.tsv', '.txt', '.yaml', '.yml'}), extractors=mappingproxy({'.docx': <function docx_text>}))
 
 Write the pseudonymised copy of *source* into the new folder *out*; return the manifest
 with `left_out`, the number of entries that were not copied.
+
+*extractors* (`suffix -> path -> text`) reads files that are not text themselves; an
+extractor raises `ValueError` for a file it cannot read, which is then left out.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3666,18 +3719,16 @@ A name whose original would not be one plain path component keeps its token.
 
 # About this build
 
-This documentation was built on **2026-12-08 10:21 UTC** from commit <a href="https://github.com/addaix/nyms/commit/34190ff0bfa1052e7057578b37b1208aeb69ac5e"><code>34190ff</code></a> on branch <code>main</code>, for **nyms 0.0.31** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 10:30 UTC** from commit <a href="https://github.com/addaix/nyms/commit/61a85ea09dd6a909aa7fe88d5661a7be0c4ad5bb"><code>61a85ea</code></a> on branch <code>main</code>, for **nyms 0.0.32** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.31) is ahead of the latest release on PyPI (0.0.30): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/34190ff0bfa1052e7057578b37b1208aeb69ac5e"><code>34190ff0bfa1052e7057578b37b1208aeb69ac5e</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/61a85ea09dd6a909aa7fe88d5661a7be0c4ad5bb"><code>61a85ea09dd6a909aa7fe88d5661a7be0c4ad5bb</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3688,9 +3739,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48038523532">48038523532</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48040102073">48040102073</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>34190ff0bfa1052e7057578b37b1208aeb69ac5e</code> (in the history of the built commit) |
+| Event commit | <code>61a85ea09dd6a909aa7fe88d5661a7be0c4ad5bb</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3715,13 +3766,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.30/">0.0.30</a>, older than the documented version (0.0.31).
+Latest release: <a href="https://pypi.org/project/nyms/0.0.32/">0.0.32</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 34190ff0bfa1052e7057578b37b1208aeb69ac5e
+git checkout 61a85ea09dd6a909aa7fe88d5661a7be0c4ad5bb
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

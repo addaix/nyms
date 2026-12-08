@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c5dbc6bb"></script>
+    <script src="../../_static/documentation_options.js?v=f2234cd1"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.31" />
+  <meta name="docsearch:version" content="0.0.32" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -721,6 +721,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">or not readable, hidden files, links. The output appears only when all of it was written,</span>
 <span class="sd">with a manifest (:data:`MANIFEST_NAME`) of each file's path, hash and span count.</span>
 
+<span class="sd">A Word document is read as text (:mod:`nyms.documents`) and written as ``&lt;name&gt;.docx.txt``;</span>
+<span class="sd">the document itself is never copied.</span>
+
 <span class="sd">File and folder names get tokens only (a date in a name is not shifted but replaced), from</span>
 <span class="sd">the first-pass detectors and from what the project knows, in any letter case, the parts of a</span>
 <span class="sd">person's name included; ``_``, ``-`` and ``.`` are also read as spaces. **Check names before</span>
@@ -753,10 +756,12 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">unicodedata</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Iterator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">MappingProxyType</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAME_TITLES</span><span class="p">,</span> <span class="n">Pseudonymiser</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.documents</span><span class="w"> </span><span class="kn">import</span> <span class="n">EXTRACTORS</span>
 
 <span class="n">TEXT_SUFFIXES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span><span class="s2">".txt"</span><span class="p">,</span> <span class="s2">".md"</span><span class="p">,</span> <span class="s2">".markdown"</span><span class="p">,</span> <span class="s2">".rst"</span><span class="p">,</span> <span class="s2">".csv"</span><span class="p">,</span> <span class="s2">".tsv"</span><span class="p">,</span> <span class="s2">".json"</span><span class="p">,</span> <span class="s2">".jsonl"</span><span class="p">}</span>
@@ -775,15 +780,22 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_BRACKET_TOKEN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\[[A-Z][A-Z_]*_\d+\]"</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_read_text</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">suffixes</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_read_text</span><span class="p">(</span>
+    <span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">suffixes</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">extractors</span><span class="p">:</span> <span class="n">Mapping</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">suffix</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
     <span class="k">if</span> <span class="p">(</span>
         <span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
-        <span class="ow">or</span> <span class="n">suffix</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">suffixes</span>
+        <span class="ow">or</span> <span class="p">(</span><span class="n">suffix</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">suffixes</span> <span class="ow">and</span> <span class="n">suffix</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">extractors</span><span class="p">)</span>
         <span class="ow">or</span> <span class="n">path</span><span class="o">.</span><span class="n">is_symlink</span><span class="p">()</span>
         <span class="ow">or</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span>  <span class="c1"># a pipe would block for ever</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">suffix</span> <span class="ow">in</span> <span class="n">extractors</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">extractors</span><span class="p">[</span><span class="n">suffix</span><span class="p">](</span><span class="n">path</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">text</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">UnicodeDecodeError</span><span class="p">):</span>
@@ -794,7 +806,9 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_text_files</span><span class="p">(</span>
-    <span class="n">root</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">suffixes</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="n">root</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">suffixes</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">extractors</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">=</span> <span class="n">MappingProxyType</span><span class="p">({}),</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span> <span class="nb">int</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""``([(relative path, text), ...], number of entries left out)``, in a stable order."""</span>
     <span class="n">found</span><span class="p">,</span> <span class="n">left_out</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
@@ -814,7 +828,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="n">MANIFEST_NAME</span> <span class="ow">and</span> <span class="n">path</span><span class="o">.</span><span class="n">parent</span> <span class="o">==</span> <span class="n">root</span><span class="p">:</span>
                 <span class="k">continue</span>  <span class="c1"># nyms' own</span>
-            <span class="n">text</span> <span class="o">=</span> <span class="n">_read_text</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">suffixes</span><span class="p">)</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="n">_read_text</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">suffixes</span><span class="p">,</span> <span class="n">extractors</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">left_out</span> <span class="o">+=</span> <span class="mi">1</span>
             <span class="k">else</span><span class="p">:</span>
@@ -996,12 +1010,16 @@ window.runMermaid = runMermaid;</script>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">pseudonymiser</span><span class="p">:</span> <span class="n">Pseudonymiser</span><span class="p">,</span>
     <span class="n">suffixes</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">TEXT_SUFFIXES</span><span class="p">,</span>
+    <span class="n">extractors</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">EXTRACTORS</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Write the pseudonymised copy of *source* into the new folder *out*; return the manifest</span>
-<span class="sd">    with ``left_out``, the number of entries that were not copied."""</span>
+<span class="sd">    with ``left_out``, the number of entries that were not copied.</span>
+
+<span class="sd">    *extractors* (``suffix -&gt; path -&gt; text``) reads files that are not text themselves; an</span>
+<span class="sd">    extractor raises ``ValueError`` for a file it cannot read, which is then left out."""</span>
     <span class="n">source</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">p</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">source</span><span class="p">),</span> <span class="n">Path</span><span class="p">(</span><span class="n">out</span><span class="p">),</span> <span class="n">pseudonymiser</span>
     <span class="n">_check_folders</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">out</span><span class="p">)</span>
-    <span class="n">files</span><span class="p">,</span> <span class="n">left_out</span> <span class="o">=</span> <span class="n">_text_files</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">suffixes</span><span class="p">)</span>
+    <span class="n">files</span><span class="p">,</span> <span class="n">left_out</span> <span class="o">=</span> <span class="n">_text_files</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">suffixes</span><span class="p">,</span> <span class="n">extractors</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">files</span><span class="p">:</span>  <span class="c1"># first reading: learn every value, from the texts first</span>
         <span class="n">p</span><span class="o">.</span><span class="n">pseudonymise</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">relative</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">files</span><span class="p">:</span>
@@ -1012,6 +1030,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">names</span><span class="p">,</span> <span class="n">spans</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
         <span class="k">for</span> <span class="n">stem</span><span class="p">,</span> <span class="n">suffix</span> <span class="ow">in</span> <span class="n">_parts</span><span class="p">(</span><span class="n">relative</span><span class="p">):</span>
             <span class="n">new</span><span class="p">,</span> <span class="n">n</span> <span class="o">=</span> <span class="n">_pseudonymise_name</span><span class="p">(</span><span class="n">stem</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">extractors</span><span class="p">:</span>
+                <span class="n">suffix</span> <span class="o">+=</span> <span class="s2">".txt"</span>  <span class="c1"># what is written is its text</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_one_component</span><span class="p">(</span><span class="n">new</span> <span class="o">+</span> <span class="n">suffix</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a surrogate is not usable in a file name"</span><span class="p">)</span>
             <span class="n">names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">new</span> <span class="o">+</span> <span class="n">suffix</span><span class="p">)</span>

@@ -125,7 +125,7 @@ nyms pseudonymise-tree notes/ --out notes-shared/ --project case42 --names "Hans
 nyms reidentify-tree answer/ --out answer-restored/ --project case42
 ```
 
-The output is a new folder: the UTF-8 text files rewritten under one project, names of files and folders included, and `nyms-manifest.json` (path, hash and span count of each file written). Anything else is left out, never copied: other suffixes (e-mail and HTML included), JSON or YAML with `\u` escapes, non-UTF-8, hidden files, links. **Check file names before sharing**: a name no detector can read there (`HansJensen.txt`) stays. From Python and for the exact rules: `nyms.tree`.
+The output is a new folder: the UTF-8 text files rewritten under one project (and each `.docx` read as text, written as `<name>.docx.txt`; the document itself, its pictures and properties stay behind), names of files and folders included, and `nyms-manifest.json` (path, hash and span count of each file written). Anything else is left out, never copied: other suffixes (e-mail and HTML included), JSON or YAML with `\u` escapes, non-UTF-8, hidden files, links. **Check file names before sharing**: a name no detector can read there (`HansJensen.txt`) stays. From Python and for the exact rules: `nyms.tree`.
 
 ## For other programs: one function per direction
 

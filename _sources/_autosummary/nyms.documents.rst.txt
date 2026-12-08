@@ -1,0 +1,19 @@
+nyms.documents
+==============
+
+.. automodule:: nyms.documents
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MAX_UNPACKED_BYTES
+      EXTRACTORS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      docx_text
+   

@@ -14,6 +14,7 @@
 - [nyms.data.names](_autosummary/nyms.data.names.html.md): Bundled data files (names), shipped inside the wheel.
 - [nyms.data.wordlists](_autosummary/nyms.data.wordlists.html.md): Bundled data files (wordlists), shipped inside the wheel.
 - [nyms.detection](_autosummary/nyms.detection.html.md): Named detection set-ups: which detectors run first, which run on the pseudonymised text.
+- [nyms.documents](_autosummary/nyms.documents.html.md): The text of a document file, for reading only: a &#96;.docx&#96; with the standard library.
 - [nyms.errors](_autosummary/nyms.errors.html.md): The one error a caller of the functions other programs call has to handle.
 - [nyms.keys](_autosummary/nyms.keys.html.md): Key management for a single user or a small team: where the project’s secret lives.
 - [nyms.mapping](_autosummary/nyms.mapping.html.md): The reversible mapping store: surrogate &lt;-&gt; original, per project, on a &#96;dol&#96; store.
@@ -32,7 +33,7 @@
 - [nyms.tools](_autosummary/nyms.tools.html.md): The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.
 - [nyms.tree](_autosummary/nyms.tree.html.md): A folder in, a pseudonymised sibling folder and a manifest out, and the way back.
 - [For AI agents](ai-agents.html.md): &#96;nyms&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-08 10:21 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-08 10:30 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

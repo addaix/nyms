@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=c5dbc6bb"></script>
+    <script src="../_static/documentation_options.js?v=f2234cd1"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.31" />
+  <meta name="docsearch:version" content="0.0.32" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -328,6 +328,7 @@
 </ul>
 </details></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.detection.html">nyms.detection</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.documents.html">nyms.documents</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.errors.html">nyms.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.keys.html">nyms.keys</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.mapping.html">nyms.mapping</a></li>
@@ -419,6 +420,8 @@ suffix (e-mail and HTML files included, since they hide text in encodings the de
 not read), JSON or YAML with <code class="docutils literal notranslate"><span class="pre">\u</span></code> escapes for the same reason, a file that is not UTF-8
 or not readable, hidden files, links. The output appears only when all of it was written,
 with a manifest (<code class="xref py py-data docutils literal notranslate"><span class="pre">MANIFEST_NAME</span></code>) of each file’s path, hash and span count.</p>
+<p>A Word document is read as text (<a class="reference internal" href="nyms.documents.html#module-nyms.documents" title="nyms.documents"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nyms.documents</span></code></a>) and written as <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;.docx.txt</span></code>;
+the document itself is never copied.</p>
 <p>File and folder names get tokens only (a date in a name is not shifted but replaced), from
 the first-pass detectors and from what the project knows, in any letter case, the parts of a
 person’s name included; <code class="docutils literal notranslate"><span class="pre">_</span></code>, <code class="docutils literal notranslate"><span class="pre">-</span></code> and <code class="docutils literal notranslate"><span class="pre">.</span></code> are also read as spaces. **Check names before
@@ -454,9 +457,11 @@ called twice per file.</p>
 </div>
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.tree.pseudonymise_tree">
-<span class="sig-prename descclassname"><span class="pre">nyms.tree.</span></span><span class="sig-name descname"><span class="pre">pseudonymise_tree</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">pseudonymiser</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suffixes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({'.csv',</span> <span class="pre">'.json',</span> <span class="pre">'.jsonl',</span> <span class="pre">'.log',</span> <span class="pre">'.markdown',</span> <span class="pre">'.md',</span> <span class="pre">'.rst',</span> <span class="pre">'.tsv',</span> <span class="pre">'.txt',</span> <span class="pre">'.yaml',</span> <span class="pre">'.yml'})</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/tree.html#pseudonymise_tree"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.tree.pseudonymise_tree" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.tree.</span></span><span class="sig-name descname"><span class="pre">pseudonymise_tree</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">out</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pseudonymiser</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suffixes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({'.csv'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'.json'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'.jsonl'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'.log'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'.markdown'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'.md'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'.rst'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'.tsv'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'.txt'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'.yaml'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'.yml'})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extractors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">mappingproxy({'.docx':</span> <span class="pre">&lt;function</span> <span class="pre">docx_text&gt;})</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/tree.html#pseudonymise_tree"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.tree.pseudonymise_tree" title="Link to this definition">#</a></dt>
 <dd><p>Write the pseudonymised copy of <em>source</em> into the new folder <em>out</em>; return the manifest
 with <code class="docutils literal notranslate"><span class="pre">left_out</span></code>, the number of entries that were not copied.</p>
+<p><em>extractors</em> (<code class="docutils literal notranslate"><span class="pre">suffix</span> <span class="pre">-&gt;</span> <span class="pre">path</span> <span class="pre">-&gt;</span> <span class="pre">text</span></code>) reads files that are not text themselves; an
+extractor raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for a file it cannot read, which is then left out.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>

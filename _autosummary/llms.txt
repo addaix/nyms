@@ -12,6 +12,7 @@
 - [nyms.data.names](nyms.data.names.html.md): Bundled data files (names), shipped inside the wheel.
 - [nyms.data.wordlists](nyms.data.wordlists.html.md): Bundled data files (wordlists), shipped inside the wheel.
 - [nyms.detection](nyms.detection.html.md): Named detection set-ups: which detectors run first, which run on the pseudonymised text.
+- [nyms.documents](nyms.documents.html.md): The text of a document file, for reading only: a &#96;.docx&#96; with the standard library.
 - [nyms.errors](nyms.errors.html.md): The one error a caller of the functions other programs call has to handle.
 - [nyms.keys](nyms.keys.html.md): Key management for a single user or a small team: where the project’s secret lives.
 - [nyms.mapping](nyms.mapping.html.md): The reversible mapping store: surrogate &lt;-&gt; original, per project, on a &#96;dol&#96; store.

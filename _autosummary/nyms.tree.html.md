@@ -9,6 +9,9 @@ not read), JSON or YAML with `\u` escapes for the same reason, a file that is no
 or not readable, hidden files, links. The output appears only when all of it was written,
 with a manifest (`MANIFEST_NAME`) of each file’s path, hash and span count.
 
+A Word document is read as text ([`nyms.documents`](nyms.documents.html.md#module-nyms.documents)) and written as `<name>.docx.txt`;
+the document itself is never copied.
+
 File and folder names get tokens only (a date in a name is not shifted but replaced), from
 the first-pass detectors and from what the project knows, in any letter case, the parts of a
 person’s name included; `_`, `-` and `.` are also read as spaces. \*\*Check names before
@@ -39,10 +42,13 @@ called twice per file.
 |------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`reidentify_tree`](#nyms.tree.reidentify_tree)(source, out, \*, pseudonymiser)     | Put the originals back into every text file and name of *source* (edited or new files included), writing into the new folder *out*.                    |
 
-### nyms.tree.pseudonymise_tree(source, out, , pseudonymiser, suffixes=frozenset({'.csv', '.json', '.jsonl', '.log', '.markdown', '.md', '.rst', '.tsv', '.txt', '.yaml', '.yml'}))
+### nyms.tree.pseudonymise_tree(source, out, \*, pseudonymiser, suffixes=frozenset({'.csv', '.json', '.jsonl', '.log', '.markdown', '.md', '.rst', '.tsv', '.txt', '.yaml', '.yml'}), extractors=mappingproxy({'.docx': <function docx_text>}))
 
 Write the pseudonymised copy of *source* into the new folder *out*; return the manifest
 with `left_out`, the number of entries that were not copied.
+
+*extractors* (`suffix -> path -> text`) reads files that are not text themselves; an
+extractor raises `ValueError` for a file it cannot read, which is then left out.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
