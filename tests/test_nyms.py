@@ -437,6 +437,15 @@ def test_a_surname_that_is_also_a_heading_word_is_still_a_name(text, name):
     assert name not in out and "PERSON" in out
 
 
+@pytest.mark.parametrize(
+    "text",
+    ["Please read the Quarterly Report today.", "Send the Bank Account details.", "Vi har brug for din Medical Record."],
+)
+def test_a_heading_phrase_after_a_determiner_is_not_a_name(text):
+    """"the Quarterly Report": names rarely follow an article or a determiner."""
+    assert Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text == text
+
+
 # --------------------------------------------------------------------------- one token shape
 
 

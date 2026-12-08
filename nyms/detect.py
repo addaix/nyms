@@ -269,7 +269,15 @@ _DK_STREET_SUFFIX = (
     r"centret|center|krogen|krog|hegnet|hegn|gyde|gyden|led|leddet|husene|huse)"
 )
 # A street named after a person may open with initials: "H.C. Andersens Boulevard".
-_DK_STREET = rf"(?:{_INITIALS})?{_CAP_WORD}(?:\s{_CAP_WORD}){{0,3}}"
+# Initials here are followed by a space only: across a line break, a stray capital
+# ("Bilag A." above the address) would be pulled into the street.
+_STREET_INITIALS = rf"(?:[{_UC}]\. ?){{1,3}}"
+# With initials, two words or more must follow ("H.C. Andersens Boulevard"): "J. Holm 3
+# gange" is a person and a number, and "B. Nørregade 4" is the street without the "B.".
+_DK_STREET = (
+    rf"(?:{_STREET_INITIALS}{_CAP_WORD}(?:\s{_CAP_WORD}){{1,3}}"
+    rf"|{_CAP_WORD}(?:\s{_CAP_WORD}){{0,3}})"
+)
 # A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor).
 _DK_FLOOR = r"(?:,?\s(?:st|kl|\d{1,2})\.(?:\s?(?:th|tv|mf|sal)\.?)?)?"
 # Danish towns may end in a compass letter: "København N", "København SV".
@@ -418,6 +426,27 @@ def _is_heading_or_label(m: re.Match, *, min_words: int = 3) -> bool:
     return whole_line or text[end : end + 1] == ":"
 
 
+#: Words a thing's name follows and a person's rarely does ("the Bank Account", "your
+#: Quarterly Report", "den Medical Record"): English and Danish articles and determiners.
+_DETERMINERS = frozenset(
+    "the a an this that these those your our my their his its "
+    "den det de en et denne dette disse din dit dine vores jeres deres hans hendes".split()
+)
+
+
+def _after_determiner(m: re.Match) -> bool:
+    """The word before the match is an article or a determiner.
+
+    >>> import re
+    >>> _after_determiner(re.search("Bank Account", "Send the Bank Account details."))
+    True
+    >>> _after_determiner(re.search("Tom Parent", "We wrote to Tom Parent."))
+    False
+    """
+    before = m.string[: m.start()].split()
+    return bool(before) and before[-1].casefold() in _DETERMINERS
+
+
 def _heuristic_name_validate(m: re.Match):
     words = m.group("name").split()
     if (
@@ -435,7 +464,9 @@ def _heuristic_name_validate(m: re.Match):
     # more that do not open with a first name. "Tom Parent called" stays a name; a phrase
     # replaced by mistake comes back, a name left in clear does not.
     if words[-1].casefold() in HEADING_WORDS and (
-        _is_heading_or_label(m, min_words=2) or (len(words) >= 3 and not first_name)
+        _is_heading_or_label(m, min_words=2)
+        or (len(words) >= 3 and not first_name)
+        or (not first_name and _after_determiner(m))
     ):
         return False
     if _is_heading_or_label(m, min_words=3) and not first_name:
