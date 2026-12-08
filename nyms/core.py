@@ -64,6 +64,7 @@ from nyms.detect import (
     known_values_detectors,
     normalise_text,
 )
+from nyms.addresses import make_has_postcode
 from nyms.keys import resolve_key
 from nyms.mapping import (
     MappingStore,
@@ -166,6 +167,7 @@ class Pseudonymiser:
         max_shift_days: int = DEFAULT_MAX_SHIFT_DAYS,
         places: Mapping[str, Sequence[str]] | None = None,
         place_level: int = 1,
+        address_locales: dict | None = None,
         amount_scale_range: tuple[float, float] = DEFAULT_AMOUNT_SCALE_RANGE,
         mask_keep: Mapping[str, int] | None = None,
     ):
@@ -190,6 +192,11 @@ class Pseudonymiser:
         # the place hierarchy (postcode or town -> municipality, region, ...): data you pass
         self.places = places
         self.place_level = place_level
+        # what ends an address, for 'generalise': your own locale table's postcodes, if given
+        # (give your candidate generator the same table, nyms.addresses.make_address_candidates)
+        self._has_postcode = (
+            None if address_locales is None else make_has_postcode(address_locales)
+        )
         if (
             any(
                 self.policy.action_for(t) == "generalise"
@@ -477,7 +484,12 @@ class Pseudonymiser:
                         r"\*+", "***", new
                     )  # no lengths of the name or the domain
             elif action == "generalise" and k.entity_type == "ADDRESS":
-                parts = generalise_address_text(k.text, self.places, self.place_level)
+                parts = generalise_address_text(
+                    k.text,
+                    self.places,
+                    self.place_level,
+                    has_postcode=self._has_postcode,
+                )
                 new = None
                 if parts is not None:  # the street is replaced, the town coarsened
                     surrogate, _ = self.mapping.resolve("ADDRESS", parts[0])
