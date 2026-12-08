@@ -1,4 +1,4 @@
-> built 2026-12-06 20:10 UTC from 84b0a50 (main) · nyms 0.0.25. Details: build_info.json
+> built 2026-12-08 09:49 UTC from 73f9f39 (main) · nyms 0.0.26. Details: build_info.json
 
 # index.html.md
 
@@ -239,6 +239,7 @@ The street words, orders, prefixes and postcode shapes are data, one entry per l
 | [`has_postcode`](_autosummary/nyms.addresses.html.md#nyms.addresses.has_postcode)(fragment)                  | Whether *fragment* holds a postcode in one of the supported shapes.                                                                                                              |
 | [`load_locales`](_autosummary/nyms.addresses.html.md#nyms.addresses.load_locales)([path])                    | The locale table as data (see the `_about` entry of `address_locales.json`).                                                                                                     |
 | [`make_address_candidates`](_autosummary/nyms.addresses.html.md#nyms.addresses.make_address_candidates)([table])        | A candidate generator built from a locale table (default: the packaged one).                                                                                                     |
+| [`make_has_postcode`](_autosummary/nyms.addresses.html.md#nyms.addresses.make_has_postcode)([table])              | [`has_postcode()`](_autosummary/nyms.addresses.html.md#nyms.addresses.has_postcode) for a locale table (default: the packaged one), compiled once.                                                   |
 | [`postcode_end`](_autosummary/nyms.addresses.html.md#nyms.addresses.postcode_end)(fragment, \*[, postcodes]) | Where the first postcode in *fragment* ends, or `None` when it holds none.                                                                                                       |
 | [`validate_table`](_autosummary/nyms.addresses.html.md#nyms.addresses.validate_table)(table)                   | *table* if it is a well-formed locale table, else a `ValueError` naming the entry.                                                                                               |
 
@@ -326,6 +327,20 @@ validated and compiled when the generator is made, not on every call.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)]]
+
+### nyms.addresses.make_has_postcode(table=None)
+
+[`has_postcode()`](_autosummary/nyms.addresses.html.md#nyms.addresses.has_postcode) for a locale table (default: the packaged one), compiled once.
+
+```pycon
+>>> table = load_locales()
+>>> table["locales"]["x"] = {"order": "number-last", "postcodes": [r"ZZ\d{3}\b"]}
+>>> make_has_postcode(table)("ZZ100 Helsinki"), has_postcode("ZZ100 Helsinki")
+(True, False)
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
 ### nyms.addresses.postcode_end(fragment, , postcodes=None)
 
@@ -435,7 +450,7 @@ unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).
 * **Type:**
   Entity types promoted out of a kept container span
 
-### *class* nyms.core.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1, amount_scale_range=(1.25, 2.5), mask_keep=None)
+### *class* nyms.core.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1, address_locales=None, amount_scale_range=(1.25, 2.5), mask_keep=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -938,7 +953,7 @@ True
 * **Return type:**
   [`Policy`](_autosummary/nyms.policy.html.md#nyms.policy.Policy)
 
-### *class* nyms.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1, amount_scale_range=(1.25, 2.5), mask_keep=None)
+### *class* nyms.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1, address_locales=None, amount_scale_range=(1.25, 2.5), mask_keep=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -2213,30 +2228,30 @@ caller, which tokenises it (fail closed, see [`nyms.core.Pseudonymiser`](_autosu
 
 ### Functions
 
-| [`amount_factor`](_autosummary/nyms.quasi.html.md#nyms.quasi.amount_factor)(key, scope, \*[, scale_range])      | The factor every amount in *scope* is multiplied by: from HMAC(*key*, scope), within *scale_range* (never 1), to three decimals.                                                                                                                                                                                                                                                                  |
-|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`amount_spans`](_autosummary/nyms.quasi.html.md#nyms.quasi.amount_spans)(text)                                | The AMOUNT spans the deterministic amount detector finds in *text*, minus those inside a URL or a code ([`looks_like_code()`](_autosummary/nyms.quasi.html.md#nyms.quasi.looks_like_code)).                                                                                                                                                                                                                      |
-| [`bucket`](_autosummary/nyms.quasi.html.md#nyms.quasi.bucket)(x, edges, \*[, fmt])                       | The interval of sorted *edges* that holds *x*, as text; the ends are open (top and bottom coding), so an outlier is not singled out.                                                                                                                                                                                                                                                              |
-| [`date_offset`](_autosummary/nyms.quasi.html.md#nyms.quasi.date_offset)(key, scope, \*[, max_days, ...])      | The number of days every date in *scope* moves: from HMAC(*key*, scope), between a quarter of *max_days* and *max_days*, either way (never a day or two).                                                                                                                                                                                                                                         |
-| [`date_spans`](_autosummary/nyms.quasi.html.md#nyms.quasi.date_spans)(text)                                  | The DATE spans the deterministic date detector finds in *text*, minus those inside a URL (a link keeps its date).                                                                                                                                                                                                                                                                                 |
-| [`equivalence_classes`](_autosummary/nyms.quasi.html.md#nyms.quasi.equivalence_classes)(records, quasi)               | How many *records* share each combination of the *quasi* fields.                                                                                                                                                                                                                                                                                                                                  |
-| [`expected_candidates`](_autosummary/nyms.quasi.html.md#nyms.quasi.expected_candidates)(shares, population)           | People in a *population* expected to match every kept quasi-identifier, given each one's share of the population: `population * product(shares)`.                                                                                                                                                                                                                                                 |
-| [`generalise`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise)(value, hierarchy, level)               | *value* replaced by its ancestor *level* steps up *hierarchy* (value -> ancestors from nearest to farthest); level 0 is the value itself, and a level beyond the top gives the top.                                                                                                                                                                                                               |
-| [`generalise_address_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise_address_text)(text, hierarchy[, level]) | `(street, separator, coarser place)` for a street address whose trailing postcode and town are in *hierarchy*; `None` otherwise (the caller replaces the whole address).                                                                                                                                                                                                                          |
-| [`generalise_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise_date_text)(text, level)                 | *text*, a date, written at *level* (`"month"` or `"year"`); `None` if not read or not possible (no year to keep).                                                                                                                                                                                                                                                                                 |
-| [`generalise_place_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise_place_text)(text, hierarchy[, level])   | *text*, a postcode and town, replaced by its ancestor *level* steps up *hierarchy*; `None` when the place is not in the hierarchy (an unknown place is the rare one: the caller replaces it).                                                                                                                                                                                                     |
-| [`k_anonymity`](_autosummary/nyms.quasi.html.md#nyms.quasi.k_anonymity)(records, quasi)                       | The size of the smallest equivalence class: every record is indistinguishable, on *quasi*, from at least k-1 others (Sweeney 2002).                                                                                                                                                                                                                                                               |
-| [`looks_like_code`](_autosummary/nyms.quasi.html.md#nyms.quasi.looks_like_code)(text, span)                       | Whether an amount span follows a letter or digit and a hyphen (`ABC-1250 kr`, `2023-500 kr`): part of a reference, not an amount to scale.                                                                                                                                                                                                                                                        |
-| [`mask_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.mask_text)(text[, keep, char])                     | *text* with every letter and digit but the last *keep* replaced by *char*, separators left where they are; `None` when it holds none to mask, or when *keep* would leave nothing hidden (<br/><br/>```<br/>``<br/>```<br/><br/>keep >= \`\` the number of letters and digits): the caller tokenises it. The output has the input's length and shape; for an e-mail the caller collapses the runs. |
-| [`parse_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.parse_date_text)(text)                             | `(date, form)` for a date written in one of the detector's forms, else `None`.                                                                                                                                                                                                                                                                                                                    |
-| [`range_parts`](_autosummary/nyms.quasi.html.md#nyms.quasi.range_parts)(text, start, end)                     | `(start, end)` of a bare day number written next to the date at `text[start:end]` as the other end of a range or list ("3-5 March", "3 and 5 March", "March 3-5"): it is the same kind of value and must not stay when the date moves.                                                                                                                                                            |
-| [`render_date`](_autosummary/nyms.quasi.html.md#nyms.quasi.render_date)(d, form, \*[, level])                 | *d* written the way *form* (from [`parse_date_text()`](_autosummary/nyms.quasi.html.md#nyms.quasi.parse_date_text)) was; `None` if it cannot be (a date with no year asked for at year level).                                                                                                                                                                                                                   |
-| [`scale_amount_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.scale_amount_text)(text, factor, \*[, divide])     | *text* (an amount: `12.500 kr.`, `DKK 1.250,50`, `$3,400`) with its number multiplied by *factor* (divided with *divide*), written in the same format: currency, separators and number of decimals as they were.                                                                                                                                                                                  |
-| [`scale_amounts`](_autosummary/nyms.quasi.html.md#nyms.quasi.scale_amounts)(text, factor, \*[, divide, spans])  | Every amount in *text* scaled: `(new text, how many)`.                                                                                                                                                                                                                                                                                                                                            |
-| [`shift_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.shift_date_text)(text, days)                       | *text*, a date, moved by *days* and written the same way; `None` if it is not read, has no year (its year is unknown, so neither the move nor the way back is), or would leave the calendar (`31.12.9999`).                                                                                                                                                                                       |
-| [`shift_dates`](_autosummary/nyms.quasi.html.md#nyms.quasi.shift_dates)(text, days, \*[, spans])              | Every date in *text* moved by *days*: `(new text, how many moved)`.                                                                                                                                                                                                                                                                                                                               |
-| [`split_address_tail`](_autosummary/nyms.quasi.html.md#nyms.quasi.split_address_tail)(text)                          | A street address as `(street, separator, tail)`: the tail is the trailing postcode and town, from the first comma- or line-separated part that holds a postcode; `None` when there is no street before it or no postcode.                                                                                                                                                                         |
-| [`uniqueness`](_autosummary/nyms.quasi.html.md#nyms.quasi.uniqueness)(records, quasi)                        | The share of records that are unique on *quasi* (sample uniqueness, not population uniqueness, which needs a model of the population).                                                                                                                                                                                                                                                            |
+| [`amount_factor`](_autosummary/nyms.quasi.html.md#nyms.quasi.amount_factor)(key, scope, \*[, scale_range])     | The factor every amount in *scope* is multiplied by: from HMAC(*key*, scope), within *scale_range* (never 1), to three decimals.                                                                                                                                                                                                                                                                  |
+|---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`amount_spans`](_autosummary/nyms.quasi.html.md#nyms.quasi.amount_spans)(text)                               | The AMOUNT spans the deterministic amount detector finds in *text*, minus those inside a URL or a code ([`looks_like_code()`](_autosummary/nyms.quasi.html.md#nyms.quasi.looks_like_code)).                                                                                                                                                                                                                      |
+| [`bucket`](_autosummary/nyms.quasi.html.md#nyms.quasi.bucket)(x, edges, \*[, fmt])                      | The interval of sorted *edges* that holds *x*, as text; the ends are open (top and bottom coding), so an outlier is not singled out.                                                                                                                                                                                                                                                              |
+| [`date_offset`](_autosummary/nyms.quasi.html.md#nyms.quasi.date_offset)(key, scope, \*[, max_days, ...])     | The number of days every date in *scope* moves: from HMAC(*key*, scope), between a quarter of *max_days* and *max_days*, either way (never a day or two).                                                                                                                                                                                                                                         |
+| [`date_spans`](_autosummary/nyms.quasi.html.md#nyms.quasi.date_spans)(text)                                 | The DATE spans the deterministic date detector finds in *text*, minus those inside a URL (a link keeps its date).                                                                                                                                                                                                                                                                                 |
+| [`equivalence_classes`](_autosummary/nyms.quasi.html.md#nyms.quasi.equivalence_classes)(records, quasi)              | How many *records* share each combination of the *quasi* fields.                                                                                                                                                                                                                                                                                                                                  |
+| [`expected_candidates`](_autosummary/nyms.quasi.html.md#nyms.quasi.expected_candidates)(shares, population)          | People in a *population* expected to match every kept quasi-identifier, given each one's share of the population: `population * product(shares)`.                                                                                                                                                                                                                                                 |
+| [`generalise`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise)(value, hierarchy, level)              | *value* replaced by its ancestor *level* steps up *hierarchy* (value -> ancestors from nearest to farthest); level 0 is the value itself, and a level beyond the top gives the top.                                                                                                                                                                                                               |
+| [`generalise_address_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise_address_text)(text, hierarchy[, ...])  | `(street, separator, coarser place)` for a street address whose trailing postcode and town are in *hierarchy*; `None` otherwise (the caller replaces the whole address).                                                                                                                                                                                                                          |
+| [`generalise_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise_date_text)(text, level)                | *text*, a date, written at *level* (`"month"` or `"year"`); `None` if not read or not possible (no year to keep).                                                                                                                                                                                                                                                                                 |
+| [`generalise_place_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise_place_text)(text, hierarchy[, level])  | *text*, a postcode and town, replaced by its ancestor *level* steps up *hierarchy*; `None` when the place is not in the hierarchy (an unknown place is the rare one: the caller replaces it).                                                                                                                                                                                                     |
+| [`k_anonymity`](_autosummary/nyms.quasi.html.md#nyms.quasi.k_anonymity)(records, quasi)                      | The size of the smallest equivalence class: every record is indistinguishable, on *quasi*, from at least k-1 others (Sweeney 2002).                                                                                                                                                                                                                                                               |
+| [`looks_like_code`](_autosummary/nyms.quasi.html.md#nyms.quasi.looks_like_code)(text, span)                      | Whether an amount span follows a letter or digit and a hyphen (`ABC-1250 kr`, `2023-500 kr`): part of a reference, not an amount to scale.                                                                                                                                                                                                                                                        |
+| [`mask_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.mask_text)(text[, keep, char])                    | *text* with every letter and digit but the last *keep* replaced by *char*, separators left where they are; `None` when it holds none to mask, or when *keep* would leave nothing hidden (<br/><br/>```<br/>``<br/>```<br/><br/>keep >= \`\` the number of letters and digits): the caller tokenises it. The output has the input's length and shape; for an e-mail the caller collapses the runs. |
+| [`parse_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.parse_date_text)(text)                            | `(date, form)` for a date written in one of the detector's forms, else `None`.                                                                                                                                                                                                                                                                                                                    |
+| [`range_parts`](_autosummary/nyms.quasi.html.md#nyms.quasi.range_parts)(text, start, end)                    | `(start, end)` of a bare day number written next to the date at `text[start:end]` as the other end of a range or list ("3-5 March", "3 and 5 March", "March 3-5"): it is the same kind of value and must not stay when the date moves.                                                                                                                                                            |
+| [`render_date`](_autosummary/nyms.quasi.html.md#nyms.quasi.render_date)(d, form, \*[, level])                | *d* written the way *form* (from [`parse_date_text()`](_autosummary/nyms.quasi.html.md#nyms.quasi.parse_date_text)) was; `None` if it cannot be (a date with no year asked for at year level).                                                                                                                                                                                                                   |
+| [`scale_amount_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.scale_amount_text)(text, factor, \*[, divide])    | *text* (an amount: `12.500 kr.`, `DKK 1.250,50`, `$3,400`) with its number multiplied by *factor* (divided with *divide*), written in the same format: currency, separators and number of decimals as they were.                                                                                                                                                                                  |
+| [`scale_amounts`](_autosummary/nyms.quasi.html.md#nyms.quasi.scale_amounts)(text, factor, \*[, divide, spans]) | Every amount in *text* scaled: `(new text, how many)`.                                                                                                                                                                                                                                                                                                                                            |
+| [`shift_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.shift_date_text)(text, days)                      | *text*, a date, moved by *days* and written the same way; `None` if it is not read, has no year (its year is unknown, so neither the move nor the way back is), or would leave the calendar (`31.12.9999`).                                                                                                                                                                                       |
+| [`shift_dates`](_autosummary/nyms.quasi.html.md#nyms.quasi.shift_dates)(text, days, \*[, spans])             | Every date in *text* moved by *days*: `(new text, how many moved)`.                                                                                                                                                                                                                                                                                                                               |
+| [`split_address_tail`](_autosummary/nyms.quasi.html.md#nyms.quasi.split_address_tail)(text, \*[, has_postcode])     | A street address as `(street, separator, tail)`: the tail is the trailing postcode and town, from the first comma- or line-separated part that holds a postcode; `None` when there is no street before it or no postcode.                                                                                                                                                                         |
+| [`uniqueness`](_autosummary/nyms.quasi.html.md#nyms.quasi.uniqueness)(records, quasi)                       | The share of records that are unique on *quasi* (sample uniqueness, not population uniqueness, which needs a model of the population).                                                                                                                                                                                                                                                            |
 
 ### nyms.quasi.DEFAULT_AMOUNT_SCALE_RANGE *= (1.25, 2.5)*
 
@@ -2370,7 +2385,7 @@ rare one.
 * **Return type:**
   [`Hashable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Hashable)
 
-### nyms.quasi.generalise_address_text(text, hierarchy, level=1)
+### nyms.quasi.generalise_address_text(text, hierarchy, level=1, , has_postcode=None)
 
 `(street, separator, coarser place)` for a street address whose trailing postcode
 and town are in *hierarchy*; `None` otherwise (the caller replaces the whole address).
@@ -2559,11 +2574,13 @@ not read is left as it is.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### nyms.quasi.split_address_tail(text)
+### nyms.quasi.split_address_tail(text, , has_postcode=None)
 
 A street address as `(street, separator, tail)`: the tail is the trailing postcode
 and town, from the first comma- or line-separated part that holds a postcode; `None`
-when there is no street before it or no postcode.
+when there is no street before it or no postcode. *has_postcode* decides what a postcode
+is (default: [`nyms.addresses.has_postcode()`](_autosummary/nyms.addresses.html.md#nyms.addresses.has_postcode), the packaged locales; for your own
+locale table, [`nyms.addresses.make_has_postcode()`](_autosummary/nyms.addresses.html.md#nyms.addresses.make_has_postcode)).
 
 ```pycon
 >>> split_address_tail("Nørregade 10, 1165 København K")
@@ -3429,7 +3446,7 @@ A project’s settings, defaults filled in.
 
 # About this build
 
-This documentation was built on **2026-12-06 20:10 UTC** from commit <a href="https://github.com/addaix/nyms/commit/84b0a504e95fec1fbfe928fb0f4040ae953e21ae"><code>84b0a50</code></a> on branch <code>main</code>, for **nyms 0.0.25** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 09:49 UTC** from commit <a href="https://github.com/addaix/nyms/commit/73f9f39b05d4236a0e89e32a95a0bda019042b2d"><code>73f9f39</code></a> on branch <code>main</code>, for **nyms 0.0.26** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3438,7 +3455,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/84b0a504e95fec1fbfe928fb0f4040ae953e21ae"><code>84b0a504e95fec1fbfe928fb0f4040ae953e21ae</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/73f9f39b05d4236a0e89e32a95a0bda019042b2d"><code>73f9f39b05d4236a0e89e32a95a0bda019042b2d</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3449,9 +3466,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/47695727410">47695727410</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48033100424">48033100424</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>84b0a504e95fec1fbfe928fb0f4040ae953e21ae</code> (in the history of the built commit) |
+| Event commit | <code>73f9f39b05d4236a0e89e32a95a0bda019042b2d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3476,13 +3493,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.25/">0.0.25</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.26/">0.0.26</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 84b0a504e95fec1fbfe928fb0f4040ae953e21ae
+git checkout 73f9f39b05d4236a0e89e32a95a0bda019042b2d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

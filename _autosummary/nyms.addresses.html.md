@@ -52,6 +52,7 @@ The street words, orders, prefixes and postcode shapes are data, one entry per l
 | [`has_postcode`](#nyms.addresses.has_postcode)(fragment)                  | Whether *fragment* holds a postcode in one of the supported shapes.                                                                                                              |
 | [`load_locales`](#nyms.addresses.load_locales)([path])                    | The locale table as data (see the `_about` entry of `address_locales.json`).                                                                                                     |
 | [`make_address_candidates`](#nyms.addresses.make_address_candidates)([table])        | A candidate generator built from a locale table (default: the packaged one).                                                                                                     |
+| [`make_has_postcode`](#nyms.addresses.make_has_postcode)([table])              | [`has_postcode()`](#nyms.addresses.has_postcode) for a locale table (default: the packaged one), compiled once.                                                   |
 | [`postcode_end`](#nyms.addresses.postcode_end)(fragment, \*[, postcodes]) | Where the first postcode in *fragment* ends, or `None` when it holds none.                                                                                                       |
 | [`validate_table`](#nyms.addresses.validate_table)(table)                   | *table* if it is a well-formed locale table, else a `ValueError` naming the entry.                                                                                               |
 
@@ -139,6 +140,20 @@ validated and compiled when the generator is made, not on every call.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)]]
+
+### nyms.addresses.make_has_postcode(table=None)
+
+[`has_postcode()`](#nyms.addresses.has_postcode) for a locale table (default: the packaged one), compiled once.
+
+```pycon
+>>> table = load_locales()
+>>> table["locales"]["x"] = {"order": "number-last", "postcodes": [r"ZZ\d{3}\b"]}
+>>> make_has_postcode(table)("ZZ100 Helsinki"), has_postcode("ZZ100 Helsinki")
+(True, False)
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
 ### nyms.addresses.postcode_end(fragment, , postcodes=None)
 

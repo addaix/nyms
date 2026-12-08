@@ -27,8 +27,8 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
-<link href="../../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+  <link href="../../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d75fae25" />
     <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -36,12 +36,12 @@
     <link rel="stylesheet" type="text/css" href="../../_static/epythet.css?v=16d63cf0" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="../../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="../../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
-<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5d650c58"></script>
+    <script src="../../_static/documentation_options.js?v=6a9d8632"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.25" />
+  <meta name="docsearch:version" content="0.0.26" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -778,6 +778,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">known_values_detectors</span><span class="p">,</span>
     <span class="n">normalise_text</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.addresses</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_has_postcode</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.keys</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_key</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.mapping</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">MappingStore</span><span class="p">,</span>
@@ -888,6 +889,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">max_shift_days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DEFAULT_MAX_SHIFT_DAYS</span><span class="p">,</span>
         <span class="n">places</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">place_level</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">address_locales</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">amount_scale_range</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">DEFAULT_AMOUNT_SCALE_RANGE</span><span class="p">,</span>
         <span class="n">mask_keep</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
@@ -912,6 +914,11 @@ window.runMermaid = runMermaid;</script>
         <span class="c1"># the place hierarchy (postcode or town -&gt; municipality, region, ...): data you pass</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">places</span> <span class="o">=</span> <span class="n">places</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">place_level</span> <span class="o">=</span> <span class="n">place_level</span>
+        <span class="c1"># what ends an address, for 'generalise': your own locale table's postcodes, if given</span>
+        <span class="c1"># (give your candidate generator the same table, nyms.addresses.make_address_candidates)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_has_postcode</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="kc">None</span> <span class="k">if</span> <span class="n">address_locales</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">make_has_postcode</span><span class="p">(</span><span class="n">address_locales</span><span class="p">)</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="p">(</span>
             <span class="nb">any</span><span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"generalise"</span>
@@ -1199,7 +1206,12 @@ window.runMermaid = runMermaid;</script>
                         <span class="sa">r</span><span class="s2">"\*+"</span><span class="p">,</span> <span class="s2">"***"</span><span class="p">,</span> <span class="n">new</span>
                     <span class="p">)</span>  <span class="c1"># no lengths of the name or the domain</span>
             <span class="k">elif</span> <span class="n">action</span> <span class="o">==</span> <span class="s2">"generalise"</span> <span class="ow">and</span> <span class="n">k</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">==</span> <span class="s2">"ADDRESS"</span><span class="p">:</span>
-                <span class="n">parts</span> <span class="o">=</span> <span class="n">generalise_address_text</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">places</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">place_level</span><span class="p">)</span>
+                <span class="n">parts</span> <span class="o">=</span> <span class="n">generalise_address_text</span><span class="p">(</span>
+                    <span class="n">k</span><span class="o">.</span><span class="n">text</span><span class="p">,</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">places</span><span class="p">,</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">place_level</span><span class="p">,</span>
+                    <span class="n">has_postcode</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_has_postcode</span><span class="p">,</span>
+                <span class="p">)</span>
                 <span class="n">new</span> <span class="o">=</span> <span class="kc">None</span>
                 <span class="k">if</span> <span class="n">parts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># the street is replaced, the town coarsened</span>
                     <span class="n">surrogate</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="s2">"ADDRESS"</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
@@ -1635,8 +1647,8 @@ window.runMermaid = runMermaid;</script>
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
-<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -1648,7 +1660,7 @@ window.runMermaid = runMermaid;</script>
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.24.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
 </p></div>
       
     </div>

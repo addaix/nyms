@@ -23,6 +23,7 @@ nyms.addresses
       has_postcode
       load_locales
       make_address_candidates
+      make_has_postcode
       postcode_end
       validate_table
    

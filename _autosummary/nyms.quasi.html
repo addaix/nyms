@@ -30,8 +30,8 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
-<link href="../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d75fae25" />
     <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
@@ -39,12 +39,12 @@
     <link rel="stylesheet" type="text/css" href="../_static/epythet.css?v=16d63cf0" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
-<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=5d650c58"></script>
+    <script src="../_static/documentation_options.js?v=6a9d8632"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.25" />
+  <meta name="docsearch:version" content="0.0.26" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -493,7 +493,7 @@ caller, which tokenises it (fail closed, see <a class="reference internal" href=
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.generalise" title="nyms.quasi.generalise"><code class="xref py py-obj docutils literal notranslate"><span class="pre">generalise</span></code></a>(value, hierarchy, level)</p></td>
 <td><p><em>value</em> replaced by its ancestor <em>level</em> steps up <em>hierarchy</em> (value -&gt; ancestors from nearest to farthest); level 0 is the value itself, and a level beyond the top gives the top.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.generalise_address_text" title="nyms.quasi.generalise_address_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">generalise_address_text</span></code></a>(text, hierarchy[, level])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.generalise_address_text" title="nyms.quasi.generalise_address_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">generalise_address_text</span></code></a>(text, hierarchy[, ...])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(street,</span> <span class="pre">separator,</span> <span class="pre">coarser</span> <span class="pre">place)</span></code> for a street address whose trailing postcode and town are in <em>hierarchy</em>; <code class="docutils literal notranslate"><span class="pre">None</span></code> otherwise (the caller replaces the whole address).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.generalise_date_text" title="nyms.quasi.generalise_date_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">generalise_date_text</span></code></a>(text, level)</p></td>
@@ -532,7 +532,7 @@ caller, which tokenises it (fail closed, see <a class="reference internal" href=
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.shift_dates" title="nyms.quasi.shift_dates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shift_dates</span></code></a>(text, days, *[, spans])</p></td>
 <td><p>Every date in <em>text</em> moved by <em>days</em>: <code class="docutils literal notranslate"><span class="pre">(new</span> <span class="pre">text,</span> <span class="pre">how</span> <span class="pre">many</span> <span class="pre">moved)</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.split_address_tail" title="nyms.quasi.split_address_tail"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_address_tail</span></code></a>(text)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.split_address_tail" title="nyms.quasi.split_address_tail"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_address_tail</span></code></a>(text, *[, has_postcode])</p></td>
 <td><p>A street address as <code class="docutils literal notranslate"><span class="pre">(street,</span> <span class="pre">separator,</span> <span class="pre">tail)</span></code>: the tail is the trailing postcode and town, from the first comma- or line-separated part that holds a postcode; <code class="docutils literal notranslate"><span class="pre">None</span></code> when there is no street before it or no postcode.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.uniqueness" title="nyms.quasi.uniqueness"><code class="xref py py-obj docutils literal notranslate"><span class="pre">uniqueness</span></code></a>(records, quasi)</p></td>
@@ -715,7 +715,7 @@ rare one.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.quasi.generalise_address_text">
-<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">generalise_address_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hierarchy</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#generalise_address_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.generalise_address_text" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">generalise_address_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hierarchy</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">level</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">has_postcode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#generalise_address_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.generalise_address_text" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">(street,</span> <span class="pre">separator,</span> <span class="pre">coarser</span> <span class="pre">place)</span></code> for a street address whose trailing postcode
 and town are in <em>hierarchy</em>; <code class="docutils literal notranslate"><span class="pre">None</span></code> otherwise (the caller replaces the whole address).
 The caller replaces the street by a surrogate.</p>
@@ -940,10 +940,12 @@ not read is left as it is.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.quasi.split_address_tail">
-<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">split_address_tail</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#split_address_tail"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.split_address_tail" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">split_address_tail</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">has_postcode</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#split_address_tail"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.split_address_tail" title="Link to this definition">#</a></dt>
 <dd><p>A street address as <code class="docutils literal notranslate"><span class="pre">(street,</span> <span class="pre">separator,</span> <span class="pre">tail)</span></code>: the tail is the trailing postcode
 and town, from the first comma- or line-separated part that holds a postcode; <code class="docutils literal notranslate"><span class="pre">None</span></code>
-when there is no street before it or no postcode.</p>
+when there is no street before it or no postcode. <em>has_postcode</em> decides what a postcode
+is (default: <a class="reference internal" href="nyms.addresses.html#nyms.addresses.has_postcode" title="nyms.addresses.has_postcode"><code class="xref py py-func docutils literal notranslate"><span class="pre">nyms.addresses.has_postcode()</span></code></a>, the packaged locales; for your own
+locale table, <a class="reference internal" href="nyms.addresses.html#nyms.addresses.make_has_postcode" title="nyms.addresses.make_has_postcode"><code class="xref py py-func docutils literal notranslate"><span class="pre">nyms.addresses.make_has_postcode()</span></code></a>).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">split_address_tail</span><span class="p">(</span><span class="s2">"Nørregade 10, 1165 København K"</span><span class="p">)</span>
 <span class="go">('Nørregade 10', ', ', '1165 København K')</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">split_address_tail</span><span class="p">(</span><span class="s2">"Nørregade 10"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
@@ -1075,8 +1077,8 @@ uniqueness, which needs a model of the population).</p>
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
-<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -1088,7 +1090,7 @@ uniqueness, which needs a model of the population).</p>
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.24.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
 </p></div>
       
     </div>
