@@ -10,11 +10,13 @@ English, French, German, Spanish, Portuguese and Italian as its languages: **not
 Its accuracy on this package's labelled sets has not been measured.
 
 Such a model reads a limited number of words and drops the rest without saying so, which
-here would be a leak, so the text is read in overlapping windows of ``max_words``. Its
-tokenizer also cuts silently at ``max_tokens`` subwords (512 for the default model), which a
-window of identifiers (IBANs, e-mail addresses, ids) reaches long before 200 words, so when
-the loaded model exposes its tokenizer a window also stops before its subwords and the label
-prompt would pass that limit (#65). What two windows report over the same characters becomes
+here would be a leak, so the text is read in overlapping windows of ``max_words``. GLiNER
+also tokenizes with truncation, so a backbone whose tokenizer states a limit cuts silently
+there, which a window of identifiers (IBANs, e-mail addresses, ids) reaches long before 200
+words. So when the loaded model exposes its tokenizer, a window also stops before its
+subwords and the label prompt would pass the smaller of ``max_tokens`` and the tokenizer's
+own ``model_max_length`` (#65). (The default model's mDeBERTa tokenizer states no limit;
+GLiNER's own limit is then its ``max_len`` of 384 words, under which ``max_words`` stays.) What two windows report over the same characters becomes
 one span covering both, so a name cut by a window's edge is never preferred to the whole
 name; its type is the most identifying of theirs (the lowest tier), so a person inside an
 organisation's name is never kept as the organisation.
@@ -34,6 +36,7 @@ model's configuration), which a long address or e-mail address reaches: use
 
 from __future__ import annotations
 
+import logging
 import re
 import threading
 from collections.abc import Callable, Iterator, Mapping
@@ -46,13 +49,15 @@ from nyms.errors import DeidentificationError
 from nyms.spans import Span
 from nyms.taxonomy import tier_of
 
+_log = logging.getLogger(__name__)
+
 DEFAULT_GLINER_MODEL = "urchade/gliner_multi_pii-v1"
 DEFAULT_THRESHOLD = 0.5
 #: words per window, well under what the model reads, and the words two windows share
 DEFAULT_MAX_WORDS = 200
 DEFAULT_OVERLAP_WORDS = 30
-#: subwords the model's tokenizer keeps (it cuts the rest without a word), and the subwords
-#: kept free on top of the label prompt's own count
+#: the most subwords a window may fill (with the label prompt); a tokenizer that states a
+#: lower limit lowers it, and the subwords kept free on top of the label prompt's own count
 DEFAULT_MAX_TOKENS = 512
 TOKEN_MARGIN = 16
 #: model label -> nyms entity type
@@ -99,8 +104,9 @@ def word_windows(
     """``(offset, piece)`` windows of at most *max_words* words, *overlap* of them shared.
 
     With *cost* (a word's subwords) and *budget*, a window also ends before its words'
-    cost would pass *budget*; a window always holds at least one word, and the next one
-    always starts at least one word further on.
+    cost would pass *budget*; a window always holds at least one word, the next one
+    always starts at least one word further on, and the shared words are at most half of
+    a short window (so windows of dense identifiers do not crawl one word at a time).
 
     >>> list(word_windows("a b c d e", max_words=3, overlap=1))
     [(0, 'a b c'), (4, 'c d e')]
@@ -123,18 +129,32 @@ def word_windows(
         yield start, text[start : words[end - 1][1]]
         if end >= len(words):
             break
-        first = max(first + 1, end - overlap)
+        first = max(first + 1, end - min(overlap, (end - first) // 2))
+
+
+def _tokenizer(model: Any) -> Any:
+    return getattr(
+        getattr(model, "data_processor", None), "transformer_tokenizer", None
+    )
 
 
 def subword_counter(model: Any) -> Callable[[str], int] | None:
     """``word -> subwords`` from the tokenizer a GLiNER model reads with, or ``None`` when
-    the model does not expose one (then windows are counted in words only)."""
-    processor = getattr(model, "data_processor", None)
-    tokenizer = getattr(processor, "transformer_tokenizer", None)
-    tokenize = getattr(tokenizer, "tokenize", None)
+    the model does not expose one (then windows are counted in words only, with a warning)."""
+    tokenize = getattr(_tokenizer(model), "tokenize", None)
     if not callable(tokenize):
+        _log.warning(
+            "gliner: the model exposes no tokenizer; windows are counted in words only"
+        )
         return None
-    return lru_cache(maxsize=65536)(lambda word: max(1, len(tokenize(word))))
+    return lru_cache(maxsize=4096)(lambda word: max(1, len(tokenize(word))))
+
+
+def tokenizer_limit(model: Any) -> int | None:
+    """The subwords the model's tokenizer keeps, when it states a finite limit (a tokenizer
+    without one reports a huge ``model_max_length`` and cuts nothing)."""
+    limit = getattr(_tokenizer(model), "model_max_length", None)
+    return limit if isinstance(limit, int) and 0 < limit < 10**6 else None
 
 
 def _join_overlapping(spans: list[Span], text: str) -> list[Span]:
@@ -200,6 +220,7 @@ class GlinerDetector:
     def __post_init__(self) -> None:
         self._loaded: Any = None
         self._cost: Any = _UNSET  # the model's word -> subwords, once read
+        self._limit: int | None = None  # its tokenizer's own limit, when it states one
         self._lock = threading.Lock()
 
     def _model(self) -> Any:
@@ -211,6 +232,8 @@ class GlinerDetector:
     def __call__(self, text: str) -> list[Span]:
         found: list[Span] = []
         failure = None
+        if not _WORD_RE.search(text):
+            return []
         try:
             cost, budget = self._budget()
             for offset, piece in word_windows(
@@ -244,12 +267,14 @@ class GlinerDetector:
         if self.max_tokens is None:
             return None, None
         if self._cost is _UNSET:
-            self._cost = self.subwords(self._model())
+            model = self._model()
+            self._cost, self._limit = self.subwords(model), tokenizer_limit(model)
         cost = self._cost
         if cost is None:
             return None, None
+        limit = min(self.max_tokens, self._limit or self.max_tokens)
         prompt = sum(1 + sum(map(cost, label.split())) for label in self.labels) + 3
-        budget = self.max_tokens - prompt - TOKEN_MARGIN
+        budget = limit - prompt - TOKEN_MARGIN
         if budget < 1:
             raise DeidentificationError(
                 f"{self.name}: the labels leave no room for text in {self.max_tokens} subwords"

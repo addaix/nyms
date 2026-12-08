@@ -228,3 +228,28 @@ def test_a_person_joined_with_an_organisation_stays_a_person():
     assert [(s.text, s.entity_type) for s in spans] == [
         ("Hans Jensen Consulting ApS", "PERSON")
     ]
+
+
+def test_short_windows_do_not_crawl_one_word_at_a_time():
+    hashes = " ".join("%064x" % n for n in range(1000))  # 22 subwords each here
+    fake = Subwords()
+    _detector(fake)(hashes)
+    assert len(fake.calls) < 100  # about 1000 / (window // 2), not one call per word
+
+
+def test_a_tokenizer_stating_a_lower_limit_lowers_the_budget():
+    fake = Subwords("Ada", max_tokens=200)
+    fake.data_processor.transformer_tokenizer.model_max_length = 200
+    assert [s.text for s in _detector(fake)(DENSE + " Ada came.")] == ["Ada"]
+    huge = Subwords("Ada")
+    huge.data_processor.transformer_tokenizer.model_max_length = int(1e30)
+    detector = _detector(huge)
+    detector("Ada")
+    assert detector._limit is None
+
+
+def test_an_empty_text_loads_no_model():
+    def refuse(model):
+        raise AssertionError("loaded")
+
+    assert GlinerDetector(load=refuse)("   ") == []

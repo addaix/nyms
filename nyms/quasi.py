@@ -607,11 +607,11 @@ def generalise_place_text(
     of any shape works, before or after the town (#65):
 
     >>> h = {"10115": ["Berlin", "Germany"], "ZZ100": ["Zedland"], "Helsinki": ["Finland"]}
-    >>> [generalise_place_text(t, h) for t in ("10115 Berlin", "ZZ100 Town", "00100 Helsinki")]
+    >>> [generalise_place_text(t, h) for t in ("10115 Berlin", "ZZ100 Town", "00100, Helsinki")]
     ['Berlin', 'Zedland', 'Finland']
     """
     norm = " ".join(text.split())
-    words = norm.split(" ")
+    words = [w for w in re.split(r"[\s,;]+", norm) if w]
     keys = [norm]
     for i in range(1, len(words)):  # head and tail of each split: postcode, town
         keys += [" ".join(words[:i]), " ".join(words[i:])]
