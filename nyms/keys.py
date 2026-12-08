@@ -193,12 +193,14 @@ def resolve_key(
 
     ``env_var=None`` ignores the environment altogether, the root key included.
     Raises ``FileNotFoundError`` when no key exists and *create* is false, ``ValueError``
-    when both environment variables are set, when the root variable is set but empty, when
+    when both environment variables are set, when either is set but empty, when
     a *passphrase* is given while the root is set, or when the root is set for a project
     keyed by a passphrase.
     """
     raw = os.environ.get(env_var) if env_var else None
     root = os.environ.get(root_env_var) if env_var and root_env_var else None
+    if raw is not None and not raw.strip():  # e.g. `export NYMS_KEY=$(cmd)` where cmd failed
+        raise ValueError(f"{env_var} is set but empty")
     if raw and root:
         raise ValueError(
             f"both {env_var} and {root_env_var} are set: keep {env_var} to go on reading "
