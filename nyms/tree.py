@@ -403,7 +403,8 @@ def _against_manifest(source: Path, files: list[tuple[Path, str]]) -> dict:
         if path.stat().st_size > MAX_MANIFEST_BYTES:
             return {"manifest": "unreadable"}
         manifest = json.loads(path.read_text("utf-8"))
-        if manifest.get("version") != MANIFEST_VERSION:
+        version = manifest.get("version")
+        if type(version) is not int or version != MANIFEST_VERSION:
             return {"manifest": "unreadable"}
         listed = {
             f["path"]: f["sha256"]
@@ -414,7 +415,7 @@ def _against_manifest(source: Path, files: list[tuple[Path, str]]) -> dict:
         }
     except FileNotFoundError:
         return {"manifest": "none"}
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return {"manifest": "unreadable"}
     present = {}
     for relative, text in files:

@@ -127,8 +127,8 @@ class Result:
     def mapping(self) -> dict[str, str]:
         """``{surrogate: original}`` for this run only. Sensitive."""
         return {
-            sur.strip(MARKUP): _unmarked(span.text)
-            if sur != sur.strip(MARKUP)
+            bare_surrogate(span, sur): _unmarked(span.text)
+            if span.detector == MERGED
             else span.text
             for span, sur in [*self.replacements, *self.post_replacements]
         }
@@ -914,7 +914,8 @@ def _tolerant_pattern(
     # a bracketed token may follow "_" ("_[PERSON_1]_", emphasis) but not a letter or a
     # digit ("data[person_1]" is code)
     return re.compile(
-        (rf"(?<![^\W_])(?:{first})|" if first else "") + rf"(?<![\w])(?:{body})"
+        (rf"(?<![^\W_])(?:{first})|" if first else "")
+        + rf"(?<![\w])(?<![^\W_]\[)(?:{body})"
     )
 
 
@@ -922,13 +923,21 @@ def _tolerant_pattern(
 _MARKUP_GAP = re.compile(r"[\s*_~`]*[*_~`][\s*_~`]*")
 
 
-#: inline Markdown markup that may sit inside a name ("**Hans** Jensen")
-MARKUP = "*_~`"
-
-
 def _unmarked(text: str) -> str:
     """*text* without inline markup, its spaces collapsed: a merged span's value."""
     return " ".join(re.sub(r"[*_~`]+", " ", text).split())
+
+
+_LINE_BREAKS = "\n\r\x0b\x0c\x85  "
+#: the detector name of a replacement joined from parts of one name split by markup
+MERGED = "markup_merge"
+
+
+def bare_surrogate(span: Span, token: str) -> str:
+    """The token of a replacement without the markup a merge moved onto it."""
+    if span.detector != MERGED:
+        return token
+    return token[token.index("[") : token.rindex("]") + 1]
 
 
 def _merge_marked_up(
@@ -936,16 +945,17 @@ def _merge_marked_up(
     replacements: list[tuple[Span, str]],
     original: Callable[[str], str | None] = lambda token: None,
 ) -> list[tuple[Span, str]]:
-    """Join neighbouring replacements by one token that are parts of one name split by
-    inline markup, so the name is one token, not two ("**Hans** Jensen" is
+    """Join neighbouring replacements by one bracketed token that are parts of one name
+    split by inline markup, so the name is one token, not two ("**Hans** Jensen" is
     "**[PERSON_1]**", not "**[PERSON_1]** [PERSON_1]", which comes back as "Hans Jensen
     Hans Jensen").
 
-    Only parts of the token's own value are joined, in order (the joined text without its
-    markup begins that value: two mentions of one name stay two), on one line, with no
-    code fence between them. Markup that closes between the parts follows the token, markup
-    that opens precedes it, and a close followed by the same reopening cancels, so emphasis
-    stays balanced. *original* gives a token's value.
+    Only consecutive words of the token's own value are joined (two mentions of one name
+    stay two), on one line, with no code fence between them, and only bracketed tokens (a
+    word or hash token cannot sit against ``_``). The markup touching the first part closes
+    and follows the token, the markup touching the next part opens and precedes it, and a
+    close mirrored by the reopening cancels, so emphasis stays balanced. *original* gives a
+    token's value.
 
     >>> a, b = Span(2, 6, "PERSON", "Hans"), Span(9, 15, "PERSON", "Jensen")
     >>> merged = _merge_marked_up("**Hans** Jensen", [(a, "[P_1]"), (b, "[P_1]")], lambda t: "Hans Jensen")
@@ -958,31 +968,37 @@ def _merge_marked_up(
             last, last_token, openers, closers = out[-1]
             gap = text[last.end : span.start]
             joined = text[last.start : span.end]
-            plain = " ".join(re.sub(r"[*_~`]", " ", joined).split()).casefold()
+            plain = _unmarked(joined).casefold()
             value = " ".join((original(token) or "").split()).casefold()
             if (
                 last_token == token
+                and token.startswith("[")
                 and span.entity_type == last.entity_type
                 and span.start >= last.end
                 and _MARKUP_GAP.fullmatch(gap)
-                and "\n" not in gap
+                and not any(c in gap for c in _LINE_BREAKS)
                 and "```" not in gap
-                and (value == plain or value.startswith(plain + " "))
+                and plain
+                and f" {plain} " in f" {value} "
             ):
-                for run in re.finditer(r"\*+|_+|~+|`+", gap):
-                    before = text[last.end + run.start() - 1]
-                    if not before.isspace() and before not in "*_~`":
-                        closers.append(run[0])  # it closes what the first part opened
-                    elif closers and closers[-1] == run[0]:
-                        closers.pop()  # "*Hans* *Jensen*": a close and a reopen cancel
-                    else:
-                        openers.append(run[0])  # it opens on the next part
-                out[-1] = [
-                    replace(last, end=span.end, text=joined),
-                    token,
-                    openers,
-                    closers,
-                ]
+                words = gap.split()
+                if (
+                    words
+                    and not gap[:1].isspace()
+                    and not gap[-1:].isspace()
+                    and len(words) == 1
+                ):
+                    close, open_, loose = words[0], "", []  # "**Hans**_Jensen_"
+                else:
+                    close = "" if gap[:1].isspace() or not words else words[0]
+                    open_ = "" if gap[-1:].isspace() or not words else words[-1]
+                    loose = words[1 if close else 0 : len(words) - (1 if open_ else 0)]
+                if close and close == open_[::-1]:
+                    close = open_ = ""  # "*Hans* *Jensen*": a close and its reopening
+                closers.extend([close, *loose])
+                openers.append(open_)
+                merged = replace(last, end=span.end, text=joined, detector=MERGED)
+                out[-1] = [merged, token, openers, closers]
                 continue
         out.append([span, token, [], []])
     return [(s, "".join(o) + t + "".join(c)) for s, t, o, c in out]

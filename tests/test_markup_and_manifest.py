@@ -80,17 +80,7 @@ def test_a_folder_nyms_did_not_write_has_no_manifest_to_check(tmp_path):
     assert done["manifest"] == "none" and "edited" not in done
 
 
-def _pdf(text: str) -> bytes:
-    """A one-page PDF whose text layer is *text* (ASCII, one line)."""
-    stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode()
-    objects = [
-        b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-        b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-        b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
-    ]
+def _build_pdf(objects: list[bytes]) -> bytes:
     out, offsets = b"%PDF-1.4\n", []
     for i, body in enumerate(objects, 1):
         offsets.append(len(out))
@@ -103,6 +93,52 @@ def _pdf(text: str) -> bytes:
         xref,
     )
     return out
+
+
+def _stream(data: bytes, extra: bytes = b"") -> bytes:
+    return b"<< /Length %d %s >>\nstream\n" % (len(data), extra) + data + b"\nendstream"
+
+
+_FONT = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
+
+
+def _pdf(text: str) -> bytes:
+    """A one-page PDF whose text layer is *text* (ASCII, one line)."""
+    return _build_pdf(
+        [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            _FONT,
+            _stream(f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode()),
+        ]
+    )
+
+
+def _nested_pdf(depth: int) -> bytes:
+    """A tiny PDF whose page draws a form that draws the next one four times, *depth*
+    deep: 4 ** depth drawings of one line of text."""
+    form = b"/Type /XObject /Subtype /Form /BBox [0 0 1 1] /Resources << /Font << /F1 4 0 R >>"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Resources << /Font << /F1 4 0 R >> /XObject << /X 6 0 R >> >> /Contents 5 0 R >>",
+        _FONT,
+        _stream(b"/X Do"),
+    ]
+    for i in range(depth):
+        objects.append(
+            _stream(
+                b"/X Do /X Do /X Do /X Do",
+                form + b" /XObject << /X %d 0 R >> >>" % (7 + i),
+            )
+        )
+    objects.append(
+        _stream(b"BT /F1 12 Tf 72 720 Td (Hans Jensen) Tj ET", form + b" >>")
+    )
+    return _build_pdf(objects)
 
 
 def test_a_pdf_is_read_through_its_text_layer_into_the_tree(tmp_path):
@@ -219,3 +255,56 @@ def test_a_pdf_with_too_much_page_content_is_refused(tmp_path, monkeypatch):
     (tmp_path / "b.pdf").write_bytes(_pdf("Hans Jensen ringede i dag."))
     with pytest.raises(ValueError, match="page content"):
         pdf_text(tmp_path / "b.pdf")
+
+
+def test_drawings_inside_drawings_cannot_outrun_the_budget(tmp_path, monkeypatch):
+    pytest.importorskip("pypdf")
+    import nyms.documents as documents
+
+    (tmp_path / "small.pdf").write_bytes(_nested_pdf(2))
+    assert "Hans Jensen" in pdf_text(tmp_path / "small.pdf")
+    monkeypatch.setattr(documents, "MAX_PDF_OPERATORS", 2_000)
+    (tmp_path / "deep.pdf").write_bytes(_nested_pdf(8))  # 65,536 drawings
+    with pytest.raises(ValueError, match="page content"):
+        pdf_text(tmp_path / "deep.pdf")
+
+
+def test_a_large_form_counts_against_its_page(tmp_path, monkeypatch):
+    pytest.importorskip("pypdf")
+    import nyms.documents as documents
+
+    monkeypatch.setattr(
+        documents, "MAX_PDF_PAGE_CONTENT", 40
+    )  # the page's own stream is 5
+    (tmp_path / "f.pdf").write_bytes(_nested_pdf(1))
+    with pytest.raises(ValueError, match="page content"):
+        pdf_text(tmp_path / "f.pdf")
+
+
+def test_a_deeply_nested_manifest_is_unreadable_not_a_crash(tmp_path):
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "a.md").write_text("Intet.")
+    (tmp_path / "in" / "nyms-manifest.json").write_text("[" * 200_000)
+    done = reidentify_tree(tmp_path / "in", tmp_path / "back", pseudonymiser=_nym())
+    assert done["manifest"] == "unreadable"
+
+
+@pytest.mark.parametrize(
+    "text", ["_Hans_ Jensen ringede.", "*_Hans_* Jensen", "*Hans* _Jensen_"]
+)
+@pytest.mark.parametrize("strategy", ["brackets", "words", "hash"])
+def test_emphasis_round_trips_with_every_token_strategy(text, strategy):
+    from nyms.surrogates import KeyedHash, KeyedWords
+
+    kwargs = {
+        "brackets": {},
+        "words": {"strategy": KeyedWords(b"k" * 32)},
+        "hash": {"strategy": KeyedHash(b"k" * 32)},
+    }
+    nym = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, names=["Hans Jensen"], **kwargs[strategy]
+    )
+    out = nym.pseudonymise(text).text
+    assert "Hans" not in out and "Jensen" not in out
+    back = nym.reidentify(out)
+    assert back.unmatched == [] and "Jensen" in back.text

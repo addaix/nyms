@@ -128,10 +128,40 @@ MAX_PDF_PAGES = 2_000
 MAX_PDF_PAGE_CONTENT = 4 * 1024 * 1024
 MAX_PDF_CONTENT = 32 * 1024 * 1024
 MAX_PDF_CHARS = 32 * 1024 * 1024
+#: content-stream operators run in all, Form XObjects drawn from a page included (each time
+#: they are drawn), and seconds spent: what bounds the time a hostile PDF can take
+MAX_PDF_OPERATORS = 1_000_000
+MAX_PDF_SECONDS = 20.0
 
 
 class _Refused(ValueError):
     """A PDF this module refuses on purpose (its message is kept)."""
+
+
+class _OverBudget(BaseException):
+    """Raised from inside pypdf's text extraction, which catches ``Exception`` around
+    each Form XObject it draws: only a ``BaseException`` stops it."""
+
+
+def _form_bytes(resources, seen: set, depth: int = 0) -> int:
+    """The decoded size of the Form XObjects *resources* can draw, each counted once,
+    nested ones included: content the page's own stream does not hold."""
+    if depth > 32:
+        raise _Refused("too deeply nested drawings")
+    total = 0
+    xobjects = (resources or {}).get("/XObject") or {}
+    for ref in xobjects.values():
+        key = getattr(ref, "idnum", None) or id(ref)
+        if key in seen:
+            continue
+        seen.add(key)
+        form = ref.get_object()
+        if form.get("/Subtype") == "/Form":
+            total += len(form.get_data())
+            if total > MAX_PDF_CONTENT:
+                raise _Refused("too much page content")
+            total += _form_bytes(form.get("/Resources"), seen, depth + 1)
+    return total
 
 
 def pdf_text(path: str | Path) -> str:
@@ -144,6 +174,7 @@ def pdf_text(path: str | Path) -> str:
     quote bytes of the document, is silenced while it reads.
     """
     import logging
+    import time
 
     try:
         from pypdf import PdfReader
@@ -160,20 +191,35 @@ def pdf_text(path: str | Path) -> str:
             raise _Refused("an encrypted PDF")
         if len(reader.pages) > MAX_PDF_PAGES:
             raise _Refused("too many pages")
-        pages, size, content = [], 0, 0
+        pages, size, content, seen = [], 0, 0, set()
+        budget = {"ops": 0, "deadline": time.monotonic() + MAX_PDF_SECONDS}
+
+        def count(*_):
+            budget["ops"] += 1
+            if budget["ops"] > MAX_PDF_OPERATORS or (
+                not budget["ops"] % 1024 and time.monotonic() > budget["deadline"]
+            ):
+                raise _OverBudget
+
         for page in reader.pages:
             stream = page.get_contents()
-            data = len(stream.get_data()) if stream is not None else 0
-            content += data
-            if data > MAX_PDF_PAGE_CONTENT or content > MAX_PDF_CONTENT:
+            own = len(stream.get_data()) if stream is not None else 0
+            resources = page.get("/Resources")
+            drawn = own + _form_bytes(resources, set())  # its forms included
+            content += own + _form_bytes(resources, seen)  # a shared form counts once
+            if drawn > MAX_PDF_PAGE_CONTENT or content > MAX_PDF_CONTENT:
                 raise _Refused("too much page content")
-            text = (page.extract_text() or "").strip()
+            if time.monotonic() > budget["deadline"]:
+                raise _Refused("too much page content")
+            text = (page.extract_text(visitor_operand_before=count) or "").strip()
             size += len(text)
             if size > MAX_PDF_CHARS:
                 raise _Refused("too large")
             pages.append(text)
     except _Refused:
         raise
+    except _OverBudget:
+        raise _Refused("too much page content") from None
     except Exception:  # pypdf's many failure types, RecursionError and limits included
         raise ValueError("not a readable PDF") from None
     finally:
