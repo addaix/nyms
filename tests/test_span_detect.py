@@ -257,15 +257,35 @@ def test_an_empty_text_loads_no_model():
 
 @pytest.mark.parametrize(
     "said",
-    ["I", "me", "everyone", "Customer", "employees", "IT manager", "Sir or Madam", "user's name", "kunden"],
+    ["I", "me", "everyone", "Customer", "employees", "IT manager", "Sir or Madam", "user's name",
+     "Kunden", "medarbejderen", "direktøren", "account director", "[Name]"],
 )
 def test_pronouns_and_roles_are_not_people(said):
-    words = said if said != "kunden" else "kunde"
-    text = f"Then {words} wrote to Hans Jensen."
-    found = _detector(Fake(words, "Hans Jensen"), max_tokens=None)(text)
+    text = f"Then {said} wrote to Hans Jensen."
+    found = _detector(Fake(said, "Hans Jensen"), max_tokens=None)(text)
     assert [s.text for s in found] == ["Hans Jensen"]
+
+
+@pytest.mark.parametrize(
+    "text, name",
+    [("Hej Hans, tak for mødet.", "Hans"), ("I spoke with Han yesterday.", "Han"),
+     ("Ask Vi about the budget.", "Vi"), ("Thanks, Man.", "Man"), ("Lars the manager called.", "Lars the manager"),
+     ("Anna's name is on it.", "Anna's name"), ("Mette Holm team", "Mette Holm team")],
+)
+def test_a_name_that_is_also_a_stop_word_stays_a_person(text, name):
+    found = _detector(Fake(name), max_tokens=None)(text)
+    assert [s.text for s in found] == [name]
+
+
+def test_a_lower_case_ambiguous_pronoun_is_not_a_person():
+    found = _detector(Fake("han"), max_tokens=None)("Det sagde han i går.")
+    assert found == []
 
 
 def test_the_stop_list_is_a_seam():
     found = _detector(Fake("Customer"), max_tokens=None, not_people=frozenset())("Customer wrote.")
     assert [s.text for s in found] == ["Customer"]
+    kept = _detector(Fake("IT manager"), max_tokens=None, not_a_person=None)("The IT manager wrote.")
+    assert [s.text for s in kept] == ["IT manager"]
+    mine = _detector(Fake("Kunden"), max_tokens=None, not_people=frozenset({"Kunden"}))("Kunden skrev.")
+    assert mine == []  # a caller's own list is casefolded too
