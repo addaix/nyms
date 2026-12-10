@@ -7,7 +7,7 @@ is built. Needs the ``gliner`` extra of this package.
 
 The default model, ``urchade/gliner_multi_pii-v1`` (Apache-2.0 on its model card), names
 English, French, German, Spanish, Portuguese and Italian as its languages: **not Danish**.
-Its accuracy on this package's labelled sets has not been measured.
+Its accuracy on this package's labelled sets is in ``docs/research/gliner-measured-2026-12-10.md``.
 
 Such a model reads a limited number of words and drops the rest without saying so, which
 here would be a leak, so the text is read in overlapping windows of ``max_words``. GLiNER
