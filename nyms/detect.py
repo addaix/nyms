@@ -355,7 +355,7 @@ _CREDENTIAL_PATTERNS = [
 ]
 
 _TITLES = (
-    r"(?:\b(?:Hr|Fru|Frk|hr|fru|frk|Mr|Mrs|Ms|Mx|Dr|dr|Prof|Adv|Sir)\.?|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
+    r"(?:\b(?:Hr|Fru|Frk|fru|frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|\b(?:hr|dr)\.|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
     r"sagsøgte|Sagsøgte|klager|Klager|indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer))"
 )
 _TITLE_NAME = re.compile(
@@ -484,10 +484,58 @@ def bundled_first_names(*languages: str) -> frozenset[str]:
 def bundled_surnames(*languages: str) -> frozenset[str]:
     """The bundled surname gazetteers (``da`` only so far), casefolded.
 
+    A language with no bundled surname list is an error, not an empty set.
+
     >>> {'jensen', 'nielsen'} <= bundled_surnames('da')
     True
     """
-    return _bundled_names(*(f"surnames_{lang}.txt" for lang in languages or ("da",)))
+    languages = languages or ("da",)
+    folder = resources.files("nyms.data.names")
+    missing = [
+        l for l in languages if not folder.joinpath(f"surnames_{l}.txt").is_file()
+    ]
+    if missing:
+        raise LookupError(
+            f"no bundled surname list for {', '.join(missing)} (there is one for da)"
+        )
+    return _bundled_names(*(f"surnames_{lang}.txt" for lang in languages))
+
+
+#: What may open a line before its first word: a list marker ("-", "•", "1.", "a)", "(2)"),
+#: a heading or quote mark, a dash, an opening quote or bracket.
+_LINE_LEAD_RE = re.compile(
+    r"[ \t\"'“‘«»(\[]*(?:(?:[-*•>#–—]+|\(?\d{1,3}[.)]|\(?[A-Za-z][.)])[ \t\"'“‘«»(\[]*)*"
+)
+#: Abbreviations whose full stop does not end a sentence ("jf. Frost", "ca. Hammer").
+_ABBREVIATIONS = frozenset(
+    "jf pt ca fx evt mht iht dvs osv mfl inkl ekskl vedr bl.a f.eks e.g i.e etc vs cf approx no nr tlf ref".split()
+)
+
+
+def at_sentence_start(text: str, pos: int) -> bool:
+    """Whether a word at *pos* opens a sentence or a line, where any word is capitalised.
+
+    A list marker, a heading or quote mark, a dash or an opening quote may come first; a
+    full stop after an abbreviation does not end a sentence.
+
+    >>> at_sentence_start("- Hvid maling", 2), at_sentence_start("Der kom jf. Frost", 12)
+    (True, False)
+    """
+    line_start = text.rfind("\n", 0, pos) + 1
+    if _LINE_LEAD_RE.fullmatch(text, line_start, pos):
+        return True
+    before = text[line_start:pos].rstrip(" \t\"'“‘«»([")
+    if not before or before[-1] not in ".!?:;":
+        return False
+    if before[-1] == ".":
+        word = re.search(r"([\w.]+)\.$", before)
+        if word and word[1].casefold() in _ABBREVIATIONS:
+            return False
+    return True
+
+
+#: Surnames that are patronymics, never a word, so a genitive ``s`` after them is safe.
+_PATRONYMIC_RE = re.compile(r"(?:sen|søn|sson|datter)$", re.IGNORECASE)
 
 
 def surname_detector(
@@ -497,33 +545,35 @@ def surname_detector(
     score: float = 0.75,
     sentence_start_score: float = 0.4,
 ) -> Detector:
-    """A detector for a surname standing alone ("fru Jensen", "spurgte Nielsen").
+    """A detector for a surname standing alone ("spurgte Nielsen", "Jensens bil").
 
-    Mid-sentence, where a Danish noun would be lower case, it scores *score*; at the start of
-    a sentence, where any word is capitalised ("Frost damaged the crops", "Hvid maling"),
-    *sentence_start_score*, below the default threshold. A surname after a title
-    ("fru Jensen") is the title detector's, and one after a first name the first-name
-    gazetteer's or the heuristic's.
+    The surname must be written in Title Case (not an ALL-CAPS heading). Mid-sentence, where
+    a Danish noun would be lower case, it scores *score*; at the start of a sentence or a
+    line (:func:`at_sentence_start`), where any word is capitalised ("Hvid maling", "- Skov
+    og strand"), *sentence_start_score*, below the default threshold. A genitive ``s`` is
+    taken only after a patronymic (``Jensens``), so "Union Dues" is not "Due". A surname
+    after a title ("fru Jensen") is the title detector's, and one after a first name the
+    first-name gazetteer's or the heuristic's.
 
-    >>> d = surname_detector(['Jensen', 'Frost'])
-    >>> [(s.text, s.score) for s in d('Frost skadede afgrøden, sagde Jensen.')]
-    [('Frost', 0.4), ('Jensen', 0.75)]
+    >>> d = surname_detector(['Jensen', 'Hvid', 'Due'])
+    >>> [(s.text, s.score) for s in d('Hvid maling, sagde Jensen. Jensens bil. Union Dues. DUE')]
+    [('Hvid', 0.4), ('Jensen', 0.75), ('Jensen', 0.4)]
     """
     alts = sorted({n.strip() for n in surnames if n.strip()}, key=len, reverse=True)
     if not alts:
         return Detector(name, "PERSON", re.compile(r"(?!x)x"), score)
     alt = "|".join(re.escape(n) for n in alts)
     pattern = re.compile(
-        rf"(?<![{_UC}{_LC}\-])(?P<name>(?i:{alt}))(?:(?:'s|’s|s)(?![{_UC}{_LC}])|(?![{_UC}{_LC}\-]))"
+        rf"(?<![{_UC}{_LC}\-])(?P<name>(?i:{alt}))(?P<gen>'s|’s|s)?(?![{_UC}{_LC}\-])"
     )
 
     def validate(m: re.Match):
         word = m.group("name")
-        if not word[0].isupper():
+        if not all(p[:1].isupper() and p[1:] == p[1:].lower() for p in word.split("-")):
             return False
-        before = m.string[: m.start("name")]
-        stripped = before.rstrip(" \t\"'“‘(«»")
-        if not stripped or stripped[-1] in ".!?:;\n" or before.endswith("\n"):
+        if m.group("gen") and not _PATRONYMIC_RE.search(word):
+            return False
+        if at_sentence_start(m.string, m.start("name")):
             return sentence_start_score
         return score
 
@@ -821,7 +871,10 @@ def known_values_detectors(
                 )
             )
     persons = by_type.get("PERSON", set()) | {n for n in extra_names if n and n.strip()}
-    components = name_components(persons)
+    # A component that is itself a known value ("Jensen" met alone before "Rasmus Jensen")
+    # keeps its own surrogate: linking it to the full name would give one string two.
+    exact = {p.casefold() for p in persons}
+    components = {k: v for k, v in name_components(persons).items() if k not in exact}
     if components:
         out.append(
             gazetteer_detector(

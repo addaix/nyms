@@ -1,5 +1,6 @@
 """The Danish surname gazetteer and lone-surname detector (addaix/nyms#5)."""
 
+import pytest
 from nyms.detect import (
     _bundled_names,
     bundled_first_names,
@@ -30,8 +31,8 @@ def test_a_lone_surname_mid_sentence_is_a_person():
 
 
 def test_a_surname_at_a_sentence_start_stays_below_the_threshold():
-    # "Due" and "Hvid" are surnames, but here they are an English and a Danish word
-    assert _people("Due to the delay, nothing happened.") == [("Due", 0.4)]
+    # "Toft" and "Hvid" are surnames, but here they are an English and a Danish word
+    assert _people("Toft and croft are old words.") == [("Toft", 0.4)]
     assert _people("Hvid maling er bedst.") == [("Hvid", 0.4)]
 
 
@@ -47,3 +48,70 @@ def test_the_middle_name_tradition_stays_one_name():
 def test_lower_case_words_and_hyphens_are_not_surnames():
     d = surname_detector(["Skov", "Møller"])
     assert [s.text for s in d("en tur i skov og Møller-Christensen kom.")] == []
+
+
+#: Words and lines a review found the first version replaced (addaix/nyms#74).
+NOT_NAMES = [
+    "24 hr Service",
+    "a 2 hr Meeting",
+    "Union Dues",
+    "Trade Winds",
+    "West Ham Hammers",
+    "the Brinks truck",
+    "- Hvid maling",
+    "• Hvid",
+    "\t- Skov og strand",
+    "> Frost i nat",
+    "a) Frost",
+    "1) Frost",
+    "(1) Hvid",
+    "— Frost kom",
+    "the Due date",
+    "The Frost report",
+    "Bring the Hammer",
+    "Bang & Olufsen",
+    "Captain Kirk",
+    "the Kraft paper",
+    "CEO Frost",
+    "PAYMENT DUE DATE: Friday",
+    "THE FROST REPORT",
+    "Kiss me now.",
+    "Ide om projektet",
+]
+
+
+@pytest.mark.parametrize("text", NOT_NAMES)
+def test_words_are_not_replaced_as_surnames_or_titled_names(text):
+    mine = {"surnames", "title_name", "first_names"}
+    assert [
+        s.text
+        for s in detect(text)
+        if s.detector in mine and s.score >= 0.5 and s.entity_type == "PERSON"
+    ] == []
+
+
+@pytest.mark.parametrize(
+    "text, name",
+    [
+        ("Det var jf. Jensen, der sagde det.", "Jensen"),
+        ("Det er Jensens bil.", "Jensen"),
+        ("Spørg dr. Holm om det.", "Holm"),
+    ],
+)
+def test_surnames_after_abbreviations_genitives_and_titles(text, name):
+    assert name in [s.text for s in detect(text) if s.score >= 0.5]
+
+
+def test_a_surname_met_alone_keeps_its_surrogate_after_the_full_name():
+    from nyms import Pseudonymiser
+
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    first = p.pseudonymise("Kontakt Jensen igen.").text
+    p.pseudonymise("Rasmus Jensen kom.")
+    again = p.pseudonymise("Jensen sagde nej.").text
+    assert first.split()[1] == again.split()[0]
+
+
+def test_a_language_without_a_surname_list_fails_loudly():
+    with pytest.raises(LookupError):
+        bundled_surnames("en")

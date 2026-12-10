@@ -2,9 +2,12 @@
 
 Writes ``surnames_da.txt`` and ``first_names_da_wikidata.txt``: the Danish-language labels of
 Wikidata's family-name items (``Q101352``) and given-name items whose language of the name
-(``P407``) is Danish, plus the most common Danish surnames, which Wikidata lacks. A name that
-is also an everyday word (nyms's stop words and heading words, the bundled EFF English word
-list) is left out, so the gazetteer does not replace "Frost" in "Frost damaged the crops".
+(``P407``) is Danish, plus the most common Danish surnames, which Wikidata lacks. A Wikidata
+name that is also a word is left out: nyms's stop words and heading words, the bundled EFF
+list, an English dictionary (``/usr/share/dict/words`` when the system has one: "Frost",
+"Hammer", "Kirk", "Due", "Wind") and a few Danish words; a given name that is also a surname
+stays a surname only. The common surnames are kept even when a dictionary lists them (Holm,
+Toft, Berg are rare as English words); the detector's sentence-start score covers the rest.
 
 Statistics Denmark publishes its statistics under CC BY 4.0, but its complete first-name and
 surname lists are not published (only for a fee, under terms that forbid passing them on), so they are not used
@@ -47,9 +50,14 @@ COMMON_SURNAMES = (
     "Kjær Carlsen Vestergaard Jessen Nørgaard Dahl Christoffersen Skov Søndergaard "
     "Bertelsen Bruun Lassen Bach Gregersen Friis Johnsen Steffensen Kjeldsen Bech "
     "Krogh Lauritsen Danielsen Mathiesen Andresen Brandt Winther Toft Ravn Mathiasen "
-    "Dam Holst Nilsson Lind Berg Schou Overgaard Kristoffersen Schultz Klausen Karlsen "
+    "Holst Nilsson Lind Berg Schou Overgaard Kristoffersen Schultz Klausen Karlsen "
     "Paulsen Hermansen Thorsen Koch Thygesen"
 ).split()
+
+#: Where the system keeps an English word list (absent on some systems: then only the EFF list).
+SYSTEM_WORDS = Path("/usr/share/dict/words")
+#: Danish words that Wikidata also lists as names.
+DANISH_WORDS = frozenset("lykke vår sejr storm sommer bellis ide due".split())
 
 _NAME = re.compile(r"^[A-ZÆØÅÄÖÜÉ][a-zæøåäöüéè]+(?:-[A-ZÆØÅÄÖÜÉ][a-zæøåäöüéè]+)?$")
 
@@ -76,7 +84,11 @@ def _everyday_words() -> frozenset[str]:
         .read_text("utf-8")
     )
     english = {line.split("\t")[-1].strip() for line in eff.splitlines() if line}
-    return frozenset(NAME_STOPWORDS | HEADING_WORDS | english)
+    if SYSTEM_WORDS.is_file():
+        english |= {w for w in SYSTEM_WORDS.read_text().split() if w.islower()}
+    else:
+        print(f"warning: no {SYSTEM_WORDS}: only the EFF list filters English words")
+    return frozenset(NAME_STOPWORDS | HEADING_WORDS | english | DANISH_WORDS)
 
 
 def clean(names, *, everyday: frozenset[str], minimum: int = 3) -> list[str]:
@@ -98,8 +110,11 @@ def clean(names, *, everyday: frozenset[str], minimum: int = 3) -> list[str]:
 
 def main() -> None:
     everyday = _everyday_words()
-    surnames = clean([*_query(SURNAMES_QUERY), *COMMON_SURNAMES], everyday=everyday)
-    given = clean(_query(GIVEN_NAMES_QUERY), everyday=everyday)
+    surnames = sorted(
+        {*clean(_query(SURNAMES_QUERY), everyday=everyday), *COMMON_SURNAMES}
+    )
+    taken = {n.casefold() for n in surnames}
+    given = clean(_query(GIVEN_NAMES_QUERY), everyday=everyday | taken)
     (OUT_DIR / "surnames_da.txt").write_text(" ".join(surnames) + "\n", "utf-8")
     (OUT_DIR / "first_names_da_wikidata.txt").write_text(
         " ".join(given) + "\n", "utf-8"
