@@ -355,7 +355,7 @@ _CREDENTIAL_PATTERNS = [
 ]
 
 _TITLES = (
-    r"(?:\b(?:Hr|Fru|Frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
+    r"(?:\b(?:Hr|Fru|Frk|hr|fru|frk|Mr|Mrs|Ms|Mx|Dr|dr|Prof|Adv|Sir)\.?|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
     r"sagsøgte|Sagsøgte|klager|Klager|indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer))"
 )
 _TITLE_NAME = re.compile(
@@ -450,23 +450,84 @@ def _heuristic_name_validate(m: re.Match):
     return 0.4 if sentence_start else 0.5
 
 
+def _bundled_names(*filenames: str) -> frozenset[str]:
+    """The casefolded words of the bundled name files that exist among *filenames*."""
+    folder = resources.files("nyms.data.names")
+    names: set[str] = set()
+    for filename in filenames:
+        f = folder.joinpath(filename)
+        if f.is_file():
+            names.update(w.casefold() for w in f.read_text("utf-8").split())
+    return frozenset(names)
+
+
 @lru_cache(maxsize=None)
 def bundled_first_names(*languages: str) -> frozenset[str]:
     """The bundled first-name gazetteers (``da``, ``en``), casefolded.
+
+    Danish adds the given names built from Wikidata (CC0, ``misc/names/build_name_lists.py``).
 
     >>> 'rasmus' in bundled_first_names('da')
     True
     """
     languages = languages or ("da", "en")
-    names: set[str] = set()
-    for lang in languages:
-        text = (
-            resources.files("nyms.data.names")
-            .joinpath(f"first_names_{lang}.txt")
-            .read_text("utf-8")
+    return _bundled_names(
+        *(
+            f
+            for lang in languages
+            for f in (f"first_names_{lang}.txt", f"first_names_{lang}_wikidata.txt")
         )
-        names.update(w.casefold() for w in text.split())
-    return frozenset(names)
+    )
+
+
+@lru_cache(maxsize=None)
+def bundled_surnames(*languages: str) -> frozenset[str]:
+    """The bundled surname gazetteers (``da`` only so far), casefolded.
+
+    >>> {'jensen', 'nielsen'} <= bundled_surnames('da')
+    True
+    """
+    return _bundled_names(*(f"surnames_{lang}.txt" for lang in languages or ("da",)))
+
+
+def surname_detector(
+    surnames: Iterable[str],
+    *,
+    name: str = "surnames",
+    score: float = 0.75,
+    sentence_start_score: float = 0.4,
+) -> Detector:
+    """A detector for a surname standing alone ("fru Jensen", "spurgte Nielsen").
+
+    Mid-sentence, where a Danish noun would be lower case, it scores *score*; at the start of
+    a sentence, where any word is capitalised ("Frost damaged the crops", "Hvid maling"),
+    *sentence_start_score*, below the default threshold. A surname after a title
+    ("fru Jensen") is the title detector's, and one after a first name the first-name
+    gazetteer's or the heuristic's.
+
+    >>> d = surname_detector(['Jensen', 'Frost'])
+    >>> [(s.text, s.score) for s in d('Frost skadede afgrøden, sagde Jensen.')]
+    [('Frost', 0.4), ('Jensen', 0.75)]
+    """
+    alts = sorted({n.strip() for n in surnames if n.strip()}, key=len, reverse=True)
+    if not alts:
+        return Detector(name, "PERSON", re.compile(r"(?!x)x"), score)
+    alt = "|".join(re.escape(n) for n in alts)
+    pattern = re.compile(
+        rf"(?<![{_UC}{_LC}\-])(?P<name>(?i:{alt}))(?:(?:'s|’s|s)(?![{_UC}{_LC}])|(?![{_UC}{_LC}\-]))"
+    )
+
+    def validate(m: re.Match):
+        word = m.group("name")
+        if not word[0].isupper():
+            return False
+        before = m.string[: m.start("name")]
+        stripped = before.rstrip(" \t\"'“‘(«»")
+        if not stripped or stripped[-1] in ".!?:;\n" or before.endswith("\n"):
+            return sentence_start_score
+        return score
+
+    return Detector(name, "PERSON", pattern, score, validate, "name")
 
 
 def gazetteer_detector(
@@ -647,6 +708,8 @@ def default_detectors(
                 bundled_first_names(*languages), name="first_names", score=0.9
             )
         )
+        if "da" in languages:
+            detectors.append(surname_detector(bundled_surnames("da")))
     names = [n for n in names if n and n.strip()]
     if names:
         detectors.append(gazetteer_detector(names, name="known_names", score=1.0))
