@@ -121,37 +121,63 @@ def docx_text(path: str | Path) -> str:
 
 
 #: suffix -> ``path -> text``, for files whose text is not the file itself
-#: limits on a PDF (pages read, characters kept)
+#: limits on a PDF: the file, the pages read, the decoded page contents (where the parsing
+#: time goes: a small file can hold a huge compressed stream), the characters kept
+MAX_PDF_BYTES = 64 * 1024 * 1024
 MAX_PDF_PAGES = 2_000
+MAX_PDF_PAGE_CONTENT = 4 * 1024 * 1024
+MAX_PDF_CONTENT = 32 * 1024 * 1024
 MAX_PDF_CHARS = 32 * 1024 * 1024
+
+
+class _Refused(ValueError):
+    """A PDF this module refuses on purpose (its message is kept)."""
 
 
 def pdf_text(path: str | Path) -> str:
     """The text layer of the PDF at *path*, a page per block; ``ValueError`` when it has none.
 
     Needs ``pypdf`` (the ``pdf`` extra); without it every PDF is refused with a
-    ``ValueError`` that says so, and is left out of a tree.
+    ``ValueError`` that says so, and is left out of a tree. Any failure inside pypdf (a
+    damaged file, a decompression bomb it stops, an encryption it cannot read) is a
+    ``ValueError`` too, so one bad file never stops a folder. pypdf's own log, which may
+    quote bytes of the document, is silenced while it reads.
     """
+    import logging
+
     try:
         from pypdf import PdfReader
-        from pypdf.errors import PdfReadError
     except ImportError:
         raise ValueError("reading a PDF needs pypdf: pip install 'nyms[pdf]'") from None
+    if Path(path).stat().st_size > MAX_PDF_BYTES:
+        raise ValueError("too large a file")
+    log = logging.getLogger("pypdf")
+    level = log.level
+    log.setLevel(logging.CRITICAL + 1)
     try:
         reader = PdfReader(str(path))
         if reader.is_encrypted:
-            raise ValueError("an encrypted PDF")
+            raise _Refused("an encrypted PDF")
         if len(reader.pages) > MAX_PDF_PAGES:
-            raise ValueError("too many pages")
-        pages, size = [], 0
+            raise _Refused("too many pages")
+        pages, size, content = [], 0, 0
         for page in reader.pages:
+            stream = page.get_contents()
+            data = len(stream.get_data()) if stream is not None else 0
+            content += data
+            if data > MAX_PDF_PAGE_CONTENT or content > MAX_PDF_CONTENT:
+                raise _Refused("too much page content")
             text = (page.extract_text() or "").strip()
             size += len(text)
             if size > MAX_PDF_CHARS:
-                raise ValueError("too large")
+                raise _Refused("too large")
             pages.append(text)
-    except PdfReadError:
+    except _Refused:
+        raise
+    except Exception:  # pypdf's many failure types, RecursionError and limits included
         raise ValueError("not a readable PDF") from None
+    finally:
+        log.setLevel(level)
     text = "\n\n".join(t for t in pages if t)
     if not text:
         raise ValueError("no text layer (a scanned PDF?)")

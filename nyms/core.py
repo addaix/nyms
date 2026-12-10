@@ -50,7 +50,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter as _Counter
-from collections.abc import Iterable, Mapping, MutableMapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, is_dataclass, replace
 from functools import cached_property
 
@@ -127,7 +127,9 @@ class Result:
     def mapping(self) -> dict[str, str]:
         """``{surrogate: original}`` for this run only. Sensitive."""
         return {
-            sur: span.text
+            sur.strip(MARKUP): _unmarked(span.text)
+            if sur != sur.strip(MARKUP)
+            else span.text
             for span, sur in [*self.replacements, *self.post_replacements]
         }
 
@@ -362,7 +364,9 @@ class Pseudonymiser:
         replaced = [r for r in replaced if id(r) not in inner] + [
             u.span for u in unread
         ]
-        replacements = _merge_marked_up(text, self._replacements(replaced))
+        replacements = _merge_marked_up(
+            text, self._replacements(replaced), self.mapping.original
+        )
         out = apply_replacements(text, replacements + transformed)
         # Stage 2: detectors that run on the pseudonymised text (the model pass seam), in two
         # passes like stage 1, so a value the model reported once is replaced everywhere.
@@ -907,53 +911,81 @@ def _tolerant_pattern(
             rf"|(?P<titled>(?P<title>(?:{titles})\.?\s+){full}(?P<part>{words})(?![\w]))"
             rf"|(?P<alone>(?P<apart>{words})(?![\w]))"
         )
-    return re.compile((rf"(?:{first})|" if first else "") + rf"(?<![\w])(?:{body})")
+    # a bracketed token may follow "_" ("_[PERSON_1]_", emphasis) but not a letter or a
+    # digit ("data[person_1]" is code)
+    return re.compile(
+        (rf"(?<![^\W_])(?:{first})|" if first else "") + rf"(?<![\w])(?:{body})"
+    )
 
 
 #: Inline markup that may split a name ("**Hans** Jensen", "_Mette_ Nielsen").
 _MARKUP_GAP = re.compile(r"[\s*_~`]*[*_~`][\s*_~`]*")
 
 
+#: inline Markdown markup that may sit inside a name ("**Hans** Jensen")
+MARKUP = "*_~`"
+
+
+def _unmarked(text: str) -> str:
+    """*text* without inline markup, its spaces collapsed: a merged span's value."""
+    return " ".join(re.sub(r"[*_~`]+", " ", text).split())
+
+
 def _merge_marked_up(
-    text: str, replacements: list[tuple[Span, str]]
+    text: str,
+    replacements: list[tuple[Span, str]],
+    original: Callable[[str], str | None] = lambda token: None,
 ) -> list[tuple[Span, str]]:
-    """Join two neighbouring replacements by the same token when only inline markup and
-    spaces stand between them, so a name split by emphasis is one token, not two
-    ("**Hans** Jensen" is "**[PERSON_1]**", not "**[PERSON_1]** [PERSON_1]", which comes
-    back as "Hans Jensen Hans Jensen"). The markup between them follows the token, so
-    emphasis stays balanced.
+    """Join neighbouring replacements by one token that are parts of one name split by
+    inline markup, so the name is one token, not two ("**Hans** Jensen" is
+    "**[PERSON_1]**", not "**[PERSON_1]** [PERSON_1]", which comes back as "Hans Jensen
+    Hans Jensen").
+
+    Only parts of the token's own value are joined, in order (the joined text without its
+    markup begins that value: two mentions of one name stay two), on one line, with no
+    code fence between them. Markup that closes between the parts follows the token, markup
+    that opens precedes it, and a close followed by the same reopening cancels, so emphasis
+    stays balanced. *original* gives a token's value.
 
     >>> a, b = Span(2, 6, "PERSON", "Hans"), Span(9, 15, "PERSON", "Jensen")
-    >>> [(s.text, t) for s, t in _merge_marked_up("**Hans** Jensen", [(a, "[P_1]"), (b, "[P_1]")])]
+    >>> merged = _merge_marked_up("**Hans** Jensen", [(a, "[P_1]"), (b, "[P_1]")], lambda t: "Hans Jensen")
+    >>> [(s.text, t) for s, t in merged]
     [('Hans** Jensen', '[P_1]**')]
     """
-    out: list[tuple[Span, str]] = []
+    out: list[list] = []  # [span, token, openers, closers]
     for span, token in sorted(replacements, key=lambda r: r[0].start):
         if out:
-            last, last_token = out[-1]
+            last, last_token, openers, closers = out[-1]
             gap = text[last.end : span.start]
-            base = last_token.rstrip("*_~`")
+            joined = text[last.start : span.end]
+            plain = " ".join(re.sub(r"[*_~`]", " ", joined).split()).casefold()
+            value = " ".join((original(token) or "").split()).casefold()
             if (
-                base == token
+                last_token == token
                 and span.entity_type == last.entity_type
                 and span.start >= last.end
                 and _MARKUP_GAP.fullmatch(gap)
-                and "\n\n" not in gap
+                and "\n" not in gap
+                and "```" not in gap
+                and (value == plain or value.startswith(plain + " "))
             ):
-                joined = replace(last, end=span.end, text=text[last.start : span.end])
-                # "*Hans* *Jensen*": a run that closes and the same run reopening cancel
-                runs = re.findall(r"[*_~`]+", gap)
-                kept: list[str] = []
-                for run in runs:
-                    if kept and kept[-1] == run:
-                        kept.pop()
+                for run in re.finditer(r"\*+|_+|~+|`+", gap):
+                    before = text[last.end + run.start() - 1]
+                    if not before.isspace() and before not in "*_~`":
+                        closers.append(run[0])  # it closes what the first part opened
+                    elif closers and closers[-1] == run[0]:
+                        closers.pop()  # "*Hans* *Jensen*": a close and a reopen cancel
                     else:
-                        kept.append(run)
-                markup = "".join(kept)
-                out[-1] = (joined, last_token + markup)
+                        openers.append(run[0])  # it opens on the next part
+                out[-1] = [
+                    replace(last, end=span.end, text=joined),
+                    token,
+                    openers,
+                    closers,
+                ]
                 continue
-        out.append((span, token))
-    return out
+        out.append([span, token, [], []])
+    return [(s, "".join(o) + t + "".join(c)) for s, t, o, c in out]
 
 
 def _new_positions(

@@ -55,18 +55,22 @@ def test_the_way_back_says_what_changed_since_the_tree_was_written(tmp_path):
     (tmp_path / "in" / "b.md").write_text("Intet.")
     nym = _nym("Hans Jensen")
     manifest = pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
-    assert manifest["records"] == len(nym.mapping) >= 1
+    assert "records" not in manifest  # nothing about the project beyond this tree
     (tmp_path / "out" / "a.md").write_text("[PERSON_1] ringede igen.")
     (tmp_path / "out" / "b.md").unlink()
     (tmp_path / "out" / "c.md").write_text("Nyt.")
     done = reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=nym)
     assert (done["manifest"], done["edited"], done["added"], done["missing"]) == (
-        "read", ["a.md"], ["c.md"], ["b.md"]
+        "read",
+        ["a.md"],
+        ["c.md"],
+        ["b.md"],
     )
-    assert "warning" not in done
     forgetful = _nym()
-    lost = reidentify_tree(tmp_path / "out", tmp_path / "back2", pseudonymiser=forgetful)
-    assert "cannot come back" in lost["warning"]
+    lost = reidentify_tree(
+        tmp_path / "out", tmp_path / "back2", pseudonymiser=forgetful
+    )
+    assert lost["unmatched"] == ["[PERSON_1]"]
 
 
 def test_a_folder_nyms_did_not_write_has_no_manifest_to_check(tmp_path):
@@ -106,7 +110,9 @@ def test_a_pdf_is_read_through_its_text_layer_into_the_tree(tmp_path):
     (tmp_path / "in").mkdir()
     (tmp_path / "in" / "brev.pdf").write_bytes(_pdf("Hans Jensen ringede i dag."))
     assert "Hans Jensen" in pdf_text(tmp_path / "in" / "brev.pdf")
-    manifest = pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=_nym("Hans Jensen"))
+    manifest = pseudonymise_tree(
+        tmp_path / "in", tmp_path / "out", pseudonymiser=_nym("Hans Jensen")
+    )
     assert [f["path"] for f in manifest["files"]] == ["brev.pdf.txt"]
     assert "[PERSON_1]" in (tmp_path / "out" / "brev.pdf.txt").read_text()
     assert not (tmp_path / "out" / "brev.pdf").exists()
@@ -120,3 +126,96 @@ def test_a_pdf_without_text_or_not_a_pdf_is_refused(tmp_path):
         pdf_text(tmp_path / "blank.pdf")
     with pytest.raises(ValueError):
         pdf_text(tmp_path / "fake.pdf")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "**Hans Jensen** **Hans Jensen**",
+        "* Hans Jensen\n* Hans Jensen\n",
+        "```\nHans\n```\nJensen",
+        "*Hans Jensen* og *Hans Jensen*",
+    ],
+)
+def test_separate_mentions_lines_and_fences_are_never_joined(text):
+    nym = _nym("Hans Jensen")
+    back = nym.reidentify(nym.pseudonymise(text).text).text
+    assert back.count("Hans Jensen") >= text.count("Hans Jensen")  # none swallowed
+    assert back.count("\n") == text.count("\n")
+    assert back.count("```") == text.count("```")
+
+
+def test_a_merged_token_is_bare_in_the_mapping():
+    result = _nym("Hans Jensen").pseudonymise("**Hans** Jensen ringede.")
+    assert result.mapping == {"[PERSON_1]": "Hans Jensen"}
+
+
+def test_a_token_after_a_letter_is_code_not_a_token():
+    nym = _nym("Hans Jensen")
+    nym.pseudonymise("Hans Jensen")
+    assert (
+        nym.reidentify("data[person_1] = 3; _[PERSON_1]_").text
+        == "data[person_1] = 3; _Hans Jensen_"
+    )
+
+
+@pytest.mark.parametrize(
+    "manifest",
+    [
+        "{not json",
+        '{"version": 99, "files": []}',
+        '{"version": 1, "files": 7}',
+    ],
+)
+def test_a_tampered_manifest_is_unreadable_not_a_crash(tmp_path, manifest):
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "a.md").write_text("Intet.")
+    (tmp_path / "in" / "nyms-manifest.json").write_text(manifest)
+    done = reidentify_tree(tmp_path / "in", tmp_path / "back", pseudonymiser=_nym())
+    assert done["manifest"] == "unreadable"
+
+
+def test_odd_manifest_paths_are_ignored(tmp_path):
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "a.md").write_text("Intet.")
+    bad = {
+        "version": 1,
+        "files": [
+            {"path": "\x1b[31mevil", "sha256": "0"},
+            {"path": "../x", "sha256": "0"},
+        ],
+    }
+    (tmp_path / "in" / "nyms-manifest.json").write_text(json.dumps(bad))
+    done = reidentify_tree(tmp_path / "in", tmp_path / "back", pseudonymiser=_nym())
+    assert done["missing"] == []
+
+
+@pytest.mark.parametrize(
+    "error", [RecursionError, NotImplementedError, TypeError, MemoryError]
+)
+def test_any_failure_inside_pypdf_leaves_the_pdf_out(tmp_path, monkeypatch, error):
+    pypdf = pytest.importorskip("pypdf")
+
+    def boom(*args, **kwargs):
+        raise error("inside pypdf")
+
+    monkeypatch.setattr(pypdf, "PdfReader", boom)
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "a.md").write_text("Hans Jensen ringede.")
+    (tmp_path / "in" / "b.pdf").write_bytes(_pdf("Hans Jensen."))
+    with pytest.raises(ValueError):
+        pdf_text(tmp_path / "in" / "b.pdf")
+    manifest = pseudonymise_tree(
+        tmp_path / "in", tmp_path / "out", pseudonymiser=_nym()
+    )
+    assert [f["path"] for f in manifest["files"]] == ["a.md"]
+
+
+def test_a_pdf_with_too_much_page_content_is_refused(tmp_path, monkeypatch):
+    pytest.importorskip("pypdf")
+    import nyms.documents as documents
+
+    monkeypatch.setattr(documents, "MAX_PDF_PAGE_CONTENT", 10)
+    (tmp_path / "b.pdf").write_bytes(_pdf("Hans Jensen ringede i dag."))
+    with pytest.raises(ValueError, match="page content"):
+        pdf_text(tmp_path / "b.pdf")

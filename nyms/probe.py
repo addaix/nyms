@@ -29,6 +29,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from nyms.errors import DeidentificationError
+from nyms.core import MARKUP
 from nyms.model_detect import (
     DEFAULT_LOCAL_MODEL,
     DEFAULT_OLLAMA_URL,
@@ -206,7 +207,7 @@ def qi_report(
     report.kept_by_type = dict(sorted(by_type.items()))
     # persons: the surrogates of replaced PERSON spans, from stage 1 and stage 2
     surrogates = {
-        s
+        s.strip(MARKUP)
         for sp, s in [*result.replacements, *result.post_replacements]
         if sp.entity_type == "PERSON"
     }

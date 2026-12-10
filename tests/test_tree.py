@@ -47,7 +47,7 @@ def test_round_trip_with_one_token_across_files_and_names(tmp_path):
         assert entry["sha256"] == hashlib.sha256(data).hexdigest()
     written = (tmp_path / "out" / MANIFEST_NAME).read_text()
     assert "Hans" not in written and "hans@" not in written
-    assert set(json.loads(written)) == {"version", "records", "files"}
+    assert set(json.loads(written)) == {"version", "files"}
     done = reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=nym)
     assert _read(tmp_path / "back") == files and done["unmatched"] == []
 
