@@ -355,12 +355,23 @@ _CREDENTIAL_PATTERNS = [
 ]
 
 _TITLES = (
-    r"(?:\b(?:Hr|Fru|Frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
+    r"(?:\b(?:Hr|Fru|Frk|fru|frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|(?P<low>\b(?:hr|dr)\.)|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
     r"sagsøgte|Sagsøgte|klager|Klager|indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer))"
 )
 _TITLE_NAME = re.compile(
     rf"{_TITLES}\s+(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
 )
+
+
+def _title_validate(m: re.Match):
+    """A lower-case ``hr.`` or ``dr.`` is a title only before a name the bundled lists know:
+    after a number it is hours ("24 hr. Service", "$50/hr. Minimum")."""
+    if not m.group("low"):
+        return None
+    first = re.split(r"[\s.]+", m.group("name").strip())[0].casefold()
+    known = bundled_first_names("da", "en") | bundled_surnames("da")
+    return None if first in known else False
+
 
 _HEURISTIC_NAME = re.compile(
     rf"(?<![{_UC}{_LC}\-])(?P<name>(?:{_INITIALS}|{_CAP_WORD})(?:\s(?:{_PARTICLE}\s)?{_CAP_WORD}){{1,3}})(?![{_UC}{_LC}])"
@@ -450,23 +461,151 @@ def _heuristic_name_validate(m: re.Match):
     return 0.4 if sentence_start else 0.5
 
 
+def _bundled_names(*filenames: str) -> frozenset[str]:
+    """The casefolded words of the bundled name files that exist among *filenames*."""
+    folder = resources.files("nyms.data.names")
+    names: set[str] = set()
+    for filename in filenames:
+        f = folder.joinpath(filename)
+        if f.is_file():
+            names.update(w.casefold() for w in f.read_text("utf-8").split())
+    return frozenset(names)
+
+
 @lru_cache(maxsize=None)
 def bundled_first_names(*languages: str) -> frozenset[str]:
     """The bundled first-name gazetteers (``da``, ``en``), casefolded.
+
+    Danish adds the given names built from Wikidata (CC0, ``misc/names/build_name_lists.py``).
 
     >>> 'rasmus' in bundled_first_names('da')
     True
     """
     languages = languages or ("da", "en")
-    names: set[str] = set()
-    for lang in languages:
-        text = (
-            resources.files("nyms.data.names")
-            .joinpath(f"first_names_{lang}.txt")
-            .read_text("utf-8")
+    folder = resources.files("nyms.data.names")
+    missing = [
+        lang
+        for lang in languages
+        if not folder.joinpath(f"first_names_{lang}.txt").is_file()
+    ]
+    if missing:
+        raise LookupError(f"no bundled first-name list for {', '.join(missing)}")
+    return _bundled_names(
+        *(
+            f
+            for lang in languages
+            for f in (f"first_names_{lang}.txt", f"first_names_{lang}_wikidata.txt")
         )
-        names.update(w.casefold() for w in text.split())
-    return frozenset(names)
+    )
+
+
+@lru_cache(maxsize=None)
+def bundled_surnames(*languages: str) -> frozenset[str]:
+    """The bundled surname gazetteers (``da`` only so far), casefolded.
+
+    A language with no bundled surname list is an error, not an empty set.
+
+    >>> {'jensen', 'nielsen'} <= bundled_surnames('da')
+    True
+    """
+    languages = languages or ("da",)
+    folder = resources.files("nyms.data.names")
+    missing = [
+        l for l in languages if not folder.joinpath(f"surnames_{l}.txt").is_file()
+    ]
+    if missing:
+        raise LookupError(
+            f"no bundled surname list for {', '.join(missing)} (there is one for da)"
+        )
+    return _bundled_names(*(f"surnames_{lang}.txt" for lang in languages))
+
+
+#: Surname endings that are never a word or a place on their own ("Jensen", "Nielsson",
+#: "Pedersdatter", "Østergaard"): such a surname is a person wherever it stands.
+DISTINCTIVE_SURNAME_RE = re.compile(
+    r"(?:sen|søn|sson|datter|gaard|gård)$", re.IGNORECASE
+)
+#: Capitalised words that are not a first name before a surname: verbs and greetings that
+#: open a line ("Kontakt Jensen", "Hej Hansen"), labels and titles (the title detector's).
+NOT_A_FIRST_NAME = frozenset(
+    (
+        "kontakt ring spørg skriv send tak hej hi hello dear contact ask call email mail "
+        "ifølge underskrevet navn name att attn cc hr fru frk mr mrs ms mx dr prof sir "
+        "advokat direktør sagsøger sagsøgte vidne kunde"
+    ).split()
+)
+#: Distinctive by their ending, yet also words: "nissen" is the Christmas elf.
+NOT_DISTINCTIVE = frozenset({"nissen"})
+#: Common Danish surnames that are not words, places or brands either.
+DISTINCTIVE_SURNAMES = frozenset(
+    "møller schmidt kjær bruun friis bech krogh brandt winther holst schou schultz dahl bach".split()
+)
+
+
+def surname_detector(
+    surnames: Iterable[str],
+    *,
+    name: str = "surnames",
+    score: float = 0.75,
+    ambiguous_score: float = 0.4,
+    distinctive: Callable[[str], bool] | None = None,
+) -> Detector:
+    """A detector for a surname standing alone ("spurgte Nielsen", "Navn: Jensen", "Jensens bil").
+
+    A capitalised word or initials right before it are part of the span ("Ahmed Jensen",
+    "H.C. Andersen"), unless the word is a stop word, a verb or greeting that opens a line, a
+    label or a title (:data:`NOT_A_FIRST_NAME`). A *distinctive* surname (by default a patronymic or a ``-gaard`` farm name, or one of
+    :data:`DISTINCTIVE_SURNAMES`) scores *score* wherever it stands, at the start of a line
+    or after a label included. Any other (Holm, Lund, Hvid, Skov: also words, places or
+    brands) scores *ambiguous_score*, below the default threshold: it is reported, and
+    replaced alone only under a lower threshold or when the project knows the person. The
+    surname must be written in Title Case (not an ALL-CAPS heading), and a genitive ``s``
+    is taken only after a distinctive one ("Jensens", not "Union Dues").
+
+    >>> d = surname_detector(['Jensen', 'Hvid', 'Due'])
+    >>> [(s.text, s.score) for s in d('Hvid maling, sagde Jensen. Jensens bil. Union Dues. DUE')]
+    [('Hvid', 0.4), ('Jensen', 0.75), ('Jensen', 0.75)]
+    """
+    if distinctive is None:
+
+        def distinctive(word: str) -> bool:
+            folded = word.casefold()
+            return (
+                bool(DISTINCTIVE_SURNAME_RE.search(folded))
+                or folded in DISTINCTIVE_SURNAMES
+            ) and folded not in NOT_DISTINCTIVE
+
+    alts = sorted({n.strip() for n in surnames if n.strip()}, key=len, reverse=True)
+    if not alts:
+        return Detector(name, "PERSON", re.compile(r"(?!x)x"), score)
+    alt = "|".join(re.escape(n) for n in alts)
+    not_first = "|".join(
+        re.escape(w)
+        for w in sorted(
+            NOT_A_FIRST_NAME | NAME_STOPWORDS | HEADING_WORDS, key=len, reverse=True
+        )
+    )
+    # A capitalised word or initials just before the surname are taken with it: a first name
+    # no list knows ("Ahmed Jensen", "H.C. Andersen") must not stay in clear beside it.
+    lead = (
+        rf"(?:(?!(?i:{not_first})\s)[{_UC}][{_LC}]+(?:-[{_UC}][{_LC}]+)?[ \t]+"
+        rf"|(?:[{_UC}]\.[ \t]?){{1,3}}|[{_UC}]{{2,3}}[ \t]+)"
+    )
+    pattern = re.compile(
+        rf"(?<![{_UC}{_LC}\-.])(?P<name>(?:{lead})?(?P<sur>(?i:{alt})))"
+        rf"(?P<gen>'s|’s|s)?(?![{_UC}{_LC}\-])"
+    )
+
+    def validate(m: re.Match):
+        word = m.group("sur")
+        if not all(p[:1].isupper() and p[1:] == p[1:].lower() for p in word.split("-")):
+            return False
+        sure = distinctive(word)
+        if m.group("gen") and not sure:
+            return False
+        return score if sure else ambiguous_score
+
+    return Detector(name, "PERSON", pattern, score, validate, "name")
 
 
 def gazetteer_detector(
@@ -620,7 +759,7 @@ def default_detectors(
             1.0,
         ),
         Detector("org_name", "ORG", _ORG_NAME, 0.9, None, "name"),
-        Detector("title_name", "PERSON", _TITLE_NAME, 0.9, None, "name"),
+        Detector("title_name", "PERSON", _TITLE_NAME, 0.9, _title_validate, "name"),
         Detector(
             "heuristic_name",
             "PERSON",
@@ -647,6 +786,8 @@ def default_detectors(
                 bundled_first_names(*languages), name="first_names", score=0.9
             )
         )
+        if "da" in languages:
+            detectors.append(surname_detector(bundled_surnames("da")))
     names = [n for n in names if n and n.strip()]
     if names:
         detectors.append(gazetteer_detector(names, name="known_names", score=1.0))
@@ -758,7 +899,10 @@ def known_values_detectors(
                 )
             )
     persons = by_type.get("PERSON", set()) | {n for n in extra_names if n and n.strip()}
-    components = name_components(persons)
+    # A component that is itself a known value ("Jensen" met alone before "Rasmus Jensen")
+    # keeps its own surrogate: linking it to the full name would give one string two.
+    exact = {p.casefold() for p in persons}
+    components = {k: v for k, v in name_components(persons).items() if k not in exact}
     if components:
         out.append(
             gazetteer_detector(

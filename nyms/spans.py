@@ -17,6 +17,7 @@ a function so it can be tested and replaced.
 
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, asdict
 
@@ -76,10 +77,19 @@ def resolve_overlaps(
     >>> [x.entity_type for x in resolve_overlaps(s)]
     ['B', 'C']
     """
+    # chosen spans never overlap, so ordered by (start, end) their ends are in order too:
+    # the one chosen span that can overlap a new one is the last that starts before it ends
+    keys: list[tuple[int, int]] = []
+    index: list[Span] = []
     chosen: list[Span] = []
     for span in sorted(spans, key=priority):
-        if not any(span.overlaps(c) for c in chosen):
-            chosen.append(span)
+        j = bisect_left(keys, (span.end, -1))
+        if j and span.overlaps(index[j - 1]):
+            continue
+        k = bisect_right(keys, (span.start, span.end))
+        keys.insert(k, (span.start, span.end))
+        index.insert(k, span)
+        chosen.append(span)
     return sorted(chosen, key=lambda s: s.start)
 
 

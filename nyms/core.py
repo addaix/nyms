@@ -63,6 +63,7 @@ from nyms.detect import (
     detector_entity_type,
     detector_name,
     known_values_detectors,
+    name_components,
     normalise_text,
 )
 from nyms.addresses import make_has_postcode
@@ -340,8 +341,20 @@ class Pseudonymiser:
         # components of the known parties, its own surrogates); new values enter the mapping.
         known = self._known(self.names)
         replaced, _ = self._decide(text, known, raw=raw)
+        # a lone part of a full name found in this same text ("Rasmus Jensen ... Jensen")
+        # waits for pass 2, which links it to the full name, unless it is a value already
+        parts = name_components(
+            {s.value or s.text for s in replaced if s.entity_type == "PERSON"}
+        )
         for s in replaced:
-            self.mapping.resolve(s.entity_type, s.value or s.text)
+            value = s.value or s.text
+            if (
+                s.entity_type == "PERSON"
+                and value.casefold() in parts
+                and self.mapping.surrogate_of("PERSON", value) is None
+            ):
+                continue
+            self.mapping.resolve(s.entity_type, value)
         # Pass 2: the same, now knowing this document's new values, so every occurrence is
         # consistent; a span pass 1 attributed to a real detector keeps that attribution.
         first = {(s.start, s.end): s for s in replaced}
