@@ -51,7 +51,43 @@ from nyms.taxonomy import tier_of
 
 _log = logging.getLogger(__name__)
 
+
+def _known_first_names() -> frozenset[str]:
+    from nyms.detect import bundled_first_names
+
+    return bundled_first_names("da", "en")
+
+
 DEFAULT_GLINER_MODEL = "urchade/gliner_multi_pii-v1"
+#: Words the model takes for people that never name one: pronouns and role nouns, English
+#: and Danish (the false positives measured in docs/research/gliner-measured-2026-12-10.md,
+#: so fitted to those sets). Casefolded. A capitalised one that is also a first name the
+#: bundled lists know is kept: dropping a real name would be a leak. Danish pronouns that
+#: are also names (han, hans, vi, man, min) are not on it at all: the model tags them in
+#: lower-case chat ("hej hans"), where they are names, and a pronoun replaced is harmless.
+NOT_PEOPLE = frozenset(
+    (
+        "i me my mine myself you your yours yourself he him his she her hers we us our ours "
+        "they them their theirs it everyone everybody someone somebody anyone anybody nobody "
+        "jeg mig mit du dig din dit ham hun hende hendes os vores dem deres alle nogen ingen "
+        "customer customers client clients employee employees employer staff user users "
+        "manager director colleague colleagues team sir madam recipient sender applicant "
+        "kunde kunden kunder kunderne klient klienten medarbejder medarbejderen medarbejdere "
+        "medarbejderne bruger brugeren brugere brugerne chef chefen kollega kollegaen "
+        "kollegaer modtager modtageren afsender afsenderen ansøger ansøgeren leder lederen "
+        "direktør direktøren"
+    ).split()
+)
+#: A role or a placeholder: "IT manager", "account director", "Sir or Madam", "user's name"
+#: ("[Name]" once its brackets are stripped, "[Employer's Name]"). Only a lower-case word or
+#: a short acronym that is not a first name may stand before the role, so "Lars the
+#: manager", "ANNA MANAGER" or "Anna's name" stay people.
+NOT_A_PERSON_RE = re.compile(
+    r"(?:(?P<lead>[a-zæøå]+|[A-ZÆØÅ]{2,4})\s)?"
+    r"(?i:manager|director|officer|team|leder(?:en)?|direktør(?:en)?|chef(?:en)?)"
+    r"|(?i:sir or madam)"
+    r"|(?:(?i:user|customer|client|recipient|sender|employer|employee|manager|company|kundens|brugerens|firmaets)(?:['’]s)?\s)?(?i:name|navn)"
+)
 DEFAULT_THRESHOLD = 0.5
 #: words per window, well under what the model reads, and the words two windows share
 DEFAULT_MAX_WORDS = 200
@@ -214,10 +250,16 @@ class GlinerDetector:
     #: ``model -> (word -> subwords)``, or ``None`` where the model gives no tokenizer
     subwords: Callable[[Any], Callable[[str], int] | None] = subword_counter
     name: str = "gliner"
+    #: PERSON spans dropped: pronouns and role nouns the model takes for people (casefolded)
+    not_people: frozenset[str] = NOT_PEOPLE
+    #: PERSON spans dropped when the whole span matches: roles and placeholders; ``None``
+    #: keeps them
+    not_a_person: re.Pattern | None = NOT_A_PERSON_RE
     is_model: ClassVar[bool] = True
     entity_type: str | None = None  # it emits several types
 
     def __post_init__(self) -> None:
+        self.not_people = frozenset(w.casefold() for w in self.not_people)
         self._loaded: Any = None
         self._cost: Any = _UNSET  # the model's word -> subwords, once read
         self._limit: int | None = None  # its tokenizer's own limit, when it states one
@@ -258,7 +300,22 @@ class GlinerDetector:
             # raised outside the except block, so no library message (which may quote
             # the text) rides along as the exception's context
             raise DeidentificationError(failure)
-        return _join_overlapping(found, text)
+        return [s for s in _join_overlapping(found, text) if not self._not_a_person(s)]
+
+    def _not_a_person(self, span: Span) -> bool:
+        """A PERSON span that is a pronoun, a role noun or a placeholder ("IT manager"),
+        never a name the bundled first-name lists know."""
+        if span.entity_type != "PERSON":
+            return False
+        said = span.text.strip(" \t\n.,;:!?\"'()[]")
+        folded = said.casefold()
+        if folded in self.not_people:
+            return said == "I" or said.islower() or folded not in _known_first_names()
+        role = self.not_a_person.fullmatch(said) if self.not_a_person else None
+        if role is None:
+            return False
+        lead = role.groupdict().get("lead")
+        return not (lead and lead.casefold() in _known_first_names())  # "lars manager"
 
     def _budget(self) -> tuple[Callable[[str], int] | None, int | None]:
         """The words' cost and the subwords a window may spend: what the model reads less
