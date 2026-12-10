@@ -73,7 +73,7 @@ COMMON_SURNAMES = (
 #: Where the system keeps an English word list (absent on some systems: then only the EFF list).
 SYSTEM_WORDS = Path("/usr/share/dict/words")
 #: Danish words that Wikidata also lists as names.
-DANISH_WORDS = frozenset("lykke vår sejr storm sommer bellis ide due lucia bue".split())
+DANISH_WORDS = frozenset("lykke vår sejr storm sommer bellis ide due lucia bue malte".split())
 #: Labels that are not a name as written (a truncated label).
 NOT_NAMES = frozenset({"carl-mar"})
 #: Surnames Wikidata lists as Danish given names (its family-name items for them lack a

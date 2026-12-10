@@ -355,12 +355,23 @@ _CREDENTIAL_PATTERNS = [
 ]
 
 _TITLES = (
-    r"(?:\b(?:Hr|Fru|Frk|fru|frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|(?<!\d)(?<!\d )\b(?:hr|dr)\.|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
+    r"(?:\b(?:Hr|Fru|Frk|fru|frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|(?P<low>\b(?:hr|dr)\.)|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
     r"sagsøgte|Sagsøgte|klager|Klager|indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer))"
 )
 _TITLE_NAME = re.compile(
     rf"{_TITLES}\s+(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
 )
+
+
+def _title_validate(m: re.Match):
+    """A lower-case ``hr.`` or ``dr.`` is a title only before a name the bundled lists know:
+    after a number it is hours ("24 hr. Service", "$50/hr. Minimum")."""
+    if not m.group("low"):
+        return None
+    first = re.split(r"[\s.]+", m.group("name").strip())[0].casefold()
+    known = bundled_first_names("da", "en") | bundled_surnames("da")
+    return None if first in known else False
+
 
 _HEURISTIC_NAME = re.compile(
     rf"(?<![{_UC}{_LC}\-])(?P<name>(?:{_INITIALS}|{_CAP_WORD})(?:\s(?:{_PARTICLE}\s)?{_CAP_WORD}){{1,3}})(?![{_UC}{_LC}])"
@@ -514,7 +525,17 @@ def bundled_surnames(*languages: str) -> frozenset[str]:
 DISTINCTIVE_SURNAME_RE = re.compile(
     r"(?:sen|søn|sson|datter|gaard|gård)$", re.IGNORECASE
 )
-_INITIALS_BEFORE = re.compile(rf"(?:\b[{_UC}]\.\s?)+$")
+#: Capitalised words that are not a first name before a surname: verbs and greetings that
+#: open a line ("Kontakt Jensen", "Hej Hansen"), labels and titles (the title detector's).
+NOT_A_FIRST_NAME = frozenset(
+    (
+        "kontakt ring spørg skriv send tak hej hi hello dear contact ask call email mail "
+        "ifølge underskrevet navn name att attn cc hr fru frk mr mrs ms mx dr prof sir "
+        "advokat direktør sagsøger sagsøgte vidne kunde"
+    ).split()
+)
+#: Distinctive by their ending, yet also words: "nissen" is the Christmas elf.
+NOT_DISTINCTIVE = frozenset({"nissen"})
 #: Common Danish surnames that are not words, places or brands either.
 DISTINCTIVE_SURNAMES = frozenset(
     "møller schmidt kjær bruun friis bech krogh brandt winther holst schou schultz dahl bach".split()
@@ -531,7 +552,9 @@ def surname_detector(
 ) -> Detector:
     """A detector for a surname standing alone ("spurgte Nielsen", "Navn: Jensen", "Jensens bil").
 
-    A *distinctive* surname (by default a patronymic or a ``-gaard`` farm name, or one of
+    A capitalised word or initials right before it are part of the span ("Ahmed Jensen",
+    "H.C. Andersen"), unless the word is a stop word, a verb or greeting that opens a line, a
+    label or a title (:data:`NOT_A_FIRST_NAME`). A *distinctive* surname (by default a patronymic or a ``-gaard`` farm name, or one of
     :data:`DISTINCTIVE_SURNAMES`) scores *score* wherever it stands, at the start of a line
     or after a label included. Any other (Holm, Lund, Hvid, Skov: also words, places or
     brands) scores *ambiguous_score*, below the default threshold: it is reported, and
@@ -550,22 +573,33 @@ def surname_detector(
             return (
                 bool(DISTINCTIVE_SURNAME_RE.search(folded))
                 or folded in DISTINCTIVE_SURNAMES
-            )
+            ) and folded not in NOT_DISTINCTIVE
 
     alts = sorted({n.strip() for n in surnames if n.strip()}, key=len, reverse=True)
     if not alts:
         return Detector(name, "PERSON", re.compile(r"(?!x)x"), score)
     alt = "|".join(re.escape(n) for n in alts)
+    not_first = "|".join(
+        re.escape(w)
+        for w in sorted(
+            NOT_A_FIRST_NAME | NAME_STOPWORDS | HEADING_WORDS, key=len, reverse=True
+        )
+    )
+    # A capitalised word or initials just before the surname are taken with it: a first name
+    # no list knows ("Ahmed Jensen", "H.C. Andersen") must not stay in clear beside it.
+    lead = (
+        rf"(?:(?!(?i:{not_first})\s)[{_UC}][{_LC}]+(?:-[{_UC}][{_LC}]+)?[ \t]+"
+        rf"|(?:[{_UC}]\.[ \t]?){{1,3}}|[{_UC}]{{2,3}}[ \t]+)"
+    )
     pattern = re.compile(
-        rf"(?<![{_UC}{_LC}\-])(?P<name>(?i:{alt}))(?P<gen>'s|’s|s)?(?![{_UC}{_LC}\-])"
+        rf"(?<![{_UC}{_LC}\-.])(?P<name>(?:{lead})?(?P<sur>(?i:{alt})))"
+        rf"(?P<gen>'s|’s|s)?(?![{_UC}{_LC}\-])"
     )
 
     def validate(m: re.Match):
-        word = m.group("name")
+        word = m.group("sur")
         if not all(p[:1].isupper() and p[1:] == p[1:].lower() for p in word.split("-")):
             return False
-        if _INITIALS_BEFORE.search(m.string, max(0, m.start() - 12), m.start()):
-            return False  # "H.C. Andersen" is a whole name: the full-name detectors' span
         sure = distinctive(word)
         if m.group("gen") and not sure:
             return False
@@ -725,7 +759,7 @@ def default_detectors(
             1.0,
         ),
         Detector("org_name", "ORG", _ORG_NAME, 0.9, None, "name"),
-        Detector("title_name", "PERSON", _TITLE_NAME, 0.9, None, "name"),
+        Detector("title_name", "PERSON", _TITLE_NAME, 0.9, _title_validate, "name"),
         Detector(
             "heuristic_name",
             "PERSON",

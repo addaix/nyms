@@ -159,3 +159,49 @@ def test_places_brands_and_hours_are_not_people(text):
 def test_a_language_without_a_first_name_list_fails_loudly():
     with pytest.raises(LookupError):
         bundled_first_names("de")
+
+
+@pytest.mark.parametrize(
+    "text, name",
+    [
+        ("Vi talte med Ahmed Jensen om sagen.", "Ahmed Jensen"),
+        ("HC Andersen skrev.", "HC Andersen"),
+        ("Underskrevet: A. Jensen", "A. Jensen"),
+        ("H.C. Andersen og Anne-Marie Nielsen mødtes.", "H.C. Andersen"),
+    ],
+)
+def test_a_first_name_no_list_knows_is_taken_with_the_surname(text, name):
+    assert name in [s.text for s in detect(text) if s.score >= 0.5]
+
+
+def test_a_full_name_and_its_surname_in_one_text_share_one_token():
+    from nyms import Pseudonymiser
+
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    out = p.pseudonymise("Rasmus Jensen kom i går. Senere sagde Jensen nej.").text
+    assert out == "[PERSON_1] kom i går. Senere sagde [PERSON_1] nej."
+    assert p.pseudonymise("Mødet med Ahmed Jensen.").text == "Mødet med [PERSON_2]."
+    assert p.pseudonymise("Ahmed kom ikke.").text == "[PERSON_2] kom ikke."
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "$50/hr. Minimum two hours.",
+        "Billed per hr. Travel extra.",
+        "Nissen kom med gaver.",
+    ],
+)
+def test_hours_and_the_christmas_elf_are_not_people(text):
+    assert [
+        s.text for s in detect(text) if s.score >= 0.5 and s.entity_type == "PERSON"
+    ] == []
+
+
+def test_a_list_of_names_resolves_in_linear_time():
+    import time
+
+    text = "Jensen, Hansen, Holm, Lund; " * 4000
+    started = time.perf_counter()
+    detect(text)
+    assert time.perf_counter() - started < 5
