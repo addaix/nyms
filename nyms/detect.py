@@ -355,7 +355,7 @@ _CREDENTIAL_PATTERNS = [
 ]
 
 _TITLES = (
-    r"(?:\b(?:Hr|Fru|Frk|fru|frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|\b(?:hr|dr)\.|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
+    r"(?:\b(?:Hr|Fru|Frk|fru|frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|(?<!\d)(?<!\d )\b(?:hr|dr)\.|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
     r"sagsøgte|Sagsøgte|klager|Klager|indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer))"
 )
 _TITLE_NAME = re.compile(
@@ -471,6 +471,14 @@ def bundled_first_names(*languages: str) -> frozenset[str]:
     True
     """
     languages = languages or ("da", "en")
+    folder = resources.files("nyms.data.names")
+    missing = [
+        lang
+        for lang in languages
+        if not folder.joinpath(f"first_names_{lang}.txt").is_file()
+    ]
+    if missing:
+        raise LookupError(f"no bundled first-name list for {', '.join(missing)}")
     return _bundled_names(
         *(
             f
@@ -501,41 +509,16 @@ def bundled_surnames(*languages: str) -> frozenset[str]:
     return _bundled_names(*(f"surnames_{lang}.txt" for lang in languages))
 
 
-#: What may open a line before its first word: a list marker ("-", "•", "1.", "a)", "(2)"),
-#: a heading or quote mark, a dash, an opening quote or bracket.
-_LINE_LEAD_RE = re.compile(
-    r"[ \t\"'“‘«»(\[]*(?:(?:[-*•>#–—]+|\(?\d{1,3}[.)]|\(?[A-Za-z][.)])[ \t\"'“‘«»(\[]*)*"
+#: Surname endings that are never a word or a place on their own ("Jensen", "Nielsson",
+#: "Pedersdatter", "Østergaard"): such a surname is a person wherever it stands.
+DISTINCTIVE_SURNAME_RE = re.compile(
+    r"(?:sen|søn|sson|datter|gaard|gård)$", re.IGNORECASE
 )
-#: Abbreviations whose full stop does not end a sentence ("jf. Frost", "ca. Hammer").
-_ABBREVIATIONS = frozenset(
-    "jf pt ca fx evt mht iht dvs osv mfl inkl ekskl vedr bl.a f.eks e.g i.e etc vs cf approx no nr tlf ref".split()
+_INITIALS_BEFORE = re.compile(rf"(?:\b[{_UC}]\.\s?)+$")
+#: Common Danish surnames that are not words, places or brands either.
+DISTINCTIVE_SURNAMES = frozenset(
+    "møller schmidt kjær bruun friis bech krogh brandt winther holst schou schultz dahl bach".split()
 )
-
-
-def at_sentence_start(text: str, pos: int) -> bool:
-    """Whether a word at *pos* opens a sentence or a line, where any word is capitalised.
-
-    A list marker, a heading or quote mark, a dash or an opening quote may come first; a
-    full stop after an abbreviation does not end a sentence.
-
-    >>> at_sentence_start("- Hvid maling", 2), at_sentence_start("Der kom jf. Frost", 12)
-    (True, False)
-    """
-    line_start = text.rfind("\n", 0, pos) + 1
-    if _LINE_LEAD_RE.fullmatch(text, line_start, pos):
-        return True
-    before = text[line_start:pos].rstrip(" \t\"'“‘«»([")
-    if not before or before[-1] not in ".!?:;":
-        return False
-    if before[-1] == ".":
-        word = re.search(r"([\w.]+)\.$", before)
-        if word and word[1].casefold() in _ABBREVIATIONS:
-            return False
-    return True
-
-
-#: Surnames that are patronymics, never a word, so a genitive ``s`` after them is safe.
-_PATRONYMIC_RE = re.compile(r"(?:sen|søn|sson|datter)$", re.IGNORECASE)
 
 
 def surname_detector(
@@ -543,22 +526,32 @@ def surname_detector(
     *,
     name: str = "surnames",
     score: float = 0.75,
-    sentence_start_score: float = 0.4,
+    ambiguous_score: float = 0.4,
+    distinctive: Callable[[str], bool] | None = None,
 ) -> Detector:
-    """A detector for a surname standing alone ("spurgte Nielsen", "Jensens bil").
+    """A detector for a surname standing alone ("spurgte Nielsen", "Navn: Jensen", "Jensens bil").
 
-    The surname must be written in Title Case (not an ALL-CAPS heading). Mid-sentence, where
-    a Danish noun would be lower case, it scores *score*; at the start of a sentence or a
-    line (:func:`at_sentence_start`), where any word is capitalised ("Hvid maling", "- Skov
-    og strand"), *sentence_start_score*, below the default threshold. A genitive ``s`` is
-    taken only after a patronymic (``Jensens``), so "Union Dues" is not "Due". A surname
-    after a title ("fru Jensen") is the title detector's, and one after a first name the
-    first-name gazetteer's or the heuristic's.
+    A *distinctive* surname (by default a patronymic or a ``-gaard`` farm name, or one of
+    :data:`DISTINCTIVE_SURNAMES`) scores *score* wherever it stands, at the start of a line
+    or after a label included. Any other (Holm, Lund, Hvid, Skov: also words, places or
+    brands) scores *ambiguous_score*, below the default threshold: it is reported, and
+    replaced alone only under a lower threshold or when the project knows the person. The
+    surname must be written in Title Case (not an ALL-CAPS heading), and a genitive ``s``
+    is taken only after a distinctive one ("Jensens", not "Union Dues").
 
     >>> d = surname_detector(['Jensen', 'Hvid', 'Due'])
     >>> [(s.text, s.score) for s in d('Hvid maling, sagde Jensen. Jensens bil. Union Dues. DUE')]
-    [('Hvid', 0.4), ('Jensen', 0.75), ('Jensen', 0.4)]
+    [('Hvid', 0.4), ('Jensen', 0.75), ('Jensen', 0.75)]
     """
+    if distinctive is None:
+
+        def distinctive(word: str) -> bool:
+            folded = word.casefold()
+            return (
+                bool(DISTINCTIVE_SURNAME_RE.search(folded))
+                or folded in DISTINCTIVE_SURNAMES
+            )
+
     alts = sorted({n.strip() for n in surnames if n.strip()}, key=len, reverse=True)
     if not alts:
         return Detector(name, "PERSON", re.compile(r"(?!x)x"), score)
@@ -571,11 +564,12 @@ def surname_detector(
         word = m.group("name")
         if not all(p[:1].isupper() and p[1:] == p[1:].lower() for p in word.split("-")):
             return False
-        if m.group("gen") and not _PATRONYMIC_RE.search(word):
+        if _INITIALS_BEFORE.search(m.string, max(0, m.start() - 12), m.start()):
+            return False  # "H.C. Andersen" is a whole name: the full-name detectors' span
+        sure = distinctive(word)
+        if m.group("gen") and not sure:
             return False
-        if at_sentence_start(m.string, m.start("name")):
-            return sentence_start_score
-        return score
+        return score if sure else ambiguous_score
 
     return Detector(name, "PERSON", pattern, score, validate, "name")
 

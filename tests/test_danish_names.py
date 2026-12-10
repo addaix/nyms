@@ -115,3 +115,47 @@ def test_a_surname_met_alone_keeps_its_surrogate_after_the_full_name():
 def test_a_language_without_a_surname_list_fails_loudly():
     with pytest.raises(LookupError):
         bundled_surnames("en")
+
+
+def test_a_long_run_of_dashes_does_not_stall_detection():
+    import time
+
+    started = time.perf_counter()
+    detect("-" * 60 + "Referat: mødet med Jensen og Hansen.")
+    assert time.perf_counter() - started < 2
+
+
+@pytest.mark.parametrize(
+    "text, name",
+    [
+        ("Sagsøger: Nielsen", "Nielsen"),
+        ("Navn: Jensen", "Jensen"),
+        ("Til stede: Jensen; Hansen; Møller.", "Møller"),
+        ("Østergaards hus er solgt.", "Østergaard"),
+        ("Jensen sagde nej.", "Jensen"),
+    ],
+)
+def test_a_distinctive_surname_is_a_person_wherever_it_stands(text, name):
+    assert name in [s.text for s in detect(text) if s.score >= 0.5]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Open 24 hr. Service included.",
+        "We met for 2 hr. Lunch was served.",
+        "Ring til Falck i morgen.",
+        "Vi bor i Lund i Sverige.",
+        "Grøn Strøm Til Alle",
+        "Payment via Strøm app",
+    ],
+)
+def test_places_brands_and_hours_are_not_people(text):
+    assert [
+        s.text for s in detect(text) if s.score >= 0.5 and s.entity_type == "PERSON"
+    ] == []
+
+
+def test_a_language_without_a_first_name_list_fails_loudly():
+    with pytest.raises(LookupError):
+        bundled_first_names("de")
