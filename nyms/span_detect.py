@@ -62,7 +62,9 @@ DEFAULT_GLINER_MODEL = "urchade/gliner_multi_pii-v1"
 #: Words the model takes for people that never name one: pronouns and role nouns, English
 #: and Danish (the false positives measured in docs/research/gliner-measured-2026-12-10.md,
 #: so fitted to those sets). Casefolded. A capitalised one that is also a first name the
-#: bundled lists know is kept ("Hans", "Bent"): dropping a real name would be a leak.
+#: bundled lists know is kept: dropping a real name would be a leak. Danish pronouns that
+#: are also names (han, hans, vi, man, min) are not on it at all: the model tags them in
+#: lower-case chat ("hej hans"), where they are names, and a pronoun replaced is harmless.
 NOT_PEOPLE = frozenset(
     (
         "i me my mine myself you your yours yourself he him his she her hers we us our ours "
@@ -76,17 +78,15 @@ NOT_PEOPLE = frozenset(
         "direktør direktøren"
     ).split()
 )
-#: Danish pronouns that are also names ("Han", "Vi", "Man", "Min", "Hans"): dropped only
-#: when the model's text is lower case, which the model hardly ever tags.
-AMBIGUOUS_PRONOUNS = frozenset("han hans vi man min".split())
 #: A role or a placeholder: "IT manager", "account director", "Sir or Madam", "user's name"
-#: ("[Name]" once its brackets are stripped). Only a lower-case word or a short acronym may
-#: stand before the role, so "Lars the manager" or "Anna's name" stay people.
+#: ("[Name]" once its brackets are stripped, "[Employer's Name]"). Only a lower-case word or
+#: a short acronym that is not a first name may stand before the role, so "Lars the
+#: manager", "ANNA MANAGER" or "Anna's name" stay people.
 NOT_A_PERSON_RE = re.compile(
-    r"(?:(?:[a-zæøå]+|[A-ZÆØÅ]{2,4})\s)?"
+    r"(?:(?P<lead>[a-zæøå]+|[A-ZÆØÅ]{2,4})\s)?"
     r"(?i:manager|director|officer|team|leder(?:en)?|direktør(?:en)?|chef(?:en)?)"
     r"|(?i:sir or madam)"
-    r"|(?:(?i:user|customer|client|recipient|sender|kundens|brugerens)(?:['’]s)?\s)?(?i:name|navn)"
+    r"|(?:(?i:user|customer|client|recipient|sender|employer|employee|manager|company|kundens|brugerens|firmaets)(?:['’]s)?\s)?(?i:name|navn)"
 )
 DEFAULT_THRESHOLD = 0.5
 #: words per window, well under what the model reads, and the words two windows share
@@ -309,11 +309,13 @@ class GlinerDetector:
             return False
         said = span.text.strip(" \t\n.,;:!?\"'()[]")
         folded = said.casefold()
-        if folded in AMBIGUOUS_PRONOUNS and self.not_people:
-            return said.islower()  # "han" is he; "Han" may be someone
         if folded in self.not_people:
             return said == "I" or said.islower() or folded not in _known_first_names()
-        return bool(self.not_a_person and self.not_a_person.fullmatch(said))
+        role = self.not_a_person.fullmatch(said) if self.not_a_person else None
+        if role is None:
+            return False
+        lead = role.groupdict().get("lead")
+        return not (lead and lead.casefold() in _known_first_names())  # "lars manager"
 
     def _budget(self) -> tuple[Callable[[str], int] | None, int | None]:
         """The words' cost and the subwords a window may spend: what the model reads less

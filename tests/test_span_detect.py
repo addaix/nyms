@@ -277,9 +277,21 @@ def test_a_name_that_is_also_a_stop_word_stays_a_person(text, name):
     assert [s.text for s in found] == [name]
 
 
-def test_a_lower_case_ambiguous_pronoun_is_not_a_person():
-    found = _detector(Fake("han"), max_tokens=None)("Det sagde han i går.")
-    assert found == []
+@pytest.mark.parametrize(
+    "text, name",
+    [("hej hans, kan du ringe?", "hans"), ("thanks vi, see you tomorrow", "vi"),
+     ("hi min, can you send me the file?", "min"), ("FRA: JENS LEDER", "JENS LEDER"),
+     ("ANNA MANAGER", "ANNA MANAGER"), ("lars manager", "lars manager")],
+)
+def test_a_lower_case_or_capitalised_name_is_never_dropped(text, name):
+    found = _detector(Fake(name), max_tokens=None)(text)
+    assert [s.text for s in found] == [name]
+
+
+def test_measured_placeholders_are_not_people():
+    for said in ("[Employer's Name]", "[Manager's Name]"):
+        found = _detector(Fake(said), max_tokens=None)(f"Signed, {said}.")
+        assert found == [], said
 
 
 def test_the_stop_list_is_a_seam():
