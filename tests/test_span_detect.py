@@ -253,3 +253,19 @@ def test_an_empty_text_loads_no_model():
         raise AssertionError("loaded")
 
     assert GlinerDetector(load=refuse)("   ") == []
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["I", "me", "everyone", "Customer", "employees", "IT manager", "Sir or Madam", "user's name", "kunden"],
+)
+def test_pronouns_and_roles_are_not_people(said):
+    words = said if said != "kunden" else "kunde"
+    text = f"Then {words} wrote to Hans Jensen."
+    found = _detector(Fake(words, "Hans Jensen"), max_tokens=None)(text)
+    assert [s.text for s in found] == ["Hans Jensen"]
+
+
+def test_the_stop_list_is_a_seam():
+    found = _detector(Fake("Customer"), max_tokens=None, not_people=frozenset())("Customer wrote.")
+    assert [s.text for s in found] == ["Customer"]

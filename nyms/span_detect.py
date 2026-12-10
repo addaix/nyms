@@ -52,6 +52,25 @@ from nyms.taxonomy import tier_of
 _log = logging.getLogger(__name__)
 
 DEFAULT_GLINER_MODEL = "urchade/gliner_multi_pii-v1"
+#: Words the model takes for people that never name one: pronouns and role nouns, English
+#: and Danish (measured: docs/research/gliner-measured-2026-12-10.md). Casefolded.
+NOT_PEOPLE = frozenset(
+    (
+        "i me my mine myself you your yours yourself he him his she her hers we us our ours "
+        "they them their theirs it everyone everybody someone somebody anyone anybody nobody "
+        "jeg mig min mit mine du dig din dit han ham hans hun hende hendes vi os vores de "
+        "dem deres man alle nogen ingen "
+        "customer customers client clients employee employees employer staff user users "
+        "manager director colleague colleagues team sir madam recipient sender applicant "
+        "kunde kunder klient medarbejder medarbejdere bruger brugere chef kollega kollegaer "
+        "modtager afsender ansøger"
+    ).split()
+)
+#: A role word or a placeholder: "IT manager", "Sir or Madam", "user's name", "[Name]".
+_NOT_A_PERSON_RE = re.compile(
+    r"(?:[\w ]+\s)?(?:manager|director|officer|team)|sir or madam|(?:\w+['’]s\s)?name",
+    re.IGNORECASE,
+)
 DEFAULT_THRESHOLD = 0.5
 #: words per window, well under what the model reads, and the words two windows share
 DEFAULT_MAX_WORDS = 200
@@ -214,6 +233,8 @@ class GlinerDetector:
     #: ``model -> (word -> subwords)``, or ``None`` where the model gives no tokenizer
     subwords: Callable[[Any], Callable[[str], int] | None] = subword_counter
     name: str = "gliner"
+    #: PERSON spans dropped: pronouns and role nouns the model takes for people
+    not_people: frozenset[str] = NOT_PEOPLE
     is_model: ClassVar[bool] = True
     entity_type: str | None = None  # it emits several types
 
@@ -258,7 +279,14 @@ class GlinerDetector:
             # raised outside the except block, so no library message (which may quote
             # the text) rides along as the exception's context
             raise DeidentificationError(failure)
-        return _join_overlapping(found, text)
+        return [s for s in _join_overlapping(found, text) if not self._not_a_person(s)]
+
+    def _not_a_person(self, span: Span) -> bool:
+        """A PERSON span that is a pronoun, a role noun or a placeholder ("IT manager")."""
+        if span.entity_type != "PERSON":
+            return False
+        words = span.text.strip(" \t\n.,;:!?\"'()[]").casefold()
+        return words in self.not_people or bool(_NOT_A_PERSON_RE.fullmatch(words))
 
     def _budget(self) -> tuple[Callable[[str], int] | None, int | None]:
         """The words' cost and the subwords a window may spend: what the model reads less
