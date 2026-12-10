@@ -362,7 +362,7 @@ class Pseudonymiser:
         replaced = [r for r in replaced if id(r) not in inner] + [
             u.span for u in unread
         ]
-        replacements = self._replacements(replaced)
+        replacements = _merge_marked_up(text, self._replacements(replaced))
         out = apply_replacements(text, replacements + transformed)
         # Stage 2: detectors that run on the pseudonymised text (the model pass seam), in two
         # passes like stage 1, so a value the model reported once is replaced everywhere.
@@ -879,7 +879,7 @@ def _tolerant_pattern(
     matches, after a title (``Mr Zodiac``, group ``titled``) or alone (group ``alone``),
     exact case, once no full surrogate fits there.
     """
-    alts = []
+    alts, bracketed = [], []
     for s in sorted(surrogates, key=len, reverse=True):
         if s.startswith("##") and s.endswith("##") and len(s) > 4:
             # a keyed-hash token: one or more hashes may be lost, case may change, and the
@@ -890,20 +890,70 @@ def _tolerant_pattern(
         elif s.startswith("[") and s.endswith("]"):
             pieces = [re.escape(p) for p in canon(s).split("_")]
             loose = r"[\s_\-]*".join(pieces)
-            alts.append(rf"\[\s*(?i:{loose})\s*\]|(?i:{loose})(?![\w])")
+            # the bracketed form needs no boundary before it: "_[PERSON_1]_" is Markdown
+            # emphasis around a token, and the bare form must not match inside it
+            bracketed.append(rf"\[\s*(?i:{loose})\s*\]")
+            alts.append(rf"(?i:{loose})(?![\w])")
         else:
             alts.append(r"\s+".join(re.escape(p) for p in s.split()) + r"(?![\w])")
     body = "|".join(alts)
+    first = "|".join(bracketed)
     if parts:
         words = "|".join(re.escape(w) for w in sorted(parts, key=len, reverse=True))
         titles = "|".join(re.escape(t) for t in NAME_TITLES)
-        full = rf"(?!(?:{body}))"  # "Mr Zodiac Zodiac": the full name wins, not "Mr Zodiac"
+        full = rf"(?!(?:{'|'.join(bracketed + alts)}))"  # "Mr Zodiac Zodiac": the full name wins, not "Mr Zodiac"
         body = (
             rf"(?:{body})"
             rf"|(?P<titled>(?P<title>(?:{titles})\.?\s+){full}(?P<part>{words})(?![\w]))"
             rf"|(?P<alone>(?P<apart>{words})(?![\w]))"
         )
-    return re.compile(r"(?<![\w])(?:" + body + r")")
+    return re.compile((rf"(?:{first})|" if first else "") + rf"(?<![\w])(?:{body})")
+
+
+#: Inline markup that may split a name ("**Hans** Jensen", "_Mette_ Nielsen").
+_MARKUP_GAP = re.compile(r"[\s*_~`]*[*_~`][\s*_~`]*")
+
+
+def _merge_marked_up(
+    text: str, replacements: list[tuple[Span, str]]
+) -> list[tuple[Span, str]]:
+    """Join two neighbouring replacements by the same token when only inline markup and
+    spaces stand between them, so a name split by emphasis is one token, not two
+    ("**Hans** Jensen" is "**[PERSON_1]**", not "**[PERSON_1]** [PERSON_1]", which comes
+    back as "Hans Jensen Hans Jensen"). The markup between them follows the token, so
+    emphasis stays balanced.
+
+    >>> a, b = Span(2, 6, "PERSON", "Hans"), Span(9, 15, "PERSON", "Jensen")
+    >>> [(s.text, t) for s, t in _merge_marked_up("**Hans** Jensen", [(a, "[P_1]"), (b, "[P_1]")])]
+    [('Hans** Jensen', '[P_1]**')]
+    """
+    out: list[tuple[Span, str]] = []
+    for span, token in sorted(replacements, key=lambda r: r[0].start):
+        if out:
+            last, last_token = out[-1]
+            gap = text[last.end : span.start]
+            base = last_token.rstrip("*_~`")
+            if (
+                base == token
+                and span.entity_type == last.entity_type
+                and span.start >= last.end
+                and _MARKUP_GAP.fullmatch(gap)
+                and "\n\n" not in gap
+            ):
+                joined = replace(last, end=span.end, text=text[last.start : span.end])
+                # "*Hans* *Jensen*": a run that closes and the same run reopening cancel
+                runs = re.findall(r"[*_~`]+", gap)
+                kept: list[str] = []
+                for run in runs:
+                    if kept and kept[-1] == run:
+                        kept.pop()
+                    else:
+                        kept.append(run)
+                markup = "".join(kept)
+                out[-1] = (joined, last_token + markup)
+                continue
+        out.append((span, token))
+    return out
 
 
 def _new_positions(

@@ -8,8 +8,13 @@ original layout; a re-identified answer is text. Ruby readings are dropped. Text
 capitals by its style is stored as typed, so a name typed in lower case comes out in lower
 case, where detectors see it less well.
 
-:data:`EXTRACTORS` maps a suffix to such a function; another format (PDF, say) is one more
+:data:`EXTRACTORS` maps a suffix to such a function; another format is one more
 ``path -> str`` entry, given to :func:`nyms.tree.pseudonymise_tree`.
+
+A ``.pdf`` is read through its text layer (:func:`pdf_text`, the ``pdf`` extra: ``pypdf``),
+one way only: the text comes out, the layout never goes back. A scanned page has no text
+layer and gives nothing, so it is refused rather than passed on empty. Words broken across a
+line end with a hyphen stay broken, where a detector may miss a name.
 """
 
 from __future__ import annotations
@@ -116,4 +121,43 @@ def docx_text(path: str | Path) -> str:
 
 
 #: suffix -> ``path -> text``, for files whose text is not the file itself
-EXTRACTORS: Mapping[str, Callable[[Path], str]] = MappingProxyType({".docx": docx_text})
+#: limits on a PDF (pages read, characters kept)
+MAX_PDF_PAGES = 2_000
+MAX_PDF_CHARS = 32 * 1024 * 1024
+
+
+def pdf_text(path: str | Path) -> str:
+    """The text layer of the PDF at *path*, a page per block; ``ValueError`` when it has none.
+
+    Needs ``pypdf`` (the ``pdf`` extra); without it every PDF is refused with a
+    ``ValueError`` that says so, and is left out of a tree.
+    """
+    try:
+        from pypdf import PdfReader
+        from pypdf.errors import PdfReadError
+    except ImportError:
+        raise ValueError("reading a PDF needs pypdf: pip install 'nyms[pdf]'") from None
+    try:
+        reader = PdfReader(str(path))
+        if reader.is_encrypted:
+            raise ValueError("an encrypted PDF")
+        if len(reader.pages) > MAX_PDF_PAGES:
+            raise ValueError("too many pages")
+        pages, size = [], 0
+        for page in reader.pages:
+            text = (page.extract_text() or "").strip()
+            size += len(text)
+            if size > MAX_PDF_CHARS:
+                raise ValueError("too large")
+            pages.append(text)
+    except PdfReadError:
+        raise ValueError("not a readable PDF") from None
+    text = "\n\n".join(t for t in pages if t)
+    if not text:
+        raise ValueError("no text layer (a scanned PDF?)")
+    return text
+
+
+EXTRACTORS: Mapping[str, Callable[[Path], str]] = MappingProxyType(
+    {".docx": docx_text, ".pdf": pdf_text}
+)

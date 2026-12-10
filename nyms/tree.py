@@ -7,8 +7,13 @@ not read), JSON or YAML with ``\\u`` escapes for the same reason, a file that is
 or not readable, hidden files, links. The output appears only when all of it was written,
 with a manifest (:data:`MANIFEST_NAME`) of each file's path, hash and span count.
 
-A Word document is read as text (:mod:`nyms.documents`) and written as ``<name>.docx.txt``;
-the document itself is never copied.
+A Word document, and a PDF with a text layer, is read as text (:mod:`nyms.documents`) and
+written as ``<name>.docx.txt`` or ``<name>.pdf.txt``; the document itself is never copied.
+
+The manifest also records how many values the project's mapping held. On the way back,
+:func:`reidentify_tree` reads it and says which files were ``edited``, ``added`` or are
+``missing`` since, and warns when the mapping holds fewer values than it did (their tokens
+cannot come back).
 
 File and folder names get tokens only (a date in a name is not shifted but replaced), from
 the first-pass detectors and from what the project knows, in any letter case, the parts of a
@@ -61,7 +66,7 @@ _MIN_NAME_PART = 3
 _MAX_NAME_BYTES = 255
 _GENITIVE = r"(?:['’]?s)?"
 MANIFEST_NAME = "nyms-manifest.json"
-MANIFEST_VERSION = 1
+MANIFEST_VERSION = 2  # 2: the mapping's record count, checked on the way back
 _NAME_SEPARATORS = re.compile(r"[_\-.]")
 _BRACKET_TOKEN = re.compile(r"\[[A-Z][A-Z_]*_\d+\]")
 
@@ -341,6 +346,9 @@ def pseudonymise_tree(
         )
     manifest = {
         "version": MANIFEST_VERSION,
+        # how many values the project's mapping held once this tree was written: a mapping
+        # holding fewer on the way back has lost some, and their tokens cannot come back
+        "records": len(p.mapping),
         "files": [
             {"path": t, "sha256": hashlib.sha256(d).hexdigest(), "spans": n}
             for t, d, n in planned
@@ -366,6 +374,7 @@ def reidentify_tree(
     source, out, p = Path(source), Path(out), pseudonymiser
     _check_folders(source, out)
     files, left_out = _text_files(source, suffixes)
+    checked = _against_manifest(source, files, p)
     restored, unmatched, planned = 0, set(), []
     for relative, text in files:
         names = []
@@ -382,4 +391,37 @@ def reidentify_tree(
         "restored": restored,
         "unmatched": sorted(unmatched),
         "left_out": left_out,
+        **checked,
     }
+
+
+def _against_manifest(
+    source: Path, files: list[tuple[Path, str]], p: Pseudonymiser
+) -> dict:
+    """What changed since :func:`pseudonymise_tree` wrote *source*, from its manifest:
+    ``edited``, ``added`` and ``missing`` paths, and a ``warning`` when the mapping holds
+    fewer values than it did then. Nothing without a manifest (a folder nyms did not write)."""
+    path = source / MANIFEST_NAME
+    try:
+        manifest = json.loads(path.read_text("utf-8"))
+        listed = {f["path"]: f["sha256"] for f in manifest["files"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"manifest": "none" if not path.exists() else "unreadable"}
+    present = {}
+    for relative, text in files:
+        key = relative.as_posix()
+        # a file is hashed as it was written: its text, normalised as nyms wrote it
+        present[key] = hashlib.sha256(text.encode()).hexdigest()
+    found = {
+        "manifest": "read",
+        "edited": sorted(k for k in present if k in listed and present[k] != listed[k]),
+        "added": sorted(k for k in present if k not in listed),
+        "missing": sorted(k for k in listed if k not in present),
+    }
+    recorded = manifest.get("records")
+    if isinstance(recorded, int) and len(p.mapping) < recorded:
+        found["warning"] = (
+            f"the mapping holds {len(p.mapping)} values and held {recorded} when this "
+            f"tree was written: tokens of the lost ones cannot come back"
+        )
+    return found

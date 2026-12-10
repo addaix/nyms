@@ -1,0 +1,122 @@
+"""Markdown around tokens and names, the manifest checked on the way back, PDF text layers (addaix/nyms#6)."""
+
+import json
+
+import pytest
+
+from nyms.core import Pseudonymiser
+from nyms.documents import pdf_text
+from nyms.tree import MANIFEST_NAME, pseudonymise_tree, reidentify_tree
+
+
+def _nym(*names):
+    return Pseudonymiser("t", names=names, store={}, key=b"k" * 32)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "_Mette Nielsen_ svarede.",
+        "x_Mette Nielsen og __Mette Nielsen__",
+        "*Mette Nielsen*, **Mette Nielsen**, ~~Mette Nielsen~~, `Mette Nielsen`",
+    ],
+)
+def test_a_token_inside_markdown_emphasis_comes_back(text):
+    nym = _nym("Mette Nielsen")
+    out = nym.pseudonymise(text).text
+    assert "Mette" not in out and nym.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("**Hans** Jensen ringede.", "**[PERSON_1]** ringede."),
+        ("_Hans_ Jensen ringede.", "_[PERSON_1]_ ringede."),
+        ("*Hans* *Jensen* ringede.", "*[PERSON_1]* ringede."),
+        ("`Hans` Jensen", "`[PERSON_1]`"),
+    ],
+)
+def test_a_name_split_by_emphasis_is_one_token(text, expected):
+    nym = _nym("Hans Jensen")
+    out = nym.pseudonymise(text).text
+    assert out == expected
+    assert nym.reidentify(out).text.count("Hans Jensen") == 1
+
+
+def test_parts_of_a_name_apart_stay_apart():
+    nym = _nym("Hans Jensen")
+    out = nym.pseudonymise("Hans ringede.\n\n**Jensen** svarede.").text
+    assert out == "[PERSON_1] ringede.\n\n**[PERSON_1]** svarede."
+
+
+def test_the_way_back_says_what_changed_since_the_tree_was_written(tmp_path):
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "a.md").write_text("Hans Jensen ringede.")
+    (tmp_path / "in" / "b.md").write_text("Intet.")
+    nym = _nym("Hans Jensen")
+    manifest = pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
+    assert manifest["records"] == len(nym.mapping) >= 1
+    (tmp_path / "out" / "a.md").write_text("[PERSON_1] ringede igen.")
+    (tmp_path / "out" / "b.md").unlink()
+    (tmp_path / "out" / "c.md").write_text("Nyt.")
+    done = reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=nym)
+    assert (done["manifest"], done["edited"], done["added"], done["missing"]) == (
+        "read", ["a.md"], ["c.md"], ["b.md"]
+    )
+    assert "warning" not in done
+    forgetful = _nym()
+    lost = reidentify_tree(tmp_path / "out", tmp_path / "back2", pseudonymiser=forgetful)
+    assert "cannot come back" in lost["warning"]
+
+
+def test_a_folder_nyms_did_not_write_has_no_manifest_to_check(tmp_path):
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "a.md").write_text("[PERSON_1] ringede.")
+    done = reidentify_tree(tmp_path / "in", tmp_path / "back", pseudonymiser=_nym())
+    assert done["manifest"] == "none" and "edited" not in done
+
+
+def _pdf(text: str) -> bytes:
+    """A one-page PDF whose text layer is *text* (ASCII, one line)."""
+    stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode()
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+    ]
+    out, offsets = b"%PDF-1.4\n", []
+    for i, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % i + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1,
+        xref,
+    )
+    return out
+
+
+def test_a_pdf_is_read_through_its_text_layer_into_the_tree(tmp_path):
+    pytest.importorskip("pypdf")
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "brev.pdf").write_bytes(_pdf("Hans Jensen ringede i dag."))
+    assert "Hans Jensen" in pdf_text(tmp_path / "in" / "brev.pdf")
+    manifest = pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=_nym("Hans Jensen"))
+    assert [f["path"] for f in manifest["files"]] == ["brev.pdf.txt"]
+    assert "[PERSON_1]" in (tmp_path / "out" / "brev.pdf.txt").read_text()
+    assert not (tmp_path / "out" / "brev.pdf").exists()
+
+
+def test_a_pdf_without_text_or_not_a_pdf_is_refused(tmp_path):
+    pytest.importorskip("pypdf")
+    (tmp_path / "blank.pdf").write_bytes(_pdf(""))
+    (tmp_path / "fake.pdf").write_bytes(b"not a pdf at all")
+    with pytest.raises(ValueError, match="no text layer"):
+        pdf_text(tmp_path / "blank.pdf")
+    with pytest.raises(ValueError):
+        pdf_text(tmp_path / "fake.pdf")

@@ -41,11 +41,15 @@ mcp = [
 gliner = [
     "gliner>=0.2",
 ]
+pdf = [
+    "pypdf>=4",
+]
 dev = [
     "cryptography>=42",
     "py2mcp",
     "pytest>=7.0",
     "pytest-cov>=4.0",
+    "pypdf>=4",
     "ruff>=0.1.0",
 ]
 docs = [
