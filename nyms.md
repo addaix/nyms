@@ -1,4 +1,4 @@
-> built 2026-12-08 14:29 UTC from c6fc53c (main) · nyms 0.0.40. Details: build_info.json
+> built 2026-12-10 04:30 UTC from 5788fd9 (main) · nyms 0.0.41. Details: build_info.json
 
 # index.html.md
 
@@ -101,16 +101,16 @@ Re-identification is tolerant of what models do to bracketed tokens (case, spaci
 
 What decides “this is sensitive” is a seam too, with two slots: `detectors` run on the original text, `post_detectors` run on the text the first slot already pseudonymised, so a model there never sees what the deterministic pass caught. Named set-ups fill both:
 
-| detection                        | first pass (sees the original)                                       | second pass (sees surrogates)   | what leaves the machine, and to whom                                                                                                                                                                 |
-|----------------------------------|----------------------------------------------------------------------|---------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `deterministic` (default)        | regex, checksums, gazetteers                                         | none                            | nothing                                                                                                                                                                                              |
-| `local`                          | a local model through Ollama (JSON-schema output)                    | none                            | nothing (a server on another host is refused unless `allow_remote=True`)                                                                                                                             |
-| `local+claude`                   | a local model                                                        | Claude                          | what the local model left, to Anthropic                                                                                                                                                              |
-| `deterministic+claude`           | regex, checksums, gazetteers                                         | Claude                          | what the regex pass left, to Anthropic                                                                                                                                                               |
-| `deterministic+local`            | regex, checksums, gazetteers                                         | a local model                   | nothing                                                                                                                                                                                              |
-| `deterministic+jev`              | regex, checksums, gazetteers                                         | Jev judging candidate spans     | what the regex pass left, to TypeSafe (US)                                                                                                                                                           |
-| `claude`, `jev`                  | the model alone                                                      | none                            | the original text, to Anthropic or TypeSafe                                                                                                                                                          |
-| `gliner`, `deterministic+gliner` | a GLiNER span model on this machine (alone, or after the regex pass) | none, or GLiNER                 | nothing; needs the `gliner` extra; prefer `deterministic+gliner` (the model cannot report an entity longer than a dozen words); the default model’s card lists no Danish, and it is not yet measured |
+| detection                        | first pass (sees the original)                                       | second pass (sees surrogates)   | what leaves the machine, and to whom                                                                                                                                                                                                                                                                                                                                                                                          |
+|----------------------------------|----------------------------------------------------------------------|---------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `deterministic` (default)        | regex, checksums, gazetteers                                         | none                            | nothing                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `local`                          | a local model through Ollama (JSON-schema output)                    | none                            | nothing (a server on another host is refused unless `allow_remote=True`)                                                                                                                                                                                                                                                                                                                                                      |
+| `local+claude`                   | a local model                                                        | Claude                          | what the local model left, to Anthropic                                                                                                                                                                                                                                                                                                                                                                                       |
+| `deterministic+claude`           | regex, checksums, gazetteers                                         | Claude                          | what the regex pass left, to Anthropic                                                                                                                                                                                                                                                                                                                                                                                        |
+| `deterministic+local`            | regex, checksums, gazetteers                                         | a local model                   | nothing                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `deterministic+jev`              | regex, checksums, gazetteers                                         | Jev judging candidate spans     | what the regex pass left, to TypeSafe (US)                                                                                                                                                                                                                                                                                                                                                                                    |
+| `claude`, `jev`                  | the model alone                                                      | none                            | the original text, to Anthropic or TypeSafe                                                                                                                                                                                                                                                                                                                                                                                   |
+| `gliner`, `deterministic+gliner` | a GLiNER span model on this machine (alone, or after the regex pass) | none, or GLiNER                 | nothing; needs the `gliner` extra; prefer `deterministic+gliner` (the model cannot report an entity longer than a dozen words); the default model’s card lists no Danish, yet it found the few Danish names of the test set; measured in `docs/research/gliner-measured-2026-12-10.md` (people, phones and addresses near the generative models in about a fifth of the local model’s time; identifier numbers mostly missed) |
 
 Claude is reached through the Claude Code CLI on your own subscription, so Anthropic’s terms for your account apply (on a consumer plan, check whether your data may be used for training). The text goes once per chunk of about 6,000 characters. Jev receives each chunk once per batch of 48 candidate spans, under TypeSafe’s terms, hosted in the US.
 
@@ -2870,7 +2870,7 @@ is built. Needs the `gliner` extra of this package.
 
 The default model, `urchade/gliner_multi_pii-v1` (Apache-2.0 on its model card), names
 English, French, German, Spanish, Portuguese and Italian as its languages: **not Danish**.
-Its accuracy on this package’s labelled sets has not been measured.
+Its accuracy on this package’s labelled sets is in `docs/research/gliner-measured-2026-12-10.md`.
 
 Such a model reads a limited number of words and drops the rest without saying so, which
 here would be a leak, so the text is read in overlapping windows of `max_words`. GLiNER
@@ -3781,7 +3781,7 @@ A name whose original would not be one plain path component keeps its token.
 
 # About this build
 
-This documentation was built on **2026-12-08 14:29 UTC** from commit <a href="https://github.com/addaix/nyms/commit/c6fc53cc42e8b943c94744ecb4c2513596bc9373"><code>c6fc53c</code></a> on branch <code>main</code>, for **nyms 0.0.40** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 04:30 UTC** from commit <a href="https://github.com/addaix/nyms/commit/5788fd96fbe4a3984cc40f8e7107736d50630924"><code>5788fd9</code></a> on branch <code>main</code>, for **nyms 0.0.41** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3790,7 +3790,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/c6fc53cc42e8b943c94744ecb4c2513596bc9373"><code>c6fc53cc42e8b943c94744ecb4c2513596bc9373</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/5788fd96fbe4a3984cc40f8e7107736d50630924"><code>5788fd96fbe4a3984cc40f8e7107736d50630924</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3801,9 +3801,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48081577636">48081577636</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48472205757">48472205757</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>c6fc53cc42e8b943c94744ecb4c2513596bc9373</code> (in the history of the built commit) |
+| Event commit | <code>5788fd96fbe4a3984cc40f8e7107736d50630924</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3828,13 +3828,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.40/">0.0.40</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.41/">0.0.41</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout c6fc53cc42e8b943c94744ecb4c2513596bc9373
+git checkout 5788fd96fbe4a3984cc40f8e7107736d50630924
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

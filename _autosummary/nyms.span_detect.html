@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=84bd753f"></script>
+    <script src="../_static/documentation_options.js?v=20c5f126"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.40" />
+  <meta name="docsearch:version" content="0.0.41" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -420,7 +420,7 @@ downloaded from the Hugging Face hub the first time the detector reads a text, n
 is built. Needs the <code class="docutils literal notranslate"><span class="pre">gliner</span></code> extra of this package.</p>
 <p>The default model, <code class="docutils literal notranslate"><span class="pre">urchade/gliner_multi_pii-v1</span></code> (Apache-2.0 on its model card), names
 English, French, German, Spanish, Portuguese and Italian as its languages: <strong>not Danish</strong>.
-Its accuracy on this package’s labelled sets has not been measured.</p>
+Its accuracy on this package’s labelled sets is in <code class="docutils literal notranslate"><span class="pre">docs/research/gliner-measured-2026-12-10.md</span></code>.</p>
 <p>Such a model reads a limited number of words and drops the rest without saying so, which
 here would be a leak, so the text is read in overlapping windows of <code class="docutils literal notranslate"><span class="pre">max_words</span></code>. GLiNER
 also tokenizes with truncation, so a backbone whose tokenizer states a limit cuts silently
