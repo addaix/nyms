@@ -50,7 +50,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter as _Counter
-from collections.abc import Iterable, Mapping, MutableMapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, is_dataclass, replace
 from functools import cached_property
 
@@ -127,7 +127,9 @@ class Result:
     def mapping(self) -> dict[str, str]:
         """``{surrogate: original}`` for this run only. Sensitive."""
         return {
-            sur: span.text
+            bare_surrogate(span, sur): _unmarked(span.text)
+            if span.detector == MERGED
+            else span.text
             for span, sur in [*self.replacements, *self.post_replacements]
         }
 
@@ -362,7 +364,9 @@ class Pseudonymiser:
         replaced = [r for r in replaced if id(r) not in inner] + [
             u.span for u in unread
         ]
-        replacements = self._replacements(replaced)
+        replacements = _merge_marked_up(
+            text, self._replacements(replaced), self.mapping.original
+        )
         out = apply_replacements(text, replacements + transformed)
         # Stage 2: detectors that run on the pseudonymised text (the model pass seam), in two
         # passes like stage 1, so a value the model reported once is replaced everywhere.
@@ -879,7 +883,7 @@ def _tolerant_pattern(
     matches, after a title (``Mr Zodiac``, group ``titled``) or alone (group ``alone``),
     exact case, once no full surrogate fits there.
     """
-    alts = []
+    alts, bracketed = [], []
     for s in sorted(surrogates, key=len, reverse=True):
         if s.startswith("##") and s.endswith("##") and len(s) > 4:
             # a keyed-hash token: one or more hashes may be lost, case may change, and the
@@ -890,20 +894,114 @@ def _tolerant_pattern(
         elif s.startswith("[") and s.endswith("]"):
             pieces = [re.escape(p) for p in canon(s).split("_")]
             loose = r"[\s_\-]*".join(pieces)
-            alts.append(rf"\[\s*(?i:{loose})\s*\]|(?i:{loose})(?![\w])")
+            # the bracketed form needs no boundary before it: "_[PERSON_1]_" is Markdown
+            # emphasis around a token, and the bare form must not match inside it
+            bracketed.append(rf"\[\s*(?i:{loose})\s*\]")
+            alts.append(rf"(?i:{loose})(?![\w])")
         else:
             alts.append(r"\s+".join(re.escape(p) for p in s.split()) + r"(?![\w])")
     body = "|".join(alts)
+    first = "|".join(bracketed)
     if parts:
         words = "|".join(re.escape(w) for w in sorted(parts, key=len, reverse=True))
         titles = "|".join(re.escape(t) for t in NAME_TITLES)
-        full = rf"(?!(?:{body}))"  # "Mr Zodiac Zodiac": the full name wins, not "Mr Zodiac"
+        full = rf"(?!(?:{'|'.join(bracketed + alts)}))"  # "Mr Zodiac Zodiac": the full name wins, not "Mr Zodiac"
         body = (
             rf"(?:{body})"
             rf"|(?P<titled>(?P<title>(?:{titles})\.?\s+){full}(?P<part>{words})(?![\w]))"
             rf"|(?P<alone>(?P<apart>{words})(?![\w]))"
         )
-    return re.compile(r"(?<![\w])(?:" + body + r")")
+    # a bracketed token may follow "_" ("_[PERSON_1]_", emphasis) but not a letter or a
+    # digit ("data[person_1]" is code)
+    return re.compile(
+        (rf"(?<![^\W_])(?:{first})|" if first else "")
+        + rf"(?<![\w])(?<![^\W_]\[)(?:{body})"
+    )
+
+
+#: Inline markup that may split a name ("**Hans** Jensen", "_Mette_ Nielsen").
+_MARKUP_GAP = re.compile(r"[\s*_~`]*[*_~`][\s*_~`]*")
+
+
+def _unmarked(text: str) -> str:
+    """*text* without inline markup, its spaces collapsed: a merged span's value."""
+    return " ".join(re.sub(r"[*_~`]+", " ", text).split())
+
+
+_LINE_BREAKS = "\n\r\x0b\x0c\x85  "
+#: the detector name of a replacement joined from parts of one name split by markup
+MERGED = "markup_merge"
+
+
+def bare_surrogate(span: Span, token: str) -> str:
+    """The token of a replacement without the markup a merge moved onto it."""
+    if span.detector != MERGED:
+        return token
+    return token[token.index("[") : token.rindex("]") + 1]
+
+
+def _merge_marked_up(
+    text: str,
+    replacements: list[tuple[Span, str]],
+    original: Callable[[str], str | None] = lambda token: None,
+) -> list[tuple[Span, str]]:
+    """Join neighbouring replacements by one bracketed token that are parts of one name
+    split by inline markup, so the name is one token, not two ("**Hans** Jensen" is
+    "**[PERSON_1]**", not "**[PERSON_1]** [PERSON_1]", which comes back as "Hans Jensen
+    Hans Jensen").
+
+    Only consecutive words of the token's own value are joined (two mentions of one name
+    stay two), on one line, with no code fence between them, and only bracketed tokens (a
+    word or hash token cannot sit against ``_``). The markup touching the first part closes
+    and follows the token, the markup touching the next part opens and precedes it, and a
+    close mirrored by the reopening cancels, so emphasis stays balanced. *original* gives a
+    token's value.
+
+    >>> a, b = Span(2, 6, "PERSON", "Hans"), Span(9, 15, "PERSON", "Jensen")
+    >>> merged = _merge_marked_up("**Hans** Jensen", [(a, "[P_1]"), (b, "[P_1]")], lambda t: "Hans Jensen")
+    >>> [(s.text, t) for s, t in merged]
+    [('Hans** Jensen', '[P_1]**')]
+    """
+    out: list[list] = []  # [span, token, openers, closers]
+    for span, token in sorted(replacements, key=lambda r: r[0].start):
+        if out:
+            last, last_token, openers, closers = out[-1]
+            gap = text[last.end : span.start]
+            joined = text[last.start : span.end]
+            plain = _unmarked(joined).casefold()
+            value = " ".join((original(token) or "").split()).casefold()
+            if (
+                last_token == token
+                and token.startswith("[")
+                and span.entity_type == last.entity_type
+                and span.start >= last.end
+                and _MARKUP_GAP.fullmatch(gap)
+                and not any(c in gap for c in _LINE_BREAKS)
+                and "```" not in gap
+                and plain
+                and f" {plain} " in f" {value} "
+            ):
+                words = gap.split()
+                if (
+                    words
+                    and not gap[:1].isspace()
+                    and not gap[-1:].isspace()
+                    and len(words) == 1
+                ):
+                    close, open_, loose = words[0], "", []  # "**Hans**_Jensen_"
+                else:
+                    close = "" if gap[:1].isspace() or not words else words[0]
+                    open_ = "" if gap[-1:].isspace() or not words else words[-1]
+                    loose = words[1 if close else 0 : len(words) - (1 if open_ else 0)]
+                if close and close == open_[::-1]:
+                    close = open_ = ""  # "*Hans* *Jensen*": a close and its reopening
+                closers.extend([close, *loose])
+                openers.append(open_)
+                merged = replace(last, end=span.end, text=joined, detector=MERGED)
+                out[-1] = [merged, token, openers, closers]
+                continue
+        out.append([span, token, [], []])
+    return [(s, "".join(o) + t + "".join(c)) for s, t, o, c in out]
 
 
 def _new_positions(
