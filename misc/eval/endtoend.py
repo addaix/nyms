@@ -45,6 +45,7 @@ import sys
 import tempfile
 from collections import defaultdict
 from collections.abc import Callable
+from contextlib import contextmanager
 from pathlib import Path
 
 from nyms import Policy, Pseudonymiser
@@ -91,15 +92,35 @@ def fake_cloud(task: str, text: str) -> str:
 
 def aix_cloud(spec: str) -> Cloud:
     """A real model through ``aix.chat`` (``aix:<model>``): sends the text it is given, to a
-    provider, so only ever the pseudonymised text. A manual run."""
+    provider, so only ever the pseudonymised text. A manual run.
+
+    The environment is the one at creation time, restored around each call: ``main`` points
+    ``HOME`` at a temporary folder so nyms touches no user data, and a provider's login
+    (the Claude Code CLI's, for ``claude-cli/`` models) lives under the real ``HOME``.
+    """
     from aix import chat  # imported late: the fake path needs no extra package
 
     model = spec.split(":", 1)[1]
+    env = dict(os.environ)
 
     def run(task: str, text: str) -> str:
-        return str(chat(f"{TASKS[task]}\n\n<<<\n{text}\n>>>", model=model))
+        with _environ(env):
+            return str(chat(f"{TASKS[task]}\n\n<<<\n{text}\n>>>", model=model))
 
     return run
+
+
+@contextmanager
+def _environ(env: dict[str, str]):
+    """``os.environ`` is *env* inside the block, and what it was before after it."""
+    saved = dict(os.environ)
+    os.environ.clear()
+    os.environ.update(env)
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
 
 
 def make_cloud(spec: str) -> Cloud:
@@ -219,12 +240,12 @@ def main(argv=None) -> None:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--out", type=Path, help="write the JSON result here")
     a = ap.parse_args(argv)
+    # made before the isolation below, so a real model keeps the real environment
+    cloud = make_cloud(a.cloud)
     # nothing here may touch the user's data dir
     with tempfile.TemporaryDirectory() as root:
         os.environ.update(HOME=root, XDG_DATA_HOME=root, XDG_CONFIG_HOME=root)
-        totals = run(
-            documents(a.limit), cloud=make_cloud(a.cloud), detection=a.detection
-        )
+        totals = run(documents(a.limit), cloud=cloud, detection=a.detection)
     print(markdown(totals))
     if a.out:
         a.out.write_text(json.dumps(totals, indent=1), "utf-8")
