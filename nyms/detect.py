@@ -256,12 +256,13 @@ _CAP_WORD = (
 )
 #: White space inside a line (a space, a no-break space, a tab), never a line break.
 _HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
-#: What may separate two words of a name: blanks, or one line break (a name wrapped in prose)
+#: What separates two words of a name, one character wide like `\s` was (a wider run would
+#: stretch a name into an address and lose the overlap): a blank, or one line break (a name wrapped in prose)
 #: unless the next line opens a label ("To:", "Subject:"), which a name never swallows
 #: (nyms#80). A blank line, and the other line separators, always end a name. A surname
 #: that wraps onto a line and takes a colon reads as a label: a shape rule cannot tell them apart.
 _LABEL = rf"{_CAP_WORD}(?:[ \t-]{_CAP_WORD}){{0,2}}\.?{_HSPACE}?:"
-_NSEP = rf"(?:{_HSPACE}+|{_HSPACE}*(?:\r\n?|\n)(?!{_HSPACE}*{_LABEL}){_HSPACE}*)"
+_NSEP = rf"(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL}))"
 _INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
 _PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a

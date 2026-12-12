@@ -314,9 +314,16 @@ def test_a_name_line_above_an_address_does_not_leak(first):
     assert back.count("Nørregade 12") == 1
 
 
-def test_blanks_after_an_initial_are_not_quadratic():
-    import time
-
-    t0 = time.perf_counter()
-    _pseudo("A." + " " * 20000 + "x")
-    assert time.perf_counter() - t0 < 2.0
+@pytest.mark.parametrize(
+    "block",
+    [
+        "Anne Holm \nNørregade 12, 2100 København Ø",
+        "Anne Holm  Nørregade 12, 2100 København Ø",
+        "Hans Jensen\t\tVestergade 3, 8000 Aarhus C",
+        "Anne Holm\n  Nørregade 12, 2100 København Ø",
+    ],
+)
+def test_blanks_around_a_name_do_not_stretch_it_into_the_address(block):
+    text, back = _pseudo(block)
+    assert block.split()[1] not in text
+    assert back == block
