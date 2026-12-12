@@ -253,3 +253,77 @@ def test_an_empty_text_loads_no_model():
         raise AssertionError("loaded")
 
     assert GlinerDetector(load=refuse)("   ") == []
+
+
+def _pseudo(text):
+    from nyms import Pseudonymiser
+
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    r = p.pseudonymise(text)
+    return r.text, p.reidentify(r.text).text
+
+
+
+@pytest.mark.parametrize("sep", ["\n", "\u2028"])
+@pytest.mark.parametrize(
+    "header, expected",
+    [
+        # first-names gazetteer (nyms#80)
+        ("From: Hans{s}To: Mette{s}Subject: møde", "From: [PERSON_1]{s}To: [PERSON_2]{s}Subject: møde"),
+        # heuristic full names: the next line's label stays out
+        ("From: Anne Holm{s}To: Peter Berg{s}Subject: møde", "From: [PERSON_1]{s}To: [PERSON_2]{s}Subject: møde"),
+        # labels of several words, with a dot
+        ("From: Hans{s}Reply To: Mette{s}Att.: sagen", "From: [PERSON_1]{s}Reply To: [PERSON_2]{s}Att.: sagen"),
+    ],
+)
+def test_name_span_never_swallows_the_next_label(header, expected, sep):
+    """A mail header keeps its labels, and the way back is exact (nyms#80)."""
+    text, back = _pseudo(header.format(s=sep))
+    assert text == expected.format(s=sep)
+    assert back == header.format(s=sep)
+
+
+@pytest.mark.parametrize(
+    "prose, leaked",
+    [
+        ("Mødet med Hans\nJensen blev holdt.", "Jensen"),  # gazetteer tail
+        ("Vi skrev til fru Mette\nHolm i går.", "Holm"),  # title pattern
+        ("Dear Mr.\nSmith, thank you.", "Smith"),  # title, line break after the dot
+        ("Skrevet af H. C.\nAndersen i går.", "Andersen"),  # initials
+        ("Mødet med Anne\nHolm Berg blev holdt.", "Berg"),  # heuristic full name
+        ("Mødet med Hans\rJensen blev holdt.", "Jensen"),  # a lone carriage return
+        ("Skrevet af Birgitte Nyborg\nChristensen i går.", "Christensen"),  # heuristic only
+    ],
+)
+def test_a_name_wrapped_across_one_line_is_still_found(prose, leaked):
+    """Hard-wrapped prose must not leak the second line of a name."""
+    text, back = _pseudo(prose)
+    assert leaked not in text
+    assert back == prose
+
+
+def test_a_blank_line_ends_a_name():
+    text, _ = _pseudo("Mødet med Hans\n\nJensen blev holdt.")
+    assert "Jensen" in text
+
+
+@pytest.mark.parametrize("first", ["Anne Holm", "Hans Jensen", "Att. Hans Jensen"])
+def test_a_name_line_above_an_address_does_not_leak(first):
+    text, back = _pseudo(f"{first}\nNørregade 12\n2100 København Ø")
+    assert first.split()[-1] not in text
+    assert back.count("Nørregade 12") == 1
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        "Anne Holm \nNørregade 12, 2100 København Ø",
+        "Anne Holm  Nørregade 12, 2100 København Ø",
+        "Hans Jensen\t\tVestergade 3, 8000 Aarhus C",
+        "Anne Holm\n  Nørregade 12, 2100 København Ø",
+    ],
+)
+def test_blanks_around_a_name_do_not_stretch_it_into_the_address(block):
+    text, back = _pseudo(block)
+    assert block.split()[1] not in text
+    assert back == block

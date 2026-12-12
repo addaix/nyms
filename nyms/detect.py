@@ -254,11 +254,20 @@ _LC = re.escape(_latin_letters("Ll"))
 _CAP_WORD = (
     rf"(?:[{_UC}][{_LC}]+(?:-[{_UC}][{_LC}]+)?|[{_UC}]{{2,}}(?:-[{_UC}]{{2,}})?)"
 )
-_INITIALS = rf"(?:[{_UC}]\.\s?){{1,3}}"
+#: White space inside a line (a space, a no-break space, a tab), never a line break.
+_HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
+#: What separates two words of a name, one character wide like `\s` was (a wider run would
+#: stretch a name into an address and lose the overlap): a blank, or one line break (a name wrapped in prose)
+#: unless the next line opens a label ("To:", "Subject:"), which a name never swallows
+#: (nyms#80). A blank line, and the other line separators, always end a name. A surname
+#: that wraps onto a line and takes a colon reads as a label: a shape rule cannot tell them apart.
+_LABEL = rf"{_CAP_WORD}(?:[ \t-]{_CAP_WORD}){{0,2}}\.?{_HSPACE}?:"
+_NSEP = rf"(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL}))"
+_INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
 _PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
-_NAME_TAIL = rf"(?:\s(?:{_PARTICLE}\s)?(?:{_CAP_WORD}|[{_UC}]\.)){{0,3}}"
+_NAME_TAIL = rf"(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?(?:{_CAP_WORD}|[{_UC}]\.)){{0,3}}"
 
 # --------------------------------------------------------------------------- patterns
 
@@ -272,7 +281,6 @@ _DK_STREET_SUFFIX = (
 # Initials here are followed by horizontal white space only (a space, a no-break space, a
 # tab): across a line break, a stray capital ("Bilag A." above the address) would be
 # pulled into the street.
-_HSPACE = r"[^\S\r\n\v\f\x85\u2028\u2029]"
 _STREET_INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
 _DK_STREET = rf"(?:{_STREET_INITIALS})?{_CAP_WORD}(?:\s{_CAP_WORD}){{0,3}}"
 # A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor).
@@ -359,16 +367,16 @@ _TITLES = (
     r"sagsøgte|Sagsøgte|klager|Klager|indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer))"
 )
 _TITLE_NAME = re.compile(
-    rf"{_TITLES}\s+(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
+    rf"{_TITLES}{_NSEP}(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
 )
 
 _HEURISTIC_NAME = re.compile(
-    rf"(?<![{_UC}{_LC}\-])(?P<name>(?:{_INITIALS}|{_CAP_WORD})(?:\s(?:{_PARTICLE}\s)?{_CAP_WORD}){{1,3}})(?![{_UC}{_LC}])"
+    rf"(?<![{_UC}{_LC}\-])(?P<name>(?:{_INITIALS}|{_CAP_WORD})(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}){{1,3}})(?![{_UC}{_LC}])"
 )
 
 _ORG_SUFFIX = r"(?:ApS|A/S|I/S|IVS|K/S|P/S|Ltd\.?|Limited|Inc\.?|LLC|LLP|PLC|GmbH|AG|SA|S\.A\.|BV|B\.V\.|AB|AS|ASA|Oy|Oyj|Corp\.?|Co\.|Holding|Fonden|Foundation)"
 _ORG_NAME = re.compile(
-    rf"(?<![{_UC}{_LC}\-])(?P<name>{_CAP_WORD}(?:\s(?:(?:&|og|and|{_PARTICLE})\s)?{_CAP_WORD}){{0,4}}\s{_ORG_SUFFIX})(?![{_UC}{_LC}])"
+    rf"(?<![{_UC}{_LC}\-])(?P<name>{_CAP_WORD}(?:{_NSEP}(?:(?:&|og|and|{_PARTICLE}){_NSEP})?{_CAP_WORD}){{0,4}}{_NSEP}{_ORG_SUFFIX})(?![{_UC}{_LC}])"
 )
 
 #: Capitalised words that start or end a sequence which is not a person's name.
@@ -506,7 +514,7 @@ def gazetteer_detector(
         name = m.group("name")
         if not name[0].isupper():
             return False
-        return score if " " in name else min(score, single_word_score)
+        return score if len(name.split()) > 1 else min(score, single_word_score)
 
     value_of = (lambda m: value_of_name(m.group("name"))) if value_of_name else None
     return Detector(
