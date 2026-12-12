@@ -47,12 +47,36 @@ def test_same_type_winner_leaves_no_fragment():
 
 
 def test_a_piece_competes_at_its_own_rank():
-    p = Span(0, 30, "PERSON", "Anne Holm og Ib Ek abcdefghij", 0.4)
-    a = Span(11, 25, "ADDRESS", p.text[11:25], 1.0)
-    e = Span(26, 40, "EMAIL", "x" * 14, 0.3)
-    got = resolve_overlaps([p, a, e])
-    assert all(not x.overlaps(y) for x, y in zip(got, got[1:]))
-    assert [s.entity_type for s in got].count("EMAIL") == 1
+    text = "Anne Holm og Ib Ek abcdefghij xxxxx"
+    p = Span(0, 30, "PERSON", text[:30], 0.4)
+    a = Span(16, 25, "ADDRESS", text[16:25], 1.0)
+    e = Span(26, 36, "EMAIL", text[26:36], 0.3)
+    got = [(s.entity_type, s.start, s.end) for s in resolve_overlaps([p, a, e])]
+    assert got == [("PERSON", 0, 15), ("ADDRESS", 16, 25), ("EMAIL", 26, 36)]
+
+
+def test_a_surname_beside_a_same_type_winner_is_kept_a_lowercase_word_is_not():
+    p = Span(0, 21, "PERSON", "Lena Marquardt Hansen", 0.4)
+    q = Span(0, 14, "PERSON", "Lena Marquardt", 0.9)
+    assert [s.text for s in resolve_overlaps([p, q])] == ["Lena Marquardt", "Hansen"]
+    p2 = Span(0, 19, "PERSON", "Lena Marquardt chef", 0.4)
+    assert [s.text for s in resolve_overlaps([p2, q])] == ["Lena Marquardt"]
+
+
+def test_a_piece_that_loses_again_is_trimmed_again():
+    text = "Acme ApS Jane Smith\nBaker Street 221"
+    org = Span(0, 13, "ORG", text[:13], 0.4)
+    person = Span(9, 24, "PERSON", text[9:24], 0.4)
+    addr = Span(20, 37, "ADDRESS", text[20:37], 1.0)
+    got = [(s.entity_type, s.text) for s in resolve_overlaps([org, person, addr])]
+    assert got == [("ORG", "Acme ApS Jane"), ("PERSON", "Smith"), ("ADDRESS", text[20:37])]
+
+
+def test_digits_at_the_end_of_a_piece_are_not_part_of_the_name():
+    p = Span(0, 24, "PERSON", "Jane Smith 12.03.1990 xyz", 0.4)
+    d = Span(11, 21, "DATE", "12.03.1990", 1.0)
+    got = [(s.entity_type, s.text) for s in resolve_overlaps([p, d])]
+    assert ("PERSON", "Jane Smith") in got
 
 
 def test_a_name_separated_from_a_same_type_winner_is_kept():
@@ -62,6 +86,6 @@ def test_a_name_separated_from_a_same_type_winner_is_kept():
 
 
 def test_a_two_letter_name_piece_is_kept():
-    p = Span(0, 12, "PERSON", "Ib Ek\nBoulevar", 0.4)
-    a = Span(6, 14, "ADDRESS", "Boulevar" + "..", 1.0)
+    p = Span(0, 14, "PERSON", "Ib Ek\nBoulevard ", 0.4)
+    a = Span(6, 14, "ADDRESS", "Boulevar", 1.0)
     assert [s.text for s in resolve_overlaps([p, a])][0] == "Ib Ek"

@@ -925,11 +925,6 @@ def _new_positions(
     return out
 
 
-
-#: words that stand beside a name without being part of one: stored as a value, they would
-#: be replaced everywhere in the project from then on
-
-
 _APOSTROPHES = frozenset("'\u2019")
 
 

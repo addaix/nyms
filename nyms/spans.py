@@ -87,22 +87,27 @@ BESIDE_NAMES = frozenset(
 _WORD = re.compile(r"[^\W\d_]{2,}")
 
 
-def _is_name_piece(text: str) -> bool:
+def _is_name_piece(text: str, *, capitalised: bool = False) -> bool:
     """A piece worth keeping holds a word of two letters or more that is not a label.
 
     Two letters, not three: Ib, Bo and Ek are names. A lone initial ("A.") beside a label is not.
+    With ``capitalised``, the word must also start with a capital: beside a name of the same
+    type, "chef" is a job title and "Hansen" a surname.
     """
-    return any(w.casefold() not in BESIDE_NAMES for w in _WORD.findall(text))
+    return any(
+        w.casefold() not in BESIDE_NAMES and (w[0].isupper() or not capitalised)
+        for w in _WORD.findall(text)
+    )
 
 
 def _strip_ends(text: str, a: int, b: int) -> tuple[int, int]:
-    """``text[a:b]`` without space, punctuation and label words (titles, "og", "and") at its ends."""
+    """``text[a:b]`` without space, punctuation, digits and label words (titles, "og", "and") at its ends."""
     while a < b:
-        m = re.match(r"[\W_]+|[^\W\d_]+", text[a:b])
+        m = re.match(r"[\W\d_]+|[^\W\d_]+", text[a:b])
         if m and (not m.group().isalpha() or m.group().casefold() in BESIDE_NAMES):
             a += m.end()
             continue
-        m = re.search(r"[\W_]+\Z|[^\W\d_]+\Z", text[a:b])
+        m = re.search(r"[\W\d_]+\Z|[^\W\d_]+\Z", text[a:b])
         if m and (not m.group().isalpha() or m.group().casefold() in BESIDE_NAMES):
             b = a + m.start()
             continue
@@ -121,7 +126,8 @@ def _touches(piece: tuple[int, int], other: Span, span: Span) -> bool:
 def _trim_loser(span: Span, chosen: list[Span]) -> list[Span]:
     """The parts of *span* outside every span in *chosen*, stripped, each holding a name word.
 
-    A part right beside a winner of the same type is refused: it would be a second
+    A part right beside a winner of the same type must start with a capital ("Hansen", not
+    "chef"), so a surname is not left in clear and a lowercase word is not made a second
     placeholder stuck to the first.
     """
     pieces = [(span.start, span.end)]
@@ -142,9 +148,8 @@ def _trim_loser(span: Span, chosen: list[Span]) -> list[Span]:
         a, b = _strip_ends(span.text, a - span.start, b - span.start)
         a, b = a + span.start, b + span.start
         text = span.text[a - span.start : b - span.start]
-        if not _is_name_piece(text):
-            continue
-        if any(_touches((a, b), c, span) for c in same):
+        beside = any(_touches((a, b), c, span) for c in same)
+        if not _is_name_piece(text, capitalised=beside):
             continue
         out.append(replace(span, start=a, end=b, text=text, value=None))
     return out
@@ -170,17 +175,18 @@ def resolve_overlaps(
     [('PERSON', 'Jane Smith'), ('ADDRESS', 'Baker Street 2')]
     """
     chosen: list[Span] = []
-    queue = [(priority(span), n, span, False) for n, span in enumerate(spans)]
+    queue = [(priority(span), n, span) for n, span in enumerate(spans)]
     heapq.heapify(queue)
     count = len(queue)
     while queue:
-        _, _, span, is_piece = heapq.heappop(queue)
+        _, _, span = heapq.heappop(queue)
         if not any(span.overlaps(c) for c in chosen):
             chosen.append(span)
-        elif span.entity_type in trim_types and not is_piece:
+        elif span.entity_type in trim_types:
             for piece in _trim_loser(span, chosen):
-                # a piece competes at its own rank, so a stronger span it meets keeps its text
-                heapq.heappush(queue, (priority(piece), count, piece, True))
+                # a piece competes at its own rank (and may be trimmed again: it is always
+                # shorter than the span it came from, so this ends)
+                heapq.heappush(queue, (priority(piece), count, piece))
                 count += 1
     return sorted(chosen, key=lambda s: s.start)
 
