@@ -17,8 +17,9 @@ a function so it can be tested and replaced.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, replace
 
 
 @dataclass(frozen=True)
@@ -67,19 +68,68 @@ def default_priority(span: Span) -> tuple:
     return (span.score < WEAK_SCORE, -span.length, -span.score, span.start)
 
 
+#: Entity types whose losing span is cut back to the part outside the winner, not dropped.
+#: A name above an address overlaps the address by a line break; dropping the name leaks it.
+TRIMMABLE_TYPES = frozenset({"PERSON"})
+
+
+#: A kept piece must hold a real word, not a lone initial ("A.") left beside a label.
+_NAME_WORD = re.compile(r"[^\W\d_]{3,}")
+
+
+def _trim_loser(span: Span, chosen: list[Span]) -> list[Span]:
+    """The parts of *span* outside every span in *chosen*, stripped, each holding a 3-letter word."""
+    pieces = [(span.start, span.end)]
+    if any(c.entity_type == span.entity_type for c in chosen if c.overlaps(span)):
+        return []  # a same-type winner already covers the name: no fragment beside it
+    for c in chosen:
+        nxt = []
+        for a, b in pieces:
+            if c.end <= a or b <= c.start:
+                nxt.append((a, b))
+                continue
+            if a < c.start:
+                nxt.append((a, c.start))
+            if c.end < b:
+                nxt.append((c.end, b))
+        pieces = nxt
+    out = []
+    for a, b in pieces:
+        text = span.text[a - span.start : b - span.start]
+        lead = len(text) - len(text.lstrip())
+        text = text.strip()
+        if _NAME_WORD.search(text):
+            out.append(replace(span, start=a + lead, end=a + lead + len(text), text=text, value=None))
+    return out
+
+
 def resolve_overlaps(
-    spans: Iterable[Span], *, priority: Callable[[Span], tuple] = default_priority
+    spans: Iterable[Span],
+    *,
+    priority: Callable[[Span], tuple] = default_priority,
+    trim_types: frozenset[str] | set[str] = TRIMMABLE_TYPES,
 ) -> list[Span]:
     """Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.
+
+    A losing span whose type is in *trim_types* is cut back to the parts outside the winners
+    rather than dropped, so a name that runs into an address is still pseudonymised.
 
     >>> s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]
     >>> [x.entity_type for x in resolve_overlaps(s)]
     ['B', 'C']
+    >>> p = Span(0, 14, 'PERSON', 'Jane Smith\\nBak', 0.9)
+    >>> a = Span(11, 25, 'ADDRESS', 'Baker Street 2', 1.0)
+    >>> [(x.entity_type, x.text) for x in resolve_overlaps([p, a])]
+    [('PERSON', 'Jane Smith'), ('ADDRESS', 'Baker Street 2')]
     """
     chosen: list[Span] = []
     for span in sorted(spans, key=priority):
         if not any(span.overlaps(c) for c in chosen):
             chosen.append(span)
+        elif span.entity_type in trim_types:
+            for piece in _trim_loser(span, chosen):
+                if not any(piece.overlaps(c) for c in chosen):
+                    chosen.append(piece)
     return sorted(chosen, key=lambda s: s.start)
 
 
