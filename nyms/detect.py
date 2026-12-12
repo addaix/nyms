@@ -254,11 +254,14 @@ _LC = re.escape(_latin_letters("Ll"))
 _CAP_WORD = (
     rf"(?:[{_UC}][{_LC}]+(?:-[{_UC}][{_LC}]+)?|[{_UC}]{{2,}}(?:-[{_UC}]{{2,}})?)"
 )
-_INITIALS = rf"(?:[{_UC}]\.\s?){{1,3}}"
+#: White space inside a line (a space, a no-break space, a tab), never a line break: a name
+#: never spans one, so a header's next label stays out of it (nyms#80).
+_HSPACE = r"[^\S\r\n\v\f\x85\u2028\u2029]"
+_INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
 _PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
-_NAME_TAIL = rf"(?:\s(?:{_PARTICLE}\s)?(?:{_CAP_WORD}|[{_UC}]\.)){{0,3}}"
+_NAME_TAIL = rf"(?:{_HSPACE}(?:{_PARTICLE}{_HSPACE})?(?:{_CAP_WORD}|[{_UC}]\.)){{0,3}}"
 
 # --------------------------------------------------------------------------- patterns
 
@@ -272,7 +275,6 @@ _DK_STREET_SUFFIX = (
 # Initials here are followed by horizontal white space only (a space, a no-break space, a
 # tab): across a line break, a stray capital ("Bilag A." above the address) would be
 # pulled into the street.
-_HSPACE = r"[^\S\r\n\v\f\x85\u2028\u2029]"
 _STREET_INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
 _DK_STREET = rf"(?:{_STREET_INITIALS})?{_CAP_WORD}(?:\s{_CAP_WORD}){{0,3}}"
 # A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor).
@@ -359,16 +361,16 @@ _TITLES = (
     r"sagsøgte|Sagsøgte|klager|Klager|indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer))"
 )
 _TITLE_NAME = re.compile(
-    rf"{_TITLES}\s+(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
+    rf"{_TITLES}{_HSPACE}+(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
 )
 
 _HEURISTIC_NAME = re.compile(
-    rf"(?<![{_UC}{_LC}\-])(?P<name>(?:{_INITIALS}|{_CAP_WORD})(?:\s(?:{_PARTICLE}\s)?{_CAP_WORD}){{1,3}})(?![{_UC}{_LC}])"
+    rf"(?<![{_UC}{_LC}\-])(?P<name>(?:{_INITIALS}|{_CAP_WORD})(?:{_HSPACE}(?:{_PARTICLE}{_HSPACE})?{_CAP_WORD}){{1,3}})(?![{_UC}{_LC}])"
 )
 
 _ORG_SUFFIX = r"(?:ApS|A/S|I/S|IVS|K/S|P/S|Ltd\.?|Limited|Inc\.?|LLC|LLP|PLC|GmbH|AG|SA|S\.A\.|BV|B\.V\.|AB|AS|ASA|Oy|Oyj|Corp\.?|Co\.|Holding|Fonden|Foundation)"
 _ORG_NAME = re.compile(
-    rf"(?<![{_UC}{_LC}\-])(?P<name>{_CAP_WORD}(?:\s(?:(?:&|og|and|{_PARTICLE})\s)?{_CAP_WORD}){{0,4}}\s{_ORG_SUFFIX})(?![{_UC}{_LC}])"
+    rf"(?<![{_UC}{_LC}\-])(?P<name>{_CAP_WORD}(?:{_HSPACE}(?:(?:&|og|and|{_PARTICLE}){_HSPACE})?{_CAP_WORD}){{0,4}}{_HSPACE}{_ORG_SUFFIX})(?![{_UC}{_LC}])"
 )
 
 #: Capitalised words that start or end a sequence which is not a person's name.

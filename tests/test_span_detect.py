@@ -253,3 +253,13 @@ def test_an_empty_text_loads_no_model():
         raise AssertionError("loaded")
 
     assert GlinerDetector(load=refuse)("   ") == []
+
+
+def test_name_span_never_crosses_a_line_break():
+    """A mail header keeps its labels: a name stops at the end of its line (nyms#80)."""
+    from nyms import Pseudonymiser
+
+    for sep in ("\n", "\u2028"):  # "\r\n" is normalised to "\n" before detection
+        t = f"From: Hans{sep}To: Mette{sep}Subject: møde"
+        out = Pseudonymiser("t", store={}, key=b"k" * 32).pseudonymise(t).text
+        assert out == f"From: [PERSON_1]{sep}To: [PERSON_2]{sep}Subject: møde"
