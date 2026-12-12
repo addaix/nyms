@@ -40,10 +40,65 @@ def test_a_lone_initial_beside_the_winner_is_not_kept():
     assert [s.entity_type for s in resolve_overlaps([p, a])] == ["ADDRESS"]
 
 
-def test_same_type_winner_leaves_no_fragment():
-    p = Span(0, 20, "PERSON", "Lena Marquardt chef", 0.4)
+def test_a_piece_competes_at_its_own_rank():
+    text = "Anne Holm og Ib Ek abcdefghij xxxxx"
+    p = Span(0, 30, "PERSON", text[:30], 0.4)
+    a = Span(16, 25, "ADDRESS", text[16:25], 1.0)
+    e = Span(26, 36, "EMAIL", text[26:36], 0.3)
+    got = [(s.entity_type, s.start, s.end) for s in resolve_overlaps([p, a, e])]
+    assert got == [("PERSON", 0, 15), ("ADDRESS", 16, 25), ("EMAIL", 26, 36)]
+
+
+def test_a_surname_beside_a_same_type_winner_is_kept_a_lowercase_word_is_not():
+    p = Span(0, 21, "PERSON", "Lena Marquardt Hansen", 0.4)
     q = Span(0, 14, "PERSON", "Lena Marquardt", 0.9)
-    assert len(resolve_overlaps([p, q])) == 1
+    assert [s.text for s in resolve_overlaps([p, q])] == ["Lena Marquardt", "Hansen"]
+    p2 = Span(0, 19, "PERSON", "Lena Marquardt chef", 0.4)
+    assert [s.text for s in resolve_overlaps([p2, q])] == ["Lena Marquardt"]
+
+
+def test_a_piece_that_loses_again_is_trimmed_again():
+    text = "Acme ApS Jane Smith\nBaker Street 221"
+    org = Span(0, 13, "ORG", text[:13], 0.4)
+    person = Span(9, 24, "PERSON", text[9:24], 0.4)
+    addr = Span(20, 37, "ADDRESS", text[20:37], 1.0)
+    got = [(s.entity_type, s.text) for s in resolve_overlaps([org, person, addr])]
+    assert got == [("ORG", "Acme ApS Jane"), ("PERSON", "Smith"), ("ADDRESS", text[20:37])]
+
+
+def test_digits_at_the_end_of_a_piece_are_not_part_of_the_name():
+    text = "Jane Smith 12.03.1990 xyz"
+    p = Span(0, 25, "PERSON", text, 0.4)
+    d = Span(11, 21, "DATE", text[11:21], 1.0)
+    got = [(s.entity_type, s.text) for s in resolve_overlaps([p, d])]
+    assert got == [("PERSON", "Jane Smith"), ("DATE", "12.03.1990")]
+
+
+def test_a_leftover_piece_never_displaces_a_span_that_won_on_its_own():
+    # CPR beats the weak PERSON; the PERSON's leftover must not then beat the weak ORG
+    text = "nd Street xx che"
+    person = Span(0, 12, "PERSON", text[:12], 0.4)
+    cpr = Span(0, 6, "CPR", text[:6], 0.9)
+    org = Span(10, 16, "ORG", text[10:16], 0.3)
+    got = [s.entity_type for s in resolve_overlaps([person, cpr, org])]
+    assert got == ["CPR", "PERSON", "ORG"] or got == ["CPR", "ORG"]
+    assert "ORG" in got
+
+
+def test_a_name_separated_from_a_same_type_winner_is_kept():
+    p = Span(0, 27, "PERSON", "Lena Marquardt og Ib Hansen", 0.4)
+    q = Span(0, 14, "PERSON", "Lena Marquardt", 0.9)
+    assert [s.text for s in resolve_overlaps([p, q])] == ["Lena Marquardt", "Ib Hansen"]
+
+
+def test_a_two_letter_name_piece_is_kept():
+    text = "Ib Ek\nBoulevard 12"
+    p = Span(0, 14, "PERSON", text[:14], 0.4)
+    a = Span(6, 17, "ADDRESS", text[6:17], 1.0)
+    assert [(s.entity_type, s.text) for s in resolve_overlaps([p, a])] == [
+        ("PERSON", "Ib Ek"),
+        ("ADDRESS", "Boulevard 12"[:11]),
+    ]
 
 
 def test_a_piece_competes_at_its_own_rank():
@@ -89,3 +144,30 @@ def test_a_two_letter_name_piece_is_kept():
     p = Span(0, 14, "PERSON", "Ib Ek\nBoulevard ", 0.4)
     a = Span(6, 14, "ADDRESS", "Boulevar", 1.0)
     assert [s.text for s in resolve_overlaps([p, a])][0] == "Ib Ek"
+
+
+def test_trimming_never_loses_coverage_a_span_had_without_it():
+    """Random span sets: no overlap, text matches offsets, and every non-PERSON span kept
+    without trimming stays kept (a leftover piece never displaces a span that won alone)."""
+    import random
+
+    from nyms.spans import default_priority
+
+    words = ["Jane", "Smith", "og", "Ib", "Ek", "chef", "Hr.", "12", "A.", "Baker", "\n", ",", "Hansen"]
+    types = ["PERSON", "PERSON", "ADDRESS", "ORG", "DATE", "CPR", "EMAIL"]
+    rng = random.Random(7)
+    for _ in range(1500):
+        text = " ".join(rng.choice(words) for _ in range(rng.randint(3, 12)))
+        spans = []
+        for _ in range(rng.randint(1, 6)):
+            a = rng.randrange(len(text))
+            b = rng.randint(a + 1, min(len(text), a + 25))
+            spans.append(Span(a, b, rng.choice(types), text[a:b], rng.choice([0.3, 0.5, 0.8, 1.0])))
+        got = resolve_overlaps(spans)
+        assert all(not x.overlaps(y) for x, y in zip(got, got[1:]))
+        assert all(text[s.start : s.end] == s.text and s.start < s.end for s in got)
+        plain = resolve_overlaps(spans, trim_types=frozenset())
+        covered = {i for s in got for i in range(s.start, s.end)}
+        for s in plain:
+            if s.entity_type != "PERSON":
+                assert all(i in covered for i in range(s.start, s.end)), (text, spans)

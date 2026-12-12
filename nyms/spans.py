@@ -175,19 +175,33 @@ def resolve_overlaps(
     [('PERSON', 'Jane Smith'), ('ADDRESS', 'Baker Street 2')]
     """
     chosen: list[Span] = []
-    queue = [(priority(span), n, span) for n, span in enumerate(spans)]
-    heapq.heapify(queue)
-    count = len(queue)
-    while queue:
-        _, _, span = heapq.heappop(queue)
+    losers: list[Span] = []
+    for span in sorted(spans, key=priority):
         if not any(span.overlaps(c) for c in chosen):
             chosen.append(span)
         elif span.entity_type in trim_types:
-            for piece in _trim_loser(span, chosen):
-                # a piece competes at its own rank (and may be trimmed again: it is always
-                # shorter than the span it came from, so this ends)
-                heapq.heappush(queue, (priority(piece), count, piece))
-                count += 1
+            losers.append(span)
+    # Second pass: what the losers leave outside the winners. It only ever adds coverage, so
+    # a span that won on its own is never lost to a leftover.
+    queue = [(priority(loser), n, loser) for n, loser in enumerate(losers)]
+    heapq.heapify(queue)
+    count = len(queue)
+    while queue:
+        _, _, piece = heapq.heappop(queue)
+        blocking = [c for c in chosen if c.overlaps(piece)]
+        # a stronger reading of the same name replaces the weaker one it covers
+        replaced = [
+            c
+            for c in blocking
+            if c.entity_type == piece.entity_type and piece.contains(c) and piece.score > c.score
+        ]
+        hard = [c for c in blocking if c not in replaced]
+        if not hard:
+            chosen = [c for c in chosen if c not in replaced] + [piece]
+            continue
+        for rest in _trim_loser(piece, hard):  # always shorter than *piece*: this ends
+            heapq.heappush(queue, (priority(rest), count, rest))
+            count += 1
     return sorted(chosen, key=lambda s: s.start)
 
 
