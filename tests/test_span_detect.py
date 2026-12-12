@@ -255,11 +255,51 @@ def test_an_empty_text_loads_no_model():
     assert GlinerDetector(load=refuse)("   ") == []
 
 
-def test_name_span_never_crosses_a_line_break():
-    """A mail header keeps its labels: a name stops at the end of its line (nyms#80)."""
+def _pseudo(text):
     from nyms import Pseudonymiser
 
-    for sep in ("\n", "\u2028"):  # "\r\n" is normalised to "\n" before detection
-        t = f"From: Hans{sep}To: Mette{sep}Subject: møde"
-        out = Pseudonymiser("t", store={}, key=b"k" * 32).pseudonymise(t).text
-        assert out == f"From: [PERSON_1]{sep}To: [PERSON_2]{sep}Subject: møde"
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    r = p.pseudonymise(text)
+    return r.text, p.reidentify(r.text).text
+
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize("sep", ["\n", "\u2028"])
+@pytest.mark.parametrize(
+    "header, expected",
+    [
+        # first-names gazetteer (nyms#80)
+        ("From: Hans{s}To: Mette{s}Subject: møde", "From: [PERSON_1]{s}To: [PERSON_2]{s}Subject: møde"),
+        # heuristic full names: the next line's label stays out
+        ("From: Anne Holm{s}To: Peter Berg{s}Subject: møde", "From: [PERSON_1]{s}To: [PERSON_2]{s}Subject: møde"),
+    ],
+)
+def test_name_span_never_swallows_the_next_label(header, expected, sep):
+    """A mail header keeps its labels, and the way back is exact (nyms#80)."""
+    text, back = _pseudo(header.format(s=sep))
+    assert text == expected.format(s=sep)
+    assert back == header.format(s=sep)
+
+
+@pytest.mark.parametrize(
+    "prose, leaked",
+    [
+        ("Mødet med Hans\nJensen blev holdt.", "Jensen"),  # gazetteer tail
+        ("Vi skrev til fru Mette\nHolm i går.", "Holm"),  # title pattern
+        ("Dear Mr.\nSmith, thank you.", "Smith"),  # title, line break after the dot
+        ("Skrevet af H. C.\nAndersen i går.", "Andersen"),  # initials
+        ("Mødet med Anne\nHolm Berg blev holdt.", "Berg"),  # heuristic full name
+    ],
+)
+def test_a_name_wrapped_across_one_line_is_still_found(prose, leaked):
+    """Hard-wrapped prose must not leak the second line of a name."""
+    text, back = _pseudo(prose)
+    assert leaked not in text
+    assert back == prose
+
+
+def test_a_blank_line_ends_a_name():
+    text, _ = _pseudo("Mødet med Hans\n\nJensen blev holdt.")
+    assert "Jensen" in text
