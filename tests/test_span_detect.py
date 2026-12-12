@@ -263,8 +263,6 @@ def _pseudo(text):
     return r.text, p.reidentify(r.text).text
 
 
-import pytest  # noqa: E402
-
 
 @pytest.mark.parametrize("sep", ["\n", "\u2028"])
 @pytest.mark.parametrize(
@@ -274,6 +272,8 @@ import pytest  # noqa: E402
         ("From: Hans{s}To: Mette{s}Subject: møde", "From: [PERSON_1]{s}To: [PERSON_2]{s}Subject: møde"),
         # heuristic full names: the next line's label stays out
         ("From: Anne Holm{s}To: Peter Berg{s}Subject: møde", "From: [PERSON_1]{s}To: [PERSON_2]{s}Subject: møde"),
+        # labels of several words, with a dot
+        ("From: Hans{s}Reply To: Mette{s}Att.: sagen", "From: [PERSON_1]{s}Reply To: [PERSON_2]{s}Att.: sagen"),
     ],
 )
 def test_name_span_never_swallows_the_next_label(header, expected, sep):
@@ -291,6 +291,8 @@ def test_name_span_never_swallows_the_next_label(header, expected, sep):
         ("Dear Mr.\nSmith, thank you.", "Smith"),  # title, line break after the dot
         ("Skrevet af H. C.\nAndersen i går.", "Andersen"),  # initials
         ("Mødet med Anne\nHolm Berg blev holdt.", "Berg"),  # heuristic full name
+        ("Mødet med Hans\rJensen blev holdt.", "Jensen"),  # a lone carriage return
+        ("Skrevet af Birgitte Nyborg\nChristensen i går.", "Christensen"),  # heuristic only
     ],
 )
 def test_a_name_wrapped_across_one_line_is_still_found(prose, leaked):
@@ -303,3 +305,18 @@ def test_a_name_wrapped_across_one_line_is_still_found(prose, leaked):
 def test_a_blank_line_ends_a_name():
     text, _ = _pseudo("Mødet med Hans\n\nJensen blev holdt.")
     assert "Jensen" in text
+
+
+@pytest.mark.parametrize("first", ["Anne Holm", "Hans Jensen", "Att. Hans Jensen"])
+def test_a_name_line_above_an_address_does_not_leak(first):
+    text, back = _pseudo(f"{first}\nNørregade 12\n2100 København Ø")
+    assert first.split()[-1] not in text
+    assert back.count("Nørregade 12") == 1
+
+
+def test_blanks_after_an_initial_are_not_quadratic():
+    import time
+
+    t0 = time.perf_counter()
+    _pseudo("A." + " " * 20000 + "x")
+    assert time.perf_counter() - t0 < 2.0

@@ -258,9 +258,11 @@ _CAP_WORD = (
 _HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
 #: What may separate two words of a name: blanks, or one line break (a name wrapped in prose)
 #: unless the next line opens a label ("To:", "Subject:"), which a name never swallows
-#: (nyms#80). A blank line, and the other line separators, always end a name.
-_NSEP = rf"(?:{_HSPACE}+|{_HSPACE}*\n(?!{_HSPACE}*{_CAP_WORD}{_HSPACE}?:){_HSPACE}*)"
-_INITIALS = rf"(?:[{_UC}]\.{_NSEP}?){{1,3}}"
+#: (nyms#80). A blank line, and the other line separators, always end a name. A surname
+#: that wraps onto a line and takes a colon reads as a label: a shape rule cannot tell them apart.
+_LABEL = rf"{_CAP_WORD}(?:[ \t-]{_CAP_WORD}){{0,2}}\.?{_HSPACE}?:"
+_NSEP = rf"(?:{_HSPACE}+|{_HSPACE}*(?:\r\n?|\n)(?!{_HSPACE}*{_LABEL}){_HSPACE}*)"
+_INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
 _PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
@@ -279,7 +281,7 @@ _DK_STREET_SUFFIX = (
 # tab): across a line break, a stray capital ("Bilag A." above the address) would be
 # pulled into the street.
 _STREET_INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
-_DK_STREET = rf"(?:{_STREET_INITIALS})?{_CAP_WORD}(?:{_HSPACE}{_CAP_WORD}){{0,3}}"
+_DK_STREET = rf"(?:{_STREET_INITIALS})?{_CAP_WORD}(?:\s{_CAP_WORD}){{0,3}}"
 # A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor).
 _DK_FLOOR = r"(?:,?\s(?:st|kl|\d{1,2})\.(?:\s?(?:th|tv|mf|sal)\.?)?)?"
 # Danish towns may end in a compass letter: "København N", "København SV".
@@ -511,7 +513,7 @@ def gazetteer_detector(
         name = m.group("name")
         if not name[0].isupper():
             return False
-        return score if " " in name else min(score, single_word_score)
+        return score if len(name.split()) > 1 else min(score, single_word_score)
 
     value_of = (lambda m: value_of_name(m.group("name"))) if value_of_name else None
     return Detector(
