@@ -193,7 +193,9 @@ def resolve_overlaps(
         replaced = [
             c
             for c in blocking
-            if c.entity_type == piece.entity_type and piece.contains(c) and piece.score > c.score
+            if c.entity_type == piece.entity_type
+            and piece.contains(c)
+            and piece.score > c.score
         ]
         hard = [c for c in blocking if c not in replaced]
         if not hard:
