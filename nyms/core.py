@@ -97,7 +97,13 @@ from nyms.quasi import (
     shift_date_text,
     shift_dates,
 )
-from nyms.spans import Span, apply_replacements, resolve_overlaps
+from nyms.spans import (
+    BESIDE_NAMES as _BESIDE_NAMES,
+    NAME_TITLES,
+    Span,
+    apply_replacements,
+    resolve_overlaps,
+)
 from nyms.surrogates import Counter, Strategy
 from nyms.taxonomy import SURROGATE_TYPE, is_special_category, tier_of
 
@@ -919,15 +925,9 @@ def _new_positions(
     return out
 
 
-NAME_TITLES = ("Mr", "Mrs", "Ms", "Miss", "Mx", "Dr", "Prof", "hr", "fru", "Hr", "Fru")
 
 #: words that stand beside a name without being part of one: stored as a value, they would
 #: be replaced everywhere in the project from then on
-_BESIDE_NAMES = frozenset(
-    w.casefold()
-    for w in (*NAME_TITLES, "Sir", "Madam", "Mme", "Mlle", "Herr", "Frau", "frk")
-    + ("and", "og", "und", "et", "or", "eller", "Dear", "Kære", "Hi", "Hej")
-)
 
 
 _APOSTROPHES = frozenset("'\u2019")

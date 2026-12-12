@@ -17,6 +17,7 @@ a function so it can be tested and replaced.
 
 from __future__ import annotations
 
+import heapq
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, asdict, replace
@@ -73,15 +74,57 @@ def default_priority(span: Span) -> tuple:
 TRIMMABLE_TYPES = frozenset({"PERSON"})
 
 
-#: A kept piece must hold a real word, not a lone initial ("A.") left beside a label.
-_NAME_WORD = re.compile(r"[^\W\d_]{3,}")
+NAME_TITLES = ("Mr", "Mrs", "Ms", "Miss", "Mx", "Dr", "Prof", "hr", "fru", "Hr", "Fru")
+
+#: words that stand beside a name without being part of one: stored as a value, they would
+#: be replaced everywhere in the project from then on
+BESIDE_NAMES = frozenset(
+    w.casefold()
+    for w in (*NAME_TITLES, "Sir", "Madam", "Mme", "Mlle", "Herr", "Frau", "frk")
+    + ("and", "og", "und", "et", "or", "eller", "Dear", "Kære", "Hi", "Hej")
+)
+
+_WORD = re.compile(r"[^\W\d_]{2,}")
+
+
+def _is_name_piece(text: str) -> bool:
+    """A piece worth keeping holds a word of two letters or more that is not a label.
+
+    Two letters, not three: Ib, Bo and Ek are names. A lone initial ("A.") beside a label is not.
+    """
+    return any(w.casefold() not in BESIDE_NAMES for w in _WORD.findall(text))
+
+
+def _strip_ends(text: str, a: int, b: int) -> tuple[int, int]:
+    """``text[a:b]`` without space, punctuation and label words (titles, "og", "and") at its ends."""
+    while a < b:
+        m = re.match(r"[\W_]+|[^\W\d_]+", text[a:b])
+        if m and (not m.group().isalpha() or m.group().casefold() in BESIDE_NAMES):
+            a += m.end()
+            continue
+        m = re.search(r"[\W_]+\Z|[^\W\d_]+\Z", text[a:b])
+        if m and (not m.group().isalpha() or m.group().casefold() in BESIDE_NAMES):
+            b = a + m.start()
+            continue
+        break
+    return a, b
+
+
+def _touches(piece: tuple[int, int], other: Span, span: Span) -> bool:
+    """Whether only non-letters lie, inside *span*, between *piece* and *other* (one name to the eye)."""
+    a, b = piece
+    lo, hi = (b, other.start) if b <= other.start else (other.end, a)
+    gap = span.text[max(lo, span.start) - span.start : max(hi, span.start) - span.start]
+    return not any(ch.isalnum() for ch in gap)
 
 
 def _trim_loser(span: Span, chosen: list[Span]) -> list[Span]:
-    """The parts of *span* outside every span in *chosen*, stripped, each holding a 3-letter word."""
+    """The parts of *span* outside every span in *chosen*, stripped, each holding a name word.
+
+    A part right beside a winner of the same type is refused: it would be a second
+    placeholder stuck to the first.
+    """
     pieces = [(span.start, span.end)]
-    if any(c.entity_type == span.entity_type for c in chosen if c.overlaps(span)):
-        return []  # a same-type winner already covers the name: no fragment beside it
     for c in chosen:
         nxt = []
         for a, b in pieces:
@@ -93,13 +136,17 @@ def _trim_loser(span: Span, chosen: list[Span]) -> list[Span]:
             if c.end < b:
                 nxt.append((c.end, b))
         pieces = nxt
+    same = [c for c in chosen if c.entity_type == span.entity_type and c.overlaps(span)]
     out = []
     for a, b in pieces:
+        a, b = _strip_ends(span.text, a - span.start, b - span.start)
+        a, b = a + span.start, b + span.start
         text = span.text[a - span.start : b - span.start]
-        lead = len(text) - len(text.lstrip())
-        text = text.strip()
-        if _NAME_WORD.search(text):
-            out.append(replace(span, start=a + lead, end=a + lead + len(text), text=text, value=None))
+        if not _is_name_piece(text):
+            continue
+        if any(_touches((a, b), c, span) for c in same):
+            continue
+        out.append(replace(span, start=a, end=b, text=text, value=None))
     return out
 
 
@@ -123,13 +170,18 @@ def resolve_overlaps(
     [('PERSON', 'Jane Smith'), ('ADDRESS', 'Baker Street 2')]
     """
     chosen: list[Span] = []
-    for span in sorted(spans, key=priority):
+    queue = [(priority(span), n, span, False) for n, span in enumerate(spans)]
+    heapq.heapify(queue)
+    count = len(queue)
+    while queue:
+        _, _, span, is_piece = heapq.heappop(queue)
         if not any(span.overlaps(c) for c in chosen):
             chosen.append(span)
-        elif span.entity_type in trim_types:
+        elif span.entity_type in trim_types and not is_piece:
             for piece in _trim_loser(span, chosen):
-                if not any(piece.overlaps(c) for c in chosen):
-                    chosen.append(piece)
+                # a piece competes at its own rank, so a stronger span it meets keeps its text
+                heapq.heappush(queue, (priority(piece), count, piece, True))
+                count += 1
     return sorted(chosen, key=lambda s: s.start)
 
 
