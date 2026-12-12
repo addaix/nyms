@@ -9,6 +9,8 @@ nyms.spans
    .. autosummary::
    
       WEAK_SCORE
+      TRIMMABLE_TYPES
+      BESIDE_NAMES
    
    .. rubric:: Functions
 

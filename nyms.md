@@ -1,4 +1,4 @@
-> built 2026-12-12 10:39 UTC from ba50277 (main) · nyms 0.0.42. Details: build_info.json
+> built 2026-12-12 16:04 UTC from 6f343cc (main) · nyms 0.0.43. Details: build_info.json
 
 # index.html.md
 
@@ -726,7 +726,7 @@ back into whatever the AI answers.
 | [`local_probe`](_autosummary/nyms.html.md#nyms.local_probe)([model, url, allow_remote])        | A probe on a local Ollama model: the text stays on this machine.                                                      |
 | [`qi_report`](_autosummary/nyms.html.md#nyms.qi_report)(result, \*[, probe, name])           | The identifying details *result* kept, and with a *probe* what a model infers from them.                              |
 | [`apply_replacements`](_autosummary/nyms.html.md#nyms.apply_replacements)(text, replacements)         | Rebuild *text* with each span replaced by its string.                                                                 |
-| [`resolve_overlaps`](_autosummary/nyms.html.md#nyms.resolve_overlaps)(spans, \*[, priority])        | Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.                                    |
+| [`resolve_overlaps`](_autosummary/nyms.html.md#nyms.resolve_overlaps)(spans, \*[, priority, ...])   | Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.                                    |
 | [`readable`](_autosummary/nyms.html.md#nyms.readable)(value, \*, key[, entity_type, ...])   | The stand-alone tool: a keyed hash of *value*, as readable words.                                                     |
 | [`words_from_bytes`](_autosummary/nyms.html.md#nyms.words_from_bytes)(data, \*[, n, wordlist])      | Render *data* as *n* words from *wordlist* (default: the EFF short list).                                             |
 
@@ -1259,14 +1259,21 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.resolve_overlaps(spans, \*, priority=<function default_priority>)
+### nyms.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}))
 
 Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.
+
+A losing span whose type is in *trim_types* is cut back to the parts outside the winners
+rather than dropped, so a name that runs into an address is still pseudonymised.
 
 ```pycon
 >>> s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]
 >>> [x.entity_type for x in resolve_overlaps(s)]
 ['B', 'C']
+>>> p = Span(0, 14, 'PERSON', 'Jane Smith\nBak', 0.9)
+>>> a = Span(11, 25, 'ADDRESS', 'Baker Street 2', 1.0)
+>>> [(x.entity_type, x.text) for x in resolve_overlaps([p, a])]
+[('PERSON', 'Jane Smith'), ('ADDRESS', 'Baker Street 2')]
 ```
 
 * **Return type:**
@@ -3028,20 +3035,30 @@ a function so it can be tested and replaced.
 
 ### Module Attributes
 
-| [`WEAK_SCORE`](_autosummary/nyms.spans.html.md#nyms.spans.WEAK_SCORE)   | it never outranks an overlapping strong span, however long.   |
-|---------------------------------------------------------------|---------------------------------------------------------------|
+| [`WEAK_SCORE`](_autosummary/nyms.spans.html.md#nyms.spans.WEAK_SCORE)      | it never outranks an overlapping strong span, however long.                             |
+|------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`TRIMMABLE_TYPES`](_autosummary/nyms.spans.html.md#nyms.spans.TRIMMABLE_TYPES) | Entity types whose losing span is cut back to the part outside the winner, not dropped. |
+| [`BESIDE_NAMES`](_autosummary/nyms.spans.html.md#nyms.spans.BESIDE_NAMES)    | stored as a value, they would be replaced everywhere in the project from then on        |
 
 ### Functions
 
-| [`apply_replacements`](_autosummary/nyms.spans.html.md#nyms.spans.apply_replacements)(text, replacements)   | Rebuild *text* with each span replaced by its string.                                  |
-|-------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
-| [`default_priority`](_autosummary/nyms.spans.html.md#nyms.spans.default_priority)(span)                   | Sort key: strong spans before weak ones, then longer, then higher score, then earlier. |
-| [`resolve_overlaps`](_autosummary/nyms.spans.html.md#nyms.spans.resolve_overlaps)(spans, \*[, priority])  | Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.     |
+| [`apply_replacements`](_autosummary/nyms.spans.html.md#nyms.spans.apply_replacements)(text, replacements)       | Rebuild *text* with each span replaced by its string.                                  |
+|-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`default_priority`](_autosummary/nyms.spans.html.md#nyms.spans.default_priority)(span)                       | Sort key: strong spans before weak ones, then longer, then higher score, then earlier. |
+| [`resolve_overlaps`](_autosummary/nyms.spans.html.md#nyms.spans.resolve_overlaps)(spans, \*[, priority, ...]) | Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.     |
 
 ### Classes
 
 | [`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)(start, end, entity_type, text[, score, ...])   | One detected occurrence of an entity in a text.   |
 |------------------------------------------------------------------------------------------------------|---------------------------------------------------|
+
+### nyms.spans.BESIDE_NAMES *= frozenset({'and', 'dear', 'dr', 'eller', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mr', 'mrs', 'ms', 'mx', 'og', 'or', 'prof', 'sir', 'und'})*
+
+stored as a value, they would
+be replaced everywhere in the project from then on
+
+* **Type:**
+  words that stand beside a name without being part of one
 
 ### *class* nyms.spans.Span(start, end, entity_type, text, score=1.0, detector='', value=None)
 
@@ -3056,6 +3073,11 @@ a surname mention
 
 * **Type:**
   The value this span stands for when it differs from the text
+
+### nyms.spans.TRIMMABLE_TYPES *= frozenset({'PERSON'})*
+
+Entity types whose losing span is cut back to the part outside the winner, not dropped.
+A name above an address overlaps the address by a line break; dropping the name leaks it.
 
 ### nyms.spans.WEAK_SCORE *= 0.6*
 
@@ -3088,14 +3110,21 @@ the same length).
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)
 
-### nyms.spans.resolve_overlaps(spans, \*, priority=<function default_priority>)
+### nyms.spans.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}))
 
 Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.
+
+A losing span whose type is in *trim_types* is cut back to the parts outside the winners
+rather than dropped, so a name that runs into an address is still pseudonymised.
 
 ```pycon
 >>> s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]
 >>> [x.entity_type for x in resolve_overlaps(s)]
 ['B', 'C']
+>>> p = Span(0, 14, 'PERSON', 'Jane Smith\nBak', 0.9)
+>>> a = Span(11, 25, 'ADDRESS', 'Baker Street 2', 1.0)
+>>> [(x.entity_type, x.text) for x in resolve_overlaps([p, a])]
+[('PERSON', 'Jane Smith'), ('ADDRESS', 'Baker Street 2')]
 ```
 
 * **Return type:**
@@ -3781,7 +3810,7 @@ A name whose original would not be one plain path component keeps its token.
 
 # About this build
 
-This documentation was built on **2026-12-12 10:39 UTC** from commit <a href="https://github.com/addaix/nyms/commit/ba5027770327f2e1df70ad2b78a8563bc97fbde5"><code>ba50277</code></a> on branch <code>main</code>, for **nyms 0.0.42** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-12 16:04 UTC** from commit <a href="https://github.com/addaix/nyms/commit/6f343cc3447cef259454f3186860394a2d99412d"><code>6f343cc</code></a> on branch <code>main</code>, for **nyms 0.0.43** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3790,7 +3819,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/ba5027770327f2e1df70ad2b78a8563bc97fbde5"><code>ba5027770327f2e1df70ad2b78a8563bc97fbde5</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/6f343cc3447cef259454f3186860394a2d99412d"><code>6f343cc3447cef259454f3186860394a2d99412d</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3801,9 +3830,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48964186341">48964186341</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48995063805">48995063805</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>ba5027770327f2e1df70ad2b78a8563bc97fbde5</code> (in the history of the built commit) |
+| Event commit | <code>6f343cc3447cef259454f3186860394a2d99412d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3828,13 +3857,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.42/">0.0.42</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.43/">0.0.43</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout ba5027770327f2e1df70ad2b78a8563bc97fbde5
+git checkout 6f343cc3447cef259454f3186860394a2d99412d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

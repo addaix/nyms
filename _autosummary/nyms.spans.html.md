@@ -20,20 +20,30 @@ a function so it can be tested and replaced.
 
 ### Module Attributes
 
-| [`WEAK_SCORE`](#nyms.spans.WEAK_SCORE)   | it never outranks an overlapping strong span, however long.   |
-|---------------------------------------------------------------|---------------------------------------------------------------|
+| [`WEAK_SCORE`](#nyms.spans.WEAK_SCORE)      | it never outranks an overlapping strong span, however long.                             |
+|------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`TRIMMABLE_TYPES`](#nyms.spans.TRIMMABLE_TYPES) | Entity types whose losing span is cut back to the part outside the winner, not dropped. |
+| [`BESIDE_NAMES`](#nyms.spans.BESIDE_NAMES)    | stored as a value, they would be replaced everywhere in the project from then on        |
 
 ### Functions
 
-| [`apply_replacements`](#nyms.spans.apply_replacements)(text, replacements)   | Rebuild *text* with each span replaced by its string.                                  |
-|-------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
-| [`default_priority`](#nyms.spans.default_priority)(span)                   | Sort key: strong spans before weak ones, then longer, then higher score, then earlier. |
-| [`resolve_overlaps`](#nyms.spans.resolve_overlaps)(spans, \*[, priority])  | Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.     |
+| [`apply_replacements`](#nyms.spans.apply_replacements)(text, replacements)       | Rebuild *text* with each span replaced by its string.                                  |
+|-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`default_priority`](#nyms.spans.default_priority)(span)                       | Sort key: strong spans before weak ones, then longer, then higher score, then earlier. |
+| [`resolve_overlaps`](#nyms.spans.resolve_overlaps)(spans, \*[, priority, ...]) | Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.     |
 
 ### Classes
 
 | [`Span`](#nyms.spans.Span)(start, end, entity_type, text[, score, ...])   | One detected occurrence of an entity in a text.   |
 |------------------------------------------------------------------------------------------------------|---------------------------------------------------|
+
+### nyms.spans.BESIDE_NAMES *= frozenset({'and', 'dear', 'dr', 'eller', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mr', 'mrs', 'ms', 'mx', 'og', 'or', 'prof', 'sir', 'und'})*
+
+stored as a value, they would
+be replaced everywhere in the project from then on
+
+* **Type:**
+  words that stand beside a name without being part of one
 
 ### *class* nyms.spans.Span(start, end, entity_type, text, score=1.0, detector='', value=None)
 
@@ -48,6 +58,11 @@ a surname mention
 
 * **Type:**
   The value this span stands for when it differs from the text
+
+### nyms.spans.TRIMMABLE_TYPES *= frozenset({'PERSON'})*
+
+Entity types whose losing span is cut back to the part outside the winner, not dropped.
+A name above an address overlaps the address by a line break; dropping the name leaks it.
 
 ### nyms.spans.WEAK_SCORE *= 0.6*
 
@@ -80,14 +95,21 @@ the same length).
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)
 
-### nyms.spans.resolve_overlaps(spans, \*, priority=<function default_priority>)
+### nyms.spans.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}))
 
 Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.
+
+A losing span whose type is in *trim_types* is cut back to the parts outside the winners
+rather than dropped, so a name that runs into an address is still pseudonymised.
 
 ```pycon
 >>> s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]
 >>> [x.entity_type for x in resolve_overlaps(s)]
 ['B', 'C']
+>>> p = Span(0, 14, 'PERSON', 'Jane Smith\nBak', 0.9)
+>>> a = Span(11, 25, 'ADDRESS', 'Baker Street 2', 1.0)
+>>> [(x.entity_type, x.text) for x in resolve_overlaps([p, a])]
+[('PERSON', 'Jane Smith'), ('ADDRESS', 'Baker Street 2')]
 ```
 
 * **Return type:**

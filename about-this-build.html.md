@@ -2,7 +2,7 @@
 
 # About this build
 
-This documentation was built on **2026-12-12 10:39 UTC** from commit <a href="https://github.com/addaix/nyms/commit/ba5027770327f2e1df70ad2b78a8563bc97fbde5"><code>ba50277</code></a> on branch <code>main</code>, for **nyms 0.0.42** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-12 16:04 UTC** from commit <a href="https://github.com/addaix/nyms/commit/6f343cc3447cef259454f3186860394a2d99412d"><code>6f343cc</code></a> on branch <code>main</code>, for **nyms 0.0.43** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11,7 +11,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/ba5027770327f2e1df70ad2b78a8563bc97fbde5"><code>ba5027770327f2e1df70ad2b78a8563bc97fbde5</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/6f343cc3447cef259454f3186860394a2d99412d"><code>6f343cc3447cef259454f3186860394a2d99412d</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -22,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48964186341">48964186341</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/48995063805">48995063805</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>ba5027770327f2e1df70ad2b78a8563bc97fbde5</code> (in the history of the built commit) |
+| Event commit | <code>6f343cc3447cef259454f3186860394a2d99412d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.42/">0.0.42</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.43/">0.0.43</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout ba5027770327f2e1df70ad2b78a8563bc97fbde5
+git checkout 6f343cc3447cef259454f3186860394a2d99412d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

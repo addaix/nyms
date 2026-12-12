@@ -26,7 +26,7 @@ back into whatever the AI answers.
 | [`local_probe`](#nyms.local_probe)([model, url, allow_remote])        | A probe on a local Ollama model: the text stays on this machine.                                                      |
 | [`qi_report`](#nyms.qi_report)(result, \*[, probe, name])           | The identifying details *result* kept, and with a *probe* what a model infers from them.                              |
 | [`apply_replacements`](#nyms.apply_replacements)(text, replacements)         | Rebuild *text* with each span replaced by its string.                                                                 |
-| [`resolve_overlaps`](#nyms.resolve_overlaps)(spans, \*[, priority])        | Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.                                    |
+| [`resolve_overlaps`](#nyms.resolve_overlaps)(spans, \*[, priority, ...])   | Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.                                    |
 | [`readable`](#nyms.readable)(value, \*, key[, entity_type, ...])   | The stand-alone tool: a keyed hash of *value*, as readable words.                                                     |
 | [`words_from_bytes`](#nyms.words_from_bytes)(data, \*[, n, wordlist])      | Render *data* as *n* words from *wordlist* (default: the EFF short list).                                             |
 
@@ -559,14 +559,21 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.resolve_overlaps(spans, \*, priority=<function default_priority>)
+### nyms.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}))
 
 Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.
+
+A losing span whose type is in *trim_types* is cut back to the parts outside the winners
+rather than dropped, so a name that runs into an address is still pseudonymised.
 
 ```pycon
 >>> s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]
 >>> [x.entity_type for x in resolve_overlaps(s)]
 ['B', 'C']
+>>> p = Span(0, 14, 'PERSON', 'Jane Smith\nBak', 0.9)
+>>> a = Span(11, 25, 'ADDRESS', 'Baker Street 2', 1.0)
+>>> [(x.entity_type, x.text) for x in resolve_overlaps([p, a])]
+[('PERSON', 'Jane Smith'), ('ADDRESS', 'Baker Street 2')]
 ```
 
 * **Return type:**

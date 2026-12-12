@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=173d7b4c"></script>
+    <script src="../_static/documentation_options.js?v=b345ff55"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.42" />
+  <meta name="docsearch:version" content="0.0.43" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -451,7 +451,7 @@ back into whatever the AI answers.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.apply_replacements" title="nyms.apply_replacements"><code class="xref py py-obj docutils literal notranslate"><span class="pre">apply_replacements</span></code></a>(text, replacements)</p></td>
 <td><p>Rebuild <em>text</em> with each span replaced by its string.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.resolve_overlaps" title="nyms.resolve_overlaps"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_overlaps</span></code></a>(spans, *[, priority])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.resolve_overlaps" title="nyms.resolve_overlaps"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_overlaps</span></code></a>(spans, *[, priority, ...])</p></td>
 <td><p>Keep a non-overlapping subset of <em>spans</em>, best first by <em>priority</em>, in text order.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.readable" title="nyms.readable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">readable</span></code></a>(value, *, key[, entity_type, ...])</p></td>
@@ -1216,11 +1216,17 @@ backend said. A reply that cannot be read sets <a class="reference internal" hre
 
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.resolve_overlaps">
-<span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">resolve_overlaps</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spans</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">priority</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">default_priority&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/spans.html#resolve_overlaps"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.resolve_overlaps" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">resolve_overlaps</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spans</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">priority</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">default_priority&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trim_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({'PERSON'})</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/spans.html#resolve_overlaps"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.resolve_overlaps" title="Link to this definition">#</a></dt>
 <dd><p>Keep a non-overlapping subset of <em>spans</em>, best first by <em>priority</em>, in text order.</p>
+<p>A losing span whose type is in <em>trim_types</em> is cut back to the parts outside the winners
+rather than dropped, so a name that runs into an address is still pseudonymised.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="p">[</span><span class="n">Span</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="s1">'A'</span><span class="p">,</span> <span class="s1">'aaaa'</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">),</span> <span class="n">Span</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="s1">'B'</span><span class="p">,</span> <span class="s1">'bbbb'</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">),</span> <span class="n">Span</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">9</span><span class="p">,</span> <span class="s1">'C'</span><span class="p">,</span> <span class="s1">'c'</span><span class="p">)]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">x</span><span class="o">.</span><span class="n">entity_type</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">resolve_overlaps</span><span class="p">(</span><span class="n">s</span><span class="p">)]</span>
 <span class="go">['B', 'C']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">p</span> <span class="o">=</span> <span class="n">Span</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">14</span><span class="p">,</span> <span class="s1">'PERSON'</span><span class="p">,</span> <span class="s1">'Jane Smith</span><span class="se">\n</span><span class="s1">Bak'</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="n">Span</span><span class="p">(</span><span class="mi">11</span><span class="p">,</span> <span class="mi">25</span><span class="p">,</span> <span class="s1">'ADDRESS'</span><span class="p">,</span> <span class="s1">'Baker Street 2'</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">x</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">x</span><span class="o">.</span><span class="n">text</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">resolve_overlaps</span><span class="p">([</span><span class="n">p</span><span class="p">,</span> <span class="n">a</span><span class="p">])]</span>
+<span class="go">[('PERSON', 'Jane Smith'), ('ADDRESS', 'Baker Street 2')]</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
