@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=b345ff55"></script>
+    <script src="../../_static/documentation_options.js?v=78cc6f98"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.43" />
+  <meta name="docsearch:version" content="0.0.44" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -986,7 +986,11 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: that wraps onto a line and takes a colon reads as a label: a shape rule cannot tell them apart.</span>
 <span class="n">_LABEL</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">(?:[ \t-]</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">)</span><span class="se">{{</span><span class="s2">0,2</span><span class="se">}}</span><span class="s2">\.?</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">?:"</span>
 <span class="n">_NSEP</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">|(?:\r\n?|\n)(?!</span><span class="si">{</span><span class="n">_LABEL</span><span class="si">}</span><span class="s2">))"</span>
-<span class="n">_INITIALS</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">]\.</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">?)</span><span class="se">{{</span><span class="s2">1,3</span><span class="se">}}</span><span class="s2">"</span>
+<span class="c1">#: Initials take the same separators as the words: "H.\nC. Andersen", wrapped between them,</span>
+<span class="c1">#: is one name (a line break there left the whole name in clear).</span>
+<span class="n">_INITIALS</span> <span class="o">=</span> <span class="p">(</span>  <span class="c1"># a blank, or one line break not into a label and never a blank line</span>
+    <span class="sa">rf</span><span class="s2">"(?:[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">]\.(?:</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">|(?:\r\n?|\n)(?!</span><span class="si">{</span><span class="n">_LABEL</span><span class="si">}</span><span class="s2">)(?!</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">*[\r\n]))?)</span><span class="se">{{</span><span class="s2">1,3</span><span class="se">}}</span><span class="s2">"</span>
+<span class="p">)</span>
 <span class="n">_PARTICLE</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?:von|van|de|der|den|af|la|le|du|di|da)"</span>
 <span class="c1"># Each step of a name's tail is a capitalised word or an initial, optionally preceded by a</span>
 <span class="c1"># particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").</span>
@@ -1089,8 +1093,22 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">r</span><span class="s2">"(?:\b(?:Hr|Fru|Frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"</span>
     <span class="sa">r</span><span class="s2">"sagsøgte|Sagsøgte|klager|Klager|indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer))"</span>
 <span class="p">)</span>
+<span class="c1">#: After a title: one blank (as on main; "Dommer Quorndal: ..." is a speaker line, so no</span>
+<span class="c1">#: label guard there beyond an abbreviation label such as "Sagsnr.:"), two or three blanks</span>
+<span class="c1">#: ("Hr.  Holm", typed or justified text) but not into any label ("Advokat  Telefon:"), or</span>
+<span class="c1">#: one line break with up to three blanks around it but not into a label line.</span>
+<span class="n">_TITLE_SEP</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">(?!</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">)(?!</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">\.</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">?:)"</span>
+    <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="se">{{</span><span class="s2">2,3</span><span class="se">}}</span><span class="s2">(?!</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">)(?!</span><span class="si">{</span><span class="n">_LABEL</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="se">{{</span><span class="s2">0,3</span><span class="se">}}</span><span class="s2">(?:\r\n?|\n)</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="se">{{</span><span class="s2">0,3</span><span class="se">}}</span><span class="s2">(?!</span><span class="si">{</span><span class="n">_LABEL</span><span class="si">}</span><span class="s2">))"</span>
+<span class="p">)</span>
+<span class="c1">#: The name never starts with a title word that is used as one (abbreviated with a period, or</span>
+<span class="c1">#: opening another name): in "Dommer   Hr. Quorndal" (a role column, then the person) the</span>
+<span class="c1">#: name is the one after the second title, but "Fru Klager-Quorndal" and "Hr. Dommer kom"</span>
+<span class="c1">#: are surnames.</span>
+<span class="n">_NOT_A_TITLE</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?!</span><span class="si">{</span><span class="n">_TITLES</span><span class="si">}</span><span class="s2">(?:(?&lt;=\.)|</span><span class="si">{</span><span class="n">_TITLE_SEP</span><span class="si">}</span><span class="s2">[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">]))"</span>
 <span class="n">_TITLE_NAME</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_TITLES</span><span class="si">}{</span><span class="n">_NSEP</span><span class="si">}</span><span class="s2">(?P&lt;name&gt;(?:</span><span class="si">{</span><span class="n">_INITIALS</span><span class="si">}</span><span class="s2">)?</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}{</span><span class="n">_NAME_TAIL</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_TITLES</span><span class="si">}{</span><span class="n">_TITLE_SEP</span><span class="si">}{</span><span class="n">_NOT_A_TITLE</span><span class="si">}</span><span class="s2">(?P&lt;name&gt;(?:</span><span class="si">{</span><span class="n">_INITIALS</span><span class="si">}</span><span class="s2">)?</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}{</span><span class="n">_NAME_TAIL</span><span class="si">}</span><span class="s2">)"</span>
 <span class="p">)</span>
 
 <span class="n">_HEURISTIC_NAME</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
