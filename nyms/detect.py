@@ -256,10 +256,11 @@ _CAP_WORD = (
 )
 #: White space inside a line (a space, a no-break space, a tab), never a line break.
 _HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
-#: One line break, whatever wrote it: ``\n``, ``\r\n`` or a lone ``\r``; a vertical tab (a soft
-#: break from Word or PowerPoint automation); a form feed (a page break from pdftotext); NEL,
-#: and the Unicode line and paragraph separators.
-_LINE_BREAK = r"(?:\r\n?|[\n\v\f\x85\u2028\u2029])"
+#: One line break, as ``str.splitlines`` counts them: ``\n``, ``\r\n`` or a lone ``\r``; a
+#: vertical tab (a soft break from Word or PowerPoint automation); a form feed (a page break
+#: from pdftotext); the file, group and record separators; NEL; the Unicode line and paragraph
+#: separators.
+_LINE_BREAK = r"(?:\r\n?|[\n\v\f\x1c-\x1e\x85\u2028\u2029])"
 #: What separates two words of a name, one character wide like `\s` was (a wider run would
 #: stretch a name into an address and lose the overlap): a blank, or one line break (a name wrapped in prose)
 #: unless the next line opens a label ("To:", "Subject:"), which a name never swallows
@@ -371,8 +372,11 @@ _TITLES = (
     r"(?:\b(?:Hr|Fru|Frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
     r"sagsøgte|Sagsøgte|klager|Klager|indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer))"
 )
+#: After a title, any run of blanks ("Hr.  Holm", two spaces in typed or justified text),
+#: then at most one line break that does not open a label.
+_TITLE_SEP = rf"(?:{_HSPACE}+(?:{_LINE_BREAK}(?!{_LABEL}))?|{_LINE_BREAK}(?!{_LABEL}))"
 _TITLE_NAME = re.compile(
-    rf"{_TITLES}{_NSEP}(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
+    rf"{_TITLES}{_TITLE_SEP}(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
 )
 
 _HEURISTIC_NAME = re.compile(

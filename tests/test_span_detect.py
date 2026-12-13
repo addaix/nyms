@@ -304,6 +304,13 @@ def test_name_span_never_swallows_the_next_label(header, expected, sep):
         ("Mødet med Birgitte\u2028Nyborg blev holdt.", "Nyborg"),
         ("Mødet med Birgitte\u2029Nyborg blev holdt.", "Nyborg"),
         ("Dear Mr.\vQuixbury, thank you.", "Quixbury"),
+        ("Mødet med Birgitte\x1cNyborg blev holdt.", "Nyborg"),
+        ("Mødet med Birgitte\x1eNyborg blev holdt.", "Nyborg"),
+        # blanks after a title (review of nyms#88): caught before nyms#83
+        ("Hr.  Quorndal kom.", "Quorndal"),
+        ("Advokat  Quorndal mødte.", "Quorndal"),
+        ("Hr. \nQuorndal kom.", "Quorndal"),
+        ("Hr.\t Quorndal kom.", "Quorndal"),
     ],
 )
 def test_a_name_wrapped_across_one_line_is_still_found(prose, leaked):
