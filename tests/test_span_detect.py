@@ -397,3 +397,18 @@ def test_an_initial_never_joins_a_name_across_a_blank_line():
     prose = "Se Bilag A.\n\nMødet blev holdt."
     text, back = _pseudo(prose)
     assert text == prose and back == prose
+
+
+@pytest.mark.parametrize(
+    "prose, leaked",
+    [
+        ("Skrevet af H. \nQuorndal i går.", "Quorndal"),  # format=flowed mail
+        ("Skrevet af H.\t\nQuorndal i går.", "Quorndal"),
+        ("Skrevet af J. P. \nQuorndal i går.", "Quorndal"),
+        ("Notat fra mødet med B. \nVexholt og C. \nQuorndal.", "Vexholt"),
+    ],
+)
+def test_a_blank_before_the_line_break_after_an_initial_keeps_the_name(prose, leaked):
+    """Review round 3 of nyms#89: caught on main and before nyms#83."""
+    text, back = _pseudo(prose)
+    assert leaked not in text and back == prose

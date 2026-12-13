@@ -265,8 +265,8 @@ _LABEL = rf"{_CAP_WORD}(?:[ \t-]{_CAP_WORD}){{0,2}}\.?{_HSPACE}?:"
 _NSEP = rf"(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL}))"
 #: Initials take the same separators as the words: "H.\nC. Andersen", wrapped between them,
 #: is one name (a line break there left the whole name in clear).
-_INITIALS = (
-    rf"(?:[{_UC}]\.(?:{_NSEP}(?!{_HSPACE}*[\r\n]))?){{1,3}}"  # never a blank line
+_INITIALS = (  # a blank, or one line break not into a label and never a blank line
+    rf"(?:[{_UC}]\.(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL})(?!{_HSPACE}*[\r\n]))?){{1,3}}"
 )
 _PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
