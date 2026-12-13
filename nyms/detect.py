@@ -265,7 +265,9 @@ _LABEL = rf"{_CAP_WORD}(?:[ \t-]{_CAP_WORD}){{0,2}}\.?{_HSPACE}?:"
 _NSEP = rf"(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL}))"
 #: Initials take the same separators as the words: "H.\nC. Andersen", wrapped between them,
 #: is one name (a line break there left the whole name in clear).
-_INITIALS = rf"(?:[{_UC}]\.(?:{_NSEP})?){{1,3}}"
+_INITIALS = (
+    rf"(?:[{_UC}]\.(?:{_NSEP}(?!{_HSPACE}*[\r\n]))?){{1,3}}"  # never a blank line
+)
 _PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
@@ -377,9 +379,11 @@ _TITLE_SEP = (
     rf"|{_HSPACE}{{2,3}}(?!{_HSPACE})(?!{_LABEL})"
     rf"|{_HSPACE}{{0,3}}(?:\r\n?|\n){_HSPACE}{{0,3}}(?!{_LABEL}))"
 )
-#: The name never starts with a title word: in "Dommer   Hr. Quorndal" (a role column, then
-#: the person) the name is the one after the second title.
-_NOT_A_TITLE = rf"(?!{_TITLES}(?![{_UC}{_LC}]))"
+#: The name never starts with a title word that is used as one (abbreviated with a period, or
+#: opening another name): in "Dommer   Hr. Quorndal" (a role column, then the person) the
+#: name is the one after the second title, but "Fru Klager-Quorndal" and "Hr. Dommer kom"
+#: are surnames.
+_NOT_A_TITLE = rf"(?!{_TITLES}(?:(?<=\.)|{_TITLE_SEP}[{_UC}]))"
 _TITLE_NAME = re.compile(
     rf"{_TITLES}{_TITLE_SEP}{_NOT_A_TITLE}(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
 )
