@@ -251,3 +251,43 @@ def test_a_stronger_reading_stripped_of_a_role_word_still_covers_the_name():
     ]:
         out = _ps().pseudonymise(text).text
         assert name not in out, out
+
+
+def test_a_role_word_in_surname_position_stays_covered():
+    # Round 2 of #90's review: a junk winner beside a name ("Tlf" read as a name after the
+    # title-like "Dommer") or a winner covering only the first name must not cost the surname.
+    for text in [
+        "Med venlig hilsen\nBo Dommer\nTlf. 12 34 56 78",
+        "Med venlig hilsen\nIb Partner\nMobil 12 34 56 78",
+        "Med venlig hilsen\nBo Vidne\nAcme ApS",
+        "Sagen mod Bo Klager\nVestergade 12, 8000 Aarhus C",
+        "anne@example.org, Bo Dommer CEO",
+    ]:
+        main_out = _ps().pseudonymise(text).text
+        surname = text.split("Bo ")[-1].split("Ib ")[-1].split()[0]
+        assert surname not in main_out, (text, main_out)
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Jane Hansen"])
+    out = ps.pseudonymise("Vi talte med Jane Partner i dag.").text
+    assert "Partner" not in out, out
+
+
+def test_a_compound_a_winner_cuts_is_never_split():
+    import re
+
+    from nyms.detect import default_detectors
+
+    def model(text):  # reports only the second half of the compound
+        return [
+            Span(m.start(), m.end(), "PERSON", m.group(), 0.9, "fake_model")
+            for m in re.finditer(r"Quorndal|Holm", text)
+        ]
+
+    for text, half in [
+        ("Vi talte med Lise Klager-Quorndal i dag.", "Klager"),
+        ("Vi talte med Lise Partner-Holm i dag.", "Partner"),
+    ]:
+        ps = Pseudonymiser(
+            "t", store={}, key=b"k" * 32, detectors=[*default_detectors(), model]
+        )
+        out = ps.pseudonymise(text).text
+        assert half not in out, (text, out)
