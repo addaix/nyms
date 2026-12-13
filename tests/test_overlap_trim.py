@@ -75,7 +75,8 @@ def test_digits_at_the_end_of_a_piece_are_not_part_of_the_name():
     p = Span(0, 25, "PERSON", text, 0.4)
     d = Span(11, 21, "DATE", text[11:21], 1.0)
     got = [(s.entity_type, s.text) for s in resolve_overlaps([p, d])]
-    assert got == [("PERSON", "Jane Smith"), ("DATE", "12.03.1990")]
+    # "xyz" beside the date is kept: a lowercase word may be a surname a model reported
+    assert got[:2] == [("PERSON", "Jane Smith"), ("DATE", "12.03.1990")]
 
 
 def test_a_leftover_piece_never_displaces_a_span_that_won_on_its_own():
@@ -177,9 +178,11 @@ def test_the_round_trip_stays_exact_with_role_words_beside_names():
         assert ps.reidentify(out).text == text
 
 
-def test_many_losers_leaving_the_same_piece_settle_it_once():
-    # 60 weak PERSON spans over the same text, each blocked by the same 40 ADDRESS winners:
-    # every loser leaves the same pieces, which must not be resolved 60 times over.
+def test_many_losers_leaving_the_same_piece_settle_it_once(monkeypatch):
+    # 40 weak PERSON spans, each ending on one of 40 ADDRESS winners: their pieces overlap
+    # (the longest leaves all 40), and each piece must be settled once, not once per loser.
+    import nyms.spans as spans
+
     words = [f"Navn{chr(65 + i % 26)}" for i in range(80)]
     text = " ".join(words)
     starts = [sum(len(w) + 1 for w in words[:i]) for i in range(80)]
@@ -187,11 +190,49 @@ def test_many_losers_leaving_the_same_piece_settle_it_once():
         Span(starts[i], starts[i] + len(words[i]), "ADDRESS", words[i], 1.0)
         for i in range(1, 80, 2)
     ]
-    losers = [Span(0, len(text), "PERSON", text, 0.4 - i / 1000) for i in range(60)]
+    ends = [starts[i] + len(words[i]) for i in range(1, 80, 2)]  # each ends on a winner
+    losers = [
+        Span(0, e, "PERSON", text[:e], 0.4 - i / 1000) for i, e in enumerate(ends)
+    ]
+    calls = []
+    real = spans._trim_loser
+    monkeypatch.setattr(
+        spans, "_trim_loser", lambda s, c: calls.append(s) or real(s, c)
+    )
     got = resolve_overlaps(losers + winners)
     persons = [s for s in got if s.entity_type == "PERSON"]
-    assert len(persons) == 40
-    assert len({(s.start, s.end) for s in persons}) == 40
+    assert len({(s.start, s.end) for s in persons}) == len(persons) == 40
+    assert (
+        len(calls) == 40
+    )  # one trim per loser; a piece left by several is settled once
+
+
+def test_a_role_word_that_may_be_a_surname_is_kept_beside_another_type():
+    # Beside a (junk) postcode, "Judge" or "Klager-Quorndal" is a surname, not a role
+    for name in ["Judge", "Klager-Quorndal", "Judge-Holm", "Re-Jensen", "Date Hansen"]:
+        text = f"CPR 010190-1234\r\nHej Advokat Jane {name}, Chef"
+        out = _ps().pseudonymise(text).text
+        for part in name.replace("-", " ").split():
+            assert part not in out, (text, out)
+
+
+def test_a_lowercase_surname_a_model_reported_stays_covered():
+    import re
+
+    from nyms.detect import default_detectors
+
+    def model(text):
+        return [
+            Span(m.start(), m.end(), "PERSON", m.group(), 0.9, "fake_model")
+            for m in re.finditer(r"Jane \w+", text)
+        ]
+
+    text = "CPR 010190-1234\r\nHej Advokat Jane hansen, Chef"
+    ps = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, detectors=[*default_detectors(), model]
+    )
+    out = ps.pseudonymise(text).text
+    assert "hansen" not in out, out
 
 
 def test_a_stronger_reading_stripped_of_a_role_word_still_covers_the_name():
