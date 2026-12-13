@@ -97,13 +97,8 @@ from nyms.quasi import (
     shift_date_text,
     shift_dates,
 )
-from nyms.spans import (
-    BESIDE_NAMES as _BESIDE_NAMES,
-    NAME_TITLES,
-    Span,
-    apply_replacements,
-    resolve_overlaps,
-)
+from nyms.lexicon import BESIDE_NAMES as _BESIDE_NAMES, NAME_TITLES
+from nyms.spans import Span, apply_replacements, resolve_overlaps
 from nyms.surrogates import Counter, Strategy
 from nyms.taxonomy import SURROGATE_TYPE, is_special_category, tier_of
 
