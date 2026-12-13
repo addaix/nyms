@@ -327,3 +327,88 @@ def test_blanks_around_a_name_do_not_stretch_it_into_the_address(block):
     text, back = _pseudo(block)
     assert block.split()[1] not in text
     assert back == block
+
+
+@pytest.mark.parametrize(
+    "prose, leaked",
+    [
+        # wrapped between the initials: caught before nyms#83
+        ("Skrevet af H.\nC. Quorndal i går.", "Quorndal"),
+        ("Brevet er fra A.\nB. Quorndal, som skriver", "Quorndal"),
+        ("Skrevet af H.\rC. Jensen i går.", "Jensen"),
+        # blanks after a title: caught before nyms#83
+        ("Hr.  Quorndal kom.", "Quorndal"),
+        ("Advokat  Quorndal mødte.", "Quorndal"),
+        ("Hr. \nQuorndal kom.", "Quorndal"),
+        ("Hr.\t Quorndal kom.", "Quorndal"),
+        ("Hr.\n   Quorndal kom.", "Quorndal"),
+        # a speaker line: a title, a name, a colon
+        ("Dommer Quorndal: Retten finder", "Quorndal"),
+        ("Hr. Quorndal: Jeg er enig.", "Quorndal"),
+        ("Mr. Quixbury: I object.", "Quixbury"),
+        ("Vidne Xiomara Quorndal: Ja.", "Quorndal"),
+        # a role column, then a title and the person (review of nyms#89)
+        ("Rolle\t\tNavn\nDommer\t\tHr. Quorndal\nAdvokat\t\tFru Xylander", "Quorndal"),
+        ("Hr.  Dr. Quorndal kom.", "Quorndal"),
+        ("Hr. Dr. Quorndal kom.", "Quorndal"),
+        ("Dommer\n  Hr. Quorndal kom.", "Quorndal"),
+        ("Dommer   Mr Quorndal Xylander Berg Holm", "Holm"),
+        ("Advokat  Prof. Quorndal Xylander mødte.", "Xylander"),
+        # a surname that starts with a title word (review round 2 of nyms#89)
+        ("Fru Klager-Quorndal kom i dag.", "Quorndal"),
+        ("Advokat Dommer-Quorndal mødte.", "Quorndal"),
+        ("Hr. Dr-Quorndal kom.", "Quorndal"),
+        ("Hr. Dommer kom i dag.", "Dommer kom"),
+    ],
+)
+def test_initials_and_titles_keep_the_name_they_caught_before_83(prose, leaked):
+    """Regressions of nyms#83 found by its review (nyms#88)."""
+    text, back = _pseudo(prose)
+    assert leaked not in text
+    assert back == prose
+
+
+@pytest.mark.parametrize(
+    "text, kept",
+    [
+        ("Advokat\t\t\tSagsnr.: 12345", "Sagsnr.:"),  # an abbreviation label after blanks
+        ("Hr.\nTo: Mette", "To:"),  # a label line after a title
+        ("Dommer        Retten i Holbæk", "Retten"),  # a table column gap
+        ("Advokat  Telefon: 12345678", "Telefon:"),  # any label after two blanks
+        ("Dommer  Navn: Quorndal", "Navn:"),
+        ("Advokat   CPR: 1234", "CPR:"),
+        ("Dommer   Re: hello", "Re:"),
+    ],
+)
+def test_a_title_does_not_reach_into_a_label_or_across_a_column_gap(text, kept):
+    out, back = _pseudo(text)
+    assert kept in out and back == text
+
+
+def test_a_title_s_honorific_is_never_stored_as_a_person():
+    """A stored "Hr" would replace every honorific in the document (review of nyms#89)."""
+    prose = "Dommer\t\tHr. Quorndal\n\nSenere kom Hr. Xylander og Hr. Berg."
+    text, back = _pseudo(prose)
+    assert text.count("Hr.") == 3 and back == prose
+
+
+def test_an_initial_never_joins_a_name_across_a_blank_line():
+    """A blank line always ends a name, after an initial too (review round 2 of nyms#89)."""
+    prose = "Se Bilag A.\n\nMødet blev holdt."
+    text, back = _pseudo(prose)
+    assert text == prose and back == prose
+
+
+@pytest.mark.parametrize(
+    "prose, leaked",
+    [
+        ("Skrevet af H. \nQuorndal i går.", "Quorndal"),  # format=flowed mail
+        ("Skrevet af H.\t\nQuorndal i går.", "Quorndal"),
+        ("Skrevet af J. P. \nQuorndal i går.", "Quorndal"),
+        ("Notat fra mødet med B. \nVexholt og C. \nQuorndal.", "Vexholt"),
+    ],
+)
+def test_a_blank_before_the_line_break_after_an_initial_keeps_the_name(prose, leaked):
+    """Review round 3 of nyms#89: caught on main and before nyms#83."""
+    text, back = _pseudo(prose)
+    assert leaked not in text and back == prose
