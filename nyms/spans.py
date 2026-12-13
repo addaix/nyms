@@ -22,6 +22,8 @@ import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, asdict, replace
 
+from nyms.lexicon import BESIDE_NAMES, NAME_TITLES  # noqa: F401  (NAME_TITLES: re-exported)
+
 
 @dataclass(frozen=True)
 class Span:
@@ -74,16 +76,6 @@ def default_priority(span: Span) -> tuple:
 TRIMMABLE_TYPES = frozenset({"PERSON"})
 
 
-NAME_TITLES = ("Mr", "Mrs", "Ms", "Miss", "Mx", "Dr", "Prof", "hr", "fru", "Hr", "Fru")
-
-#: words that stand beside a name without being part of one: stored as a value, they would
-#: be replaced everywhere in the project from then on
-BESIDE_NAMES = frozenset(
-    w.casefold()
-    for w in (*NAME_TITLES, "Sir", "Madam", "Mme", "Mlle", "Herr", "Frau", "frk")
-    + ("and", "og", "und", "et", "or", "eller", "Dear", "Kære", "Hi", "Hej")
-)
-
 _WORD = re.compile(r"[^\W\d_]{2,}")
 
 
@@ -91,8 +83,8 @@ def _is_name_piece(text: str, *, capitalised: bool = False) -> bool:
     """A piece worth keeping holds a word of two letters or more that is not a label.
 
     Two letters, not three: Ib, Bo and Ek are names. A lone initial ("A.") beside a label is not.
-    With ``capitalised``, the word must also start with a capital: beside a name of the same
-    type, "chef" is a job title and "Hansen" a surname.
+    With ``capitalised``, the word must also start with a capital: right beside a winner,
+    "chef" or "xyz" is not a name and "Hansen" is a surname.
     """
     return any(
         w.casefold() not in BESIDE_NAMES and (w[0].isupper() or not capitalised)
@@ -126,29 +118,29 @@ def _touches(piece: tuple[int, int], other: Span, span: Span) -> bool:
 def _trim_loser(span: Span, chosen: list[Span]) -> list[Span]:
     """The parts of *span* outside every span in *chosen*, stripped, each holding a name word.
 
-    A part right beside a winner of the same type must start with a capital ("Hansen", not
-    "chef"), so a surname is not left in clear and a lowercase word is not made a second
-    placeholder stuck to the first.
+    In a span written with capitals, a part right beside a winner must start with a capital
+    ("Hansen", not "chef" or "xyz"), so a surname is not left in clear and a lowercase word is
+    not stored as a name.
     """
-    pieces = [(span.start, span.end)]
-    for c in chosen:
-        nxt = []
-        for a, b in pieces:
-            if c.end <= a or b <= c.start:
-                nxt.append((a, b))
-                continue
-            if a < c.start:
-                nxt.append((a, c.start))
-            if c.end < b:
-                nxt.append((c.end, b))
-        pieces = nxt
-    same = [c for c in chosen if c.entity_type == span.entity_type and c.overlaps(span)]
+    near = sorted((c for c in chosen if c.overlaps(span)), key=lambda c: c.start)
+    # one sweep in text order: the gaps between the winners, with the winners either side
+    pieces, position, left = [], span.start, None
+    for c in near:
+        if position < c.start:
+            pieces.append((position, c.start, left, c))
+        if c.end > position:
+            position, left = c.end, c
+    if position < span.end:
+        pieces.append((position, span.end, left, None))
+    cased = any(w[0].isupper() for w in _WORD.findall(span.text))
     out = []
-    for a, b in pieces:
+    for a, b, *sides in pieces:
         a, b = _strip_ends(span.text, a - span.start, b - span.start)
         a, b = a + span.start, b + span.start
         text = span.text[a - span.start : b - span.start]
-        beside = any(_touches((a, b), c, span) for c in same)
+        # in a span written with capitals, a lowercase word right beside a winner is not a
+        # name ("chef", "xyz"); an all-lowercase span (a model's reading) keeps its pieces
+        beside = cased and any(c and _touches((a, b), c, span) for c in sides)
         if not _is_name_piece(text, capitalised=beside):
             continue
         out.append(replace(span, start=a, end=b, text=text, value=None))
@@ -186,8 +178,13 @@ def resolve_overlaps(
     queue = [(priority(loser), n, loser) for n, loser in enumerate(losers)]
     heapq.heapify(queue)
     count = len(queue)
+    seen: set[tuple[int, int, str]] = set()
     while queue:
         _, _, piece = heapq.heappop(queue)
+        key = (piece.start, piece.end, piece.entity_type)
+        if key in seen:  # many losers leave the same piece: settle it once
+            continue
+        seen.add(key)
         blocking = [c for c in chosen if c.overlaps(piece)]
         # a stronger reading of the same name replaces the weaker one it covers
         replaced = [
@@ -200,6 +197,21 @@ def resolve_overlaps(
         hard = [c for c in blocking if c not in replaced]
         if not hard:
             chosen = [c for c in chosen if c not in replaced] + [piece]
+            continue
+        # ... and lends its score to a weaker one that covers it: stripped of a role word
+        # ("Line" of "Line Partner H. C."), it no longer covers "Line Partner", which a later
+        # score threshold would otherwise drop, leaving the name in clear
+        cover = [
+            c
+            for c in hard
+            if c.entity_type == piece.entity_type
+            and c.contains(piece)
+            and piece.score > c.score
+        ]
+        if cover:
+            chosen = [c for c in chosen if c not in cover] + [
+                replace(c, score=piece.score, detector=piece.detector) for c in cover
+            ]
             continue
         for rest in _trim_loser(piece, hard):  # always shorter than *piece*: this ends
             heapq.heappush(queue, (priority(rest), count, rest))
