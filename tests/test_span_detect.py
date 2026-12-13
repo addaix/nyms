@@ -293,6 +293,17 @@ def test_name_span_never_swallows_the_next_label(header, expected, sep):
         ("Mødet med Anne\nHolm Berg blev holdt.", "Berg"),  # heuristic full name
         ("Mødet med Hans\rJensen blev holdt.", "Jensen"),  # a lone carriage return
         ("Skrevet af Birgitte Nyborg\nChristensen i går.", "Christensen"),  # heuristic only
+        # wrapped between the initials (review of nyms#83)
+        ("Skrevet af H.\nC. Quorndal i går.", "Quorndal"),
+        ("Brevet er fra A.\nB. Quorndal, som skriver", "Quorndal"),
+        ("Skrevet af H.\rC. Jensen i går.", "Jensen"),
+        # the other single line breaks join a name like \n does
+        ("Mødet med Birgitte\vNyborg blev holdt.", "Nyborg"),
+        ("Mødet med Birgitte\fNyborg blev holdt.", "Nyborg"),
+        ("Mødet med Birgitte\x85Nyborg blev holdt.", "Nyborg"),
+        ("Mødet med Birgitte\u2028Nyborg blev holdt.", "Nyborg"),
+        ("Mødet med Birgitte\u2029Nyborg blev holdt.", "Nyborg"),
+        ("Dear Mr.\vQuixbury, thank you.", "Quixbury"),
     ],
 )
 def test_a_name_wrapped_across_one_line_is_still_found(prose, leaked):
@@ -302,8 +313,9 @@ def test_a_name_wrapped_across_one_line_is_still_found(prose, leaked):
     assert back == prose
 
 
-def test_a_blank_line_ends_a_name():
-    text, _ = _pseudo("Mødet med Hans\n\nJensen blev holdt.")
+@pytest.mark.parametrize("blank", ["\n\n", "\r\n\r\n", "\f\f", "\u2029\u2029"])
+def test_a_blank_line_ends_a_name(blank):
+    text, _ = _pseudo(f"Mødet med Hans{blank}Jensen blev holdt.")
     assert "Jensen" in text
 
 
