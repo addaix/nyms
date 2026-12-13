@@ -256,11 +256,12 @@ _CAP_WORD = (
 )
 #: White space inside a line (a space, a no-break space, a tab), never a line break.
 _HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
-#: One line break, as ``str.splitlines`` counts them: ``\n``, ``\r\n`` or a lone ``\r``; a
-#: vertical tab (a soft break from Word or PowerPoint automation); a form feed (a page break
-#: from pdftotext); the file, group and record separators; NEL; the Unicode line and paragraph
-#: separators.
-_LINE_BREAK = r"(?:\r\n?|[\n\v\f\x1c-\x1e\x85\u2028\u2029])"
+#: One line break: ``\n``, ``\r\n`` or a lone ``\r``; a vertical tab (a soft break from Word
+#: or PowerPoint automation); a form feed (a page break from pdftotext); NEL; the Unicode line
+#: and paragraph separators. The file, group and record separators (``\x1c``-``\x1e``) are
+#: not: they split records in exports, so they end a name like a blank line.
+_LINE_BREAK_CHARS = "\n\r\v\f\x85\u2028\u2029"
+_LINE_BREAK = r"(?:\r\n?|[\n\v\f\x85\u2028\u2029])"
 #: What separates two words of a name, one character wide like `\s` was (a wider run would
 #: stretch a name into an address and lose the overlap): a blank, or one line break (a name wrapped in prose)
 #: unless the next line opens a label ("To:", "Subject:"), which a name never swallows
@@ -271,9 +272,17 @@ _NSEP = rf"(?:{_HSPACE}|{_LINE_BREAK}(?!{_LABEL}))"
 #: Initials take the same separators as the words ("H.\nC. Andersen", wrapped between them).
 _INITIALS = rf"(?:[{_UC}]\.(?:{_NSEP})?){{1,3}}"
 _PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
+#: Titles that open a name ("Hr. Holm", "Dommer Holm"); capitalised, they are never a word of
+#: one, so a name's tail stops before the next person's title on the next line.
+_TITLE_ABBREVS = r"(?:Hr|Fru|Frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)"
+_TITLE_NOUNS = (
+    r"(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|sagsøgte|Sagsøgte|klager|Klager|"
+    r"indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer)"
+)
+_TITLE_WORD = rf"(?:{_TITLE_ABBREVS}|{_TITLE_NOUNS})(?![{_UC}{_LC}])"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
-_NAME_TAIL = rf"(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?(?:{_CAP_WORD}|[{_UC}]\.)){{0,3}}"
+_NAME_TAIL = rf"(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?(?!{_TITLE_WORD})(?:{_CAP_WORD}|[{_UC}]\.)){{0,3}}"
 
 # --------------------------------------------------------------------------- patterns
 
@@ -368,13 +377,14 @@ _CREDENTIAL_PATTERNS = [
     ),
 ]
 
-_TITLES = (
-    r"(?:\b(?:Hr|Fru|Frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
-    r"sagsøgte|Sagsøgte|klager|Klager|indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer))"
+_TITLES = rf"(?:\b{_TITLE_ABBREVS}\.?|\b{_TITLE_NOUNS})"
+#: After a title, up to three blanks ("Hr.  Holm", two spaces in typed or justified text; a
+#: wider gap is a table column), at most one line break, then up to eight blanks (an indented
+#: line); never into a label.
+_TITLE_SEP = (
+    rf"(?:{_HSPACE}{{1,3}}(?:{_LINE_BREAK}{_HSPACE}{{0,8}})?|{_LINE_BREAK}{_HSPACE}{{0,8}})"
+    rf"(?!{_LABEL})"
 )
-#: After a title, any run of blanks ("Hr.  Holm", two spaces in typed or justified text),
-#: then at most one line break that does not open a label.
-_TITLE_SEP = rf"(?:{_HSPACE}+(?:{_LINE_BREAK}(?!{_LABEL}))?|{_LINE_BREAK}(?!{_LABEL}))"
 _TITLE_NAME = re.compile(
     rf"{_TITLES}{_TITLE_SEP}(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
 )
@@ -426,9 +436,10 @@ def _is_heading_or_label(m: re.Match, *, min_words: int = 3) -> bool:
     or a label before a colon ("Medical Record Number: 123"): Title Case, but a heading or a
     form field, not a name. A two-word line alone may be a signature, so it stays a name."""
     text, start, end = m.string, m.start("name"), m.end("name")
-    line_start = text.rfind("\n", 0, start) + 1
-    line_end = text.find("\n", end)
-    line_end = len(text) if line_end < 0 else line_end
+    # a line ends at any break a name may wrap across, not only at \n
+    line_start = max(text.rfind(c, 0, start) for c in _LINE_BREAK_CHARS) + 1
+    ends = [i for i in (text.find(c, end) for c in _LINE_BREAK_CHARS) if i >= 0]
+    line_end = min(ends, default=len(text))
     prev = text[:line_start].rstrip()
     signature = prev.endswith(",")  # "Regards," then the sender's name on its own line
     whole_line = (

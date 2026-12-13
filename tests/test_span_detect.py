@@ -263,17 +263,25 @@ def _pseudo(text):
     return r.text, p.reidentify(r.text).text
 
 
-
 @pytest.mark.parametrize("sep", ["\n", "\u2028"])
 @pytest.mark.parametrize(
     "header, expected",
     [
         # first-names gazetteer (nyms#80)
-        ("From: Hans{s}To: Mette{s}Subject: møde", "From: [PERSON_1]{s}To: [PERSON_2]{s}Subject: møde"),
+        (
+            "From: Hans{s}To: Mette{s}Subject: møde",
+            "From: [PERSON_1]{s}To: [PERSON_2]{s}Subject: møde",
+        ),
         # heuristic full names: the next line's label stays out
-        ("From: Anne Holm{s}To: Peter Berg{s}Subject: møde", "From: [PERSON_1]{s}To: [PERSON_2]{s}Subject: møde"),
+        (
+            "From: Anne Holm{s}To: Peter Berg{s}Subject: møde",
+            "From: [PERSON_1]{s}To: [PERSON_2]{s}Subject: møde",
+        ),
         # labels of several words, with a dot
-        ("From: Hans{s}Reply To: Mette{s}Att.: sagen", "From: [PERSON_1]{s}Reply To: [PERSON_2]{s}Att.: sagen"),
+        (
+            "From: Hans{s}Reply To: Mette{s}Att.: sagen",
+            "From: [PERSON_1]{s}Reply To: [PERSON_2]{s}Att.: sagen",
+        ),
     ],
 )
 def test_name_span_never_swallows_the_next_label(header, expected, sep):
@@ -292,7 +300,10 @@ def test_name_span_never_swallows_the_next_label(header, expected, sep):
         ("Skrevet af H. C.\nAndersen i går.", "Andersen"),  # initials
         ("Mødet med Anne\nHolm Berg blev holdt.", "Berg"),  # heuristic full name
         ("Mødet med Hans\rJensen blev holdt.", "Jensen"),  # a lone carriage return
-        ("Skrevet af Birgitte Nyborg\nChristensen i går.", "Christensen"),  # heuristic only
+        (
+            "Skrevet af Birgitte Nyborg\nChristensen i går.",
+            "Christensen",
+        ),  # heuristic only
         # wrapped between the initials (review of nyms#83)
         ("Skrevet af H.\nC. Quorndal i går.", "Quorndal"),
         ("Brevet er fra A.\nB. Quorndal, som skriver", "Quorndal"),
@@ -304,13 +315,13 @@ def test_name_span_never_swallows_the_next_label(header, expected, sep):
         ("Mødet med Birgitte\u2028Nyborg blev holdt.", "Nyborg"),
         ("Mødet med Birgitte\u2029Nyborg blev holdt.", "Nyborg"),
         ("Dear Mr.\vQuixbury, thank you.", "Quixbury"),
-        ("Mødet med Birgitte\x1cNyborg blev holdt.", "Nyborg"),
-        ("Mødet med Birgitte\x1eNyborg blev holdt.", "Nyborg"),
         # blanks after a title (review of nyms#88): caught before nyms#83
         ("Hr.  Quorndal kom.", "Quorndal"),
         ("Advokat  Quorndal mødte.", "Quorndal"),
         ("Hr. \nQuorndal kom.", "Quorndal"),
         ("Hr.\t Quorndal kom.", "Quorndal"),
+        ("Hr.\n    Quorndal kom.", "Quorndal"),  # an indented line
+        ("Dommer\n   Quorndal", "Quorndal"),
     ],
 )
 def test_a_name_wrapped_across_one_line_is_still_found(prose, leaked):
@@ -346,3 +357,40 @@ def test_blanks_around_a_name_do_not_stretch_it_into_the_address(block):
     text, back = _pseudo(block)
     assert block.split()[1] not in text
     assert back == block
+
+
+@pytest.mark.parametrize("sep", ["\n", "\v", "\u2028"])
+@pytest.mark.parametrize(
+    "text, leaked",
+    [
+        ("Kopi til:\nHr. Jens Quorndal{s}Fru Mette Quixbury", "Quixbury"),
+        ("Hr. Quorndal{s}Hr. Quixbury", "Quixbury"),
+        ("Hr.  Quorndal{s}Hr. Quixbury", "Quixbury"),
+    ],
+)
+def test_a_name_s_tail_stops_before_the_next_person_s_title(text, leaked, sep):
+    """A title on the next line opens another name (review of nyms#88)."""
+    out, back = _pseudo(text.format(s=sep))
+    assert leaked not in out and "Quorndal" not in out
+    assert back == text.format(s=sep)
+
+
+@pytest.mark.parametrize(
+    "text, kept",
+    [
+        (
+            "Dommer        Retten i Holbæk\n\nRetten finder",
+            "Retten finder",
+        ),  # a table gap
+        ("Dommer          Sagsøger         Sagsøgte", "Sagsøger"),
+        ("Advokat\t\t\tSagsnr.: 12345", "Sagsnr.:"),  # a label after blanks
+    ],
+)
+def test_a_title_does_not_reach_across_a_column_gap_or_into_a_label(text, kept):
+    out, back = _pseudo(text)
+    assert kept in out and back == text
+
+
+def test_records_of_an_export_stay_apart():
+    out, back = _pseudo("Birgitte Nyborg\x1fOdense\x1eMette Holm\x1fAarhus")
+    assert "Holm" not in out and "Nyborg" not in out and back.count("\x1e") == 1
