@@ -38,6 +38,7 @@ from functools import lru_cache
 from importlib import resources
 from typing import Protocol, runtime_checkable
 
+from nyms.lexicon import NOT_NAMES
 from nyms.spans import Span, resolve_overlaps
 from nyms.taxonomy import SURROGATE_TYPE
 
@@ -683,7 +684,9 @@ def name_components(full_names: Iterable[str]) -> dict[str, str]:
     """``{component: full name}`` for the tokens that identify exactly one of *full_names*.
 
     A surname or first name alone stands for the person when no other known name shares it;
-    stop words, short tokens and particles never do.
+    stop words, short tokens, particles and words that are never names (a title, ``CEO``)
+    never do: a value a detector stored with one ("Jensen CEO") would otherwise take every
+    lone "CEO" for that person.
 
     >>> name_components(['Rasmus Jensen', 'Mette Jensen'])
     {'rasmus': 'Rasmus Jensen', 'mette': 'Mette Jensen'}
@@ -695,7 +698,12 @@ def name_components(full_names: Iterable[str]) -> dict[str, str]:
             continue
         for w in words:
             key = w.casefold().strip(".,")
-            if len(key) < 3 or key in NAME_STOPWORDS or re.fullmatch(_PARTICLE, key):
+            if (
+                len(key) < 3
+                or key in NAME_STOPWORDS
+                or key in NOT_NAMES
+                or re.fullmatch(_PARTICLE, key)
+            ):
                 continue
             owners.setdefault(key, set()).add(full)
     return {k: next(iter(v)) for k, v in owners.items() if len(v) == 1}

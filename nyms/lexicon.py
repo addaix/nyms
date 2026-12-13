@@ -4,8 +4,9 @@ One home for the titles, roles, greetings and labels that the span arithmetic
 (:mod:`nyms.spans`) and the pipeline (:mod:`nyms.core`) must not store as a person's name:
 stored as a value, such a word would be replaced everywhere in the project from then on
 ("Our CEO agreed." becoming "Our [PERSON_4] agreed."), and the round trip would no longer be
-exact. Two sets: :data:`BESIDE_NAMES` is never a name; :data:`BESIDE_ROLES` adds role words
-that are sometimes surnames, so they are dropped only where the context says they are roles.
+exact. :data:`BESIDE_NAMES` and :data:`NEVER_SURNAMES` are never a name. :data:`ROLE_WORDS`
+are sometimes surnames ("Bo Dommer"), so nothing strips them yet: telling the two apart needs
+the text around the name.
 
 Month names and other capitalised words that are also first names (Jan, Maj) are left out
 on purpose: rejecting them would leave a real name in clear, which is worse.
@@ -22,8 +23,9 @@ BESIDE_NAMES = frozenset(
 )
 
 #: roles, functions and letter labels written beside a name ("Advokat Jane Jensen", "Anne
-#: Holm, Partner", "Att.: Hr. Holm"). Some are surnames too ("Jane Judge", "Hr. Dommer"), so
-#: they are stripped only where a stronger reading of the same name left them out.
+#: Holm, Partner", "Att.: Hr. Holm"). Some are surnames too ("Jane Judge", "Hr. Dommer"), and
+#: some are given names (Dato, Hilsen), so they are not stripped: kept for the context rule
+#: that will tell a role from a name.
 ROLE_WORDS = tuple(
     (
         "Frk Adv Advokat Advokatfuldmægtig Fuldmægtig Direktør Administrerende Sagsøger "
@@ -35,11 +37,12 @@ ROLE_WORDS = tuple(
     ).split()
 )
 
-#: :data:`BESIDE_NAMES` and the role words: what a trimmed piece loses right beside a winner
-#: of the same type
-BESIDE_ROLES = BESIDE_NAMES | frozenset(w.casefold() for w in ROLE_WORDS)
-
-#: role words and letter labels that are never surnames: stripped wherever they stand
+#: role words, letter labels and contact labels that are never names: stripped wherever they stand
+#: (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname)
 NEVER_SURNAMES = frozenset(
-    "ceo cfo cto coo att attn vedr vedrørende mvh hilsen emne dato subject".split()
+    "ceo cfo cto coo att attn vedr vedrørende mvh emne subject tlf tel telefon mobil fax".split()
 )
+
+#: never a name, wherever it stands: what a trimmed piece loses at its ends, and what never
+#: stands alone for a known person
+NOT_NAMES = BESIDE_NAMES | NEVER_SURNAMES

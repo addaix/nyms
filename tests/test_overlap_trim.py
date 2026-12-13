@@ -1,5 +1,7 @@
 """A losing PERSON span is cut back to the part outside the winner, not dropped (nyms#84)."""
 
+import pytest
+
 from nyms import Pseudonymiser, Span, resolve_overlaps
 
 
@@ -151,30 +153,75 @@ def test_trimming_never_loses_coverage_a_span_had_without_it():
                 assert all(i in covered for i in range(s.start, s.end)), (text, spans)
 
 
-def test_a_role_or_title_word_left_by_the_trim_is_not_stored_as_a_person():
-    # A weak span "Advokat Jane Jensen" loses to the title rule's "Jane Jensen": the
-    # leftover is the very word the stronger detector left out (#85's review).
-    for text, word in [
-        ("anne@example.org, Advokat Jane Jensen", "Advokat"),
+@pytest.mark.parametrize(
+    ("text", "word"),
+    [
         ("Fru John Line Brown Ek CEO", "CEO"),
-        ("Anne Holm, Partner\nAdvokat Lars Jensen. Partner", "Partner"),
         ("Dommer Lars Jensen kom.", "Dommer"),
-    ]:
-        ps = _ps()
-        out = ps.pseudonymise(text).text
-        assert word in out, (text, out)
-        later = ps.pseudonymise(f"Our {word} agreed.").text
-        assert later == f"Our {word} agreed.", (text, later)
+        pytest.param(
+            "anne@example.org, Advokat Jane Jensen",
+            "Advokat",
+            marks=pytest.mark.xfail(strict=True, reason="role words: #91"),
+        ),
+        pytest.param(
+            "Anne Holm, Partner\nAdvokat Lars Jensen. Partner",
+            "Partner",
+            marks=pytest.mark.xfail(strict=True, reason="role words: #91"),
+        ),
+    ],
+)
+def test_a_label_word_left_by_the_trim_is_not_stored_as_a_person(text, word):
+    # A weak span "Fru John Line Brown Ek CEO" loses to a stronger reading: the leftover is a
+    # word that is never a name. A role word that may be a surname ("Advokat", "Partner") is
+    # kept, as on main, until the text around a name can tell a role from a surname (#91).
+    ps = _ps()
+    out = ps.pseudonymise(text).text
+    assert word in out, (text, out)
+    later = ps.pseudonymise(f"Our {word} agreed.").text
+    assert later == f"Our {word} agreed.", (text, later)
 
 
-def test_the_round_trip_stays_exact_with_role_words_beside_names():
-    for text in [
-        "Anne Holm, Partner\nAdvokat Lars Jensen. Partner",
+@pytest.mark.parametrize(
+    "text",
+    [
         "Anne Holm, CEO\nDommer Lars Jensen. CEO",
-    ]:
-        ps = _ps()
-        out = ps.pseudonymise(text).text
-        assert "Holm" not in out and "Jensen" not in out
+        pytest.param(
+            "Anne Holm, Partner\nAdvokat Lars Jensen. Partner",
+            marks=pytest.mark.xfail(
+                strict=True, reason="role words: #91 (also on main)"
+            ),
+        ),
+    ],
+)
+def test_the_round_trip_stays_exact_with_label_words_beside_names(text):
+    ps = _ps()
+    out = ps.pseudonymise(text).text
+    assert "Holm" not in out and "Jensen" not in out
+    assert ps.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    ("text", "surname", "names"),
+    [
+        ("Med venlig hilsen\nBo Dommer\nTlf. 12 34 56 78", "Dommer", None),
+        ("Med venlig hilsen\nBo\u2009Dommer\nTlf. 12 34 56 78", "Dommer", None),
+        ("Vi talte med Jane Partner i dag.", "Partner", ["Jane Hansen"]),
+        ("Vi talte med Jane\u2002Partner i dag.", "Partner", ["Jane Hansen"]),
+        ("Vi talte med Jane\u3000Partner i dag.", "Partner", ["Jane Hansen"]),
+        ("Vi talte med Anne A Lejer\nMobil 12 34 56 78", "Lejer", None),
+        ("Vi talte med Bo  Dommer CEO i dag.", "Dommer", None),
+        ("Att.: Lise 'Bo' Klager\nTlf. 12 34 56 78", "Klager", None),
+        ("Att.: Lise (Bo) Klager\nTlf. 12 34 56 78", "Klager", None),
+        ("Att.: Lise \u00abBo\u00bb Klager\nTlf. 12 34 56 78", "Klager", None),
+        ("Att.: Lise \u201cBo\u201d Klager\nTlf. 12 34 56 78", "Klager", None),
+    ],
+)
+def test_a_role_word_surname_is_never_left_in_clear(text, surname, names):
+    """#91's repros: each left the surname in clear on #90's branch; main covers it."""
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=names or ())
+    out = ps.pseudonymise(text).text
+    assert surname not in out, (text, out)
+    if not names:  # a known name's first name comes back whole (as on main)
         assert ps.reidentify(out).text == text
 
 
@@ -291,3 +338,21 @@ def test_a_compound_a_winner_cuts_is_never_split():
         )
         out = ps.pseudonymise(text).text
         assert half not in out, (text, out)
+
+
+def test_a_label_word_never_stands_alone_for_a_known_person():
+    # Found by fuzz: the heuristic stored "Jensen CEO" as one value; with the trim's "CEO"
+    # left in clear elsewhere, "CEO" alone became that person and the round trip broke.
+    from nyms.detect import name_components
+
+    assert name_components(["Bo Jensen CEO", "Anne Brown Tlf"]) == {
+        "jensen": "Bo Jensen CEO",
+        "anne": "Anne Brown Tlf",
+        "brown": "Anne Brown Tlf",
+    }
+    text = "Søren\nLejer Dr. og 1553 København V. CEO　Bo - Jensen CEO. CPR 010190-1234"
+    ps = _ps()
+    assert ps.reidentify(ps.pseudonymise(text).text).text == text
+    text = "Mvh\u2009Tlf. 12 34 56 78\nAnne og Brown\xa0Tlf. 12 34 56 78"
+    ps = _ps()
+    assert ps.reidentify(ps.pseudonymise(text).text).text == text

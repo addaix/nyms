@@ -22,7 +22,7 @@ import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, asdict, replace
 
-from nyms.lexicon import BESIDE_NAMES, BESIDE_ROLES, NAME_TITLES, NEVER_SURNAMES  # noqa: F401  (NAME_TITLES: re-exported)
+from nyms.lexicon import BESIDE_NAMES, NAME_TITLES, NOT_NAMES  # noqa: F401  (BESIDE_NAMES, NAME_TITLES: re-exported)
 
 
 @dataclass(frozen=True)
@@ -102,38 +102,30 @@ _LAST = re.compile(rf"[\W\d_]+\Z|(?<![-'\u2019\w]){_TOKEN}\Z")
 
 
 _COMPOUND_MARKS = ("-", "'", "\u2019")
-#: a single-letter initial ("A.") at the end of the text before a word
-_INITIAL_END = re.compile(r"(?<![^\W\d_])[^\W\d_]\.\Z")
 
 
 def _strip_ends(
-    text: str, a: int, b: int, *, not_names: frozenset[str]
+    text: str, a: int, b: int, *, not_names: frozenset[str] = NOT_NAMES
 ) -> tuple[int, int]:
     """``text[a:b]`` without space, punctuation, digits and words of *not_names* at its ends.
 
-    Of *not_names*, a never-name (:data:`~nyms.lexicon.BESIDE_NAMES`) and a role word that is
-    never a surname (``CEO``, ``Vedr``) are stripped wherever they stand; any other role word only
-    in title position (first on its line, or after punctuation): right after a name word or an
-    initial, with only blanks between, it is a surname ("Bo Dommer", "Jane A. Lejer"). A word
-    joined to the text around it by a hyphen or an apostrophe is part of a compound a winner
-    cut ("Klager-" of "Klager-Quorndal"), and is never stripped.
+    A word joined to the text around it by a hyphen or an apostrophe is part of a compound a
+    winner cut ("Hr-" of "Hr-Hansen"), and is never stripped. Role words that are sometimes
+    surnames ("Dommer", "Partner") are not in *not_names*: told apart from a surname only by
+    their context, they stay (a role word stored as a name is a wrong placeholder; a surname
+    left in clear is a leak).
     """
 
     def drop(m: re.Match) -> bool:
         word = m.group()
         if not word[0].isalpha():
             return True
-        folded = word.casefold()
-        if folded not in not_names:
+        if word.casefold() not in not_names:
             return False
-        if text[m.end() : m.end() + 1] in _COMPOUND_MARKS or (
-            m.start() and text[m.start() - 1] in _COMPOUND_MARKS
-        ):
-            return False
-        if folded in BESIDE_NAMES or folded in NEVER_SURNAMES:
-            return True
-        before = text[: m.start()].rstrip(" \t\xa0")
-        return not (before and (before[-1].isalnum() or _INITIAL_END.search(before)))
+        return not (
+            text[m.end() : m.end() + 1] in _COMPOUND_MARKS
+            or (m.start() and text[m.start() - 1] in _COMPOUND_MARKS)
+        )
 
     while a < b:
         m = _FIRST.match(text, a, b)
@@ -159,11 +151,9 @@ def _touches(piece: tuple[int, int], other: Span, span: Span) -> bool:
 def _trim_loser(span: Span, chosen: list[Span]) -> list[Span]:
     """The parts of *span* outside every span in *chosen*, stripped, each holding a name word.
 
-    Titles, greetings and conjunctions are stripped everywhere. A role word ("Advokat",
-    "Partner") is stripped only right beside a winner of the same type: that stronger reading
-    left it out, while beside an address or a date it may be a surname ("Jane Judge"). Right
-    beside a winner of the same type, a part must also start with a capital ("Hansen", not
-    "chef").
+    Titles, greetings, conjunctions and labels that are never names (``CEO``, ``Vedr``) are
+    stripped from its ends. Right beside a winner of the same type, a part must also start with
+    a capital ("Hansen", not "chef").
     """
     near = sorted((c for c in chosen if c.overlaps(span)), key=lambda c: c.start)
     # one sweep in text order: the gaps between the winners, with the winners either side
@@ -178,17 +168,11 @@ def _trim_loser(span: Span, chosen: list[Span]) -> list[Span]:
     out = []
     for a, b, *sides in pieces:
         same = [c for c in sides if c and c.entity_type == span.entity_type]
-        # never-names first; then role words, if what is left touches a same-type winner
-        a, b = _strip_ends(
-            span.text, a - span.start, b - span.start, not_names=BESIDE_NAMES
-        )
-        beside = any(_touches((a + span.start, b + span.start), c, span) for c in same)
-        if beside:
-            a, b = _strip_ends(span.text, a, b, not_names=BESIDE_ROLES)
+        a, b = _strip_ends(span.text, a - span.start, b - span.start)
         a, b = a + span.start, b + span.start
         beside = any(_touches((a, b), c, span) for c in same)
         text = span.text[a - span.start : b - span.start]
-        if not _is_name_piece(text, not_names=BESIDE_NAMES, capitalised=beside):
+        if not _is_name_piece(text, not_names=NOT_NAMES, capitalised=beside):
             continue
         out.append(replace(span, start=a, end=b, text=text, value=None))
     return out
