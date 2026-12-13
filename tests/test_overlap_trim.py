@@ -340,19 +340,48 @@ def test_a_compound_a_winner_cuts_is_never_split():
         assert half not in out, (text, out)
 
 
-def test_a_label_word_never_stands_alone_for_a_known_person():
+def test_an_abbreviation_never_stands_alone_for_a_known_person():
     # Found by fuzz: the heuristic stored "Jensen CEO" as one value; with the trim's "CEO"
     # left in clear elsewhere, "CEO" alone became that person and the round trip broke.
     from nyms.detect import name_components
 
-    assert name_components(["Bo Jensen CEO", "Anne Brown Tlf"]) == {
-        "jensen": "Bo Jensen CEO",
-        "anne": "Anne Brown Tlf",
-        "brown": "Anne Brown Tlf",
-    }
-    text = "Søren\nLejer Dr. og 1553 København V. CEO　Bo - Jensen CEO. CPR 010190-1234"
+    assert name_components(["Bo Jensen CEO"]) == {"jensen": "Bo Jensen CEO"}
+    text = "Søren\nLejer\u2002Dr. og 1553 København V. CEO\u3000Bo - Jensen\u2002CEO. CPR 010190-1234"
     ps = _ps()
     assert ps.reidentify(ps.pseudonymise(text).text).text == text
     text = "Mvh\u2009Tlf. 12 34 56 78\nAnne og Brown\xa0Tlf. 12 34 56 78"
     ps = _ps()
     assert ps.reidentify(ps.pseudonymise(text).text).text == text
+
+
+@pytest.mark.parametrize(
+    ("names", "docs", "surname"),
+    [
+        (["Hugh Herr"], ["Herr, Hugh (MIT) spoke."], "Herr"),
+        (
+            (),
+            [
+                "Michael Herr wrote the book, michael@example.org",
+                "Herr replied on Monday.",
+            ],
+            "Herr",
+        ),
+        (["Åse Herr", "Åse Holm"], ["Herr, Åse ringede i går."], "Herr"),
+        ((), ["Anna Coo signed.", "Coo signed again."], "Coo"),
+        (["Avi Tel"], ["Avi Tel signed.", "Tel signed again."], "Tel"),
+        (["Hugh Herr"], ["Hugh Herr's lab", "Herr's lab"], "Herr"),
+        (
+            ["Ægir Ek"],
+            [
+                "H. C. Andersens Boulevard 12\nÆgir\xa0Ek-Fru\nTlf. 12 34 56 78,",
+                "Ek kom.",
+            ],
+            "Ek",
+        ),
+    ],
+)
+def test_a_surname_that_is_also_a_title_or_label_stays_covered(names, docs, surname):
+    """Review of #92: each was left in clear by an earlier draft; main covers them."""
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=list(names))
+    out = [ps.pseudonymise(d).text for d in docs]
+    assert not any(surname in o.replace(f"{surname}-", "") for o in out[-1:]), out

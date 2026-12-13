@@ -37,12 +37,16 @@ ROLE_WORDS = tuple(
     ).split()
 )
 
-#: role words, letter labels and contact labels that are never names: stripped wherever they stand
-#: (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname)
-NEVER_SURNAMES = frozenset(
-    "ceo cfo cto coo att attn vedr vedrørende mvh emne subject tlf tel telefon mobil fax".split()
+#: role words and letter labels that are never names: stripped wherever they stand (not Dato
+#: or Hilsen: Dato is a Georgian given name and a Spanish surname; not COO: Coo is a surname)
+#: abbreviations that are no one's name in any case (not COO: Coo is a surname; not Tel, Fax:
+#: rare surnames): a value a detector stored with one ("Jensen CEO", "Brown Tlf") never makes a
+#: lone "CEO" or "Tlf" stand for that person
+NOBODYS_NAMES = frozenset({"ceo", "cfo", "cto", "tlf"})
+
+NEVER_SURNAMES = NOBODYS_NAMES | frozenset(
+    "att attn vedr vedrørende mvh emne subject".split()
 )
 
-#: never a name, wherever it stands: what a trimmed piece loses at its ends, and what never
-#: stands alone for a known person
+#: never a name, wherever it stands: what a trimmed piece loses at its ends
 NOT_NAMES = BESIDE_NAMES | NEVER_SURNAMES

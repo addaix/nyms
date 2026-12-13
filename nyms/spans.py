@@ -94,14 +94,8 @@ def _is_name_piece(
     )
 
 
-#: a word, with its hyphen or apostrophe compounds ("Klager-Quorndal", "O'Brien"): stripped
-#: whole or not at all, so a surname is never cut in two
-_TOKEN = r"[^\W\d_]+(?:[-'\u2019][^\W\d_]+)*"
-_FIRST = re.compile(rf"[\W\d_]+|{_TOKEN}")
-_LAST = re.compile(rf"[\W\d_]+\Z|(?<![-'\u2019\w]){_TOKEN}\Z")
-
-
-_COMPOUND_MARKS = ("-", "'", "\u2019")
+_FIRST = re.compile(r"[\W\d_]+|[^\W\d_]+")
+_LAST = re.compile(r"[\W\d_]+\Z|[^\W\d_]+\Z")
 
 
 def _strip_ends(
@@ -109,23 +103,16 @@ def _strip_ends(
 ) -> tuple[int, int]:
     """``text[a:b]`` without space, punctuation, digits and words of *not_names* at its ends.
 
-    A word joined to the text around it by a hyphen or an apostrophe is part of a compound a
-    winner cut ("Hr-" of "Hr-Hansen"), and is never stripped. Role words that are sometimes
-    surnames ("Dommer", "Partner") are not in *not_names*: told apart from a surname only by
-    their context, they stay (a role word stored as a name is a wrong placeholder; a surname
-    left in clear is a leak).
+    Words are split at hyphens and apostrophes, as on main: what is left of "Ek-Fru" is "Ek",
+    the name a later lone "Ek" is matched with. Role words that are sometimes surnames
+    ("Dommer", "Partner", "Klager" of "Klager-Quorndal") are not in *not_names*: told apart
+    from a surname only by their context, they stay (a role word stored as a name is a wrong
+    placeholder; a surname left in clear is a leak).
     """
 
     def drop(m: re.Match) -> bool:
         word = m.group()
-        if not word[0].isalpha():
-            return True
-        if word.casefold() not in not_names:
-            return False
-        return not (
-            text[m.end() : m.end() + 1] in _COMPOUND_MARKS
-            or (m.start() and text[m.start() - 1] in _COMPOUND_MARKS)
-        )
+        return not word[0].isalpha() or word.casefold() in not_names
 
     while a < b:
         m = _FIRST.match(text, a, b)
