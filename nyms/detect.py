@@ -368,15 +368,20 @@ _TITLES = (
     r"(?:\b(?:Hr|Fru|Frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
     r"sagsøgte|Sagsøgte|klager|Klager|indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer))"
 )
-#: After a title: up to three blanks ("Hr.  Holm", two spaces in typed or justified text)
-#: but not into an abbreviation label ("Advokat  Sagsnr.:"), or one line break with up to
-#: three blanks around it (an indented line) but not into a label line.
+#: After a title: one blank (as on main; "Dommer Quorndal: ..." is a speaker line, so no
+#: label guard there beyond an abbreviation label such as "Sagsnr.:"), two or three blanks
+#: ("Hr.  Holm", typed or justified text) but not into any label ("Advokat  Telefon:"), or
+#: one line break with up to three blanks around it but not into a label line.
 _TITLE_SEP = (
-    rf"(?:{_HSPACE}{{1,3}}(?!{_CAP_WORD}\.{_HSPACE}?:)"
+    rf"(?:{_HSPACE}(?!{_HSPACE})(?!{_CAP_WORD}\.{_HSPACE}?:)"
+    rf"|{_HSPACE}{{2,3}}(?!{_HSPACE})(?!{_LABEL})"
     rf"|{_HSPACE}{{0,3}}(?:\r\n?|\n){_HSPACE}{{0,3}}(?!{_LABEL}))"
 )
+#: The name never starts with a title word: in "Dommer   Hr. Quorndal" (a role column, then
+#: the person) the name is the one after the second title.
+_NOT_A_TITLE = rf"(?!{_TITLES}(?![{_UC}{_LC}]))"
 _TITLE_NAME = re.compile(
-    rf"{_TITLES}{_TITLE_SEP}(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
+    rf"{_TITLES}{_TITLE_SEP}{_NOT_A_TITLE}(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
 )
 
 _HEURISTIC_NAME = re.compile(
