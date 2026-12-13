@@ -263,7 +263,9 @@ _HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
 #: that wraps onto a line and takes a colon reads as a label: a shape rule cannot tell them apart.
 _LABEL = rf"{_CAP_WORD}(?:[ \t-]{_CAP_WORD}){{0,2}}\.?{_HSPACE}?:"
 _NSEP = rf"(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL}))"
-_INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
+#: Initials take the same separators as the words: "H.\nC. Andersen", wrapped between them,
+#: is one name (a line break there left the whole name in clear).
+_INITIALS = rf"(?:[{_UC}]\.(?:{_NSEP})?){{1,3}}"
 _PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
@@ -366,8 +368,15 @@ _TITLES = (
     r"(?:\b(?:Hr|Fru|Frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
     r"sagsøgte|Sagsøgte|klager|Klager|indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer))"
 )
+#: After a title: up to three blanks ("Hr.  Holm", two spaces in typed or justified text)
+#: but not into an abbreviation label ("Advokat  Sagsnr.:"), or one line break with up to
+#: three blanks around it (an indented line) but not into a label line.
+_TITLE_SEP = (
+    rf"(?:{_HSPACE}{{1,3}}(?!{_CAP_WORD}\.{_HSPACE}?:)"
+    rf"|{_HSPACE}{{0,3}}(?:\r\n?|\n){_HSPACE}{{0,3}}(?!{_LABEL}))"
+)
 _TITLE_NAME = re.compile(
-    rf"{_TITLES}{_NSEP}(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
+    rf"{_TITLES}{_TITLE_SEP}(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
 )
 
 _HEURISTIC_NAME = re.compile(

@@ -327,3 +327,43 @@ def test_blanks_around_a_name_do_not_stretch_it_into_the_address(block):
     text, back = _pseudo(block)
     assert block.split()[1] not in text
     assert back == block
+
+
+@pytest.mark.parametrize(
+    "prose, leaked",
+    [
+        # wrapped between the initials: caught before nyms#83
+        ("Skrevet af H.\nC. Quorndal i går.", "Quorndal"),
+        ("Brevet er fra A.\nB. Quorndal, som skriver", "Quorndal"),
+        ("Skrevet af H.\rC. Jensen i går.", "Jensen"),
+        # blanks after a title: caught before nyms#83
+        ("Hr.  Quorndal kom.", "Quorndal"),
+        ("Advokat  Quorndal mødte.", "Quorndal"),
+        ("Hr. \nQuorndal kom.", "Quorndal"),
+        ("Hr.\t Quorndal kom.", "Quorndal"),
+        ("Hr.\n   Quorndal kom.", "Quorndal"),
+        # a speaker line: a title, a name, a colon
+        ("Dommer Quorndal: Retten finder", "Quorndal"),
+        ("Hr. Quorndal: Jeg er enig.", "Quorndal"),
+        ("Mr. Quixbury: I object.", "Quixbury"),
+        ("Vidne Xiomara Quorndal: Ja.", "Quorndal"),
+    ],
+)
+def test_initials_and_titles_keep_the_name_they_caught_before_83(prose, leaked):
+    """Regressions of nyms#83 found by its review (nyms#88)."""
+    text, back = _pseudo(prose)
+    assert leaked not in text
+    assert back == prose
+
+
+@pytest.mark.parametrize(
+    "text, kept",
+    [
+        ("Advokat\t\t\tSagsnr.: 12345", "Sagsnr.:"),  # an abbreviation label after blanks
+        ("Hr.\nTo: Mette", "To:"),  # a label line after a title
+        ("Dommer        Retten i Holbæk", "Retten"),  # a table column gap
+    ],
+)
+def test_a_title_does_not_reach_into_a_label_or_across_a_column_gap(text, kept):
+    out, back = _pseudo(text)
+    assert kept in out and back == text
