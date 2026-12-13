@@ -38,3 +38,8 @@ ROLE_WORDS = tuple(
 #: :data:`BESIDE_NAMES` and the role words: what a trimmed piece loses right beside a winner
 #: of the same type
 BESIDE_ROLES = BESIDE_NAMES | frozenset(w.casefold() for w in ROLE_WORDS)
+
+#: role words and letter labels that are never surnames: stripped wherever they stand
+NEVER_SURNAMES = frozenset(
+    "ceo cfo cto coo att attn vedr vedrørende mvh hilsen emne dato subject".split()
+)

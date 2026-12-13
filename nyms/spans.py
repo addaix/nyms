@@ -22,7 +22,7 @@ import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, asdict, replace
 
-from nyms.lexicon import BESIDE_NAMES, BESIDE_ROLES, NAME_TITLES  # noqa: F401  (NAME_TITLES: re-exported)
+from nyms.lexicon import BESIDE_NAMES, BESIDE_ROLES, NAME_TITLES, NEVER_SURNAMES  # noqa: F401  (NAME_TITLES: re-exported)
 
 
 @dataclass(frozen=True)
@@ -101,17 +101,47 @@ _FIRST = re.compile(rf"[\W\d_]+|{_TOKEN}")
 _LAST = re.compile(rf"[\W\d_]+\Z|(?<![-'\u2019\w]){_TOKEN}\Z")
 
 
+_COMPOUND_MARKS = ("-", "'", "\u2019")
+#: a single-letter initial ("A.") at the end of the text before a word
+_INITIAL_END = re.compile(r"(?<![^\W\d_])[^\W\d_]\.\Z")
+
+
 def _strip_ends(
     text: str, a: int, b: int, *, not_names: frozenset[str]
 ) -> tuple[int, int]:
-    """``text[a:b]`` without space, punctuation, digits and words of *not_names* at its ends."""
+    """``text[a:b]`` without space, punctuation, digits and words of *not_names* at its ends.
+
+    Of *not_names*, a never-name (:data:`~nyms.lexicon.BESIDE_NAMES`) and a role word that is
+    never a surname (``CEO``, ``Vedr``) are stripped wherever they stand; any other role word only
+    in title position (first on its line, or after punctuation): right after a name word or an
+    initial, with only blanks between, it is a surname ("Bo Dommer", "Jane A. Lejer"). A word
+    joined to the text around it by a hyphen or an apostrophe is part of a compound a winner
+    cut ("Klager-" of "Klager-Quorndal"), and is never stripped.
+    """
+
+    def drop(m: re.Match) -> bool:
+        word = m.group()
+        if not word[0].isalpha():
+            return True
+        folded = word.casefold()
+        if folded not in not_names:
+            return False
+        if text[m.end() : m.end() + 1] in _COMPOUND_MARKS or (
+            m.start() and text[m.start() - 1] in _COMPOUND_MARKS
+        ):
+            return False
+        if folded in BESIDE_NAMES or folded in NEVER_SURNAMES:
+            return True
+        before = text[: m.start()].rstrip(" \t\xa0")
+        return not (before and (before[-1].isalnum() or _INITIAL_END.search(before)))
+
     while a < b:
         m = _FIRST.match(text, a, b)
-        if m and (not m.group()[0].isalpha() or m.group().casefold() in not_names):
+        if m and drop(m):
             a = m.end()
             continue
         m = _LAST.search(text, a, b)
-        if m and (not m.group()[0].isalpha() or m.group().casefold() in not_names):
+        if m and drop(m):
             b = m.start()
             continue
         break
@@ -148,18 +178,17 @@ def _trim_loser(span: Span, chosen: list[Span]) -> list[Span]:
     out = []
     for a, b, *sides in pieces:
         same = [c for c in sides if c and c.entity_type == span.entity_type]
-        not_names = BESIDE_NAMES
-        while True:  # strip never-names, then role words if what is left touches a same-type winner
-            rel = _strip_ends(
-                span.text, a - span.start, b - span.start, not_names=not_names
-            )
-            a, b = rel[0] + span.start, rel[1] + span.start
-            beside = any(_touches((a, b), c, span) for c in same)
-            if not beside or not_names is BESIDE_ROLES:
-                break
-            not_names = BESIDE_ROLES
+        # never-names first; then role words, if what is left touches a same-type winner
+        a, b = _strip_ends(
+            span.text, a - span.start, b - span.start, not_names=BESIDE_NAMES
+        )
+        beside = any(_touches((a + span.start, b + span.start), c, span) for c in same)
+        if beside:
+            a, b = _strip_ends(span.text, a, b, not_names=BESIDE_ROLES)
+        a, b = a + span.start, b + span.start
+        beside = any(_touches((a, b), c, span) for c in same)
         text = span.text[a - span.start : b - span.start]
-        if not _is_name_piece(text, not_names=not_names, capitalised=beside):
+        if not _is_name_piece(text, not_names=BESIDE_NAMES, capitalised=beside):
             continue
         out.append(replace(span, start=a, end=b, text=text, value=None))
     return out
