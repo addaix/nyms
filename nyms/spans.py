@@ -110,17 +110,22 @@ def _strip_ends(
     placeholder; a surname left in clear is a leak).
     """
 
-    def drop(m: re.Match) -> bool:
+    def drop(m: re.Match, words: frozenset[str]) -> bool:
         word = m.group()
-        return not word[0].isalpha() or word.casefold() in not_names
+        return not word[0].isalpha() or word.casefold() in words
 
+    # a title is written before a name, never after it: once a label has gone from the end,
+    # a title-word left there ("Åse Herr" of "Åse Herr CEO") is a surname, and stays
+    end_words = not_names
     while a < b:
         m = _FIRST.match(text, a, b)
-        if m and drop(m):
+        if m and drop(m, not_names):
             a = m.end()
             continue
         m = _LAST.search(text, a, b)
-        if m and drop(m):
+        if m and drop(m, end_words):
+            if m.group()[0].isalpha() and m.group().casefold() not in BESIDE_NAMES:
+                end_words = not_names - BESIDE_NAMES
             b = m.start()
             continue
         break
@@ -135,7 +140,9 @@ def _touches(piece: tuple[int, int], other: Span, span: Span) -> bool:
     return not any(ch.isalnum() for ch in gap)
 
 
-def _trim_loser(span: Span, chosen: list[Span]) -> list[Span]:
+def _trim_loser(
+    span: Span, chosen: list[Span], *, not_names: frozenset[str] = NOT_NAMES
+) -> list[Span]:
     """The parts of *span* outside every span in *chosen*, stripped, each holding a name word.
 
     Titles, greetings, conjunctions and labels that are never names (``CEO``, ``Vedr``) are
@@ -155,11 +162,11 @@ def _trim_loser(span: Span, chosen: list[Span]) -> list[Span]:
     out = []
     for a, b, *sides in pieces:
         same = [c for c in sides if c and c.entity_type == span.entity_type]
-        a, b = _strip_ends(span.text, a - span.start, b - span.start)
+        a, b = _strip_ends(span.text, a - span.start, b - span.start, not_names=not_names)
         a, b = a + span.start, b + span.start
         beside = any(_touches((a, b), c, span) for c in same)
         text = span.text[a - span.start : b - span.start]
-        if not _is_name_piece(text, not_names=NOT_NAMES, capitalised=beside):
+        if not _is_name_piece(text, not_names=not_names, capitalised=beside):
             continue
         out.append(replace(span, start=a, end=b, text=text, value=None))
     return out
@@ -216,9 +223,10 @@ def resolve_overlaps(
         if not hard:
             chosen = [c for c in chosen if c not in replaced] + [piece]
             continue
-        # ... and a trimmed piece lends its score to a weaker one that covers it: stripped of a role word
-        # ("Line" of "Line Partner H. C."), it no longer covers "Line Partner", which a later
-        # score threshold would otherwise drop, leaving the name in clear
+        # ... and a trimmed piece lends its score to a weaker one that covers it: stripped of
+        # a label ("Hr. Kim Kasserer" of "Hr. Kim Kasserer CEO"), it lies inside a weaker
+        # reading of the same name, which a later score threshold would otherwise drop,
+        # leaving the name in clear
         cover = [
             c
             for c in hard

@@ -385,3 +385,54 @@ def test_a_surname_that_is_also_a_title_or_label_stays_covered(names, docs, surn
     ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=list(names))
     out = [ps.pseudonymise(d).text for d in docs]
     assert not any(surname in o.replace(f"{surname}-", "") for o in out[-1:]), out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Med venlig hilsen\nÅse Herr CEO Lars Jensen",
+        "Kind regards\nÅse Herr CFO John Jensen",
+        "Lejer, Ole: Kind regards\tÅse\xa0Herr CFO John-Tel Jensen",
+    ],
+)
+def test_a_title_surname_before_a_stripped_label_stays_covered(text):
+    """Review 2 of #92: with the label gone from a piece's end, its title-surname went too."""
+    ps = _ps()
+    out = ps.pseudonymise(text).text
+    assert "Herr" not in out, out
+    assert ps.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "text, name",
+    [
+        (
+            "Vi talte med Hr. Kim Kasserer CEO\nH. C. Andersens Boulevard 12\n"
+            "1553 København V",
+            "Kasserer",
+        ),
+        (
+            "Fra: Prof. Michael　Chef CEO\nH. C. Andersens Boulevard 12\n"
+            "1553 København V",
+            "Michael",
+        ),
+    ],
+)
+def test_a_name_stripped_of_a_label_keeps_the_score_of_its_stronger_reading(text, name):
+    """Review 2 of #92: stripped of CEO, the strong piece lies inside a weak reading of the
+    same name, which a later score threshold drops unless the piece lends it its score."""
+    out = _ps().pseudonymise(text).text
+    assert name not in out, out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mrs. Coo-Tel, Ib, Tlf\nMobil Mette Judge\nMobil 23 45 67 89",
+        "Ring på Telefon 12 34 56 78 til Mette Judge.",
+    ],
+)
+def test_mobil_and_telefon_never_stand_for_a_person(text):
+    ps = _ps()
+    out = ps.pseudonymise(text).text
+    assert ps.reidentify(out).text == text, out
