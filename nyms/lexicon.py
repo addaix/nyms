@@ -12,6 +12,8 @@ Month names and other capitalised words that are also first names (Jan, Maj) are
 on purpose: rejecting them would leave a real name in clear, which is worse.
 """
 
+import re
+
 NAME_TITLES = ("Mr", "Mrs", "Ms", "Miss", "Mx", "Dr", "Prof", "hr", "fru", "Hr", "Fru")
 
 #: never a name: stored as a value, such a word would be replaced everywhere in the project
@@ -36,3 +38,14 @@ NEVER_SURNAMES = NOBODYS_NAMES | frozenset(
 
 #: never a name, wherever it stands: what a trimmed piece loses at its ends
 NOT_NAMES = BESIDE_NAMES | NEVER_SURNAMES
+
+
+def name_words(names) -> frozenset[str]:
+    """The words of *names*, casefolded and split at anything not a letter (as a trimmed piece
+    is): a name someone declared ("Anne Mobil") outranks this module's lists, so these words
+    are taken out of them.
+
+    >>> sorted(name_words(["Anne Mobil", "Ib Ek-Fru"]))
+    ['anne', 'ek', 'fru', 'ib', 'mobil']
+    """
+    return frozenset(w.casefold() for n in names for w in re.findall(r"[^\W\d_]+", n))

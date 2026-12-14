@@ -115,7 +115,8 @@ def _strip_ends(
         return not word[0].isalpha() or word.casefold() in words
 
     # a title is written before a name, never after it: once a label has gone from the end,
-    # a title-word left there ("Åse Herr" of "Åse Herr CEO") is a surname, and stays
+    # a capitalised title-word left there ("Åse Herr" of "Åse Herr CEO") is a surname, and
+    # stays (a lower-case "og", "hr" still goes)
     end_words = not_names
     while a < b:
         m = _FIRST.match(text, a, b)
@@ -123,7 +124,9 @@ def _strip_ends(
             a = m.end()
             continue
         m = _LAST.search(text, a, b)
-        if m and drop(m, end_words):
+        if m and (
+            drop(m, end_words) or (drop(m, not_names) and m.group()[0].islower())
+        ):
             if m.group()[0].isalpha() and m.group().casefold() not in BESIDE_NAMES:
                 end_words = not_names - BESIDE_NAMES
             b = m.start()
@@ -162,7 +165,9 @@ def _trim_loser(
     out = []
     for a, b, *sides in pieces:
         same = [c for c in sides if c and c.entity_type == span.entity_type]
-        a, b = _strip_ends(span.text, a - span.start, b - span.start, not_names=not_names)
+        a, b = _strip_ends(
+            span.text, a - span.start, b - span.start, not_names=not_names
+        )
         a, b = a + span.start, b + span.start
         beside = any(_touches((a, b), c, span) for c in same)
         text = span.text[a - span.start : b - span.start]
@@ -177,11 +182,13 @@ def resolve_overlaps(
     *,
     priority: Callable[[Span], tuple] = default_priority,
     trim_types: frozenset[str] | set[str] = TRIMMABLE_TYPES,
+    not_names: frozenset[str] = NOT_NAMES,
 ) -> list[Span]:
     """Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.
 
     A losing span whose type is in *trim_types* is cut back to the parts outside the winners
-    rather than dropped, so a name that runs into an address is still pseudonymised.
+    rather than dropped, so a name that runs into an address is still pseudonymised. The
+    words of *not_names* (casefolded) are stripped from the ends of what is left.
 
     >>> s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]
     >>> [x.entity_type for x in resolve_overlaps(s)]
@@ -239,7 +246,9 @@ def resolve_overlaps(
                 replace(c, score=piece.score) for c in cover
             ]
             continue
-        for rest in _trim_loser(piece, hard):  # always shorter than *piece*: this ends
+        for rest in _trim_loser(
+            piece, hard, not_names=not_names
+        ):  # always shorter than *piece*: this ends
             heapq.heappush(queue, (priority(rest), count, rest, True))
             count += 1
     return sorted(chosen, key=lambda s: s.start)

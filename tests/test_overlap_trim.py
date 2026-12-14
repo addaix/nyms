@@ -244,7 +244,7 @@ def test_many_losers_leaving_the_same_piece_settle_it_once(monkeypatch):
     calls = []
     real = spans._trim_loser
     monkeypatch.setattr(
-        spans, "_trim_loser", lambda s, c: calls.append(s) or real(s, c)
+        spans, "_trim_loser", lambda s, c, **kw: calls.append(s) or real(s, c, **kw)
     )
     got = resolve_overlaps(losers + winners)
     persons = [s for s in got if s.entity_type == "PERSON"]
@@ -429,10 +429,41 @@ def test_a_name_stripped_of_a_label_keeps_the_score_of_its_stronger_reading(text
     "text",
     [
         "Mrs. Coo-Tel, Ib, Tlf\nMobil Mette Judge\nMobil 23 45 67 89",
-        "Ring på Telefon 12 34 56 78 til Mette Judge.",
+        "Mrs. Coo-Tel, Ib, Tlf\nTelefon Mette\u2002Judge\nTelefon 23 45 67 89",
     ],
 )
 def test_mobil_and_telefon_never_stand_for_a_person(text):
     ps = _ps()
     out = ps.pseudonymise(text).text
     assert ps.reidentify(out).text == text, out
+
+
+@pytest.mark.parametrize(
+    "names, docs, surname",
+    [
+        (
+            ["Anne Mobil"],
+            ["Kære Anne Mobil\nH. C. Andersens Boulevard 12\n1553 København V"],
+            "Mobil",
+        ),
+        (
+            ["Bo Mobil"],
+            ["Sir Bo Mobil\tH. C. Andersens Boulevard 12\n1553 København V"],
+            "Mobil",
+        ),
+        (["Anne Mobil"], ["Anne Mobil skrev.", "Mobil kom i går."], "Mobil"),
+        (["Bo Telefon"], ["Bo Telefon skrev.", "Telefon har bekræftet."], "Telefon"),
+        (
+            ["Kim Ceo"],
+            ["Kære Kim Ceo\nH. C. Andersens Boulevard 12\n1553 København V"],
+            "Ceo",
+        ),
+    ],
+)
+def test_a_declared_name_outranks_the_word_lists(names, docs, surname):
+    """Review 3 of #92: a surname someone declared in ``names=`` that is also a label word
+    was stripped, or never a component, and left in clear; main covers it."""
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=names)
+    for doc in docs:
+        out = ps.pseudonymise(doc).text
+        assert surname not in out, (doc, out)

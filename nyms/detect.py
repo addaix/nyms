@@ -38,7 +38,7 @@ from functools import lru_cache
 from importlib import resources
 from typing import Protocol, runtime_checkable
 
-from nyms.lexicon import NOBODYS_NAMES
+from nyms.lexicon import NOBODYS_NAMES, name_words
 from nyms.spans import Span, resolve_overlaps
 from nyms.taxonomy import SURROGATE_TYPE
 
@@ -680,13 +680,15 @@ def default_detectors(
     return detectors
 
 
-def name_components(full_names: Iterable[str]) -> dict[str, str]:
+def name_components(
+    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_NAMES
+) -> dict[str, str]:
     """``{component: full name}`` for the tokens that identify exactly one of *full_names*.
 
     A surname or first name alone stands for the person when no other known name shares it;
-    stop words, short tokens, particles and abbreviations that are nobody's name (``CEO``,
-    ``Tlf``) never do. Titles that
-    are also surnames (Herr, Sir) stay components: a known "Hugh Herr" is found as "Herr".
+    stop words, short tokens, particles and abbreviations that are nobody's name
+    (*nobodys_names*: ``CEO``, ``Tlf``) never do. Titles that are also surnames (Herr, Sir)
+    stay components: a known "Hugh Herr" is found as "Herr".
 
     >>> name_components(['Rasmus Jensen', 'Mette Jensen'])
     {'rasmus': 'Rasmus Jensen', 'mette': 'Mette Jensen'}
@@ -701,7 +703,7 @@ def name_components(full_names: Iterable[str]) -> dict[str, str]:
             if (
                 len(key) < 3
                 or key in NAME_STOPWORDS
-                or key in NOBODYS_NAMES
+                or key in nobodys_names
                 or re.fullmatch(_PARTICLE, key)
             ):
                 continue
@@ -792,7 +794,10 @@ def known_values_detectors(
                 )
             )
     persons = by_type.get("PERSON", set()) | {n for n in extra_names if n and n.strip()}
-    components = name_components(persons)
+    # a name someone declared is a name, whatever the lists say ("Anne Mobil")
+    components = name_components(
+        persons, nobodys_names=NOBODYS_NAMES - name_words(extra_names)
+    )
     if components:
         out.append(
             gazetteer_detector(
