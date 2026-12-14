@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=78cc6f98"></script>
+    <script src="../../_static/documentation_options.js?v=dcb4eb81"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.44" />
+  <meta name="docsearch:version" content="0.0.45" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -752,6 +752,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">importlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">resources</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">runtime_checkable</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.lexicon</span><span class="w"> </span><span class="kn">import</span> <span class="n">NOBODYS_NAMES</span><span class="p">,</span> <span class="n">name_words</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.spans</span><span class="w"> </span><span class="kn">import</span> <span class="n">Span</span><span class="p">,</span> <span class="n">resolve_overlaps</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.taxonomy</span><span class="w"> </span><span class="kn">import</span> <span class="n">SURROGATE_TYPE</span>
 
@@ -1408,11 +1409,15 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">name_components</span><span class="p">(</span><span class="n">full_names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">name_components</span><span class="p">(</span>
+    <span class="n">full_names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">nobodys_names</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">NOBODYS_NAMES</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""``{component: full name}`` for the tokens that identify exactly one of *full_names*.</span>
 
 <span class="sd">    A surname or first name alone stands for the person when no other known name shares it;</span>
-<span class="sd">    stop words, short tokens and particles never do.</span>
+<span class="sd">    stop words, short tokens, particles and abbreviations that are nobody's name</span>
+<span class="sd">    (*nobodys_names*: ``CEO``, ``Tlf``) never do. Titles that are also surnames (Herr, Sir)</span>
+<span class="sd">    stay components: a known "Hugh Herr" is found as "Herr".</span>
 
 <span class="sd">    &gt;&gt;&gt; name_components(['Rasmus Jensen', 'Mette Jensen'])</span>
 <span class="sd">    {'rasmus': 'Rasmus Jensen', 'mette': 'Mette Jensen'}</span>
@@ -1424,7 +1429,12 @@ window.runMermaid = runMermaid;</script>
             <span class="k">continue</span>
         <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span><span class="p">:</span>
             <span class="n">key</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">".,"</span><span class="p">)</span>
-            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">3</span> <span class="ow">or</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">NAME_STOPWORDS</span> <span class="ow">or</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">_PARTICLE</span><span class="p">,</span> <span class="n">key</span><span class="p">):</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="nb">len</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">3</span>
+                <span class="ow">or</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">NAME_STOPWORDS</span>
+                <span class="ow">or</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">nobodys_names</span>
+                <span class="ow">or</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">_PARTICLE</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+            <span class="p">):</span>
                 <span class="k">continue</span>
             <span class="n">owners</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">full</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">v</span><span class="p">))</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">owners</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">}</span>
@@ -1515,7 +1525,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="p">)</span>
             <span class="p">)</span>
     <span class="n">persons</span> <span class="o">=</span> <span class="n">by_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PERSON"</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span> <span class="o">|</span> <span class="p">{</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">extra_names</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">and</span> <span class="n">n</span><span class="o">.</span><span class="n">strip</span><span class="p">()}</span>
-    <span class="n">components</span> <span class="o">=</span> <span class="n">name_components</span><span class="p">(</span><span class="n">persons</span><span class="p">)</span>
+    <span class="c1"># a name someone declared is a name, whatever the lists say ("Anne Mobil")</span>
+    <span class="n">components</span> <span class="o">=</span> <span class="n">name_components</span><span class="p">(</span>
+        <span class="n">persons</span><span class="p">,</span> <span class="n">nobodys_names</span><span class="o">=</span><span class="n">NOBODYS_NAMES</span> <span class="o">-</span> <span class="n">name_words</span><span class="p">(</span><span class="n">extra_names</span><span class="p">)</span>
+    <span class="p">)</span>
     <span class="k">if</span> <span class="n">components</span><span class="p">:</span>
         <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="n">gazetteer_detector</span><span class="p">(</span>

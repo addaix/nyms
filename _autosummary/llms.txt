@@ -15,6 +15,7 @@
 - [nyms.documents](nyms.documents.html.md): The text of a document file, for reading only: a &#96;.docx&#96; with the standard library.
 - [nyms.errors](nyms.errors.html.md): The one error a caller of the functions other programs call has to handle.
 - [nyms.keys](nyms.keys.html.md): Key management for a single user or a small team: where the project’s secret lives.
+- [nyms.lexicon](nyms.lexicon.html.md): Words that stand beside a person’s name without being part of it.
 - [nyms.mapping](nyms.mapping.html.md): The reversible mapping store: surrogate &lt;-&gt; original, per project, on a &#96;dol&#96; store.
 - [nyms.mcp_server](nyms.mcp_server.html.md): An MCP server over &#96;nyms.tools&#96;, with its own allow-list (&#96;pip install nyms&#91;mcp&#93;&#96;).
 - [nyms.model_detect](nyms.model_detect.html.md): Model-based detectors: a language model decides what is sensitive, at the detectors seam.

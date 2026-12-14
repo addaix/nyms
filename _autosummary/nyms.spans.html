@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=78cc6f98"></script>
+    <script src="../_static/documentation_options.js?v=dcb4eb81"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.44" />
+  <meta name="docsearch:version" content="0.0.45" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -331,6 +331,7 @@
 <li class="toctree-l2"><a class="reference internal" href="nyms.documents.html">nyms.documents</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.errors.html">nyms.errors</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.keys.html">nyms.keys</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.lexicon.html">nyms.lexicon</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.mapping.html">nyms.mapping</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.mcp_server.html">nyms.mcp_server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.model_detect.html">nyms.model_detect</a></li>
@@ -437,9 +438,6 @@ a function so it can be tested and replaced.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.spans.TRIMMABLE_TYPES" title="nyms.spans.TRIMMABLE_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TRIMMABLE_TYPES</span></code></a></p></td>
 <td><p>Entity types whose losing span is cut back to the part outside the winner, not dropped.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.spans.BESIDE_NAMES" title="nyms.spans.BESIDE_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BESIDE_NAMES</span></code></a></p></td>
-<td><p>stored as a value, they would be replaced everywhere in the project from then on</p></td>
-</tr>
 </tbody>
 </table>
 </div>
@@ -467,18 +465,6 @@ a function so it can be tested and replaced.</p>
 </tbody>
 </table>
 </div>
-<dl class="py data">
-<dt class="sig sig-object py" id="nyms.spans.BESIDE_NAMES">
-<span class="sig-prename descclassname"><span class="pre">nyms.spans.</span></span><span class="sig-name descname"><span class="pre">BESIDE_NAMES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'and',</span> <span class="pre">'dear',</span> <span class="pre">'dr',</span> <span class="pre">'eller',</span> <span class="pre">'et',</span> <span class="pre">'frau',</span> <span class="pre">'frk',</span> <span class="pre">'fru',</span> <span class="pre">'hej',</span> <span class="pre">'herr',</span> <span class="pre">'hi',</span> <span class="pre">'hr',</span> <span class="pre">'kære',</span> <span class="pre">'madam',</span> <span class="pre">'miss',</span> <span class="pre">'mlle',</span> <span class="pre">'mme',</span> <span class="pre">'mr',</span> <span class="pre">'mrs',</span> <span class="pre">'ms',</span> <span class="pre">'mx',</span> <span class="pre">'og',</span> <span class="pre">'or',</span> <span class="pre">'prof',</span> <span class="pre">'sir',</span> <span class="pre">'und'})</span></span><a class="headerlink" href="#nyms.spans.BESIDE_NAMES" title="Link to this definition">#</a></dt>
-<dd><p>stored as a value, they would
-be replaced everywhere in the project from then on</p>
-<dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>words that stand beside a name without being part of one</p>
-</dd>
-</dl>
-</dd></dl>
-
 <dl class="py class">
 <dt class="sig sig-object py" id="nyms.spans.Span">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.spans.</span></span><span class="sig-name descname"><span class="pre">Span</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entity_type</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/spans.html#Span"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.spans.Span" title="Link to this definition">#</a></dt>
@@ -550,10 +536,11 @@ the same length).</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.spans.resolve_overlaps">
-<span class="sig-prename descclassname"><span class="pre">nyms.spans.</span></span><span class="sig-name descname"><span class="pre">resolve_overlaps</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spans</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">priority</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">default_priority&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trim_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({'PERSON'})</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/spans.html#resolve_overlaps"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.spans.resolve_overlaps" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.spans.</span></span><span class="sig-name descname"><span class="pre">resolve_overlaps</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spans</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">priority</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">default_priority&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trim_types</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({'PERSON'})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">not_names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({'and'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'att'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'attn'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'ceo'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'cfo'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'cto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'dear'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'dr'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'eller'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'emne'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'et'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'frau'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'frk'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'fru'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'hej'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'herr'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'hi'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'hr'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'kære'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'madam'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'miss'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'mlle'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'mme'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'mobil'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'mr'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'mrs'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'ms'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'mvh'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'mx'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'og'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'or'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'prof'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'sir'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'subject'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'telefon'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'tlf'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'und'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'vedr'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'vedrørende'})</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/spans.html#resolve_overlaps"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.spans.resolve_overlaps" title="Link to this definition">#</a></dt>
 <dd><p>Keep a non-overlapping subset of <em>spans</em>, best first by <em>priority</em>, in text order.</p>
 <p>A losing span whose type is in <em>trim_types</em> is cut back to the parts outside the winners
-rather than dropped, so a name that runs into an address is still pseudonymised.</p>
+rather than dropped, so a name that runs into an address is still pseudonymised. The
+words of <em>not_names</em> (casefolded) are stripped from the ends of what is left.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="p">[</span><span class="n">Span</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="s1">'A'</span><span class="p">,</span> <span class="s1">'aaaa'</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">),</span> <span class="n">Span</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="s1">'B'</span><span class="p">,</span> <span class="s1">'bbbb'</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">),</span> <span class="n">Span</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">9</span><span class="p">,</span> <span class="s1">'C'</span><span class="p">,</span> <span class="s1">'c'</span><span class="p">)]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">x</span><span class="o">.</span><span class="n">entity_type</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">resolve_overlaps</span><span class="p">(</span><span class="n">s</span><span class="p">)]</span>
 <span class="go">['B', 'C']</span>
@@ -619,7 +606,6 @@ rather than dropped, so a name that runs into an address is still pseudonymised.
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.spans.BESIDE_NAMES"><code class="docutils literal notranslate"><span class="pre">BESIDE_NAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.spans.Span"><code class="docutils literal notranslate"><span class="pre">Span</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.spans.Span.value"><code class="docutils literal notranslate"><span class="pre">Span.value</span></code></a></li>
 </ul>

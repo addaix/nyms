@@ -23,7 +23,6 @@ a function so it can be tested and replaced.
 | [`WEAK_SCORE`](#nyms.spans.WEAK_SCORE)      | it never outranks an overlapping strong span, however long.                             |
 |------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
 | [`TRIMMABLE_TYPES`](#nyms.spans.TRIMMABLE_TYPES) | Entity types whose losing span is cut back to the part outside the winner, not dropped. |
-| [`BESIDE_NAMES`](#nyms.spans.BESIDE_NAMES)    | stored as a value, they would be replaced everywhere in the project from then on        |
 
 ### Functions
 
@@ -36,14 +35,6 @@ a function so it can be tested and replaced.
 
 | [`Span`](#nyms.spans.Span)(start, end, entity_type, text[, score, ...])   | One detected occurrence of an entity in a text.   |
 |------------------------------------------------------------------------------------------------------|---------------------------------------------------|
-
-### nyms.spans.BESIDE_NAMES *= frozenset({'and', 'dear', 'dr', 'eller', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mr', 'mrs', 'ms', 'mx', 'og', 'or', 'prof', 'sir', 'und'})*
-
-stored as a value, they would
-be replaced everywhere in the project from then on
-
-* **Type:**
-  words that stand beside a name without being part of one
 
 ### *class* nyms.spans.Span(start, end, entity_type, text, score=1.0, detector='', value=None)
 
@@ -95,12 +86,13 @@ the same length).
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)
 
-### nyms.spans.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}))
+### nyms.spans.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}), not_names=frozenset({'and', 'att', 'attn', 'ceo', 'cfo', 'cto', 'dear', 'dr', 'eller', 'emne', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mobil', 'mr', 'mrs', 'ms', 'mvh', 'mx', 'og', 'or', 'prof', 'sir', 'subject', 'telefon', 'tlf', 'und', 'vedr', 'vedrørende'}))
 
 Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.
 
 A losing span whose type is in *trim_types* is cut back to the parts outside the winners
-rather than dropped, so a name that runs into an address is still pseudonymised.
+rather than dropped, so a name that runs into an address is still pseudonymised. The
+words of *not_names* (casefolded) are stripped from the ends of what is left.
 
 ```pycon
 >>> s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]

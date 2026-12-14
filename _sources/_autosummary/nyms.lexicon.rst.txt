@@ -1,0 +1,21 @@
+nyms.lexicon
+============
+
+.. automodule:: nyms.lexicon
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      BESIDE_NAMES
+      NOBODYS_NAMES
+      NEVER_SURNAMES
+      NOT_NAMES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      name_words
+   

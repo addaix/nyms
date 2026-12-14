@@ -559,12 +559,13 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}))
+### nyms.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}), not_names=frozenset({'and', 'att', 'attn', 'ceo', 'cfo', 'cto', 'dear', 'dr', 'eller', 'emne', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mobil', 'mr', 'mrs', 'ms', 'mvh', 'mx', 'og', 'or', 'prof', 'sir', 'subject', 'telefon', 'tlf', 'und', 'vedr', 'vedrørende'}))
 
 Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.
 
 A losing span whose type is in *trim_types* is cut back to the parts outside the winners
-rather than dropped, so a name that runs into an address is still pseudonymised.
+rather than dropped, so a name that runs into an address is still pseudonymised. The
+words of *not_names* (casefolded) are stripped from the ends of what is left.
 
 ```pycon
 >>> s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]
@@ -605,6 +606,7 @@ two words identify about 1.7 million values and three about 2.2 billion.
 | [`documents`](nyms.documents.html.md#module-nyms.documents)       | The text of a document file, for reading only: a `.docx` with the standard library.                                                                  |
 | [`errors`](nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                                                                           |
 | [`keys`](nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.                                                                  |
+| [`lexicon`](nyms.lexicon.html.md#module-nyms.lexicon)           | Words that stand beside a person's name without being part of it.                                                                                    |
 | [`mapping`](nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.                                                                 |
 | [`mcp_server`](nyms.mcp_server.html.md#module-nyms.mcp_server)     | An MCP server over [`nyms.tools`](nyms.tools.html.md#module-nyms.tools), with its own allow-list (`pip install nyms[mcp]`). |
 | [`model_detect`](nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam.                                                            |

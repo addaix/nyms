@@ -1,4 +1,4 @@
-> built 2026-12-13 05:07 UTC from 7edb2eb (main) · nyms 0.0.44. Details: build_info.json
+> built 2026-12-14 03:56 UTC from ba1cf86 (main) · nyms 0.0.45. Details: build_info.json
 
 # index.html.md
 
@@ -1259,12 +1259,13 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}))
+### nyms.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}), not_names=frozenset({'and', 'att', 'attn', 'ceo', 'cfo', 'cto', 'dear', 'dr', 'eller', 'emne', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mobil', 'mr', 'mrs', 'ms', 'mvh', 'mx', 'og', 'or', 'prof', 'sir', 'subject', 'telefon', 'tlf', 'und', 'vedr', 'vedrørende'}))
 
 Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.
 
 A losing span whose type is in *trim_types* is cut back to the parts outside the winners
-rather than dropped, so a name that runs into an address is still pseudonymised.
+rather than dropped, so a name that runs into an address is still pseudonymised. The
+words of *not_names* (casefolded) are stripped from the ends of what is left.
 
 ```pycon
 >>> s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]
@@ -1305,6 +1306,7 @@ two words identify about 1.7 million values and three about 2.2 billion.
 | [`documents`](_autosummary/nyms.documents.html.md#module-nyms.documents)       | The text of a document file, for reading only: a `.docx` with the standard library.                                                                  |
 | [`errors`](_autosummary/nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                                                                           |
 | [`keys`](_autosummary/nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.                                                                  |
+| [`lexicon`](_autosummary/nyms.lexicon.html.md#module-nyms.lexicon)           | Words that stand beside a person's name without being part of it.                                                                                    |
 | [`mapping`](_autosummary/nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.                                                                 |
 | [`mcp_server`](_autosummary/nyms.mcp_server.html.md#module-nyms.mcp_server)     | An MCP server over [`nyms.tools`](_autosummary/nyms.tools.html.md#module-nyms.tools), with its own allow-list (`pip install nyms[mcp]`). |
 | [`model_detect`](_autosummary/nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam.                                                            |
@@ -1439,6 +1441,81 @@ keyed by a passphrase.
 
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
+
+
+# _autosummary/nyms.lexicon.html.md
+
+# nyms.lexicon
+
+Words that stand beside a person’s name without being part of it.
+
+One home for the titles, roles, greetings and labels that the span arithmetic
+([`nyms.spans`](_autosummary/nyms.spans.html.md#module-nyms.spans)) and the pipeline ([`nyms.core`](_autosummary/nyms.core.html.md#module-nyms.core)) must not store as a person’s name:
+stored as a value, such a word would be replaced everywhere in the project from then on
+(“Our CEO agreed.” becoming “Our [PERSON_4] agreed.”), and the round trip would no longer be
+exact. [`BESIDE_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.BESIDE_NAMES) and [`NEVER_SURNAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NEVER_SURNAMES) are never a name. Role words
+(“Dommer”, “Partner”, “Kasserer”) are sometimes surnames (“Bo Dommer”), so nothing strips them:
+telling the two apart needs the text around the name.
+
+Month names and other capitalised words that are also first names (Jan, Maj) are left out
+on purpose: rejecting them would leave a real name in clear, which is worse.
+
+### Module Attributes
+
+| [`BESIDE_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.BESIDE_NAMES)   | stored as a value, such a word would be replaced everywhere in the project from then on; stripped from a trimmed piece, and never stored as a leftover name part                                           |
+|-----------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`NOBODYS_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NOBODYS_NAMES)  | Coo is a surname; not Tel, Fax: rare surnames): a value a detector stored with one ("Jensen CEO", "Brown Tlf") never makes a lone "CEO" or "Tlf" stand for that person                                     |
+| [`NEVER_SURNAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NEVER_SURNAMES) | letter labels that are never a surname, though some are given names elsewhere (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed piece wherever they stand |
+| [`NOT_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NOT_NAMES)      | what a trimmed piece loses at its ends                                                                                                                                                                     |
+
+### Functions
+
+| [`name_words`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.name_words)(names)   | The words of *names*, casefolded and split at anything not a letter (as a trimmed piece is): a name someone declared ("Anne Mobil") outranks this module's lists, so these words are taken out of them.   |
+|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+### nyms.lexicon.BESIDE_NAMES *= frozenset({'and', 'dear', 'dr', 'eller', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mr', 'mrs', 'ms', 'mx', 'og', 'or', 'prof', 'sir', 'und'})*
+
+stored as a value, such a word would be replaced everywhere in the project
+from then on; stripped from a trimmed piece, and never stored as a leftover name part
+
+* **Type:**
+  never a name
+
+### nyms.lexicon.NEVER_SURNAMES *= frozenset({'att', 'attn', 'ceo', 'cfo', 'cto', 'emne', 'mobil', 'mvh', 'subject', 'telefon', 'tlf', 'vedr', 'vedrørende'})*
+
+letter labels that are never a surname, though some are given names elsewhere (not Dato
+or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed
+piece wherever they stand
+
+### nyms.lexicon.NOBODYS_NAMES *= frozenset({'ceo', 'cfo', 'cto', 'mobil', 'telefon', 'tlf'})*
+
+Coo is a surname;
+not Tel, Fax: rare surnames): a value a detector stored with one (“Jensen CEO”, “Brown
+Tlf”) never makes a lone “CEO” or “Tlf” stand for that person
+
+* **Type:**
+  abbreviations and labels that are no one’s name in any case (not COO
+
+### nyms.lexicon.NOT_NAMES *= frozenset({'and', 'att', 'attn', 'ceo', 'cfo', 'cto', 'dear', 'dr', 'eller', 'emne', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mobil', 'mr', 'mrs', 'ms', 'mvh', 'mx', 'og', 'or', 'prof', 'sir', 'subject', 'telefon', 'tlf', 'und', 'vedr', 'vedrørende'})*
+
+what a trimmed piece loses at its ends
+
+* **Type:**
+  never a name, wherever it stands
+
+### nyms.lexicon.name_words(names)
+
+The words of *names*, casefolded and split at anything not a letter (as a trimmed piece
+is): a name someone declared (“Anne Mobil”) outranks this module’s lists, so these words
+are taken out of them.
+
+```pycon
+>>> sorted(name_words(["Anne Mobil", "Ib Ek-Fru"]))
+['anne', 'ek', 'fru', 'ib', 'mobil']
+```
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
 # _autosummary/nyms.mapping.html.md
@@ -3038,7 +3115,6 @@ a function so it can be tested and replaced.
 | [`WEAK_SCORE`](_autosummary/nyms.spans.html.md#nyms.spans.WEAK_SCORE)      | it never outranks an overlapping strong span, however long.                             |
 |------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
 | [`TRIMMABLE_TYPES`](_autosummary/nyms.spans.html.md#nyms.spans.TRIMMABLE_TYPES) | Entity types whose losing span is cut back to the part outside the winner, not dropped. |
-| [`BESIDE_NAMES`](_autosummary/nyms.spans.html.md#nyms.spans.BESIDE_NAMES)    | stored as a value, they would be replaced everywhere in the project from then on        |
 
 ### Functions
 
@@ -3051,14 +3127,6 @@ a function so it can be tested and replaced.
 
 | [`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)(start, end, entity_type, text[, score, ...])   | One detected occurrence of an entity in a text.   |
 |------------------------------------------------------------------------------------------------------|---------------------------------------------------|
-
-### nyms.spans.BESIDE_NAMES *= frozenset({'and', 'dear', 'dr', 'eller', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mr', 'mrs', 'ms', 'mx', 'og', 'or', 'prof', 'sir', 'und'})*
-
-stored as a value, they would
-be replaced everywhere in the project from then on
-
-* **Type:**
-  words that stand beside a name without being part of one
 
 ### *class* nyms.spans.Span(start, end, entity_type, text, score=1.0, detector='', value=None)
 
@@ -3110,12 +3178,13 @@ the same length).
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)
 
-### nyms.spans.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}))
+### nyms.spans.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}), not_names=frozenset({'and', 'att', 'attn', 'ceo', 'cfo', 'cto', 'dear', 'dr', 'eller', 'emne', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mobil', 'mr', 'mrs', 'ms', 'mvh', 'mx', 'og', 'or', 'prof', 'sir', 'subject', 'telefon', 'tlf', 'und', 'vedr', 'vedrørende'}))
 
 Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.
 
 A losing span whose type is in *trim_types* is cut back to the parts outside the winners
-rather than dropped, so a name that runs into an address is still pseudonymised.
+rather than dropped, so a name that runs into an address is still pseudonymised. The
+words of *not_names* (casefolded) are stripped from the ends of what is left.
 
 ```pycon
 >>> s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]
@@ -3810,18 +3879,16 @@ A name whose original would not be one plain path component keeps its token.
 
 # About this build
 
-This documentation was built on **2026-12-13 05:07 UTC** from commit <a href="https://github.com/addaix/nyms/commit/7edb2eb6493e5a8c555b572526dd7a233a29bec5"><code>7edb2eb</code></a> on branch <code>main</code>, for **nyms 0.0.44** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-14 03:56 UTC** from commit <a href="https://github.com/addaix/nyms/commit/ba1cf8670d158a37d78f8ab3bdefa93a07e0c8dc"><code>ba1cf86</code></a> on branch <code>main</code>, for **nyms 0.0.45** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.44) is behind the latest release on PyPI (0.0.45): `pip install nyms` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                    |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/nyms/commit/7edb2eb6493e5a8c555b572526dd7a233a29bec5"><code>7edb2eb6493e5a8c555b572526dd7a233a29bec5</code></a> |
+| Commit              | <a href="https://github.com/addaix/nyms/commit/ba1cf8670d158a37d78f8ab3bdefa93a07e0c8dc"><code>ba1cf8670d158a37d78f8ab3bdefa93a07e0c8dc</code></a> |
 | Branch              | <code>main</code>                                                                                                                                  |
 | Tags at this commit | none                                                                                                                                               |
 | Working tree        | clean                                                                                                                                              |
@@ -3832,9 +3899,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/nyms</code>                                                                   |
-| Run          | <a href="https://github.com/addaix/nyms/actions/runs/49069879402">49069879402</a>          |
+| Run          | <a href="https://github.com/addaix/nyms/actions/runs/49208577453">49208577453</a>          |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>7edb2eb6493e5a8c555b572526dd7a233a29bec5</code> (in the history of the built commit) |
+| Event commit | <code>ba1cf8670d158a37d78f8ab3bdefa93a07e0c8dc</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3859,13 +3926,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.45/">0.0.45</a>, newer than the documented version (0.0.44).
+Latest release: <a href="https://pypi.org/project/nyms/0.0.45/">0.0.45</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 7edb2eb6493e5a8c555b572526dd7a233a29bec5
+git checkout ba1cf8670d158a37d78f8ab3bdefa93a07e0c8dc
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

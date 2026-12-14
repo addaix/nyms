@@ -10,7 +10,6 @@ nyms.spans
    
       WEAK_SCORE
       TRIMMABLE_TYPES
-      BESIDE_NAMES
    
    .. rubric:: Functions
 

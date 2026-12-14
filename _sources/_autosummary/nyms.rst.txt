@@ -60,6 +60,7 @@
    documents
    errors
    keys
+   lexicon
    mapping
    mcp_server
    model_detect
