@@ -115,8 +115,7 @@ def _strip_ends(
         return not word[0].isalpha() or word.casefold() in words
 
     # a title is written before a name, never after it: once a label has gone from the end,
-    # a capitalised title-word left there ("Åse Herr" of "Åse Herr CEO") is a surname, and
-    # stays (a lower-case "og", "hr" still goes)
+    # a title-word left there ("Åse Herr" of "Åse Herr CEO") is a surname, and stays
     end_words = not_names
     while a < b:
         m = _FIRST.match(text, a, b)
@@ -124,9 +123,7 @@ def _strip_ends(
             a = m.end()
             continue
         m = _LAST.search(text, a, b)
-        if m and (
-            drop(m, end_words) or (drop(m, not_names) and m.group()[0].islower())
-        ):
+        if m and drop(m, end_words):
             if m.group()[0].isalpha() and m.group().casefold() not in BESIDE_NAMES:
                 end_words = not_names - BESIDE_NAMES
             b = m.start()

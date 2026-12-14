@@ -337,7 +337,10 @@ class Pseudonymiser:
 
     # -- the four verbs -------------------------------------------------------
     def detect(self, text: str) -> list[Span]:
-        return detect(normalise_text(text), self.detectors)
+        # as pseudonymise() resolves them: a declared name outranks the word lists
+        return resolve_overlaps(
+            detect_raw(normalise_text(text), self.detectors), not_names=self._not_names
+        )
 
     def pseudonymise(self, text: str) -> Result:
         text = normalise_text(text)

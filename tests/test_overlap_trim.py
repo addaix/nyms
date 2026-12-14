@@ -467,3 +467,20 @@ def test_a_declared_name_outranks_the_word_lists(names, docs, surname):
     for doc in docs:
         out = ps.pseudonymise(doc).text
         assert surname not in out, (doc, out)
+
+
+def test_detect_reports_a_declared_label_word_surname_as_pseudonymise_covers_it():
+    """Fix review of #92: ``detect`` (what ``nyms detect`` shows) missed the exemption."""
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Anne Mobil"])
+    doc = "Kære Anne Mobil\nH. C. Andersens Boulevard 12\n1553 København V"
+    persons = [s.text for s in ps.detect(doc) if s.entity_type == "PERSON"]
+    assert any("Mobil" in p for p in persons), persons
+
+
+def test_two_declared_people_sharing_a_label_word_surname_keep_it_covered():
+    """Fix review of #92: the shared surname is no component, so only the trim keeps it."""
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Anne Mobil", "Bo Mobil"])
+    out = ps.pseudonymise(
+        "Kære Anne Mobil\nH. C. Andersens Boulevard 12\n1553 København V"
+    ).text
+    assert "Mobil" not in out, out
