@@ -97,13 +97,13 @@ from nyms.quasi import (
     shift_date_text,
     shift_dates,
 )
-from nyms.spans import (
+from nyms.lexicon import (
     BESIDE_NAMES as _BESIDE_NAMES,
     NAME_TITLES,
-    Span,
-    apply_replacements,
-    resolve_overlaps,
+    NOT_NAMES,
+    name_words,
 )
+from nyms.spans import Span, apply_replacements, resolve_overlaps
 from nyms.surrogates import Counter, Strategy
 from nyms.taxonomy import SURROGATE_TYPE, is_special_category, tier_of
 
@@ -217,6 +217,8 @@ class Pseudonymiser:
             )
         self._key = key
         self.names = [n for n in names if n and n.strip()]
+        # a declared name outranks the word lists: "Anne Mobil" keeps her surname
+        self._not_names = NOT_NAMES - name_words(self.names)
         self.detectors = list(
             default_detectors(names=self.names) if detectors is None else detectors
         )
@@ -335,7 +337,10 @@ class Pseudonymiser:
 
     # -- the four verbs -------------------------------------------------------
     def detect(self, text: str) -> list[Span]:
-        return detect(normalise_text(text), self.detectors)
+        # as pseudonymise() resolves them: a declared name outranks the word lists
+        return resolve_overlaps(
+            detect_raw(normalise_text(text), self.detectors), not_names=self._not_names
+        )
 
     def pseudonymise(self, text: str) -> Result:
         text = normalise_text(text)
@@ -415,7 +420,9 @@ class Pseudonymiser:
                 ]
                 if untouched:
                     ids = {id(k) for k in untouched}
-                    found = resolve_overlaps(found + untouched)
+                    found = resolve_overlaps(
+                        found + untouched, not_names=self._not_names
+                    )
                     kept_here = [k for k in kept_here if id(k) not in ids]
                 return found, kept_here
 
@@ -582,7 +589,7 @@ class Pseudonymiser:
                 if s.entity_type not in DATE_YIELDING_TYPES
                 or not any(s.overlaps(d) for d in dates)
             ]
-        winners = resolve_overlaps(raw)
+        winners = resolve_overlaps(raw, not_names=self._not_names)
         accepted, rejected = self.policy.split(
             w for w in winners if w.entity_type != SURROGATE_TYPE
         )
@@ -606,8 +613,8 @@ class Pseudonymiser:
                     )
                 )
             ]  # a masked type inside a kept container is replaced by a surrogate (fail closed)
-            accepted.extend(resolve_overlaps(inner))
-        accepted = resolve_overlaps(accepted)
+            accepted.extend(resolve_overlaps(inner, not_names=self._not_names))
+        accepted = resolve_overlaps(accepted, not_names=self._not_names)
         kept = [k for k in rejected if not any(a.contains(k) for a in accepted)]
         return accepted, kept
 

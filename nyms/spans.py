@@ -22,6 +22,8 @@ import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, asdict, replace
 
+from nyms.lexicon import BESIDE_NAMES, NAME_TITLES, NOT_NAMES  # noqa: F401  (BESIDE_NAMES, NAME_TITLES: re-exported)
+
 
 @dataclass(frozen=True)
 class Span:
@@ -74,42 +76,57 @@ def default_priority(span: Span) -> tuple:
 TRIMMABLE_TYPES = frozenset({"PERSON"})
 
 
-NAME_TITLES = ("Mr", "Mrs", "Ms", "Miss", "Mx", "Dr", "Prof", "hr", "fru", "Hr", "Fru")
-
-#: words that stand beside a name without being part of one: stored as a value, they would
-#: be replaced everywhere in the project from then on
-BESIDE_NAMES = frozenset(
-    w.casefold()
-    for w in (*NAME_TITLES, "Sir", "Madam", "Mme", "Mlle", "Herr", "Frau", "frk")
-    + ("and", "og", "und", "et", "or", "eller", "Dear", "Kære", "Hi", "Hej")
-)
-
 _WORD = re.compile(r"[^\W\d_]{2,}")
 
 
-def _is_name_piece(text: str, *, capitalised: bool = False) -> bool:
-    """A piece worth keeping holds a word of two letters or more that is not a label.
+def _is_name_piece(
+    text: str, *, not_names: frozenset[str], capitalised: bool = False
+) -> bool:
+    """A piece worth keeping holds a word of two letters or more that is not in *not_names*.
 
     Two letters, not three: Ib, Bo and Ek are names. A lone initial ("A.") beside a label is not.
     With ``capitalised``, the word must also start with a capital: beside a name of the same
     type, "chef" is a job title and "Hansen" a surname.
     """
     return any(
-        w.casefold() not in BESIDE_NAMES and (w[0].isupper() or not capitalised)
+        w.casefold() not in not_names and (w[0].isupper() or not capitalised)
         for w in _WORD.findall(text)
     )
 
 
-def _strip_ends(text: str, a: int, b: int) -> tuple[int, int]:
-    """``text[a:b]`` without space, punctuation, digits and label words (titles, "og", "and") at its ends."""
+_FIRST = re.compile(r"[\W\d_]+|[^\W\d_]+")
+_LAST = re.compile(r"[\W\d_]+\Z|[^\W\d_]+\Z")
+
+
+def _strip_ends(
+    text: str, a: int, b: int, *, not_names: frozenset[str] = NOT_NAMES
+) -> tuple[int, int]:
+    """``text[a:b]`` without space, punctuation, digits and words of *not_names* at its ends.
+
+    Words are split at hyphens and apostrophes, as on main: what is left of "Ek-Fru" is "Ek",
+    the name a later lone "Ek" is matched with. Role words that are sometimes surnames
+    ("Dommer", "Partner", "Klager" of "Klager-Quorndal") are not in *not_names*: told apart
+    from a surname only by their context, they stay (a role word stored as a name is a wrong
+    placeholder; a surname left in clear is a leak).
+    """
+
+    def drop(m: re.Match, words: frozenset[str]) -> bool:
+        word = m.group()
+        return not word[0].isalpha() or word.casefold() in words
+
+    # a title is written before a name, never after it: once a label has gone from the end,
+    # a title-word left there ("Åse Herr" of "Åse Herr CEO") is a surname, and stays
+    end_words = not_names
     while a < b:
-        m = re.match(r"[\W\d_]+|[^\W\d_]+", text[a:b])
-        if m and (not m.group().isalpha() or m.group().casefold() in BESIDE_NAMES):
-            a += m.end()
+        m = _FIRST.match(text, a, b)
+        if m and drop(m, not_names):
+            a = m.end()
             continue
-        m = re.search(r"[\W\d_]+\Z|[^\W\d_]+\Z", text[a:b])
-        if m and (not m.group().isalpha() or m.group().casefold() in BESIDE_NAMES):
-            b = a + m.start()
+        m = _LAST.search(text, a, b)
+        if m and drop(m, end_words):
+            if m.group()[0].isalpha() and m.group().casefold() not in BESIDE_NAMES:
+                end_words = not_names - BESIDE_NAMES
+            b = m.start()
             continue
         break
     return a, b
@@ -123,33 +140,35 @@ def _touches(piece: tuple[int, int], other: Span, span: Span) -> bool:
     return not any(ch.isalnum() for ch in gap)
 
 
-def _trim_loser(span: Span, chosen: list[Span]) -> list[Span]:
+def _trim_loser(
+    span: Span, chosen: list[Span], *, not_names: frozenset[str] = NOT_NAMES
+) -> list[Span]:
     """The parts of *span* outside every span in *chosen*, stripped, each holding a name word.
 
-    A part right beside a winner of the same type must start with a capital ("Hansen", not
-    "chef"), so a surname is not left in clear and a lowercase word is not made a second
-    placeholder stuck to the first.
+    Titles, greetings, conjunctions and labels that are never names (``CEO``, ``Vedr``) are
+    stripped from its ends. Right beside a winner of the same type, a part must also start with
+    a capital ("Hansen", not "chef").
     """
-    pieces = [(span.start, span.end)]
-    for c in chosen:
-        nxt = []
-        for a, b in pieces:
-            if c.end <= a or b <= c.start:
-                nxt.append((a, b))
-                continue
-            if a < c.start:
-                nxt.append((a, c.start))
-            if c.end < b:
-                nxt.append((c.end, b))
-        pieces = nxt
-    same = [c for c in chosen if c.entity_type == span.entity_type and c.overlaps(span)]
+    near = sorted((c for c in chosen if c.overlaps(span)), key=lambda c: c.start)
+    # one sweep in text order: the gaps between the winners, with the winners either side
+    pieces, position, left = [], span.start, None
+    for c in near:
+        if position < c.start:
+            pieces.append((position, c.start, left, c))
+        if c.end > position:
+            position, left = c.end, c
+    if position < span.end:
+        pieces.append((position, span.end, left, None))
     out = []
-    for a, b in pieces:
-        a, b = _strip_ends(span.text, a - span.start, b - span.start)
+    for a, b, *sides in pieces:
+        same = [c for c in sides if c and c.entity_type == span.entity_type]
+        a, b = _strip_ends(
+            span.text, a - span.start, b - span.start, not_names=not_names
+        )
         a, b = a + span.start, b + span.start
-        text = span.text[a - span.start : b - span.start]
         beside = any(_touches((a, b), c, span) for c in same)
-        if not _is_name_piece(text, capitalised=beside):
+        text = span.text[a - span.start : b - span.start]
+        if not _is_name_piece(text, not_names=not_names, capitalised=beside):
             continue
         out.append(replace(span, start=a, end=b, text=text, value=None))
     return out
@@ -160,11 +179,13 @@ def resolve_overlaps(
     *,
     priority: Callable[[Span], tuple] = default_priority,
     trim_types: frozenset[str] | set[str] = TRIMMABLE_TYPES,
+    not_names: frozenset[str] = NOT_NAMES,
 ) -> list[Span]:
     """Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.
 
     A losing span whose type is in *trim_types* is cut back to the parts outside the winners
-    rather than dropped, so a name that runs into an address is still pseudonymised.
+    rather than dropped, so a name that runs into an address is still pseudonymised. The
+    words of *not_names* (casefolded) are stripped from the ends of what is left.
 
     >>> s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]
     >>> [x.entity_type for x in resolve_overlaps(s)]
@@ -183,11 +204,16 @@ def resolve_overlaps(
             losers.append(span)
     # Second pass: what the losers leave outside the winners. It only ever adds coverage, so
     # a span that won on its own is never lost to a leftover.
-    queue = [(priority(loser), n, loser) for n, loser in enumerate(losers)]
+    queue = [(priority(loser), n, loser, False) for n, loser in enumerate(losers)]
     heapq.heapify(queue)
     count = len(queue)
+    seen: set[tuple[int, int, str]] = set()
     while queue:
-        _, _, piece = heapq.heappop(queue)
+        _, _, piece, trimmed = heapq.heappop(queue)
+        key = (piece.start, piece.end, piece.entity_type)
+        if key in seen:  # many losers leave the same piece: settle it once
+            continue
+        seen.add(key)
         blocking = [c for c in chosen if c.overlaps(piece)]
         # a stronger reading of the same name replaces the weaker one it covers
         replaced = [
@@ -201,8 +227,26 @@ def resolve_overlaps(
         if not hard:
             chosen = [c for c in chosen if c not in replaced] + [piece]
             continue
-        for rest in _trim_loser(piece, hard):  # always shorter than *piece*: this ends
-            heapq.heappush(queue, (priority(rest), count, rest))
+        # ... and a trimmed piece lends its score to a weaker one that covers it: stripped of
+        # a label ("Hr. Kim Kasserer" of "Hr. Kim Kasserer CEO"), it lies inside a weaker
+        # reading of the same name, which a later score threshold would otherwise drop,
+        # leaving the name in clear
+        cover = [
+            c
+            for c in hard
+            if c.entity_type == piece.entity_type
+            and c.contains(piece)
+            and piece.score > c.score
+        ]
+        if cover and trimmed:
+            chosen = [c for c in chosen if c not in cover] + [
+                replace(c, score=piece.score) for c in cover
+            ]
+            continue
+        for rest in _trim_loser(
+            piece, hard, not_names=not_names
+        ):  # always shorter than *piece*: this ends
+            heapq.heappush(queue, (priority(rest), count, rest, True))
             count += 1
     return sorted(chosen, key=lambda s: s.start)
 
