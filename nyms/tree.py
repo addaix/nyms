@@ -7,8 +7,12 @@ not read), JSON or YAML with ``\\u`` escapes for the same reason, a file that is
 or not readable, hidden files, links. The output appears only when all of it was written,
 with a manifest (:data:`MANIFEST_NAME`) of each file's path, hash and span count.
 
-A Word document is read as text (:mod:`nyms.documents`) and written as ``<name>.docx.txt``;
-the document itself is never copied.
+A Word document, and a PDF with a text layer, is read as text (:mod:`nyms.documents`) and
+written as ``<name>.docx.txt`` or ``<name>.pdf.txt``; the document itself is never copied.
+
+On the way back, :func:`reidentify_tree` reads the manifest and says which files were
+``edited``, ``added`` or are ``missing`` since; tokens the mapping cannot resolve (a lost
+value) are listed as ``unmatched``.
 
 File and folder names get tokens only (a date in a name is not shifted but replaced), from
 the first-pass detectors and from what the project knows, in any letter case, the parts of a
@@ -62,6 +66,8 @@ _MAX_NAME_BYTES = 255
 _GENITIVE = r"(?:['’]?s)?"
 MANIFEST_NAME = "nyms-manifest.json"
 MANIFEST_VERSION = 1
+#: a manifest larger than this is not read (it comes back from someone else)
+MAX_MANIFEST_BYTES = 16 * 1024 * 1024
 _NAME_SEPARATORS = re.compile(r"[_\-.]")
 _BRACKET_TOKEN = re.compile(r"\[[A-Z][A-Z_]*_\d+\]")
 
@@ -366,6 +372,7 @@ def reidentify_tree(
     source, out, p = Path(source), Path(out), pseudonymiser
     _check_folders(source, out)
     files, left_out = _text_files(source, suffixes)
+    checked = _against_manifest(source, files)
     restored, unmatched, planned = 0, set(), []
     for relative, text in files:
         names = []
@@ -382,4 +389,41 @@ def reidentify_tree(
         "restored": restored,
         "unmatched": sorted(unmatched),
         "left_out": left_out,
+        **checked,
+    }
+
+
+def _against_manifest(source: Path, files: list[tuple[Path, str]]) -> dict:
+    """What changed since :func:`pseudonymise_tree` wrote *source*, from its manifest:
+    ``edited``, ``added`` and ``missing`` paths. Nothing without a manifest (a folder nyms
+    did not write); the manifest came back from someone else, so it is size-capped and only
+    its well-formed paths are used."""
+    path = source / MANIFEST_NAME
+    try:
+        if path.stat().st_size > MAX_MANIFEST_BYTES:
+            return {"manifest": "unreadable"}
+        manifest = json.loads(path.read_text("utf-8"))
+        version = manifest.get("version")
+        if type(version) is not int or version != MANIFEST_VERSION:
+            return {"manifest": "unreadable"}
+        listed = {
+            f["path"]: f["sha256"]
+            for f in manifest["files"]
+            if isinstance(f.get("path"), str)
+            and all(_is_one_component(c) for c in f["path"].split("/"))
+            and f["path"].isprintable()
+        }
+    except FileNotFoundError:
+        return {"manifest": "none"}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return {"manifest": "unreadable"}
+    present = {}
+    for relative, text in files:
+        # a file is hashed as it was written: its text, normalised as nyms wrote it
+        present[relative.as_posix()] = hashlib.sha256(text.encode()).hexdigest()
+    return {
+        "manifest": "read",
+        "edited": sorted(k for k in present if k in listed and present[k] != listed[k]),
+        "added": sorted(k for k in present if k not in listed),
+        "missing": sorted(k for k in listed if k not in present),
     }
