@@ -431,7 +431,7 @@ class Labelled:
 
 def test_pronouns_and_role_nouns_are_not_people():
     # nyms#77: GLiNER's false positives on the labelled sets, and "Kunden" from the probe
-    noise = ["I", "me", "you", "everyone", "Customer", "Employees", "IT manager",
+    noise = ["I", "me", "everyone", "Customer", "Employees", "IT manager",
              "user's name", "Sir or Madam", "Kunden", "medarbejderne"]
     text = " | ".join(noise) + " | Ada Holm | Han | Will Brown | the Partner"
     fake = Labelled(*[(w, "person") for w in noise + ["Ada Holm", "Han", "Will Brown", "the Partner"]])
@@ -489,7 +489,8 @@ def test_a_surname_beside_a_first_pass_token_is_kept():
 
 def test_words_that_are_also_names_are_never_stop_words():
     names = ["Min", "An", "Sin", "Mine", "Vi", "Hun", "De", "Den", "Sig", "Din", "Dine", "Han",
-             "Sine", "My", "Du", "Or", "A. Min", "Patient Min", "Customer An", "Kunde", "Leder",
+             "Sine", "My", "Du", "Or", "He", "She", "Her", "You", "Sit", "Person", "Dear",
+             "Sender", "A. Min", "Patient Min", "Customer An", "Customer He", "Kunde", "Leder",
              "Chef", "Herr"]
     fake = Labelled(*[(n, "person") for n in names])
     text = " | ".join(names)

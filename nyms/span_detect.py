@@ -101,7 +101,7 @@ def is_stop_span(span: Span, stop_words: Mapping[str, frozenset[str]]) -> bool:
     if not stop or not _PLAIN_WORDS.fullmatch(span.text.strip()):
         return False
     words = _LETTERS.findall(_POSSESSIVE.sub("", span.text).casefold())
-    # joining words alone are no stop span ("Or" is a given name)
+    # joining words alone are no stop span ("Or" is a given name), in a caller's lists too
     return any(w not in JOINING_WORDS for w in words) and all(w in stop for w in words)
 
 

@@ -53,25 +53,27 @@ def name_words(names) -> frozenset[str]:
 
 #: Pronouns and indefinites, English and Danish ("I" is also the Danish plural you). Left out
 #: because they are also names (a name left in clear is a leak, a pronoun replaced is only
-#: noise): han, ham, man, min, mine, din, dine, sin, sine, sig, de, den, vi, hun, an, du, my.
+#: noise): han, ham, man, min, mine, din, dine, sin, sine, sig, sit, de, den, vi, hun, an, du,
+#: my, he, she, her, you (He, She, You, Sit and Her are Chinese and Hmong surnames).
 PRONOUNS = frozenset(
     (
-        "i me myself you your yours yourself yourselves he him his himself she her hers "
+        "i me myself your yours yourself yourselves him his himself hers "
         "herself we us our ours ourselves they them their theirs themselves it its "
         "everyone everybody someone somebody anyone anybody nobody who whom "
-        "jeg mig mit dig dit hende hendes os vores jer jeres dem deres sit "
+        "jeg mig mit dig dit hende hendes os vores jer jeres dem deres "
         "alle nogen ingen enhver"
     ).split()
 )
 
 #: Generic role nouns of forms and letters ("Customer", "IT manager", "Kunden"). Left out
-#: because they are also surnames: partner, dommer, klager, kunde, leder, chef, guest, owner.
+#: because they are also surnames: partner, dommer, klager, kunde, leder, chef, guest, owner,
+#: person, sender.
 ROLE_NOUNS = frozenset(
     (
         "customer customers client clients employee employees staff user users manager "
         "managers admin administrator team colleague colleagues member members applicant "
-        "applicants patient patients tenant landlord sender recipient name support "
-        "department person people visitor visitors "
+        "applicants patient patients tenant landlord recipient name support "
+        "department people visitor visitors "
         "kunden kunder kunderne medarbejder medarbejderen medarbejdere medarbejderne ansat "
         "ansatte bruger brugeren brugere brugerne lederen chefen kollega kollegaen kolleger "
         "kollegaer navn navnet afsender afsenderen modtager modtageren"
@@ -84,4 +86,4 @@ ROLE_NOUNS = frozenset(
 #: ("Sir or Madam", "the customer"), though never alone (``Or`` is a given name); not the titles
 #: of :data:`BESIDE_NAMES`, some of which are surnames (Herr).
 JOINING_WORDS = frozenset("the a and or og eller det en et".split())
-PERSON_STOP_WORDS = PRONOUNS | ROLE_NOUNS | JOINING_WORDS | frozenset("sir madam dear kære".split())
+PERSON_STOP_WORDS = PRONOUNS | ROLE_NOUNS | JOINING_WORDS | frozenset("sir madam kære".split())
