@@ -4,7 +4,7 @@
 
 ## Summary and recommendation
 
-- **Name the thing correctly**: pseudonymisation (GDPR Art. 4(5)), with the mapping and key as the "additional information" kept outside the pseudonymisation domain. Never claim anonymity; report coverage, not a risk score. The EDPB's 2025 guidelines and the CJEU's 2025 *EDPS v SRB* judgment are the framing; the final post-consultation EDPB text was not confirmed [1][2].
+- **Name the thing correctly**: pseudonymisation (GDPR Art. 4(5)), with the mapping and key as the "additional information" kept outside the pseudonymisation domain. Never claim anonymity; report coverage, not a risk score. The EDPB's 2025 guidelines and the CJEU's 2025 *EDPS v SRB* judgment are the framing; no final post-consultation EDPB text exists yet (checked 2026-12-20; the Board's reading of the judgment is in its draft Guidelines 02/2026 on anonymisation, see terminology-and-regulation.md) [1][2].
 - **Write the deterministic detectors natively.** No library has Danish recognisers; Presidio, the most mature, has none, and Google DLP has only the CPR type [3][4]. The CPR modulus-11 check cannot be a gate (numbers issued since October 2007 need not pass it) [5]. Study Presidio's span contract, context scoring and overlap rules; do not depend on it.
 - **Default surrogate: `[PERSON_1]`-style bracketed typed counters**, per project, because the only measured benchmark found them altered least by LLMs and restored at 99.99% with a tolerant restorer [6]. Readable keyed-word surrogates are the opt-in strategy and the stand-alone tool the user asked for; the EFF short wordlist (CC BY 3.0) renders them [7]. Unkeyed hashes are rejected [1].
 - **The store is the product's state**: a per-project `dol` store with the key held separately, encryption at rest as an optional codec, propagation of known values to every mention, and a tolerant, non-guessing re-identifier that reports invented tokens. Presidio's statelessness is the gap every LLM gateway had to fill [8][9].
@@ -41,7 +41,7 @@ All four put a detect / transform / reverse split at the centre, with character-
 
 1. Does the bracketed-token advantage hold for Danish and for current frontier models? Rerun the benchmark method on the Danish fixtures (an issue).
 2. Which Danish NER (DaCy, spaCy, GLiNER PII) is good enough for the second pass, measured by leakage rate on the fixtures?
-3. Is the final EDPB 01/2025 text changed on hashing and key separation?
+3. Is the final EDPB 01/2025 text changed on hashing and key separation? (Not published as of 2026-12-20.)
 4. A Danish name list with a redistributable licence: Danmarks Statistik's terms were not found.
 5. Quasi-identifier actions (date shifting, amount bucketing) and Art. 9 flags: deferred from the policy (ADR 0002).
 
