@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=eb4c61eb"></script>
+    <script src="../../_static/documentation_options.js?v=4f34e5f2"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.46" />
+  <meta name="docsearch:version" content="0.0.47" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -733,6 +733,7 @@ window.runMermaid = runMermaid;</script>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">heapq</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">bisect</span><span class="w"> </span><span class="kn">import</span> <span class="n">bisect_left</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">replace</span>
 
@@ -894,6 +895,47 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">out</span>
 
 
+<span class="k">class</span><span class="w"> </span><span class="nc">_Disjoint</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Spans that never overlap one another, sorted by ``(start, end)``, with an overlap query</span>
+<span class="sd">    in logarithmic time plus the hits: sorted so, their ends are sorted too (two spans with</span>
+<span class="sd">    ``a.start &lt;= b.start`` and ``a.end &gt; b.end`` would overlap), so the spans that overlap</span>
+<span class="sd">    ``[a, b)`` are a run that ends just before the first start at or after ``b``. Replaces the</span>
+<span class="sd">    scan of every winner for every span: ``resolve_overlaps`` on a dense 300,000-character</span>
+<span class="sd">    text went from 20.6 s to 0.14 s (nyms#91).</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_keys</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_spans</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">return</span> <span class="nb">iter</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_spans</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">overlapping</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">span</span><span class="p">:</span> <span class="n">Span</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The spans here that overlap *span* (:meth:`Span.overlaps`), in text order."""</span>
+        <span class="n">i</span> <span class="o">=</span> <span class="n">bisect_left</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_keys</span><span class="p">,</span> <span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>  <span class="c1"># every start before span.end</span>
+        <span class="n">hits</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">while</span> <span class="n">i</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_keys</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">span</span><span class="o">.</span><span class="n">start</span><span class="p">:</span>
+            <span class="n">i</span> <span class="o">-=</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_spans</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">overlaps</span><span class="p">(</span><span class="n">span</span><span class="p">):</span>
+                <span class="n">hits</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_spans</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">hits</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">span</span><span class="p">:</span> <span class="n">Span</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">i</span> <span class="o">=</span> <span class="n">bisect_left</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_keys</span><span class="p">,</span> <span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">span</span><span class="o">.</span><span class="n">end</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_keys</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">span</span><span class="o">.</span><span class="n">end</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_spans</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">span</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">remove</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">span</span><span class="p">:</span> <span class="n">Span</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Remove every span here equal to *span*."""</span>
+        <span class="n">i</span> <span class="o">=</span> <span class="n">bisect_left</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_keys</span><span class="p">,</span> <span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">span</span><span class="o">.</span><span class="n">end</span><span class="p">))</span>
+        <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_keys</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_keys</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">==</span> <span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">span</span><span class="o">.</span><span class="n">end</span><span class="p">):</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_spans</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">==</span> <span class="n">span</span><span class="p">:</span>
+                <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_keys</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">_spans</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+
+
 <div class="viewcode-block" id="resolve_overlaps">
 <a class="viewcode-back" href="../../_autosummary/nyms.spans.html#nyms.resolve_overlaps">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">resolve_overlaps</span><span class="p">(</span>
@@ -917,11 +959,13 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; [(x.entity_type, x.text) for x in resolve_overlaps([p, a])]</span>
 <span class="sd">    [('PERSON', 'Jane Smith'), ('ADDRESS', 'Baker Street 2')]</span>
 <span class="sd">    """</span>
-    <span class="n">chosen</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">chosen</span> <span class="o">=</span> <span class="n">_Disjoint</span><span class="p">()</span>
     <span class="n">losers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">span</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">spans</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">priority</span><span class="p">):</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">overlaps</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">chosen</span><span class="p">):</span>
-            <span class="n">chosen</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">span</span><span class="p">)</span>
+    <span class="c1"># a span of no characters replaces nothing (and its place among spans that start where</span>
+    <span class="c1"># it stands would be arbitrary)</span>
+    <span class="k">for</span> <span class="n">span</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">((</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">spans</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span> <span class="o">&gt;</span> <span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">),</span> <span class="n">key</span><span class="o">=</span><span class="n">priority</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">chosen</span><span class="o">.</span><span class="n">overlapping</span><span class="p">(</span><span class="n">span</span><span class="p">):</span>
+            <span class="n">chosen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">span</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">span</span><span class="o">.</span><span class="n">entity_type</span> <span class="ow">in</span> <span class="n">trim_types</span><span class="p">:</span>
             <span class="n">losers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">span</span><span class="p">)</span>
     <span class="c1"># Second pass: what the losers leave outside the winners. It only ever adds coverage, so</span>
@@ -936,7 +980,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>  <span class="c1"># many losers leave the same piece: settle it once</span>
             <span class="k">continue</span>
         <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-        <span class="n">blocking</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">chosen</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">overlaps</span><span class="p">(</span><span class="n">piece</span><span class="p">)]</span>
+        <span class="n">blocking</span> <span class="o">=</span> <span class="n">chosen</span><span class="o">.</span><span class="n">overlapping</span><span class="p">(</span><span class="n">piece</span><span class="p">)</span>
         <span class="c1"># a stronger reading of the same name replaces the weaker one it covers</span>
         <span class="n">replaced</span> <span class="o">=</span> <span class="p">[</span>
             <span class="n">c</span>
@@ -947,7 +991,9 @@ window.runMermaid = runMermaid;</script>
         <span class="p">]</span>
         <span class="n">hard</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">blocking</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">replaced</span><span class="p">]</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">hard</span><span class="p">:</span>
-            <span class="n">chosen</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">chosen</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">replaced</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">piece</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">replaced</span><span class="p">:</span>
+                <span class="n">chosen</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
+            <span class="n">chosen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">piece</span><span class="p">)</span>
             <span class="k">continue</span>
         <span class="c1"># ... and a trimmed piece lends its score to a weaker one that covers it: stripped of</span>
         <span class="c1"># a label ("Hr. Kim Kasserer" of "Hr. Kim Kasserer CEO"), it lies inside a weaker</span>
@@ -961,16 +1007,16 @@ window.runMermaid = runMermaid;</script>
             <span class="ow">and</span> <span class="n">piece</span><span class="o">.</span><span class="n">score</span> <span class="o">&gt;</span> <span class="n">c</span><span class="o">.</span><span class="n">score</span>
         <span class="p">]</span>
         <span class="k">if</span> <span class="n">cover</span> <span class="ow">and</span> <span class="n">trimmed</span><span class="p">:</span>
-            <span class="n">chosen</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">chosen</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">cover</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span>
-                <span class="n">replace</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">score</span><span class="o">=</span><span class="n">piece</span><span class="o">.</span><span class="n">score</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cover</span>
-            <span class="p">]</span>
+            <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cover</span><span class="p">:</span>
+                <span class="n">chosen</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
+                <span class="n">chosen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">replace</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">score</span><span class="o">=</span><span class="n">piece</span><span class="o">.</span><span class="n">score</span><span class="p">))</span>
             <span class="k">continue</span>
         <span class="k">for</span> <span class="n">rest</span> <span class="ow">in</span> <span class="n">_trim_loser</span><span class="p">(</span>
             <span class="n">piece</span><span class="p">,</span> <span class="n">hard</span><span class="p">,</span> <span class="n">not_names</span><span class="o">=</span><span class="n">not_names</span>
         <span class="p">):</span>  <span class="c1"># always shorter than *piece*: this ends</span>
             <span class="n">heapq</span><span class="o">.</span><span class="n">heappush</span><span class="p">(</span><span class="n">queue</span><span class="p">,</span> <span class="p">(</span><span class="n">priority</span><span class="p">(</span><span class="n">rest</span><span class="p">),</span> <span class="n">count</span><span class="p">,</span> <span class="n">rest</span><span class="p">,</span> <span class="kc">True</span><span class="p">))</span>
             <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
-    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">chosen</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">chosen</span><span class="p">)</span></div>
 
 
 
