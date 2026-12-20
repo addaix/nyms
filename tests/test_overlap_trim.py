@@ -484,3 +484,34 @@ def test_two_declared_people_sharing_a_label_word_surname_keep_it_covered():
         "Kære Anne Mobil\nH. C. Andersens Boulevard 12\n1553 København V"
     ).text
     assert "Mobil" not in out, out
+
+
+def test_the_winner_index_finds_exactly_the_overlapping_winners():
+    """nyms#91: the overlap query over the winners (sorted, disjoint) against a full scan."""
+    import random
+
+    from nyms.spans import _Disjoint
+
+    rng = random.Random(91)
+    for _ in range(300):
+        index, held, position = _Disjoint(), [], 0
+        while position < 200:
+            position += rng.randint(0, 6)
+            end = position + rng.randint(1, 8)
+            span = Span(position, end, "X", "x" * (end - position))
+            index.add(span)
+            held.append(span)
+            position = end
+        for _ in range(20):
+            a = rng.randint(0, 210)
+            q = Span(a, a + rng.randint(1, 30), "Q", "")
+            assert index.overlapping(q) == [s for s in held if s.overlaps(q)]
+        gone = rng.choice(held)
+        index.remove(gone)
+        assert list(index) == [s for s in held if s != gone]
+
+
+def test_a_span_of_no_characters_replaces_nothing():
+    empty = Span(3, 3, "CPR", "", 1.0)
+    name = Span(0, 8, "PERSON", "Jane Doe", 0.9)
+    assert resolve_overlaps([empty, name]) == [name]
