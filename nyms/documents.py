@@ -22,8 +22,10 @@ text of a PDF before sharing it**. Without ``pypdf`` installed, ``.pdf`` is not 
 from __future__ import annotations
 
 import re
+import time
 import zipfile
 from collections.abc import Callable, Iterator, Mapping
+from importlib import metadata
 from importlib.util import find_spec
 from pathlib import Path
 from types import MappingProxyType
@@ -123,31 +125,49 @@ def docx_text(path: str | Path) -> str:
     return "".join(f"{line}\n" for line in lines)
 
 
-#: limits on a PDF: pages read, and characters of text kept
+#: limits on a PDF: pages read, characters of text kept, bytes of page content (summed over
+#: pages, so one stream shared by every page counts once per page) and seconds spent reading
+#: (checked between pages): a small file can hold millions of drawing operators
 MAX_PDF_PAGES = 2_000
 MAX_PDF_CHARS = 20_000_000
+MAX_PDF_CONTENT_BYTES = 64 * 1024 * 1024
+MAX_PDF_SECONDS = 60.0
+#: the oldest pypdf used: 6.0 bounds what a compressed stream may expand to
+_MIN_PYPDF = 6
 
 
 def pdf_text(path: str | Path) -> str:
     """The text layer of the ``.pdf`` file at *path*, page by page (needs ``pypdf``).
 
     Raises ``ValueError`` (naming no file) for anything that is not a readable PDF, an
-    encrypted one included, and ``ImportError`` when ``pypdf`` is not installed.
+    encrypted one or one beyond the limits included, and ``ImportError`` when ``pypdf`` is
+    not installed (a broken install is a ``ValueError``, so a folder run leaves the file out).
     """
     try:
         from pypdf import PdfReader
     except ImportError:
-        raise ImportError(
-            "reading a PDF needs the optional dependency: pip install 'nyms[pdf]'"
-        ) from None
+        if find_spec("pypdf") is None:
+            raise ImportError(
+                "reading a PDF needs the optional dependency: pip install 'nyms[pdf]'"
+            ) from None
+        raise ValueError("no usable PDF reader") from None
+    began = time.monotonic()
     try:
         reader = PdfReader(str(path))
         if reader.is_encrypted:
             raise ValueError("encrypted")
         if len(reader.pages) > MAX_PDF_PAGES:
             raise ValueError("too many pages")
+        content = 0
+        for page in reader.pages:
+            stream = page.get_contents()
+            content += len(stream.get_data()) if stream is not None else 0
+            if content > MAX_PDF_CONTENT_BYTES:
+                raise ValueError("too much page content")
         pages, size = [], 0
         for page in reader.pages:
+            if time.monotonic() - began > MAX_PDF_SECONDS:
+                raise ValueError("too slow to read")
             text = (page.extract_text() or "").rstrip("\n")
             size += len(text)
             if size > MAX_PDF_CHARS:
@@ -158,13 +178,25 @@ def pdf_text(path: str | Path) -> str:
     return "".join(f"{page}\n" for page in pages if page)
 
 
+def _pypdf_usable() -> bool:
+    """``pypdf`` is installed, at version :data:`_MIN_PYPDF` or later (read from its
+    metadata: importing it here would slow every import of nyms)."""
+    if find_spec("pypdf") is None:
+        return False
+    try:
+        major = int(metadata.version("pypdf").split(".")[0])
+    except (metadata.PackageNotFoundError, ValueError):
+        return False
+    return major >= _MIN_PYPDF
+
+
 def _extractors() -> Mapping[str, Callable[[Path], str]]:
     found: dict[str, Callable[[Path], str]] = {".docx": docx_text}
-    if find_spec("pypdf") is not None:
+    if _pypdf_usable():
         found[".pdf"] = pdf_text
     return MappingProxyType(found)
 
 
 #: suffix -> ``path -> text``, for files whose text is not the file itself (``.pdf`` only
-#: when ``pypdf`` is installed)
+#: when ``pypdf`` 6 or later is installed)
 EXTRACTORS: Mapping[str, Callable[[Path], str]] = _extractors()

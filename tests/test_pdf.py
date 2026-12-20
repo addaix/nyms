@@ -106,6 +106,29 @@ def test_a_pdf_beyond_the_page_limit_is_refused(tmp_path, monkeypatch):
         pdf_text(tmp_path / "a.pdf")
 
 
+def test_a_pdf_beyond_the_content_budget_is_refused_before_any_text_is_read(
+    tmp_path, monkeypatch
+):
+    _pdf(tmp_path / "a.pdf", ["one"], ["two"])
+    monkeypatch.setattr(documents, "MAX_PDF_CONTENT_BYTES", 10)
+    with pytest.raises(ValueError):
+        pdf_text(tmp_path / "a.pdf")
+
+
+def test_a_pdf_that_takes_too_long_is_refused(tmp_path, monkeypatch):
+    _pdf(tmp_path / "a.pdf", ["one"], ["two"])
+    monkeypatch.setattr(documents, "MAX_PDF_SECONDS", -1.0)
+    with pytest.raises(ValueError):
+        pdf_text(tmp_path / "a.pdf")
+
+
+def test_an_old_pypdf_is_not_used(monkeypatch):
+    monkeypatch.setattr(documents.metadata, "version", lambda name: "5.9.0")
+    assert ".pdf" not in documents._extractors()
+    monkeypatch.setattr(documents.metadata, "version", lambda name: "6.0.0")
+    assert ".pdf" in documents._extractors()
+
+
 def test_without_pypdf_a_pdf_is_left_out_not_read(tmp_path, monkeypatch):
     monkeypatch.setattr(documents, "find_spec", lambda name, *a: None)
     assert ".pdf" not in documents._extractors()
