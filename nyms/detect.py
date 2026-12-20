@@ -38,7 +38,7 @@ from functools import lru_cache
 from importlib import resources
 from typing import Protocol, runtime_checkable
 
-from nyms.lexicon import NOBODYS_NAMES, name_words
+from nyms.lexicon import LABEL_HEADS, NOBODYS_NAMES, name_words
 from nyms.spans import Span, resolve_overlaps
 from nyms.taxonomy import SURROGATE_TYPE
 
@@ -122,6 +122,16 @@ def _context_re(words: tuple[str, ...]) -> re.Pattern:
     return re.compile(
         r"(?i)(?<![\w])(?:" + "|".join(re.escape(w) for w in words) + r")"
     )
+
+
+def uses_crlf(text: str) -> bool:
+    """Every line break of *text* is ``\\r\\n`` (and there is one): the output is given the
+    same line ends (nyms#87). Mixed line ends are not restored: the output has ``\\n``.
+
+    >>> uses_crlf("a\\r\\nb\\r\\n"), uses_crlf("a\\nb"), uses_crlf("a\\r\\nb\\nc"), uses_crlf("ab")
+    (True, False, False, False)
+    """
+    return "\r\n" in text and "\n" not in text.replace("\r\n", "")
 
 
 def normalise_text(text: str) -> str:
@@ -262,7 +272,13 @@ _HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
 #: unless the next line opens a label ("To:", "Subject:"), which a name never swallows
 #: (nyms#80). A blank line, and the other line separators, always end a name. A surname
 #: that wraps onto a line and takes a colon reads as a label: a shape rule cannot tell them apart.
-_LABEL = rf"{_CAP_WORD}(?:[ \t-]{_CAP_WORD}){{0,2}}\.?{_HSPACE}?:"
+_LABEL = (
+    rf"(?:{_CAP_WORD}(?:[ \t-]{_CAP_WORD}){{0,2}}"
+    # or a known label word, capitalised, then up to two words in any case ("Sent from:",
+    # "Cpr-nr.:"): "From: Hans\nSent from: phone" kept "Sent" in the name (nyms#87)
+    rf"|(?=[{_UC}])(?i:{'|'.join(re.escape(w) for w in sorted(LABEL_HEADS, key=len, reverse=True))})"
+    rf"(?![{_UC}{_LC}])(?:[ \t.-]+[\w.]+){{0,2}})\.?{_HSPACE}?:"
+)
 _NSEP = rf"(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL}))"
 #: Initials take the same separators as the words: "H.\nC. Andersen", wrapped between them,
 #: is one name (a line break there left the whole name in clear).
