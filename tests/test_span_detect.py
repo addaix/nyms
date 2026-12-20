@@ -462,3 +462,41 @@ def test_dropped_stop_words_still_leave_the_names_pseudonymised():
     r = ps.pseudonymise(text)
     assert "Zerlinda" not in r.text and "Markovitz" not in r.text and "Customer" in r.text
     assert ps.reidentify(r.text).text == text
+
+
+def test_a_surname_beside_a_first_pass_token_is_kept():
+    # review of #95: "[PERSON_1] Min" read as the words "person" and "min"
+    from nyms.surrogates import KeyedHash
+
+    for strategy in (None, KeyedHash(b"k" * 32)):
+        kw = {"strategy": strategy} if strategy else {}
+        fake = Labelled(("Ada", "person"))
+
+        class Second:
+            def predict_entities(self, text, labels, *, threshold):
+                import re
+
+                m = re.search(r"(?:\[PERSON_\d+\]|##PERSON_[0-9a-f]+##) (?:Min|Vi)", text)
+                return [{"start": m.start(), "end": m.end(), "label": "person", "score": 0.9}] if m else []
+
+        ps = Pseudonymiser("t", store={}, key=b"k" * 32, detectors=[_detector(fake)],
+                           post_detectors=[GlinerDetector(load=lambda m: Second())], **kw)
+        for text in ("Ada Min wrote.", "Ada Vi wrote."):
+            r = ps.pseudonymise(text)
+            assert "Min" not in r.text and " Vi " not in r.text, (strategy, r.text)
+            assert ps.reidentify(r.text).text == text
+
+
+def test_words_that_are_also_names_are_never_stop_words():
+    names = ["Min", "An", "Sin", "Mine", "Vi", "Hun", "De", "Den", "Sig", "Din", "Han",
+             "A. Min", "Patient Min", "Customer An", "Kunde", "Leder", "Chef", "Herr"]
+    fake = Labelled(*[(n, "person") for n in names])
+    text = " | ".join(names)
+    got = {s.text for s in _detector(fake)(text)}
+    for n in names:
+        assert any(n in g for g in got), (n, got)
+
+
+def test_a_callers_stop_words_are_matched_regardless_of_case():
+    fake = Labelled(("Customer", "person"))
+    assert _detector(fake, stop_words={"PERSON": frozenset({"Customer"})})("Customer") == []

@@ -49,3 +49,40 @@ def name_words(names) -> frozenset[str]:
     ['anne', 'ek', 'fru', 'ib', 'mobil']
     """
     return frozenset(w.casefold() for n in names for w in re.findall(r"[^\W\d_]+", n))
+
+
+#: Pronouns and indefinites, English and Danish ("I" is also the Danish plural you). Left out
+#: because they are also names (a name left in clear is a leak, a pronoun replaced is only
+#: noise): han, ham, man, min, mine, din, sin, sig, de, den, vi, hun, an.
+PRONOUNS = frozenset(
+    (
+        "i me my myself you your yours yourself yourselves he him his himself she her hers "
+        "herself we us our ours ourselves they them their theirs themselves it its "
+        "everyone everybody someone somebody anyone anybody nobody who whom "
+        "jeg mig mit du dig dit dine hende hendes os vores jer jeres dem deres sit sine "
+        "alle nogen ingen enhver"
+    ).split()
+)
+
+#: Generic role nouns of forms and letters ("Customer", "IT manager", "Kunden"). Left out
+#: because they are also surnames: partner, dommer, klager, kunde, leder, chef, guest, owner.
+ROLE_NOUNS = frozenset(
+    (
+        "customer customers client clients employee employees staff user users manager "
+        "managers admin administrator team colleague colleagues member members applicant "
+        "applicants patient patients tenant landlord sender recipient name support "
+        "department person people visitor visitors "
+        "kunden kunder kunderne medarbejder medarbejderen medarbejdere medarbejderne ansat "
+        "ansatte bruger brugeren brugere brugerne lederen chefen kollega kollegaen kolleger "
+        "kollegaer navn navnet afsender afsenderen modtager modtageren"
+    ).split()
+)
+
+#: What a model takes for a person though it names no one (nyms#77, measured in
+#: docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is
+#: dropped by :class:`nyms.span_detect.GlinerDetector`. Joining words come with them
+#: ("Sir or Madam", "the customer"); not the titles of :data:`BESIDE_NAMES`, some of which are
+#: surnames (Herr).
+PERSON_STOP_WORDS = PRONOUNS | ROLE_NOUNS | frozenset(
+    "the a and or og eller det en et sir madam dear kære".split()
+)

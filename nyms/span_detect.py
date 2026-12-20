@@ -46,6 +46,7 @@ from types import MappingProxyType
 from typing import Any, ClassVar
 
 from nyms.errors import DeidentificationError
+from nyms.lexicon import PERSON_STOP_WORDS
 from nyms.spans import Span
 from nyms.taxonomy import tier_of
 
@@ -75,53 +76,31 @@ GLINER_LABELS: Mapping[str, str] = MappingProxyType(
         "api key": "CREDENTIAL",
     }
 )
-#: Words GLiNER takes for a person though they name no one (nyms#77, measured in
-#: docs/research/gliner-measured-2026-12-10.md): pronouns, and the generic role nouns of
-#: forms and letters ("Customer", "IT manager", "Sir or Madam", "Kunden"). A PERSON span made
-#: only of these words is dropped. Left out on purpose, because they are also names (a name
-#: left in clear is a leak, a pronoun replaced is only noise): Han, Ham, Man, Will, Guest,
-#: Owner, Mark, and role words that are surnames (Partner, Dommer, Klager).
-PERSON_STOP_WORDS = frozenset(
-    (
-        # English pronouns and indefinites
-        "i me my mine myself you your yours yourself yourselves he him his himself she her "
-        "hers herself we us our ours ourselves they them their theirs themselves it its "
-        "everyone everybody someone somebody anyone anybody nobody who whom "
-        # English generic roles
-        "customer customers client clients employee employees staff user users manager "
-        "managers admin administrator team colleague colleagues member members applicant "
-        "applicants patient patients tenant landlord sender recipient name sir madam "
-        "support department person people visitor visitors "
-        # Danish pronouns and indefinites ("I" is the plural you)
-        "jeg mig min mit mine du dig din dit dine hun hende hendes vi os vores jer jeres "
-        "de dem deres sig sin sit sine alle nogen ingen enhver "
-        # Danish generic roles
-        "kunde kunden kunder kunderne medarbejder medarbejderen medarbejdere medarbejderne "
-        "ansat ansatte bruger brugeren brugere brugerne leder lederen chef chefen kollega "
-        "kollegaen kolleger kollegaer navn navnet afsender afsenderen modtager modtageren "
-        # what joins them ("Sir or Madam", "the customer")
-        "or and the a an eller og en et den det"
-    ).split()
-)
 #: entity type -> words a span of that type may not be made of only
 DEFAULT_STOP_WORDS: Mapping[str, frozenset[str]] = MappingProxyType(
     {"PERSON": PERSON_STOP_WORDS}
 )
 _POSSESSIVE = re.compile(r"['’]s\b")
+#: plain words: letters, blanks, and the apostrophes, hyphens and periods inside a phrase; a
+#: span with anything else (digits, brackets, ``_``, ``#``: a surrogate token beside a word,
+#: ``[PERSON_1] Min``) is never a stop span, so a surname beside a token is kept
+_PLAIN_WORDS = re.compile(r"[^\W\d_]+(?:[\s'’.-]+[^\W\d_]+)*[.]?")
 _LETTERS = re.compile(r"[^\W\d_]+")
 
 
 def is_stop_span(span: Span, stop_words: Mapping[str, frozenset[str]]) -> bool:
-    """Whether every word of *span* (casefolded, a possessive ``'s`` aside) is a stop word of
-    its type: ``"IT manager"``, ``"user's name"`` and ``"Sir or Madam"`` are, ``"Ada"`` and
-    ``"IT manager Ada Holm"`` are not.
+    """Whether *span* is plain words, every one (casefolded, a possessive ``'s`` aside) a stop
+    word of its type: ``"IT manager"``, ``"user's name"`` and ``"Sir or Madam"`` are;
+    ``"Ada"``, ``"IT manager Ada Holm"`` and ``"[PERSON_1] Min"`` are not.
 
     >>> stop = {"PERSON": PERSON_STOP_WORDS}
-    >>> [is_stop_span(Span(0, 1, "PERSON", t), stop) for t in ("user's name", "Ada", "Kunden")]
-    [True, False, True]
+    >>> [is_stop_span(Span(0, 1, "PERSON", t), stop) for t in ("user's name", "Ada", "Kunden", "[PERSON_1] you")]
+    [True, False, True, False]
     """
+    stop = stop_words.get(span.entity_type)
+    if not stop or not _PLAIN_WORDS.fullmatch(span.text.strip()):
+        return False
     words = _LETTERS.findall(_POSSESSIVE.sub("", span.text).casefold())
-    stop = stop_words.get(span.entity_type, frozenset())
     return bool(words) and all(w in stop for w in words)
 
 
@@ -273,6 +252,9 @@ class GlinerDetector:
     entity_type: str | None = None  # it emits several types
 
     def __post_init__(self) -> None:
+        self.stop_words = MappingProxyType(
+            {t: frozenset(w.casefold() for w in ws) for t, ws in self.stop_words.items()}
+        )
         self._loaded: Any = None
         self._cost: Any = _UNSET  # the model's word -> subwords, once read
         self._limit: int | None = None  # its tokenizer's own limit, when it states one
