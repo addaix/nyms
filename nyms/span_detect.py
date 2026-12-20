@@ -75,6 +75,56 @@ GLINER_LABELS: Mapping[str, str] = MappingProxyType(
         "api key": "CREDENTIAL",
     }
 )
+#: Words GLiNER takes for a person though they name no one (nyms#77, measured in
+#: docs/research/gliner-measured-2026-12-10.md): pronouns, and the generic role nouns of
+#: forms and letters ("Customer", "IT manager", "Sir or Madam", "Kunden"). A PERSON span made
+#: only of these words is dropped. Left out on purpose, because they are also names (a name
+#: left in clear is a leak, a pronoun replaced is only noise): Han, Ham, Man, Will, Guest,
+#: Owner, Mark, and role words that are surnames (Partner, Dommer, Klager).
+PERSON_STOP_WORDS = frozenset(
+    (
+        # English pronouns and indefinites
+        "i me my mine myself you your yours yourself yourselves he him his himself she her "
+        "hers herself we us our ours ourselves they them their theirs themselves it its "
+        "everyone everybody someone somebody anyone anybody nobody who whom "
+        # English generic roles
+        "customer customers client clients employee employees staff user users manager "
+        "managers admin administrator team colleague colleagues member members applicant "
+        "applicants patient patients tenant landlord sender recipient name sir madam "
+        "support department person people visitor visitors "
+        # Danish pronouns and indefinites ("I" is the plural you)
+        "jeg mig min mit mine du dig din dit dine hun hende hendes vi os vores jer jeres "
+        "de dem deres sig sin sit sine alle nogen ingen enhver "
+        # Danish generic roles
+        "kunde kunden kunder kunderne medarbejder medarbejderen medarbejdere medarbejderne "
+        "ansat ansatte bruger brugeren brugere brugerne leder lederen chef chefen kollega "
+        "kollegaen kolleger kollegaer navn navnet afsender afsenderen modtager modtageren "
+        # what joins them ("Sir or Madam", "the customer")
+        "or and the a an eller og en et den det"
+    ).split()
+)
+#: entity type -> words a span of that type may not be made of only
+DEFAULT_STOP_WORDS: Mapping[str, frozenset[str]] = MappingProxyType(
+    {"PERSON": PERSON_STOP_WORDS}
+)
+_POSSESSIVE = re.compile(r"['’]s\b")
+_LETTERS = re.compile(r"[^\W\d_]+")
+
+
+def is_stop_span(span: Span, stop_words: Mapping[str, frozenset[str]]) -> bool:
+    """Whether every word of *span* (casefolded, a possessive ``'s`` aside) is a stop word of
+    its type: ``"IT manager"``, ``"user's name"`` and ``"Sir or Madam"`` are, ``"Ada"`` and
+    ``"IT manager Ada Holm"`` are not.
+
+    >>> stop = {"PERSON": PERSON_STOP_WORDS}
+    >>> [is_stop_span(Span(0, 1, "PERSON", t), stop) for t in ("user's name", "Ada", "Kunden")]
+    [True, False, True]
+    """
+    words = _LETTERS.findall(_POSSESSIVE.sub("", span.text).casefold())
+    stop = stop_words.get(span.entity_type, frozenset())
+    return bool(words) and all(w in stop for w in words)
+
+
 _UNSET = object()
 #: how the model counts words
 _WORD_RE = re.compile(r"\w+(?:[-_]\w+)*|\S")
@@ -213,6 +263,11 @@ class GlinerDetector:
     max_tokens: int | None = DEFAULT_MAX_TOKENS
     #: ``model -> (word -> subwords)``, or ``None`` where the model gives no tokenizer
     subwords: Callable[[Any], Callable[[str], int] | None] = subword_counter
+    #: entity type -> words a span of it may not be made of only (pronouns, role nouns);
+    #: pass ``{}`` to keep every span the model reports
+    stop_words: Mapping[str, frozenset[str]] = field(
+        default_factory=lambda: DEFAULT_STOP_WORDS
+    )
     name: str = "gliner"
     is_model: ClassVar[bool] = True
     entity_type: str | None = None  # it emits several types
@@ -246,7 +301,10 @@ class GlinerDetector:
                 answers = self._model().predict_entities(
                     piece, list(self.labels), threshold=self.threshold
                 )
-                found.extend(self._span(a, piece, offset) for a in answers)
+                spans = (self._span(a, piece, offset) for a in answers)
+                found.extend(
+                    s for s in spans if not is_stop_span(s, self.stop_words)
+                )
         except DeidentificationError as e:
             failure = str(e)
         except Exception as e:  # the library's own failure, whatever its type
