@@ -32,7 +32,7 @@ What it says:
 - **Summary and reply scores are not a loss measure on their own.** They compare two free-text answers of a model that words the same answer differently each time; the floor (the same task run twice on the original text) was not measured, so 0.64 and 0.53 are upper-bounded by that noise, not by pseudonymisation. The two policies are within noise of each other on both.
 - **Dates: tokens did as well as shifted dates here** (1.0 against 0.9). With 20 documents, a 0.1 difference is one or two documents; the fake's opposite result (shift better) holds for a model that copies, and this run does not settle it for a model that rewrites dates.
 
-**Not run yet.** The full 54 documents, and a measured noise floor (each task twice on the original text) to read the summary and reply scores against.
+**Not run yet.** The full 54 documents, and a measured noise floor to read the summary and reply scores against. The harness has the floor since nyms#31's second PR: `--floor` adds a `floor` row (each task asked a second time on the original text, scored against the first), and the answers on the original text are asked once per document and task rather than once per policy. The run is `python misc/eval/endtoend.py --cloud aix:claude-cli/haiku --floor --out <file>`: about 650 model calls (54 documents, 3 tasks, 2 policies, the original and the floor).
 
 The harness needed one fix to reach a real model: it points `HOME` at a temporary folder so nyms touches no user data, and that also hid the Claude Code CLI's login; the cloud backend now runs each call with the environment it was created in.
 
