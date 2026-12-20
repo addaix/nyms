@@ -86,4 +86,6 @@ ROLE_NOUNS = frozenset(
 #: ("Sir or Madam", "the customer"), though never alone (``Or`` is a given name); not the titles
 #: of :data:`BESIDE_NAMES`, some of which are surnames (Herr).
 JOINING_WORDS = frozenset("the a and or og eller det en et".split())
-PERSON_STOP_WORDS = PRONOUNS | ROLE_NOUNS | JOINING_WORDS | frozenset("sir madam kære".split())
+PERSON_STOP_WORDS = (
+    PRONOUNS | ROLE_NOUNS | JOINING_WORDS | frozenset("sir madam kære".split())
+)

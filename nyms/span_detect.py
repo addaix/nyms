@@ -254,7 +254,10 @@ class GlinerDetector:
 
     def __post_init__(self) -> None:
         self.stop_words = MappingProxyType(
-            {t: frozenset(w.casefold() for w in ws) for t, ws in self.stop_words.items()}
+            {
+                t: frozenset(w.casefold() for w in ws)
+                for t, ws in self.stop_words.items()
+            }
         )
         self._loaded: Any = None
         self._cost: Any = _UNSET  # the model's word -> subwords, once read
@@ -285,9 +288,7 @@ class GlinerDetector:
                     piece, list(self.labels), threshold=self.threshold
                 )
                 spans = (self._span(a, piece, offset) for a in answers)
-                found.extend(
-                    s for s in spans if not is_stop_span(s, self.stop_words)
-                )
+                found.extend(s for s in spans if not is_stop_span(s, self.stop_words))
         except DeidentificationError as e:
             failure = str(e)
         except Exception as e:  # the library's own failure, whatever its type
