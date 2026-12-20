@@ -412,3 +412,93 @@ def test_a_blank_before_the_line_break_after_an_initial_keeps_the_name(prose, le
     """Review round 3 of nyms#89: caught on main and before nyms#83."""
     text, back = _pseudo(prose)
     assert leaked not in text and back == prose
+
+
+class Labelled:
+    """Reports each given ``(text, label)`` at its first occurrence."""
+
+    def __init__(self, *answers):
+        self.answers = answers
+
+    def predict_entities(self, text, labels, *, threshold):
+        out = []
+        for word, label in self.answers:
+            i = text.find(word)
+            if i >= 0:
+                out.append({"start": i, "end": i + len(word), "label": label, "score": 0.9})
+        return out
+
+
+def test_pronouns_and_role_nouns_are_not_people():
+    # nyms#77: GLiNER's false positives on the labelled sets, and "Kunden" from the probe
+    noise = ["I", "me", "everyone", "Customer", "Employees", "IT manager",
+             "user's name", "Sir or Madam", "Kunden", "medarbejderne"]
+    text = " | ".join(noise) + " | Ada Holm | Han | Will Brown | the Partner"
+    fake = Labelled(*[(w, "person") for w in noise + ["Ada Holm", "Han", "Will Brown", "the Partner"]])
+    got = [s.text for s in _detector(fake)(text)]
+    # a name, and words that are also names or surnames, are kept
+    assert got == ["Ada Holm", "Han", "Will Brown", "the Partner"], got
+
+
+def test_a_name_beside_a_role_word_is_kept_whole():
+    fake = Labelled(("IT manager Ada Holm", "person"), ("customer's", "person"))
+    got = [s.text for s in _detector(fake)("Our IT manager Ada Holm wrote to the customer's office.")]
+    assert got == ["IT manager Ada Holm"]
+
+
+def test_stop_words_are_per_type_and_can_be_turned_off():
+    fake = Labelled(("Customer", "person"), ("Support", "organization"))
+    text = "Customer Support"
+    assert [(s.text, s.entity_type) for s in _detector(fake)(text)] == [("Support", "ORG")]
+    assert [s.text for s in _detector(fake, stop_words={})(text)] == ["Customer", "Support"]
+    custom = _detector(fake, stop_words={"ORG": frozenset({"support"})})
+    assert [s.text for s in custom(text)] == ["Customer"]
+
+
+def test_dropped_stop_words_still_leave_the_names_pseudonymised():
+    fake = Labelled(("Customer", "person"), ("Zerlinda Markovitz", "person"))
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, detectors=[_detector(fake)])
+    text = "Customer Zerlinda Markovitz called."
+    r = ps.pseudonymise(text)
+    assert "Zerlinda" not in r.text and "Markovitz" not in r.text and "Customer" in r.text
+    assert ps.reidentify(r.text).text == text
+
+
+def test_a_surname_beside_a_first_pass_token_is_kept():
+    # review of #95: "[PERSON_1] Min" read as the words "person" and "min"
+    from nyms.surrogates import KeyedHash
+
+    for strategy in (None, KeyedHash(b"k" * 32)):
+        kw = {"strategy": strategy} if strategy else {}
+        fake = Labelled(("Ada", "person"))
+
+        class Second:
+            def predict_entities(self, text, labels, *, threshold):
+                import re
+
+                m = re.search(r"(?:\[PERSON_\d+\]|##PERSON_[0-9a-f]+##) (?:Min|Vi)", text)
+                return [{"start": m.start(), "end": m.end(), "label": "person", "score": 0.9}] if m else []
+
+        ps = Pseudonymiser("t", store={}, key=b"k" * 32, detectors=[_detector(fake)],
+                           post_detectors=[GlinerDetector(load=lambda m: Second())], **kw)
+        for text in ("Ada Min wrote.", "Ada Vi wrote."):
+            r = ps.pseudonymise(text)
+            assert "Min" not in r.text and " Vi " not in r.text, (strategy, r.text)
+            assert ps.reidentify(r.text).text == text
+
+
+def test_words_that_are_also_names_are_never_stop_words():
+    names = ["Min", "An", "Sin", "Mine", "Vi", "Hun", "De", "Den", "Sig", "Din", "Dine", "Han",
+             "Sine", "My", "Du", "Or", "He", "She", "Her", "You", "Sit", "Person", "Dear",
+             "Sender", "A. Min", "Patient Min", "Customer An", "Customer He", "Kunde", "Leder",
+             "Chef", "Herr"]
+    fake = Labelled(*[(n, "person") for n in names])
+    text = " | ".join(names)
+    got = {s.text for s in _detector(fake)(text)}
+    for n in names:
+        assert n in got, (n, got)
+
+
+def test_a_callers_stop_words_are_matched_regardless_of_case():
+    fake = Labelled(("Customer", "person"))
+    assert _detector(fake, stop_words={"PERSON": frozenset({"Customer"})})("Customer") == []

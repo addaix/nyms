@@ -46,6 +46,7 @@ from types import MappingProxyType
 from typing import Any, ClassVar
 
 from nyms.errors import DeidentificationError
+from nyms.lexicon import JOINING_WORDS, PERSON_STOP_WORDS
 from nyms.spans import Span
 from nyms.taxonomy import tier_of
 
@@ -75,6 +76,35 @@ GLINER_LABELS: Mapping[str, str] = MappingProxyType(
         "api key": "CREDENTIAL",
     }
 )
+#: entity type -> words a span of that type may not be made of only
+DEFAULT_STOP_WORDS: Mapping[str, frozenset[str]] = MappingProxyType(
+    {"PERSON": PERSON_STOP_WORDS}
+)
+_POSSESSIVE = re.compile(r"['’]s\b")
+#: plain words: letters, blanks, and the apostrophes, hyphens and periods inside a phrase; a
+#: span with anything else (digits, brackets, ``_``, ``#``: a surrogate token beside a word,
+#: ``[PERSON_1] Min``) is never a stop span, so a surname beside a token is kept
+_PLAIN_WORDS = re.compile(r"[^\W\d_]+(?:[\s'’.-]+[^\W\d_]+)*[.]?")
+_LETTERS = re.compile(r"[^\W\d_]+")
+
+
+def is_stop_span(span: Span, stop_words: Mapping[str, frozenset[str]]) -> bool:
+    """Whether *span* is plain words, every one (casefolded, a possessive ``'s`` aside) a stop
+    word of its type: ``"IT manager"``, ``"user's name"`` and ``"Sir or Madam"`` are;
+    ``"Ada"``, ``"IT manager Ada Holm"`` and ``"[PERSON_1] Min"`` are not.
+
+    >>> stop = {"PERSON": PERSON_STOP_WORDS}
+    >>> [is_stop_span(Span(0, 1, "PERSON", t), stop) for t in ("user's name", "Ada", "Kunden", "[PERSON_1] you")]
+    [True, False, True, False]
+    """
+    stop = stop_words.get(span.entity_type)
+    if not stop or not _PLAIN_WORDS.fullmatch(span.text.strip()):
+        return False
+    words = _LETTERS.findall(_POSSESSIVE.sub("", span.text).casefold())
+    # joining words alone are no stop span ("Or" is a given name), in a caller's lists too
+    return any(w not in JOINING_WORDS for w in words) and all(w in stop for w in words)
+
+
 _UNSET = object()
 #: how the model counts words
 _WORD_RE = re.compile(r"\w+(?:[-_]\w+)*|\S")
@@ -213,11 +243,19 @@ class GlinerDetector:
     max_tokens: int | None = DEFAULT_MAX_TOKENS
     #: ``model -> (word -> subwords)``, or ``None`` where the model gives no tokenizer
     subwords: Callable[[Any], Callable[[str], int] | None] = subword_counter
+    #: entity type -> words a span of it may not be made of only (pronouns, role nouns);
+    #: pass ``{}`` to keep every span the model reports
+    stop_words: Mapping[str, frozenset[str]] = field(
+        default_factory=lambda: DEFAULT_STOP_WORDS
+    )
     name: str = "gliner"
     is_model: ClassVar[bool] = True
     entity_type: str | None = None  # it emits several types
 
     def __post_init__(self) -> None:
+        self.stop_words = MappingProxyType(
+            {t: frozenset(w.casefold() for w in ws) for t, ws in self.stop_words.items()}
+        )
         self._loaded: Any = None
         self._cost: Any = _UNSET  # the model's word -> subwords, once read
         self._limit: int | None = None  # its tokenizer's own limit, when it states one
@@ -246,7 +284,10 @@ class GlinerDetector:
                 answers = self._model().predict_entities(
                     piece, list(self.labels), threshold=self.threshold
                 )
-                found.extend(self._span(a, piece, offset) for a in answers)
+                spans = (self._span(a, piece, offset) for a in answers)
+                found.extend(
+                    s for s in spans if not is_stop_span(s, self.stop_words)
+                )
         except DeidentificationError as e:
             failure = str(e)
         except Exception as e:  # the library's own failure, whatever its type
