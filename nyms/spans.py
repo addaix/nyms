@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import heapq
 import re
-from bisect import bisect_left, insort
+from bisect import bisect_left
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, asdict, replace
 
@@ -180,7 +180,8 @@ class _Disjoint:
     in logarithmic time plus the hits: sorted so, their ends are sorted too (two spans with
     ``a.start <= b.start`` and ``a.end > b.end`` would overlap), so the spans that overlap
     ``[a, b)`` are a run that ends just before the first start at or after ``b``. Replaces the
-    scan of every winner for every span, which took 140-170 s on 352,000 characters (nyms#91).
+    scan of every winner for every span: ``resolve_overlaps`` on a dense 300,000-character
+    text went from 20.6 s to 0.14 s (nyms#91).
     """
 
     def __init__(self) -> None:

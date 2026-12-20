@@ -512,6 +512,8 @@ def test_the_winner_index_finds_exactly_the_overlapping_winners():
 
 
 def test_a_span_of_no_characters_replaces_nothing():
-    empty = Span(3, 3, "CPR", "", 1.0)
-    name = Span(0, 8, "PERSON", "Jane Doe", 0.9)
+    # on main the empty span won first and split the weaker name around it:
+    # [Jane, (empty), Doe]
+    empty = Span(4, 4, "CPR", "", 1.0)
+    name = Span(0, 8, "PERSON", "Jane Doe", 0.5)
     assert resolve_overlaps([empty, name]) == [name]
