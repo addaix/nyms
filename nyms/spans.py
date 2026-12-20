@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import heapq
 import re
+from bisect import bisect_left
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, asdict, replace
 
@@ -174,6 +175,47 @@ def _trim_loser(
     return out
 
 
+class _Disjoint:
+    """Spans that never overlap one another, sorted by ``(start, end)``, with an overlap query
+    in logarithmic time plus the hits: sorted so, their ends are sorted too (two spans with
+    ``a.start <= b.start`` and ``a.end > b.end`` would overlap), so the spans that overlap
+    ``[a, b)`` are a run that ends just before the first start at or after ``b``. Replaces the
+    scan of every winner for every span: ``resolve_overlaps`` on a dense 300,000-character
+    text went from 20.6 s to 0.14 s (nyms#91).
+    """
+
+    def __init__(self) -> None:
+        self._keys: list[tuple[int, int]] = []
+        self._spans: list[Span] = []
+
+    def __iter__(self):
+        return iter(self._spans)
+
+    def overlapping(self, span: Span) -> list[Span]:
+        """The spans here that overlap *span* (:meth:`Span.overlaps`), in text order."""
+        i = bisect_left(self._keys, (span.end, -1))  # every start before span.end
+        hits = []
+        while i > 0 and self._keys[i - 1][1] > span.start:
+            i -= 1
+            if self._spans[i].overlaps(span):
+                hits.append(self._spans[i])
+        return hits[::-1]
+
+    def add(self, span: Span) -> None:
+        i = bisect_left(self._keys, (span.start, span.end))
+        self._keys.insert(i, (span.start, span.end))
+        self._spans.insert(i, span)
+
+    def remove(self, span: Span) -> None:
+        """Remove every span here equal to *span*."""
+        i = bisect_left(self._keys, (span.start, span.end))
+        while i < len(self._keys) and self._keys[i] == (span.start, span.end):
+            if self._spans[i] == span:
+                del self._keys[i], self._spans[i]
+            else:
+                i += 1
+
+
 def resolve_overlaps(
     spans: Iterable[Span],
     *,
@@ -195,11 +237,13 @@ def resolve_overlaps(
     >>> [(x.entity_type, x.text) for x in resolve_overlaps([p, a])]
     [('PERSON', 'Jane Smith'), ('ADDRESS', 'Baker Street 2')]
     """
-    chosen: list[Span] = []
+    chosen = _Disjoint()
     losers: list[Span] = []
-    for span in sorted(spans, key=priority):
-        if not any(span.overlaps(c) for c in chosen):
-            chosen.append(span)
+    # a span of no characters replaces nothing (and its place among spans that start where
+    # it stands would be arbitrary)
+    for span in sorted((s for s in spans if s.end > s.start), key=priority):
+        if not chosen.overlapping(span):
+            chosen.add(span)
         elif span.entity_type in trim_types:
             losers.append(span)
     # Second pass: what the losers leave outside the winners. It only ever adds coverage, so
@@ -214,7 +258,7 @@ def resolve_overlaps(
         if key in seen:  # many losers leave the same piece: settle it once
             continue
         seen.add(key)
-        blocking = [c for c in chosen if c.overlaps(piece)]
+        blocking = chosen.overlapping(piece)
         # a stronger reading of the same name replaces the weaker one it covers
         replaced = [
             c
@@ -225,7 +269,9 @@ def resolve_overlaps(
         ]
         hard = [c for c in blocking if c not in replaced]
         if not hard:
-            chosen = [c for c in chosen if c not in replaced] + [piece]
+            for c in replaced:
+                chosen.remove(c)
+            chosen.add(piece)
             continue
         # ... and a trimmed piece lends its score to a weaker one that covers it: stripped of
         # a label ("Hr. Kim Kasserer" of "Hr. Kim Kasserer CEO"), it lies inside a weaker
@@ -239,16 +285,16 @@ def resolve_overlaps(
             and piece.score > c.score
         ]
         if cover and trimmed:
-            chosen = [c for c in chosen if c not in cover] + [
-                replace(c, score=piece.score) for c in cover
-            ]
+            for c in cover:
+                chosen.remove(c)
+                chosen.add(replace(c, score=piece.score))
             continue
         for rest in _trim_loser(
             piece, hard, not_names=not_names
         ):  # always shorter than *piece*: this ends
             heapq.heappush(queue, (priority(rest), count, rest, True))
             count += 1
-    return sorted(chosen, key=lambda s: s.start)
+    return list(chosen)
 
 
 def apply_replacements(text: str, replacements: Iterable[tuple[Span, str]]) -> str:
