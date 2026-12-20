@@ -42,12 +42,12 @@ gliner = [
     "gliner>=0.2",
 ]
 pdf = [
-    "pypdf>=4",
+    "pypdf>=6",
 ]
 dev = [
     "cryptography>=42",
     "py2mcp",
-    "pypdf>=4",
+    "pypdf>=6",
     "pytest>=7.0",
     "pytest-cov>=4.0",
     "ruff>=0.1.0",
