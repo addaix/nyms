@@ -22,7 +22,6 @@ text of a PDF before sharing it**. Without ``pypdf`` installed, ``.pdf`` is not 
 from __future__ import annotations
 
 import re
-import time
 import zipfile
 from collections.abc import Callable, Iterator, Mapping
 from importlib import metadata
@@ -126,53 +125,120 @@ def docx_text(path: str | Path) -> str:
 
 
 #: limits on a PDF: pages read, characters of text kept, bytes of page content (summed over
-#: pages, so one stream shared by every page counts once per page) and seconds spent reading
-#: (checked between pages): a small file can hold millions of drawing operators
+#: pages, so one stream shared by every page counts once per page), and the seconds and bytes
+#: of memory the child process reading it may use. A small file can hold forms drawn
+#: thousands of times or fonts that take gigabytes; only a process that can be killed bounds
+#: them all.
 MAX_PDF_PAGES = 2_000
 MAX_PDF_CHARS = 20_000_000
 MAX_PDF_CONTENT_BYTES = 64 * 1024 * 1024
 MAX_PDF_SECONDS = 60.0
+MAX_PDF_MEMORY_BYTES = 2 * 1024 * 1024 * 1024
 #: the oldest pypdf used: 6.0 bounds what a compressed stream may expand to
 _MIN_PYPDF = 6
+#: what the reader may say about a file (never its name or its text)
+_PDF_REFUSALS = frozenset(
+    {
+        "encrypted",
+        "too many pages",
+        "too much page content",
+        "too much text",
+        "not a readable .pdf file",
+        "no usable PDF reader",
+    }
+)
 
 
-def pdf_text(path: str | Path) -> str:
+def pdf_text(path: str | Path, *, isolated: bool = True) -> str:
     """The text layer of the ``.pdf`` file at *path*, page by page (needs ``pypdf``).
 
-    Raises ``ValueError`` (naming no file) for anything that is not a readable PDF, an
-    encrypted one or one beyond the limits included, and ``ImportError`` when ``pypdf`` is
-    not installed (a broken install is a ``ValueError``, so a folder run leaves the file out).
+    Read in a child process (*isolated*, the default) that is killed past
+    :data:`MAX_PDF_SECONDS` and may use :data:`MAX_PDF_MEMORY_BYTES` (on POSIX). Raises
+    ``ValueError`` (naming no file) for anything that is not a readable PDF, an encrypted one
+    or one beyond the limits included, and ``ImportError`` when ``pypdf`` is not installed (a
+    broken install is a ``ValueError``, so a folder run leaves the file out).
     """
+    if find_spec("pypdf") is None:
+        raise ImportError(
+            "reading a PDF needs the optional dependency: pip install 'nyms[pdf]'"
+        )
+    limits = {
+        "max_pages": MAX_PDF_PAGES,
+        "max_chars": MAX_PDF_CHARS,
+        "max_content_bytes": MAX_PDF_CONTENT_BYTES,
+    }
+    if not isolated:
+        return _read_pdf(path, **limits)
+    return _read_pdf_in_child(Path(path), limits)
+
+
+def _read_pdf_in_child(path: Path, limits: dict) -> str:
+    import json
+    import os
+    import subprocess
+    import sys
+
+    def cap_memory():  # in the child, before it runs
+        import resource
+
+        resource.setrlimit(
+            resource.RLIMIT_AS, (MAX_PDF_MEMORY_BYTES, MAX_PDF_MEMORY_BYTES)
+        )
+
+    package_parent = str(Path(__file__).resolve().parents[1])
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(
+        [package_parent] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])
+    )
+    try:
+        done = subprocess.run(
+            [sys.executable, "-m", "nyms._pdf_child", str(path), json.dumps(limits)],
+            capture_output=True,
+            timeout=MAX_PDF_SECONDS,
+            env=env,
+            preexec_fn=cap_memory if os.name == "posix" else None,
+        )
+    except subprocess.TimeoutExpired:
+        raise ValueError("too slow to read") from None
+    if done.returncode == 0:
+        return done.stdout.decode("utf-8")
+    said = done.stderr.decode("utf-8", "replace").strip().splitlines()[-1:]
+    raise ValueError(
+        said[0] if said and said[0] in _PDF_REFUSALS else "not a readable .pdf file"
+    )
+
+
+def _read_pdf(
+    path: str | Path, *, max_pages: int, max_chars: int, max_content_bytes: int
+) -> str:
+    """The text layer, read in this process (the child's work: see :func:`pdf_text`)."""
     try:
         from pypdf import PdfReader
-    except ImportError:
-        if find_spec("pypdf") is None:
-            raise ImportError(
-                "reading a PDF needs the optional dependency: pip install 'nyms[pdf]'"
-            ) from None
+    except Exception:
         raise ValueError("no usable PDF reader") from None
-    began = time.monotonic()
     try:
         reader = PdfReader(str(path))
         if reader.is_encrypted:
             raise ValueError("encrypted")
-        if len(reader.pages) > MAX_PDF_PAGES:
+        if len(reader.pages) > max_pages:
             raise ValueError("too many pages")
         content = 0
         for page in reader.pages:
             stream = page.get_contents()
             content += len(stream.get_data()) if stream is not None else 0
-            if content > MAX_PDF_CONTENT_BYTES:
+            if content > max_content_bytes:
                 raise ValueError("too much page content")
         pages, size = [], 0
         for page in reader.pages:
-            if time.monotonic() - began > MAX_PDF_SECONDS:
-                raise ValueError("too slow to read")
             text = (page.extract_text() or "").rstrip("\n")
             size += len(text)
-            if size > MAX_PDF_CHARS:
+            if size > max_chars:
                 raise ValueError("too much text")
             pages.append(text)
+    except ValueError as e:
+        if str(e) in _PDF_REFUSALS:
+            raise
+        raise ValueError("not a readable .pdf file") from None
     except Exception:
         raise ValueError("not a readable .pdf file") from None
     return "".join(f"{page}\n" for page in pages if page)
