@@ -53,13 +53,13 @@ def name_words(names) -> frozenset[str]:
 
 #: Pronouns and indefinites, English and Danish ("I" is also the Danish plural you). Left out
 #: because they are also names (a name left in clear is a leak, a pronoun replaced is only
-#: noise): han, ham, man, min, mine, din, sin, sig, de, den, vi, hun, an.
+#: noise): han, ham, man, min, mine, din, dine, sin, sine, sig, de, den, vi, hun, an, du, my.
 PRONOUNS = frozenset(
     (
-        "i me my myself you your yours yourself yourselves he him his himself she her hers "
+        "i me myself you your yours yourself yourselves he him his himself she her hers "
         "herself we us our ours ourselves they them their theirs themselves it its "
         "everyone everybody someone somebody anyone anybody nobody who whom "
-        "jeg mig mit du dig dit dine hende hendes os vores jer jeres dem deres sit sine "
+        "jeg mig mit dig dit hende hendes os vores jer jeres dem deres sit "
         "alle nogen ingen enhver"
     ).split()
 )
@@ -81,8 +81,7 @@ ROLE_NOUNS = frozenset(
 #: What a model takes for a person though it names no one (nyms#77, measured in
 #: docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is
 #: dropped by :class:`nyms.span_detect.GlinerDetector`. Joining words come with them
-#: ("Sir or Madam", "the customer"); not the titles of :data:`BESIDE_NAMES`, some of which are
-#: surnames (Herr).
-PERSON_STOP_WORDS = PRONOUNS | ROLE_NOUNS | frozenset(
-    "the a and or og eller det en et sir madam dear kære".split()
-)
+#: ("Sir or Madam", "the customer"), though never alone (``Or`` is a given name); not the titles
+#: of :data:`BESIDE_NAMES`, some of which are surnames (Herr).
+JOINING_WORDS = frozenset("the a and or og eller det en et".split())
+PERSON_STOP_WORDS = PRONOUNS | ROLE_NOUNS | JOINING_WORDS | frozenset("sir madam dear kære".split())

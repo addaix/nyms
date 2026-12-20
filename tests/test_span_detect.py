@@ -488,13 +488,14 @@ def test_a_surname_beside_a_first_pass_token_is_kept():
 
 
 def test_words_that_are_also_names_are_never_stop_words():
-    names = ["Min", "An", "Sin", "Mine", "Vi", "Hun", "De", "Den", "Sig", "Din", "Han",
-             "A. Min", "Patient Min", "Customer An", "Kunde", "Leder", "Chef", "Herr"]
+    names = ["Min", "An", "Sin", "Mine", "Vi", "Hun", "De", "Den", "Sig", "Din", "Dine", "Han",
+             "Sine", "My", "Du", "Or", "A. Min", "Patient Min", "Customer An", "Kunde", "Leder",
+             "Chef", "Herr"]
     fake = Labelled(*[(n, "person") for n in names])
     text = " | ".join(names)
     got = {s.text for s in _detector(fake)(text)}
     for n in names:
-        assert any(n in g for g in got), (n, got)
+        assert n in got, (n, got)
 
 
 def test_a_callers_stop_words_are_matched_regardless_of_case():

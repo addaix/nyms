@@ -46,7 +46,7 @@ from types import MappingProxyType
 from typing import Any, ClassVar
 
 from nyms.errors import DeidentificationError
-from nyms.lexicon import PERSON_STOP_WORDS
+from nyms.lexicon import JOINING_WORDS, PERSON_STOP_WORDS
 from nyms.spans import Span
 from nyms.taxonomy import tier_of
 
@@ -101,7 +101,8 @@ def is_stop_span(span: Span, stop_words: Mapping[str, frozenset[str]]) -> bool:
     if not stop or not _PLAIN_WORDS.fullmatch(span.text.strip()):
         return False
     words = _LETTERS.findall(_POSSESSIVE.sub("", span.text).casefold())
-    return bool(words) and all(w in stop for w in words)
+    # joining words alone are no stop span ("Or" is a given name)
+    return any(w not in JOINING_WORDS for w in words) and all(w in stop for w in words)
 
 
 _UNSET = object()
