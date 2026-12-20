@@ -8,6 +8,7 @@ date shift on and off::
     python misc/eval/endtoend.py                              # fake cloud model: the harness itself
     python misc/eval/endtoend.py --detection deterministic+local   # a local detection set-up
     python misc/eval/endtoend.py --cloud aix:claude-cli/haiku      # a real cloud model (a manual run)
+    python misc/eval/endtoend.py --cloud aix:claude-cli/haiku --floor   # and its noise floor
 
 Steps, per document and per policy (``shift``: ``Policy.narrative()``, dates moved by the
 keyed offset; ``token``: dates replaced by a token):
@@ -24,6 +25,11 @@ Tasks and scores (all deterministic, so a run is comparable with the last):
   ``3 March 2026`` and ``2026-03-03`` are one date);
 - ``reply``: F1 of the content words of a drafted reply, and ``kept_names``, the fraction of
   the original's person names the reply still addresses after re-identification.
+
+With ``--floor``, a ``floor`` row scores each task run a second time on the original text
+against the first: what a model's own variation costs, the line to read the other rows
+against (a deterministic model, like the fake, gives 1.0). The answers on the original text
+are asked once per document and task, shared by every policy.
 
 Also reported per policy: ``leaks`` (documents where an original value from the mapping
 survives in the text sent to the cloud model) and ``unmatched`` (tokens in the answers that
@@ -181,14 +187,27 @@ def policies() -> dict[str, Callable[[], Policy]]:
 
 
 def run(
-    docs: list[tuple[str, str]], *, cloud: Cloud, detection: str = "deterministic"
+    docs: list[tuple[str, str]],
+    *,
+    cloud: Cloud,
+    detection: str = "deterministic",
+    floor: bool = False,
 ) -> dict:
-    """``{policy: {metric: mean}}`` plus counts, over *docs*."""
-    totals: dict[str, dict[str, list[float]]] = {}
+    """``{policy: {metric: mean}}`` plus counts, over *docs*; with *floor*, also a
+    ``floor`` row: each task asked again on the original text, scored against the first."""
+    totals: dict[str, dict] = {}
+    wanted: dict[tuple[int, str], str] = {}  # the task on the original text, asked once
+
+    def want(i: int, task: str, text: str) -> str:
+        if (i, task) not in wanted:
+            wanted[i, task] = cloud(task, text)
+        return wanted[i, task]
+
+    names_of: dict[int, list[str]] = {}
     for pname, make_policy in policies().items():
         acc: dict[str, list[float]] = defaultdict(list)
         leaks = unmatched = 0
-        for _, text in docs:
+        for i, (_, text) in enumerate(docs):
             first, then = detection_detectors(detection)
             p = Pseudonymiser(
                 store={},
@@ -201,17 +220,29 @@ def run(
             names = [
                 r.original for r in p.mapping.records() if r.entity_type == "PERSON"
             ]
+            names_of.setdefault(i, names)
             leaks += bool(p.check(res.text))
             for task in TASKS:
                 back = p.reidentify(cloud(task, res.text))
                 unmatched += len(back.unmatched)
                 for metric, value in score(
-                    task, back.text, cloud(task, text), names
+                    task, back.text, want(i, task, text), names
                 ).items():
                     acc[metric].append(value)
         row = {k: round(sum(v) / len(v), 3) for k, v in acc.items()}
         row.update(documents=len(docs), leaks=leaks, unmatched=unmatched)
         totals[pname] = row
+    if floor:
+        acc = defaultdict(list)
+        for i, (_, text) in enumerate(docs):
+            for task in TASKS:
+                again = cloud(task, text)
+                for metric, value in score(
+                    task, again, want(i, task, text), names_of.get(i, [])
+                ).items():
+                    acc[metric].append(value)
+        row = {k: round(sum(v) / len(v), 3) for k, v in acc.items()}
+        totals["floor"] = {**row, "documents": len(docs)}
     return totals
 
 
@@ -238,6 +269,11 @@ def main(argv=None) -> None:
     ap.add_argument("--cloud", default="fake", help="'fake' (default) or 'aix:<model>'")
     ap.add_argument("--detection", default="deterministic")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument(
+        "--floor",
+        action="store_true",
+        help="also run each task twice on the original text: the model's noise floor",
+    )
     ap.add_argument("--out", type=Path, help="write the JSON result here")
     a = ap.parse_args(argv)
     # made before the isolation below, so a real model keeps the real environment
@@ -245,7 +281,9 @@ def main(argv=None) -> None:
     # nothing here may touch the user's data dir
     with tempfile.TemporaryDirectory() as root:
         os.environ.update(HOME=root, XDG_DATA_HOME=root, XDG_CONFIG_HOME=root)
-        totals = run(documents(a.limit), cloud=cloud, detection=a.detection)
+        totals = run(
+            documents(a.limit), cloud=cloud, detection=a.detection, floor=a.floor
+        )
     print(markdown(totals))
     if a.out:
         a.out.write_text(json.dumps(totals, indent=1), "utf-8")
