@@ -1,4 +1,4 @@
-> built 2026-12-20 23:36 UTC from 02ebe4d (main) · nyms 0.0.49. Details: build_info.json
+> built 2026-12-20 23:43 UTC from a4eed23 (main) · nyms 0.0.50. Details: build_info.json
 
 # index.html.md
 
@@ -3042,7 +3042,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'the', 'modtager', 'hendes', 'team', 'kollega', 'patient', 'someone', 'det', 'bruger', 'somebody', 'herself', 'mig', 'medarbejderne', 'members', 'dit', 'they', 'recipient', 'yourselves', 'name', 'customers', 'applicants', 'hers', 'him', 'kunder', 'whom', 'department', 'manager', 'admin', 'everybody', 'staff', 'anyone', 'hende', 'anybody', 'lederen', 'support', 'et', 'clients', 'them', 'patients', 'and', 'landlord', 'nogen', 'eller', 'who', 'ours', 'us', 'everyone', 'users', 'kunderne', 'our', 'your', 'visitor', 'medarbejder', 'mit', 'it', 'himself', 'themselves', 'jer', 'me', 'deres', 'client', 'kunden', 'their', 'os', 'brugere', 'enhver', 'navn', 'member', 'employees', 'navnet', 'its', 'kolleger', 'ansatte', 'en', 'brugerne', 'sir', 'brugeren', 'alle', 'yours', 'afsenderen', 'kollegaen', 'medarbejdere', 'or', 'dem', 'kære', 'madam', 'nobody', 'i', 'we', 'colleague', 'ourselves', 'kollegaer', 'jeres', 'modtageren', 'yourself', 'ansat', 'colleagues', 'chefen', 'a', 'myself', 'medarbejderen', 'managers', 'jeg', 'administrator', 'visitors', 'tenant', 'people', 'theirs', 'employee', 'vores', 'ingen', 'applicant', 'his', 'customer', 'dig', 'user', 'og', 'afsender'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'visitor', 'himself', 'ingen', 'hendes', 'employee', 'jeres', 'them', 'everybody', 'mig', 'kollegaen', 'the', 'kunderne', 'someone', 'et', 'patients', 'madam', 'jer', 'it', 'hende', 'our', 'tenant', 'bruger', 'him', 'everyone', 'support', 'recipient', 'eller', 'who', 'en', 'yourself', 'users', 'and', 'admin', 'navn', 'yourselves', 'clients', 'brugeren', 'customer', 'applicant', 'anybody', 'nogen', 'os', 'dit', 'medarbejderen', 'navnet', 'user', 'name', 'people', 'brugerne', 'landlord', 'whom', 'me', 'somebody', 'ansat', 'i', 'manager', 'its', 'brugere', 'hers', 'anyone', 'visitors', 'chefen', 'dem', 'deres', 'colleague', 'medarbejdere', 'jeg', 'we', 'applicants', 'or', 'medarbejderne', 'theirs', 'lederen', 'kunder', 'nobody', 'customers', 'members', 'modtageren', 'your', 'themselves', 'yours', 'vores', 'myself', 'they', 'administrator', 'mit', 'client', 'medarbejder', 'their', 'kollega', 'team', 'department', 'det', 'kollegaer', 'us', 'member', 'kunden', 'afsender', 'staff', 'kolleger', 'enhver', 'colleagues', 'afsenderen', 'employees', 'ours', 'patient', 'dig', 'modtager', 'sir', 'alle', 'ansatte', 'a', 'herself', 'og', 'managers', 'ourselves', 'his', 'kære'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -3982,16 +3982,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-20 23:36 UTC** from commit 02ebe4d on branch main, for **nyms 0.0.49** (from pyproject.toml).
+This documentation was built on **2026-12-20 23:43 UTC** from commit a4eed23 on branch main, for **nyms 0.0.50** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.50) is behind the latest release on PyPI (0.0.51): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 02ebe4d520be8a910aefa229cd0653a5914ddbdb |
+| Commit              | a4eed237d636d05a813449a60c9ebf00ce5949c3 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4002,9 +4004,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 50695493020                                                                   |
+| Run          | 50696078278                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 02ebe4d520be8a910aefa229cd0653a5914ddbdb (in the history of the built commit) |
+| Event commit | a4eed237d636d05a813449a60c9ebf00ce5949c3 (in the history of the built commit) |
 
 ## Tools
 
@@ -4029,13 +4031,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.49, the same as the documented version.
+Latest release: 0.0.51, newer than the documented version (0.0.50).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 02ebe4d520be8a910aefa229cd0653a5914ddbdb
+git checkout a4eed237d636d05a813449a60c9ebf00ce5949c3
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
