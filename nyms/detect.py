@@ -290,15 +290,35 @@ _STREET_INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
 _DK_STREET = rf"(?:{_STREET_INITIALS})?{_CAP_WORD}(?:\s{_CAP_WORD}){{0,3}}"
 # A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor).
 _DK_FLOOR = r"(?:,?\s(?:st|kl|\d{1,2})\.(?:\s?(?:th|tv|mf|sal)\.?)?)?"
-# Danish towns may end in a compass letter: "København N", "København SV".
-_DK_POSTCODE_CITY = rf"\d{{4}}\s{_CAP_WORD}(?:\s{_CAP_WORD}){{0,2}}(?:\s[NSØVK]{{1,2}}(?![{_UC}{_LC}]))?"
+# Danish towns may end in a postal district letter, on the town's line: "København N",
+# "København SV", "Aarhus C", "Odense M", "Viby J" (C, M and J were missing: "8000 Aarhus C"
+# left the C beside the address, nyms#86). One of the new letters then ". Capital" may be
+# an initial ("8000 Aarhus C. Holm ringer"), as main read it: it stays out, so the name
+# keeps it; the letters main knew stay in the address, where they never leak.
+_DK_DISTRICT = (
+    rf"(?:(?:[NS][ØV]?|[ØVK])(?![{_UC}{_LC}])"
+    rf"|[CMJ](?![{_UC}{_LC}]|\.{_HSPACE}*[{_UC}]))"
+)
+_DK_POSTCODE_CITY = (
+    rf"\d{{4}}\s{_CAP_WORD}(?:\s{_CAP_WORD}){{0,2}}(?:{_HSPACE}{_DK_DISTRICT})?"
+)
 _DK_ADDRESS = re.compile(
-    rf"(?<![{_UC}{_LC}])(?P<street>{_DK_STREET})\s(?P<number>\d{{1,4}}[A-Za-z]?){_DK_FLOOR}"
+    # the number never runs on into more digits, a date or a CPR number ("Holm 010190-1234",
+    # "Holm 12.03.2024", "Holm 12-03-2024"); "Nørregade 12.3" and "4/6" stay addresses
+    rf"(?<![{_UC}{_LC}])(?P<street>{_DK_STREET})\s(?P<number>\d{{1,4}}[A-Za-z]?)"
+    rf"(?!\d|[./-]\d{{1,2}}[./-]\d{{2}}){_DK_FLOOR}"
     rf"(?P<post>,?\s{_DK_POSTCODE_CITY})?(?![{_LC}])"
 )
 _EN_STREET_SUFFIX = (
     r"(?:Street|St\.?|Road|Rd\.?|Avenue|Ave\.?|Lane|Ln\.?|Drive|Dr\.?|Boulevard|Blvd\.?|Court|Ct\.?|"
     r"Place|Pl\.?|Way|Square|Sq\.?|Terrace|Close|Crescent|Gardens|Row)"
+)
+#: English street words written in full: in the street-then-number order of a Danish or
+#: continental letter ("Baker Street 221") they make a street (nyms#86).
+#: (not Court: "Supreme Court 2" is everywhere in legal text)
+_EN_STREET_WORD = (
+    r"(?:Street|Road|Avenue|Lane|Drive|Boulevard|Place|Way|Square|Terrace|Close|"
+    r"Crescent|Gardens|Row)"
 )
 _EN_ADDRESS = re.compile(
     rf"\b\d{{1,5}}[A-Za-z]?\s(?:[A-Z][a-z]+\s){{1,3}}{_EN_STREET_SUFFIX}\b"
@@ -307,14 +327,39 @@ _EN_ADDRESS = re.compile(
 
 
 def _dk_address_validate(m: re.Match):
+    """A street then a number: Danish ("Nørregade 4"), or two words or more ending in an
+    English street word ("Baker Street 221"; a lone "Close 3" is not a street).
+
+    Without a postcode, a number that is the first group of an eight-digit phone number
+    is no house number ("Ring til Mette Holm 23 45 67 89", "Holm 2345 6789"), and the
+    English order counts only for a house number of up to three digits that ends the line
+    or comes before a comma, after a first word that is no first name or title: Lane and Way
+    are surnames too ("Nathan Lane 23"), and "the Square 3 judges" is no address.
+    """
     street = m.group("street")
-    has_suffix = (
-        re.search(_DK_STREET_SUFFIX + r"$", street.split()[-1], re.IGNORECASE)
-        is not None
-    )
+    words = street.split()
+    danish = re.search(_DK_STREET_SUFFIX + r"$", words[-1], re.IGNORECASE) is not None
+    english = len(words) > 1 and re.fullmatch(_EN_STREET_WORD, words[-1]) is not None
     if m.group("post"):
         return 0.95
-    return 0.8 if has_suffix else False
+    rest = m.string[m.end() :]
+    digits = re.match(r"\d+", m.group("number")).group()
+    if (
+        len(digits) == 2
+        and re.match(r"[ \t]\d{2}[ \t]\d{2}[ \t]\d{2}(?![ \t]?\d)", rest)
+    ) or (len(digits) == 4 and re.match(r"[ \t-]\d{4}(?![ \t]?\d)", rest)):
+        return False
+    if danish:
+        return 0.8
+    if (
+        english
+        and len(digits) <= 3
+        and words[-2].casefold() not in bundled_first_names()
+        and not re.fullmatch(_TITLES + r"\.?", words[-2])
+        and re.match(r"[ \t]*(?:$|[,;\r\n])", rest)
+    ):
+        return 0.8
+    return False
 
 
 _CUR = r"(?:DKK|kr\.?|EUR|€|USD|\$|£|GBP|SEK|NOK|CHF)"
@@ -477,6 +522,11 @@ def _heuristic_name_validate(m: re.Match):
     return 0.4 if sentence_start else 0.5
 
 
+#: a bundled first name this short ("Ib", "Bo", "Ea") is also a word: it counts only in
+#: Title Case and with a surname (nyms#86)
+SHORT_NAME_LETTERS = 2
+
+
 @lru_cache(maxsize=None)
 def bundled_first_names(*languages: str) -> frozenset[str]:
     """The bundled first-name gazetteers (``da``, ``en``), casefolded.
@@ -505,13 +555,17 @@ def gazetteer_detector(
     surname_tail: bool = True,
     value_of_name: Callable[[str], str | None] | None = None,
     single_word_score: float = 0.85,
+    short_name_letters: int = 0,
 ) -> Detector:
     """A detector for a list of known names (full names or first names), case-insensitive.
 
     A first name followed by capitalised words extends to the full name when *surname_tail*
     is true. A genitive ``s`` on the last word stays in the span; the mapping store decides
     whether it is a genitive of a known value. *value_of_name* may map the matched text to the
-    canonical value it stands for (a surname to the full name).
+    canonical value it stands for (a surname to the full name). A first word of at most
+    *short_name_letters* letters ("Ib", "Bo", "Ea") is a name only in Title Case and with
+    a surname after it: alone, or in capitals, it is a word ("Bo i en lejlighed", "IB",
+    "EA Games").
 
     >>> d = gazetteer_detector(['Rasmus'])
     >>> [s.text for s in d('Rasmus Jensens bil, og Rasmus selv.')]
@@ -520,20 +574,38 @@ def gazetteer_detector(
     alts = sorted({n.strip() for n in names if n.strip()}, key=len, reverse=True)
     if not alts:
         return Detector(name, entity_type, re.compile(r"(?!x)x"), score)
-    alt = "|".join(re.escape(n) for n in alts)
+    # a short name is matched in Title Case only, and only before a capitalised word or a
+    # hyphenated part: refused later, it would have eaten the name after it ("IB METTE
+    # HANSEN" left in clear), so it must not match at all
+    short = [n for n in alts if len(n) <= short_name_letters]
+    alts = [n for n in alts if len(n) > short_name_letters]
+    alt = "|".join(re.escape(n) for n in alts) or r"(?!x)x"
+    short_alt = ""
+    if short:
+        titled = sorted({n[:1].upper() + n[1:].lower() for n in short})
+        short_alt = (
+            f"|(?:{'|'.join(map(re.escape, titled))})(?=-[{_UC}]|{_HSPACE}+[{_UC}])"
+        )
     tail = _NAME_TAIL if surname_tail else ""
     # The list is matched case-insensitively (headings are upper case) but the head must start
     # with a capital: "jan" in "1. jan. 2024" is a month, "Jan" is a name. A genitive "s" after
     # the name is matched but left outside the span.
     pattern = re.compile(
-        rf"(?<![{_UC}{_LC}])(?P<name>(?i:{alt})(?:-{_CAP_WORD})?{tail})(?:(?:'s|’s|s)(?![{_UC}{_LC}])|(?![{_UC}{_LC}]))"
+        rf"(?<![{_UC}{_LC}])(?P<name>(?:(?i:{alt}){short_alt})(?:-{_CAP_WORD})?{tail})(?:(?:'s|’s|s)(?![{_UC}{_LC}])|(?![{_UC}{_LC}]))"
     )
 
     def validate(m: re.Match):
         name = m.group("name")
         if not name[0].isupper():
             return False
-        return score if len(name.split()) > 1 else min(score, single_word_score)
+        words = name.split()
+        head = words[0]
+        # "Ib-Ole", "Bo-Erik": a compound with a capitalised second part is a name
+        if len(head) <= short_name_letters and (
+            len(words) < 2 or not head[1:].islower()
+        ):
+            return False
+        return score if len(words) > 1 else min(score, single_word_score)
 
     value_of = (lambda m: value_of_name(m.group("name"))) if value_of_name else None
     return Detector(
@@ -671,7 +743,10 @@ def default_detectors(
     if languages:
         detectors.append(
             gazetteer_detector(
-                bundled_first_names(*languages), name="first_names", score=0.9
+                bundled_first_names(*languages),
+                name="first_names",
+                score=0.9,
+                short_name_letters=SHORT_NAME_LETTERS,
             )
         )
     names = [n for n in names if n and n.strip()]

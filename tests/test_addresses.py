@@ -133,7 +133,7 @@ def test_a_judge_replaces_the_whole_address_when_it_is_proposed():
     assert [s.text for s in whole] == ["9 Corvane Wynd, Edinburgh EH1 2NG"]
 
 
-def test_on_the_comms_set_every_gold_address_is_a_candidate_and_the_base_has_none():
+def test_on_the_comms_set_every_gold_address_is_a_candidate_and_the_base_has_few():
     sys.path.insert(0, str(EVAL))
     try:
         import candidates
@@ -142,8 +142,10 @@ def test_on_the_comms_set_every_gold_address_is_a_candidate_and_the_base_has_non
     messages = json.loads((EVAL / "data" / "comms_synthetic.json").read_text())
     default = candidates.measure(messages, candidates.DEFAULT_GENERATORS)
     base = candidates.measure(messages, candidates.BASE_GENERATORS)
+    # the base detectors read one Danish address whole ("Aarhus C": its district letter is
+    # part of the town since nyms#86); "Odense C. Ring" may be an initial and a name
     assert (
-        base["by_type"]["ADDRESS"] == "0/7" and default["by_type"]["ADDRESS"] == "7/7"
+        base["by_type"]["ADDRESS"] == "1/7" and default["by_type"]["ADDRESS"] == "7/7"
     )
     assert default["candidate_recall"] > base["candidate_recall"]
     assert (
