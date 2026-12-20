@@ -253,6 +253,8 @@ of any shape works, before or after the town (#65):
 >>> h = {"10115": ["Berlin", "Germany"], "ZZ100": ["Zedland"], "Helsinki": ["Finland"]}
 >>> [generalise_place_text(t, h) for t in ("10115 Berlin", "ZZ100 Town", "00100, Helsinki")]
 ['Berlin', 'Zedland', 'Finland']
+>>> generalise_place_text("5000 Odense C", {"Odense": ["Odense Municipality"]})
+'Odense Municipality'
 ```
 
 * **Return type:**

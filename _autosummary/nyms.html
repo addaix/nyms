@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=a72e4630"></script>
+    <script src="../_static/documentation_options.js?v=0356c229"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.48" />
+  <meta name="docsearch:version" content="0.0.49" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -1095,12 +1095,15 @@ report’s grouping.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.gazetteer_detector">
-<span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">gazetteer_detector</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">names</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'gazetteer'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entity_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'PERSON'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">surname_tail</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_of_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_word_score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.85</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/detect.html#gazetteer_detector"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.gazetteer_detector" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">gazetteer_detector</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">names</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'gazetteer'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entity_type</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'PERSON'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">surname_tail</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value_of_name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_word_score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.85</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">short_name_letters</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/detect.html#gazetteer_detector"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.gazetteer_detector" title="Link to this definition">#</a></dt>
 <dd><p>A detector for a list of known names (full names or first names), case-insensitive.</p>
 <p>A first name followed by capitalised words extends to the full name when <em>surname_tail</em>
 is true. A genitive <code class="docutils literal notranslate"><span class="pre">s</span></code> on the last word stays in the span; the mapping store decides
 whether it is a genitive of a known value. <em>value_of_name</em> may map the matched text to the
-canonical value it stands for (a surname to the full name).</p>
+canonical value it stands for (a surname to the full name). A first word of at most
+<em>short_name_letters</em> letters (“Ib”, “Bo”, “Ea”) is a name only in Title Case and with
+a surname after it: alone, or in capitals, it is a word (“Bo i en lejlighed”, “IB”,
+“EA Games”).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">d</span> <span class="o">=</span> <span class="n">gazetteer_detector</span><span class="p">([</span><span class="s1">'Rasmus'</span><span class="p">])</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">d</span><span class="p">(</span><span class="s1">'Rasmus Jensens bil, og Rasmus selv.'</span><span class="p">)]</span>
 <span class="go">['Rasmus Jensens', 'Rasmus']</span>

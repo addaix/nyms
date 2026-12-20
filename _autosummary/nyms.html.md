@@ -458,14 +458,17 @@ Run *detectors* (default: [`default_detectors()`](#nyms.default_detectors)) and 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)]
 
-### nyms.gazetteer_detector(names, `*`, name='gazetteer', entity_type='PERSON', score=1.0, surname_tail=True, value_of_name=None, single_word_score=0.85)
+### nyms.gazetteer_detector(names, `*`, name='gazetteer', entity_type='PERSON', score=1.0, surname_tail=True, value_of_name=None, single_word_score=0.85, short_name_letters=0)
 
 A detector for a list of known names (full names or first names), case-insensitive.
 
 A first name followed by capitalised words extends to the full name when *surname_tail*
 is true. A genitive `s` on the last word stays in the span; the mapping store decides
 whether it is a genitive of a known value. *value_of_name* may map the matched text to the
-canonical value it stands for (a surname to the full name).
+canonical value it stands for (a surname to the full name). A first word of at most
+*short_name_letters* letters (“Ib”, “Bo”, “Ea”) is a name only in Title Case and with
+a surname after it: alone, or in capitals, it is a word (“Bo i en lejlighed”, “IB”,
+“EA Games”).
 
 ```pycon
 >>> d = gazetteer_detector(['Rasmus'])
