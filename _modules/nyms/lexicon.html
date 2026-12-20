@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=dcb4eb81"></script>
+    <script src="../../_static/documentation_options.js?v=eb4c61eb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.45" />
+  <meta name="docsearch:version" content="0.0.46" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -766,6 +766,44 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^\W\d_]+"</span><span class="p">,</span> <span class="n">n</span><span class="p">))</span></div>
 
+
+
+<span class="c1">#: Pronouns and indefinites, English and Danish ("I" is also the Danish plural you). Left out</span>
+<span class="c1">#: because they are also names (a name left in clear is a leak, a pronoun replaced is only</span>
+<span class="c1">#: noise): han, ham, man, min, mine, din, dine, sin, sine, sig, sit, de, den, vi, hun, an, du,</span>
+<span class="c1">#: my, he, she, her, you (He, She, You, Sit and Her are Chinese and Hmong surnames).</span>
+<span class="n">PRONOUNS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">(</span>
+        <span class="s2">"i me myself your yours yourself yourselves him his himself hers "</span>
+        <span class="s2">"herself we us our ours ourselves they them their theirs themselves it its "</span>
+        <span class="s2">"everyone everybody someone somebody anyone anybody nobody who whom "</span>
+        <span class="s2">"jeg mig mit dig dit hende hendes os vores jer jeres dem deres "</span>
+        <span class="s2">"alle nogen ingen enhver"</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<span class="p">)</span>
+
+<span class="c1">#: Generic role nouns of forms and letters ("Customer", "IT manager", "Kunden"). Left out</span>
+<span class="c1">#: because they are also surnames: partner, dommer, klager, kunde, leder, chef, guest, owner,</span>
+<span class="c1">#: person, sender.</span>
+<span class="n">ROLE_NOUNS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">(</span>
+        <span class="s2">"customer customers client clients employee employees staff user users manager "</span>
+        <span class="s2">"managers admin administrator team colleague colleagues member members applicant "</span>
+        <span class="s2">"applicants patient patients tenant landlord recipient name support "</span>
+        <span class="s2">"department people visitor visitors "</span>
+        <span class="s2">"kunden kunder kunderne medarbejder medarbejderen medarbejdere medarbejderne ansat "</span>
+        <span class="s2">"ansatte bruger brugeren brugere brugerne lederen chefen kollega kollegaen kolleger "</span>
+        <span class="s2">"kollegaer navn navnet afsender afsenderen modtager modtageren"</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<span class="p">)</span>
+
+<span class="c1">#: What a model takes for a person though it names no one (nyms#77, measured in</span>
+<span class="c1">#: docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is</span>
+<span class="c1">#: dropped by :class:`nyms.span_detect.GlinerDetector`. Joining words come with them</span>
+<span class="c1">#: ("Sir or Madam", "the customer"), though never alone (``Or`` is a given name); not the titles</span>
+<span class="c1">#: of :data:`BESIDE_NAMES`, some of which are surnames (Herr).</span>
+<span class="n">JOINING_WORDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="s2">"the a and or og eller det en et"</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+<span class="n">PERSON_STOP_WORDS</span> <span class="o">=</span> <span class="n">PRONOUNS</span> <span class="o">|</span> <span class="n">ROLE_NOUNS</span> <span class="o">|</span> <span class="n">JOINING_WORDS</span> <span class="o">|</span> <span class="nb">frozenset</span><span class="p">(</span><span class="s2">"sir madam kære"</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
 </pre></div>
 
                 </article>

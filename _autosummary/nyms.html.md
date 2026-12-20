@@ -146,13 +146,13 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Keyed hash (HMAC-SHA-256) rendered as readable words. Deterministic under one key.
 
-### *class* nyms.MappingStore(store=None, , strategy=None, lock=None, generation=None)
+### *class* nyms.MappingStore(store=None, `*`, strategy=None, lock=None, generation=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.
 
-#### add(entity_type, text, , surrogate=None)
+#### add(entity_type, text, `*`, surrogate=None)
 
 Create a record for a new value (with a given *surrogate*, or one from the strategy).
 
@@ -307,7 +307,7 @@ True
 * **Return type:**
   [`Policy`](nyms.policy.html.md#nyms.policy.Policy)
 
-### *class* nyms.Pseudonymiser(project='default', , detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1, address_locales=None, amount_scale_range=(1.25, 2.5), mask_keep=None)
+### *class* nyms.Pseudonymiser(project='default', `*`, detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1, address_locales=None, amount_scale_range=(1.25, 2.5), mask_keep=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -441,7 +441,7 @@ Rebuild *text* with each span replaced by its string. Spans must not overlap.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.default_detectors(, names=(), languages=('da', 'en'))
+### nyms.default_detectors(`*`, names=(), languages=('da', 'en'))
 
 The deterministic detector set. *names* are the parties you already know.
 
@@ -458,7 +458,7 @@ Run *detectors* (default: [`default_detectors()`](#nyms.default_detectors)) and 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)]
 
-### nyms.gazetteer_detector(names, , name='gazetteer', entity_type='PERSON', score=1.0, surname_tail=True, value_of_name=None, single_word_score=0.85)
+### nyms.gazetteer_detector(names, `*`, name='gazetteer', entity_type='PERSON', score=1.0, surname_tail=True, value_of_name=None, single_word_score=0.85)
 
 A detector for a list of known names (full names or first names), case-insensitive.
 
@@ -476,7 +476,7 @@ canonical value it stands for (a surname to the full name).
 * **Return type:**
   [`Detector`](#nyms.Detector)
 
-### nyms.known_values_detectors(records, , extra_names=(), score=1.0, token_re=re.compile('##[A-Z][A-Z_]\*_[0-9a-f]{6,}##'))
+### nyms.known_values_detectors(records, `*`, extra_names=(), score=1.0, token_re=re.compile('##[A-Z][A-Z_]\*_[0-9a-f]{6,}##'))
 
 Detectors for what a project already knows: its values, their name components, its surrogates.
 
@@ -493,7 +493,7 @@ Detectors for what a project already knows: its values, their name components, i
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Detector`](#nyms.Detector)]
 
-### nyms.local_mapping_store(project='default', , rootdir=None, codec=None)
+### nyms.local_mapping_store(project='default', `*`, rootdir=None, codec=None)
 
 A `dol` file store of records under the project dir, optionally through *codec*.
 
@@ -504,7 +504,7 @@ codec the store was created with; a mismatch raises `StoreError`.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### nyms.local_probe(model='qwen3.6:35b-a3b-coding', , url=None, allow_remote=False)
+### nyms.local_probe(model='qwen3.6:35b-a3b-coding', `*`, url=None, allow_remote=False)
 
 A probe on a local Ollama model: the text stays on this machine. A server elsewhere
 is refused here, when the probe is made, unless *allow_remote* (then the pseudonymised
@@ -525,7 +525,7 @@ The identity of a value for the purpose of “same surrogate”.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.qi_report(result, , probe=None, name='probe')
+### nyms.qi_report(result, `*`, probe=None, name='probe')
 
 The identifying details *result* kept, and with a *probe* what a model infers from them.
 
@@ -545,7 +545,7 @@ backend said. A reply that cannot be read sets [`QiReport.probe_unparsed`](#nyms
 * **Return type:**
   [`QiReport`](nyms.probe.html.md#nyms.probe.QiReport)
 
-### nyms.readable(value, , key, entity_type='VALUE', n_words=2, wordlist=None)
+### nyms.readable(value, `*`, key, entity_type='VALUE', n_words=2, wordlist=None)
 
 The stand-alone tool: a keyed hash of *value*, as readable words.
 
@@ -580,7 +580,7 @@ words of *not_names* (casefolded) are stripped from the ends of what is left.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)]
 
-### nyms.words_from_bytes(data, , n=2, wordlist=None)
+### nyms.words_from_bytes(data, `*`, n=2, wordlist=None)
 
 Render *data* as *n* words from *wordlist* (default: the EFF short list).
 

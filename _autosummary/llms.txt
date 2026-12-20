@@ -2,7 +2,6 @@
 
 > Reversible pseudonymisation of text: deterministic detection of personal and sensitive identifiers, keyed surrogate generation (readable pseudonyms included), and re-identification through a mapping store.
 
-
 ## Pages in this subsection
 
 - [nyms](nyms.html.md): nyms: reversible pseudonymisation of text before it reaches an AI.
@@ -12,12 +11,12 @@
 - [nyms.data.names](nyms.data.names.html.md): Bundled data files (names), shipped inside the wheel.
 - [nyms.data.wordlists](nyms.data.wordlists.html.md): Bundled data files (wordlists), shipped inside the wheel.
 - [nyms.detection](nyms.detection.html.md): Named detection set-ups: which detectors run first, which run on the pseudonymised text.
-- [nyms.documents](nyms.documents.html.md): The text of a document file, for reading only: a &#96;.docx&#96; with the standard library.
+- [nyms.documents](nyms.documents.html.md): The text of a document file, for reading only: a .docx with the standard library.
 - [nyms.errors](nyms.errors.html.md): The one error a caller of the functions other programs call has to handle.
 - [nyms.keys](nyms.keys.html.md): Key management for a single user or a small team: where the project’s secret lives.
 - [nyms.lexicon](nyms.lexicon.html.md): Words that stand beside a person’s name without being part of it.
-- [nyms.mapping](nyms.mapping.html.md): The reversible mapping store: surrogate &lt;-&gt; original, per project, on a &#96;dol&#96; store.
-- [nyms.mcp_server](nyms.mcp_server.html.md): An MCP server over &#96;nyms.tools&#96;, with its own allow-list (&#96;pip install nyms&#91;mcp&#93;&#96;).
+- [nyms.mapping](nyms.mapping.html.md): The reversible mapping store: surrogate &lt;-&gt; original, per project, on a dol store.
+- [nyms.mcp_server](nyms.mcp_server.html.md): An MCP server over nyms.tools, with its own allow-list (pip install nyms&#91;mcp&#93;).
 - [nyms.model_detect](nyms.model_detect.html.md): Model-based detectors: a language model decides what is sensitive, at the detectors seam.
 - [nyms.policy](nyms.policy.html.md): The sensitivity policy: which detected spans get replaced, which are kept and reported.
 - [nyms.probe](nyms.probe.html.md): How identifying the text remains: the quasi-identifiers a run kept, and an optional model’s guesses.

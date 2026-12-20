@@ -12,6 +12,9 @@ nyms.lexicon
       NOBODYS_NAMES
       NEVER_SURNAMES
       NOT_NAMES
+      PRONOUNS
+      ROLE_NOUNS
+      JOINING_WORDS
    
    .. rubric:: Functions
 

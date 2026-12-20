@@ -45,7 +45,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What [`check_route()`](#nyms.routes.check_route) decided.
 
-### nyms.routes.check_route(data_class, route, , controls=(), table=None)
+### nyms.routes.check_route(data_class, route, `*`, controls=(), table=None)
 
 Whether *data_class* may go to *route* given the *controls* in place: allowed only when
 the rule is not `forbid` and every control the class requires is among *controls*.
@@ -66,7 +66,7 @@ every route is declared.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### nyms.routes.route_rule(data_class, route, , table=None)
+### nyms.routes.route_rule(data_class, route, `*`, table=None)
 
 `"send"`, `"pseudonymise"` or `"forbid"` for *data_class* on *route*. Data with no
 class is treated as the table’s `unclassified_is` class (fail closed); a route the class

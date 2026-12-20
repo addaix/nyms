@@ -78,7 +78,7 @@ True
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
 
-### nyms.keys.derive_key(passphrase, , salt, length=32)
+### nyms.keys.derive_key(passphrase, `*`, salt, length=32)
 
 scrypt key derivation (stdlib). Argon2id is the replacement when `argon2-cffi` is wanted.
 
@@ -101,7 +101,7 @@ are one store.
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
 
-### nyms.keys.resolve_key(project='default', , env_var='NYMS_KEY', root_env_var='NYMS_ROOT_KEY', key_dir=None, passphrase=None, create=True)
+### nyms.keys.resolve_key(project='default', `*`, env_var='NYMS_KEY', root_env_var='NYMS_ROOT_KEY', key_dir=None, passphrase=None, create=True)
 
 The project’s key, by the resolution order in the module docstring.
 

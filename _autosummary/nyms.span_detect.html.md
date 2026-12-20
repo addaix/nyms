@@ -43,14 +43,16 @@ model’s configuration), which a long address or e-mail address reaches: use
 |----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`DEFAULT_MAX_TOKENS`](#nyms.span_detect.DEFAULT_MAX_TOKENS)  | the most subwords a window may fill (with the label prompt); a tokenizer that states a lower limit lowers it, and the subwords kept free on top of the label prompt's own count |
 | [`GLINER_LABELS`](#nyms.span_detect.GLINER_LABELS)       | model label -> nyms entity type                                                                                                                                                 |
+| [`DEFAULT_STOP_WORDS`](#nyms.span_detect.DEFAULT_STOP_WORDS)  | entity type -> words a span of that type may not be made of only                                                                                                                |
 
 ### Functions
 
-| [`load_gliner`](#nyms.span_detect.load_gliner)(model)                                | The GLiNER model called *model*: anything with `predict_entities`.                                                                                                      |
-|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`subword_counter`](#nyms.span_detect.subword_counter)(model)                            | `word -> subwords` from the tokenizer a GLiNER model reads with, or `None` when the model does not expose one (then windows are counted in words only, with a warning). |
-| [`tokenizer_limit`](#nyms.span_detect.tokenizer_limit)(model)                            | The subwords the model's tokenizer keeps, when it states a finite limit (a tokenizer without one reports a huge `model_max_length` and cuts nothing).                   |
-| [`word_windows`](#nyms.span_detect.word_windows)(text, \*, max_words, overlap[, ...]) | `(offset, piece)` windows of at most *max_words* words, *overlap* of them shared.                                                                                       |
+| [`is_stop_span`](#nyms.span_detect.is_stop_span)(span, stop_words)                    | Whether *span* is plain words, every one (casefolded, a possessive `'s` aside) a stop word of its type: `"IT manager"`, `"user's name"` and `"Sir or Madam"` are; `"Ada"`, `"IT manager Ada Holm"` and `"[PERSON_1] Min"` are not.   |
+|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`load_gliner`](#nyms.span_detect.load_gliner)(model)                                | The GLiNER model called *model*: anything with `predict_entities`.                                                                                                                                                                   |
+| [`subword_counter`](#nyms.span_detect.subword_counter)(model)                            | `word -> subwords` from the tokenizer a GLiNER model reads with, or `None` when the model does not expose one (then windows are counted in words only, with a warning).                                                              |
+| [`tokenizer_limit`](#nyms.span_detect.tokenizer_limit)(model)                            | The subwords the model's tokenizer keeps, when it states a finite limit (a tokenizer without one reports a huge `model_max_length` and cuts nothing).                                                                                |
+| [`word_windows`](#nyms.span_detect.word_windows)(text, \*, max_words, overlap[, ...]) | `(offset, piece)` windows of at most *max_words* words, *overlap* of them shared.                                                                                                                                                    |
 
 ### Classes
 
@@ -66,11 +68,15 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'dig', 'dem', 'a', 'anybody', 'sir', 'eller', 'admin', 'nobody', 'theirs', 'support', 'we', 'mit', 'name', 'users', 'everyone', 'his', 'members', 'dit', 'team', 'myself', 'recipient', 'customers', 'brugeren', 'ingen', 'visitor', 'themselves', 'mig', 'ours', 'whom', 'customer', 'medarbejderne', 'colleague', 'chefen', 'nogen', 'tenant', 'kunderne', 'people', 'hers', 'me', 'kunder', 'kollega', 'himself', 'brugerne', 'who', 'manager', 'employee', 'clients', 'visitors', 'employees', 'brugere', 'him', 'jer', 'alle', 'colleagues', 'administrator', 'medarbejder', 'kollegaen', 'our', 'ourselves', 'or', 'and', 'kunden', 'patients', 'bruger', 'them', 'yourself', 'yourselves', 'jeg', 'yours', 'ansat', 'en', 'hendes', 'et', 'department', 'the', 'staff', 'member', 'user', 'landlord', 'applicant', 'og', 'i', 'patient', 'anyone', 'everybody', 'os', 'your', 'afsender', 'ansatte', 'modtager', 'kollegaer', 'applicants', 'it', 'hende', 'lederen', 'navn', 'us', 'medarbejdere', 'navnet', 'somebody', 'vores', 'kære', 'its', 'det', 'their', 'madam', 'deres', 'kolleger', 'client', 'modtageren', 'someone', 'managers', 'afsenderen', 'herself', 'they', 'medarbejderen', 'jeres', 'enhver'})})*
+
+entity type -> words a span of that type may not be made of only
+
 ### nyms.span_detect.GLINER_LABELS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= mappingproxy({'person': 'PERSON', 'organization': 'ORG', 'email': 'EMAIL', 'phone number': 'PHONE', 'address': 'ADDRESS', 'national id number': 'ID_NUMBER', 'passport number': 'ID_NUMBER', 'iban': 'IBAN', 'password': 'CREDENTIAL', 'api key': 'CREDENTIAL'})*
 
 model label -> nyms entity type
 
-### *class* nyms.span_detect.GlinerDetector(model='urchade/gliner_multi_pii-v1', load=<functools._lru_cache_wrapper object>, labels=<factory>, threshold=0.5, max_words=200, overlap_words=30, max_tokens=512, subwords=<function subword_counter>, name='gliner', entity_type=None)
+### *class* nyms.span_detect.GlinerDetector(model='urchade/gliner_multi_pii-v1', load=<functools._lru_cache_wrapper object>, labels=<factory>, threshold=0.5, max_words=200, overlap_words=30, max_tokens=512, subwords=<function subword_counter>, stop_words=<factory>, name='gliner', entity_type=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -92,12 +98,32 @@ process, since every new detector would otherwise load the weights again.
 
 subwords the model reads; `None` counts words only
 
+#### stop_words *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+entity type -> words a span of it may not be made of only (pronouns, role nouns);
+pass `{}` to keep every span the model reports
+
 #### subwords()
 
 `model -> (word -> subwords)`, or `None` where the model gives no tokenizer
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`int`](https://docs.python.org/3/builtins/functions.html#int)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### nyms.span_detect.is_stop_span(span, stop_words)
+
+Whether *span* is plain words, every one (casefolded, a possessive `'s` aside) a stop
+word of its type: `"IT manager"`, `"user's name"` and `"Sir or Madam"` are;
+`"Ada"`, `"IT manager Ada Holm"` and `"[PERSON_1] Min"` are not.
+
+```pycon
+>>> stop = {"PERSON": PERSON_STOP_WORDS}
+>>> [is_stop_span(Span(0, 1, "PERSON", t), stop) for t in ("user's name", "Ada", "Kunden", "[PERSON_1] you")]
+[True, False, True, False]
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### nyms.span_detect.load_gliner(model)
 
@@ -123,7 +149,7 @@ without one reports a huge `model_max_length` and cuts nothing).
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### nyms.span_detect.word_windows(text, , max_words, overlap, cost=None, budget=None)
+### nyms.span_detect.word_windows(text, `*`, max_words, overlap, cost=None, budget=None)
 
 `(offset, piece)` windows of at most *max_words* words, *overlap* of them shared.
 

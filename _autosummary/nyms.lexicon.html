@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=dcb4eb81"></script>
+    <script src="../_static/documentation_options.js?v=eb4c61eb"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.45" />
+  <meta name="docsearch:version" content="0.0.46" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -439,6 +439,15 @@ on purpose: rejecting them would leave a real name in clear, which is worse.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.NOT_NAMES" title="nyms.lexicon.NOT_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOT_NAMES</span></code></a></p></td>
 <td><p>what a trimmed piece loses at its ends</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.PRONOUNS" title="nyms.lexicon.PRONOUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PRONOUNS</span></code></a></p></td>
+<td><p>Pronouns and indefinites, English and Danish (&quot;I&quot; is also the Danish plural you).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.ROLE_NOUNS" title="nyms.lexicon.ROLE_NOUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ROLE_NOUNS</span></code></a></p></td>
+<td><p>Generic role nouns of forms and letters (&quot;Customer&quot;, &quot;IT manager&quot;, &quot;Kunden&quot;).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.JOINING_WORDS" title="nyms.lexicon.JOINING_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JOINING_WORDS</span></code></a></p></td>
+<td><p>What a model takes for a person though it names no one (nyms#77, measured in docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is dropped by <a class="reference internal" href="nyms.span_detect.html#nyms.span_detect.GlinerDetector" title="nyms.span_detect.GlinerDetector"><code class="xref py py-class docutils literal notranslate"><span class="pre">nyms.span_detect.GlinerDetector</span></code></a>.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -461,6 +470,16 @@ from then on; stripped from a trimmed piece, and never stored as a leftover name
 <dd class="field-odd"><p>never a name</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.lexicon.JOINING_WORDS">
+<span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">JOINING_WORDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'a',</span> <span class="pre">'and',</span> <span class="pre">'det',</span> <span class="pre">'eller',</span> <span class="pre">'en',</span> <span class="pre">'et',</span> <span class="pre">'og',</span> <span class="pre">'or',</span> <span class="pre">'the'})</span></span><a class="headerlink" href="#nyms.lexicon.JOINING_WORDS" title="Link to this definition">#</a></dt>
+<dd><p>What a model takes for a person though it names no one (nyms#77, measured in
+docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is
+dropped by <a class="reference internal" href="nyms.span_detect.html#nyms.span_detect.GlinerDetector" title="nyms.span_detect.GlinerDetector"><code class="xref py py-class docutils literal notranslate"><span class="pre">nyms.span_detect.GlinerDetector</span></code></a>. Joining words come with them
+(“Sir or Madam”, “the customer”), though never alone (<code class="docutils literal notranslate"><span class="pre">Or</span></code> is a given name); not the titles
+of <a class="reference internal" href="#nyms.lexicon.BESIDE_NAMES" title="nyms.lexicon.BESIDE_NAMES"><code class="xref py py-data docutils literal notranslate"><span class="pre">BESIDE_NAMES</span></code></a>, some of which are surnames (Herr).</p>
 </dd></dl>
 
 <dl class="py data">
@@ -493,6 +512,23 @@ Tlf”) never makes a lone “CEO” or “Tlf” stand for that person</p>
 <dd class="field-odd"><p>never a name, wherever it stands</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.lexicon.PRONOUNS">
+<span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">PRONOUNS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'alle',</span> <span class="pre">'anybody',</span> <span class="pre">'anyone',</span> <span class="pre">'dem',</span> <span class="pre">'deres',</span> <span class="pre">'dig',</span> <span class="pre">'dit',</span> <span class="pre">'enhver',</span> <span class="pre">'everybody',</span> <span class="pre">'everyone',</span> <span class="pre">'hende',</span> <span class="pre">'hendes',</span> <span class="pre">'hers',</span> <span class="pre">'herself',</span> <span class="pre">'him',</span> <span class="pre">'himself',</span> <span class="pre">'his',</span> <span class="pre">'i',</span> <span class="pre">'ingen',</span> <span class="pre">'it',</span> <span class="pre">'its',</span> <span class="pre">'jeg',</span> <span class="pre">'jer',</span> <span class="pre">'jeres',</span> <span class="pre">'me',</span> <span class="pre">'mig',</span> <span class="pre">'mit',</span> <span class="pre">'myself',</span> <span class="pre">'nobody',</span> <span class="pre">'nogen',</span> <span class="pre">'os',</span> <span class="pre">'our',</span> <span class="pre">'ours',</span> <span class="pre">'ourselves',</span> <span class="pre">'somebody',</span> <span class="pre">'someone',</span> <span class="pre">'their',</span> <span class="pre">'theirs',</span> <span class="pre">'them',</span> <span class="pre">'themselves',</span> <span class="pre">'they',</span> <span class="pre">'us',</span> <span class="pre">'vores',</span> <span class="pre">'we',</span> <span class="pre">'who',</span> <span class="pre">'whom',</span> <span class="pre">'your',</span> <span class="pre">'yours',</span> <span class="pre">'yourself',</span> <span class="pre">'yourselves'})</span></span><a class="headerlink" href="#nyms.lexicon.PRONOUNS" title="Link to this definition">#</a></dt>
+<dd><p>Pronouns and indefinites, English and Danish (“I” is also the Danish plural you). Left out
+because they are also names (a name left in clear is a leak, a pronoun replaced is only
+noise): han, ham, man, min, mine, din, dine, sin, sine, sig, sit, de, den, vi, hun, an, du,
+my, he, she, her, you (He, She, You, Sit and Her are Chinese and Hmong surnames).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.lexicon.ROLE_NOUNS">
+<span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">ROLE_NOUNS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'admin',</span> <span class="pre">'administrator',</span> <span class="pre">'afsender',</span> <span class="pre">'afsenderen',</span> <span class="pre">'ansat',</span> <span class="pre">'ansatte',</span> <span class="pre">'applicant',</span> <span class="pre">'applicants',</span> <span class="pre">'bruger',</span> <span class="pre">'brugere',</span> <span class="pre">'brugeren',</span> <span class="pre">'brugerne',</span> <span class="pre">'chefen',</span> <span class="pre">'client',</span> <span class="pre">'clients',</span> <span class="pre">'colleague',</span> <span class="pre">'colleagues',</span> <span class="pre">'customer',</span> <span class="pre">'customers',</span> <span class="pre">'department',</span> <span class="pre">'employee',</span> <span class="pre">'employees',</span> <span class="pre">'kollega',</span> <span class="pre">'kollegaen',</span> <span class="pre">'kollegaer',</span> <span class="pre">'kolleger',</span> <span class="pre">'kunden',</span> <span class="pre">'kunder',</span> <span class="pre">'kunderne',</span> <span class="pre">'landlord',</span> <span class="pre">'lederen',</span> <span class="pre">'manager',</span> <span class="pre">'managers',</span> <span class="pre">'medarbejder',</span> <span class="pre">'medarbejdere',</span> <span class="pre">'medarbejderen',</span> <span class="pre">'medarbejderne',</span> <span class="pre">'member',</span> <span class="pre">'members',</span> <span class="pre">'modtager',</span> <span class="pre">'modtageren',</span> <span class="pre">'name',</span> <span class="pre">'navn',</span> <span class="pre">'navnet',</span> <span class="pre">'patient',</span> <span class="pre">'patients',</span> <span class="pre">'people',</span> <span class="pre">'recipient',</span> <span class="pre">'staff',</span> <span class="pre">'support',</span> <span class="pre">'team',</span> <span class="pre">'tenant',</span> <span class="pre">'user',</span> <span class="pre">'users',</span> <span class="pre">'visitor',</span> <span class="pre">'visitors'})</span></span><a class="headerlink" href="#nyms.lexicon.ROLE_NOUNS" title="Link to this definition">#</a></dt>
+<dd><p>Generic role nouns of forms and letters (“Customer”, “IT manager”, “Kunden”). Left out
+because they are also surnames: partner, dommer, klager, kunde, leder, chef, guest, owner,
+person, sender.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -562,9 +598,12 @@ are taken out of them.</p>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.BESIDE_NAMES"><code class="docutils literal notranslate"><span class="pre">BESIDE_NAMES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.JOINING_WORDS"><code class="docutils literal notranslate"><span class="pre">JOINING_WORDS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NEVER_SURNAMES"><code class="docutils literal notranslate"><span class="pre">NEVER_SURNAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOBODYS_NAMES"><code class="docutils literal notranslate"><span class="pre">NOBODYS_NAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOT_NAMES"><code class="docutils literal notranslate"><span class="pre">NOT_NAMES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.PRONOUNS"><code class="docutils literal notranslate"><span class="pre">PRONOUNS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.ROLE_NOUNS"><code class="docutils literal notranslate"><span class="pre">ROLE_NOUNS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.name_words"><code class="docutils literal notranslate"><span class="pre">name_words()</span></code></a></li>
 </ul>
   </nav></div>

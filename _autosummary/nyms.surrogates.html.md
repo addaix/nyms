@@ -168,7 +168,7 @@ and a low-entropy identifier (a CPR number, a phone number) is recovered by enum
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
 
-### nyms.surrogates.readable(value, , key, entity_type='VALUE', n_words=2, wordlist=None)
+### nyms.surrogates.readable(value, `*`, key, entity_type='VALUE', n_words=2, wordlist=None)
 
 The stand-alone tool: a keyed hash of *value*, as readable words.
 
@@ -182,7 +182,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.surrogates.syllables_from_bytes(data, , n=3)
+### nyms.surrogates.syllables_from_bytes(data, `*`, n=3)
 
 Render *data* as a pronounceable made-up word of *n* consonant-vowel syllables.
 
@@ -218,7 +218,7 @@ True
 * **Return type:**
   [`Pattern`](https://docs.python.org/3/library/re.html#re.Pattern)
 
-### nyms.surrogates.words_from_bytes(data, , n=2, wordlist=None)
+### nyms.surrogates.words_from_bytes(data, `*`, n=2, wordlist=None)
 
 Render *data* as *n* words from *wordlist* (default: the EFF short list).
 

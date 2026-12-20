@@ -90,7 +90,7 @@ the kept quasi-identifiers in the paragraphs it appears in
 kept spans left out because their text is not in the output as written (one held a
 replaced value, or a stage-2 detector rewrote inside it): listing them would leak
 
-### nyms.probe.local_probe(model='qwen3.6:35b-a3b-coding', , url=None, allow_remote=False)
+### nyms.probe.local_probe(model='qwen3.6:35b-a3b-coding', `*`, url=None, allow_remote=False)
 
 A probe on a local Ollama model: the text stays on this machine. A server elsewhere
 is refused here, when the probe is made, unless *allow_remote* (then the pseudonymised
@@ -106,7 +106,7 @@ The guesses in a probe reply; a reply that is not the expected JSON gives none.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Guess`](#nyms.probe.Guess)]
 
-### nyms.probe.qi_report(result, , probe=None, name='probe')
+### nyms.probe.qi_report(result, `*`, probe=None, name='probe')
 
 The identifying details *result* kept, and with a *probe* what a model infers from them.
 

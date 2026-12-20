@@ -27,14 +27,14 @@ existing path is still text. The project key is touched only when a verb needs i
 | [`reidentify_tree`](#nyms.tools.reidentify_tree)(source, \*, out[, project, ...])   | Put the originals back into the folder *source*, writing the new folder *out*.                                          |
 | [`settings`](#nyms.tools.settings)(\*[, project])                            | A project's settings, defaults filled in.                                                                               |
 
-### nyms.tools.check(text='', , path='', project='default', encrypt=False)
+### nyms.tools.check(text='', `*`, path='', project='default', encrypt=False)
 
 Originals of *project* that occur in the text: what would leak if this text were sent.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### nyms.tools.configure(, project='default', detection=None, strategy=None, policy=None, encrypt=False, claude_model=None, local_model=None, jev_model=None, gliner_model=None, ollama_url=None, names=None)
+### nyms.tools.configure(`*`, project='default', detection=None, strategy=None, policy=None, encrypt=False, claude_model=None, local_model=None, jev_model=None, gliner_model=None, ollama_url=None, names=None)
 
 Set a project’s defaults (detection, surrogate strategy, policy, encryption, models); prints them all.
 
@@ -45,14 +45,14 @@ encryption at rest on (it cannot be turned off for an existing store).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### nyms.tools.detect(text='', , path='', names='', policy='default')
+### nyms.tools.detect(text='', `*`, path='', names='', policy='default')
 
 The spans the deterministic pass finds, with the policy’s decision for each. Nothing is stored.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### nyms.tools.mapping(project='default', , encrypt=False)
+### nyms.tools.mapping(project='default', `*`, encrypt=False)
 
 The project’s records (surrogate, original, type). Sensitive: this is the key to the text.
 
@@ -67,7 +67,7 @@ The policy presets: the entity types each replaces, and any other action it take
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### nyms.tools.pseudonymise(text='', , path='', project='default', out=None, policy=None, names='', strategy=None, aliases='', encrypt=False, detection=None)
+### nyms.tools.pseudonymise(text='', `*`, path='', project='default', out=None, policy=None, names='', strategy=None, aliases='', encrypt=False, detection=None)
 
 Replace detected identifiers in the text (or the file at *path*) with surrogates; the project’s mapping remembers them.
 
@@ -81,7 +81,7 @@ yourself. *strategy*: `counter` (`[PERSON_1]`), `keyed-hash` (`##PERSON_3f9a1c2b
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### nyms.tools.pseudonymise_text(text='', , path='', project='default', dry_run=False, detection=None)
+### nyms.tools.pseudonymise_text(text='', `*`, path='', project='default', dry_run=False, detection=None)
 
 The pseudonymised text alone (stdin to stdout with `--path -`), under the project’s
 settings. `--dry-run` computes the surrogates without adding new values to the table.
@@ -89,7 +89,7 @@ settings. `--dry-run` computes the surrogates without adding new values to the t
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.tools.pseudonymise_tree(source, , out, project='default', policy=None, names='', strategy=None, encrypt=False, detection=None)
+### nyms.tools.pseudonymise_tree(source, `*`, out, project='default', policy=None, names='', strategy=None, encrypt=False, detection=None)
 
 Pseudonymise the text files of the folder *source* into the new folder *out*, with a manifest.
 
@@ -99,35 +99,35 @@ left out, never copied (`left_out` counts them). See [`nyms.tree`](nyms.tree.htm
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### nyms.tools.readable(value, , project='default', entity_type='VALUE', n_words=2)
+### nyms.tools.readable(value, `*`, project='default', entity_type='VALUE', n_words=2)
 
 A keyed hash of *value* under the project’s key, rendered as readable words.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.tools.reidentify(text='', , path='', project='default', out=None, encrypt=False)
+### nyms.tools.reidentify(text='', `*`, path='', project='default', out=None, encrypt=False)
 
 Put the originals back into the text (an AI’s answer, say). Lists tokens it could not place.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### nyms.tools.reidentify_text(text='', , path='', project='default')
+### nyms.tools.reidentify_text(text='', `*`, path='', project='default')
 
 The re-identified text alone (stdin to stdout with `--path -`).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.tools.reidentify_tree(source, , out, project='default', encrypt=False)
+### nyms.tools.reidentify_tree(source, `*`, out, project='default', encrypt=False)
 
 Put the originals back into the folder *source*, writing the new folder *out*.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### nyms.tools.settings(, project='default')
+### nyms.tools.settings(`*`, project='default')
 
 A project’s settings, defaults filled in.
 

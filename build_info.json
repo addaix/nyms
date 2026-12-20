@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-14T03:56:33Z",
+  "built_at": "2026-12-20T23:03:46Z",
   "package": {
     "name": "nyms",
-    "version": "0.0.45",
+    "version": "0.0.46",
     "display_name": "nyms",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "ba1cf8670d158a37d78f8ab3bdefa93a07e0c8dc",
-    "short_commit": "ba1cf86",
+    "commit": "cd6206e587109afa6746a1dfa54aa1e4a3c155cd",
+    "short_commit": "cd6206e",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/nyms",
-    "commit_url": "https://github.com/addaix/nyms/commit/ba1cf8670d158a37d78f8ab3bdefa93a07e0c8dc",
+    "commit_url": "https://github.com/addaix/nyms/commit/cd6206e587109afa6746a1dfa54aa1e4a3c155cd",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/nyms",
-    "sha": "ba1cf8670d158a37d78f8ab3bdefa93a07e0c8dc",
+    "sha": "cd6206e587109afa6746a1dfa54aa1e4a3c155cd",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "49208577453",
-    "run_url": "https://github.com/addaix/nyms/actions/runs/49208577453",
+    "run_id": "50692045144",
+    "run_url": "https://github.com/addaix/nyms/actions/runs/50692045144",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,15 +56,15 @@
   },
   "site": {
     "modules_documented": 26,
-    "objects_documented": 280
+    "objects_documented": 286
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.45",
+    "latest": "0.0.46",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout ba1cf8670d158a37d78f8ab3bdefa93a07e0c8dc\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout cd6206e587109afa6746a1dfa54aa1e4a3c155cd\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

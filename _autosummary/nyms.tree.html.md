@@ -53,7 +53,7 @@ extractor raises `ValueError` for a file it cannot read, which is then left out.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### nyms.tree.reidentify_tree(source, out, , pseudonymiser, suffixes=frozenset({'.csv', '.json', '.jsonl', '.log', '.markdown', '.md', '.rst', '.tsv', '.txt', '.yaml', '.yml'}))
+### nyms.tree.reidentify_tree(source, out, `*`, pseudonymiser, suffixes=frozenset({'.csv', '.json', '.jsonl', '.log', '.markdown', '.md', '.rst', '.tsv', '.txt', '.yaml', '.yml'}))
 
 Put the originals back into every text file and name of *source* (edited or new files
 included), writing into the new folder *out*.

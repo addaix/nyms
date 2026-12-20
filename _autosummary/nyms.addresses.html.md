@@ -155,7 +155,7 @@ validated and compiled when the generator is made, not on every call.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 
-### nyms.addresses.postcode_end(fragment, , postcodes=None)
+### nyms.addresses.postcode_end(fragment, `*`, postcodes=None)
 
 Where the first postcode in *fragment* ends, or `None` when it holds none.
 

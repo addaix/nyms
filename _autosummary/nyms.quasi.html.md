@@ -105,7 +105,7 @@ a leap year, so “29 February” parses.
 * **Type:**
   The year assumed for a date written without one
 
-### nyms.quasi.amount_factor(key, scope, , scale_range=(1.25, 2.5))
+### nyms.quasi.amount_factor(key, scope, `*`, scale_range=(1.25, 2.5))
 
 The factor every amount in *scope* is multiplied by: from HMAC(*key*, scope), within
 *scale_range* (never 1), to three decimals. One known amount reveals it, and so all of
@@ -143,7 +143,7 @@ bottom coding), so an outlier is not singled out.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.quasi.date_offset(key, scope, , max_days=400, whole_weeks=False)
+### nyms.quasi.date_offset(key, scope, `*`, max_days=400, whole_weeks=False)
 
 The number of days every date in *scope* moves: from HMAC(*key*, scope), between a
 quarter of *max_days* and *max_days*, either way (never a day or two). *whole_weeks* keeps
@@ -206,7 +206,7 @@ rare one.
 * **Return type:**
   [`Hashable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Hashable)
 
-### nyms.quasi.generalise_address_text(text, hierarchy, level=1, , has_postcode=None)
+### nyms.quasi.generalise_address_text(text, hierarchy, level=1, `*`, has_postcode=None)
 
 `(street, separator, coarser place)` for a street address whose trailing postcode
 and town are in *hierarchy*; `None` otherwise (the caller replaces the whole address).
@@ -274,7 +274,7 @@ Whether an amount span follows a letter or digit and a hyphen (`ABC-1250 kr`,
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### nyms.quasi.mask_text(text, keep=0, , char='\*')
+### nyms.quasi.mask_text(text, keep=0, `*`, char='\*')
 
 *text* with every letter and digit but the last *keep* replaced by *char*, separators
 left where they are; `None` when it holds none to mask, or when *keep* would leave nothing
@@ -335,7 +335,7 @@ True
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)]]
 
-### nyms.quasi.render_date(d, form, , level='day')
+### nyms.quasi.render_date(d, form, `*`, level='day')
 
 *d* written the way *form* (from [`parse_date_text()`](#nyms.quasi.parse_date_text)) was; `None` if it cannot be
 (a date with no year asked for at year level).
@@ -345,7 +345,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### nyms.quasi.scale_amount_text(text, factor, , divide=False)
+### nyms.quasi.scale_amount_text(text, factor, `*`, divide=False)
 
 *text* (an amount: `12.500 kr.`, `DKK 1.250,50`, `$3,400`) with its number
 multiplied by *factor* (divided with *divide*), written in the same format: currency,
@@ -368,7 +368,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### nyms.quasi.scale_amounts(text, factor, , divide=False, spans=None)
+### nyms.quasi.scale_amounts(text, factor, `*`, divide=False, spans=None)
 
 Every amount in *text* scaled: `(new text, how many)`. *spans* are the AMOUNT spans
 to scale (default: the amount detector’s); one that is not read is left as it is.
@@ -390,7 +390,7 @@ the calendar (`31.12.9999`). The caller tokenises a `None` (fail closed).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### nyms.quasi.shift_dates(text, days, , spans=None)
+### nyms.quasi.shift_dates(text, days, `*`, spans=None)
 
 Every date in *text* moved by *days*: `(new text, how many moved)`. *spans* are the
 DATE spans to move (default: the date detector’s, outside URLs); a span the parser does
@@ -404,7 +404,7 @@ not read is left as it is.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### nyms.quasi.split_address_tail(text, , has_postcode=None)
+### nyms.quasi.split_address_tail(text, `*`, has_postcode=None)
 
 A street address as `(street, separator, tail)`: the tail is the trailing postcode
 and town, from the first comma- or line-separated part that holds a postcode; `None`

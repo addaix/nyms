@@ -81,7 +81,7 @@ PermissionError: path is outside the allowed root: '../etc/passwd'
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### nyms.mcp_server.mk_server(, project='default', root=None, max_file_bytes=1000000, max_text_chars=1000000, name='nyms')
+### nyms.mcp_server.mk_server(`*`, project='default', root=None, max_file_bytes=1000000, max_text_chars=1000000, name='nyms')
 
 The MCP server (a FastMCP instance; `.run()` serves stdio).
 

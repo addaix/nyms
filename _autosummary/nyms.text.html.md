@@ -58,7 +58,7 @@ One sentence for the prompt of any model that reads pseudonymised text. Without 
 paraphrase tokens away in summaries (keyed-hash tokens: 0 of 120 kept in summaries); with
 it, 79 of 120 (`docs/research/detectors-measured-2026-12-02.md`, round trip).
 
-### nyms.text.pseudonymise_text(text, , project='default', learn=True, detection=None, as_type=None)
+### nyms.text.pseudonymise_text(text, `*`, project='default', learn=True, detection=None, as_type=None)
 
 *text* with every detected identifier replaced by its surrogate.
 
@@ -77,7 +77,7 @@ the project’s own tokens.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.text.pseudonymise_texts(texts, , project='default', learn=True, detection=None, batch_chars=24000, as_type=None)
+### nyms.text.pseudonymise_texts(texts, `*`, project='default', learn=True, detection=None, batch_chars=24000, as_type=None)
 
 [`pseudonymise_text()`](#nyms.text.pseudonymise_text) for many texts, in order, a model pass costing one call per
 chunk of the joined batch rather than one per text. Texts are joined up to about
@@ -87,7 +87,7 @@ every text (a column of authors).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### nyms.text.reidentify_text(text, , project='default')
+### nyms.text.reidentify_text(text, `*`, project='default')
 
 *text* with the project’s surrogates replaced by their originals.
 
@@ -118,7 +118,7 @@ The project’s `{surrogate: original}` table. Sensitive: it is the key to the t
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### nyms.text.unmatched_tokens(text, , project=None)
+### nyms.text.unmatched_tokens(text, `*`, project=None)
 
 Surrogate-shaped tokens in *text* (`[PERSON_3]`, `##EMAIL_ab12cd34ef##`): after
 [`reidentify_text()`](#nyms.text.reidentify_text), the ones the project never issued or a model invented. With

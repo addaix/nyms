@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=dcb4eb81"></script>
+    <script src="../../_static/documentation_options.js?v=eb4c61eb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.45" />
+  <meta name="docsearch:version" content="0.0.46" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -760,6 +760,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeidentificationError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.lexicon</span><span class="w"> </span><span class="kn">import</span> <span class="n">JOINING_WORDS</span><span class="p">,</span> <span class="n">PERSON_STOP_WORDS</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.spans</span><span class="w"> </span><span class="kn">import</span> <span class="n">Span</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.taxonomy</span><span class="w"> </span><span class="kn">import</span> <span class="n">tier_of</span>
 
@@ -789,6 +790,38 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"api key"</span><span class="p">:</span> <span class="s2">"CREDENTIAL"</span><span class="p">,</span>
     <span class="p">}</span>
 <span class="p">)</span>
+<span class="c1">#: entity type -&gt; words a span of that type may not be made of only</span>
+<span class="n">DEFAULT_STOP_WORDS</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">MappingProxyType</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">"PERSON"</span><span class="p">:</span> <span class="n">PERSON_STOP_WORDS</span><span class="p">}</span>
+<span class="p">)</span>
+<span class="n">_POSSESSIVE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"['’]s\b"</span><span class="p">)</span>
+<span class="c1">#: plain words: letters, blanks, and the apostrophes, hyphens and periods inside a phrase; a</span>
+<span class="c1">#: span with anything else (digits, brackets, ``_``, ``#``: a surrogate token beside a word,</span>
+<span class="c1">#: ``[PERSON_1] Min``) is never a stop span, so a surname beside a token is kept</span>
+<span class="n">_PLAIN_WORDS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^\W\d_]+(?:[\s'’.-]+[^\W\d_]+)*[.]?"</span><span class="p">)</span>
+<span class="n">_LETTERS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^\W\d_]+"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="is_stop_span">
+<a class="viewcode-back" href="../../_autosummary/nyms.span_detect.html#nyms.span_detect.is_stop_span">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_stop_span</span><span class="p">(</span><span class="n">span</span><span class="p">:</span> <span class="n">Span</span><span class="p">,</span> <span class="n">stop_words</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *span* is plain words, every one (casefolded, a possessive ``'s`` aside) a stop</span>
+<span class="sd">    word of its type: ``"IT manager"``, ``"user's name"`` and ``"Sir or Madam"`` are;</span>
+<span class="sd">    ``"Ada"``, ``"IT manager Ada Holm"`` and ``"[PERSON_1] Min"`` are not.</span>
+
+<span class="sd">    &gt;&gt;&gt; stop = {"PERSON": PERSON_STOP_WORDS}</span>
+<span class="sd">    &gt;&gt;&gt; [is_stop_span(Span(0, 1, "PERSON", t), stop) for t in ("user's name", "Ada", "Kunden", "[PERSON_1] you")]</span>
+<span class="sd">    [True, False, True, False]</span>
+<span class="sd">    """</span>
+    <span class="n">stop</span> <span class="o">=</span> <span class="n">stop_words</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">entity_type</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">stop</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">_PLAIN_WORDS</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="n">_LETTERS</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">_POSSESSIVE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">span</span><span class="o">.</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">casefold</span><span class="p">())</span>
+    <span class="c1"># joining words alone are no stop span ("Or" is a given name), in a caller's lists too</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">w</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">JOINING_WORDS</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">w</span> <span class="ow">in</span> <span class="n">stop</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span><span class="p">)</span></div>
+
+
+
 <span class="n">_UNSET</span> <span class="o">=</span> <span class="nb">object</span><span class="p">()</span>
 <span class="c1">#: how the model counts words</span>
 <span class="n">_WORD_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\w+(?:[-_]\w+)*|\S"</span><span class="p">)</span>
@@ -941,11 +974,19 @@ window.runMermaid = runMermaid;</script>
     <span class="n">max_tokens</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">DEFAULT_MAX_TOKENS</span>
     <span class="c1">#: ``model -&gt; (word -&gt; subwords)``, or ``None`` where the model gives no tokenizer</span>
     <span class="n">subwords</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">],</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">subword_counter</span>
+    <span class="c1">#: entity type -&gt; words a span of it may not be made of only (pronouns, role nouns);</span>
+    <span class="c1">#: pass ``{}`` to keep every span the model reports</span>
+    <span class="n">stop_words</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
+        <span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">DEFAULT_STOP_WORDS</span>
+    <span class="p">)</span>
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"gliner"</span>
     <span class="n">is_model</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="n">entity_type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># it emits several types</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">stop_words</span> <span class="o">=</span> <span class="n">MappingProxyType</span><span class="p">(</span>
+            <span class="p">{</span><span class="n">t</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">ws</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">ws</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">stop_words</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+        <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_loaded</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_cost</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">_UNSET</span>  <span class="c1"># the model's word -&gt; subwords, once read</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># its tokenizer's own limit, when it states one</span>
@@ -974,7 +1015,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">answers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_model</span><span class="p">()</span><span class="o">.</span><span class="n">predict_entities</span><span class="p">(</span>
                     <span class="n">piece</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">labels</span><span class="p">),</span> <span class="n">threshold</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">threshold</span>
                 <span class="p">)</span>
-                <span class="n">found</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_span</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">piece</span><span class="p">,</span> <span class="n">offset</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">answers</span><span class="p">)</span>
+                <span class="n">spans</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_span</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">piece</span><span class="p">,</span> <span class="n">offset</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">answers</span><span class="p">)</span>
+                <span class="n">found</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+                    <span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">spans</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">is_stop_span</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">stop_words</span><span class="p">)</span>
+                <span class="p">)</span>
         <span class="k">except</span> <span class="n">DeidentificationError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="n">failure</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># the library's own failure, whatever its type</span>

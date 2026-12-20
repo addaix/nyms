@@ -2,11 +2,10 @@
 
 > Reversible pseudonymisation of text: deterministic detection of personal and sensitive identifiers, keyed surrogate generation (readable pseudonyms included), and re-identification through a mapping store.
 
-
 ## Pages
 
 - [nyms](index.html.md): Reversible pseudonymisation of text before it reaches an AI. A deterministic (non-AI) pass finds per...
-- [API reference](api.html.md): | &#96;nyms&#96;   | nyms: reversible pseudonymisation of text before it reaches an AI.   |
+- [API reference](api.html.md): | nyms | nyms: reversible pseudonymisation of text before it reaches an AI. |
 - [nyms](_autosummary/nyms.html.md): nyms: reversible pseudonymisation of text before it reaches an AI.
 - [nyms.addresses](_autosummary/nyms.addresses.html.md): Candidate generators for whole street addresses: what a judging model needs to be shown.
 - [nyms.core](_autosummary/nyms.core.html.md): The facade: detect, pseudonymise, re-identify, check. One object, six seams.
@@ -14,12 +13,12 @@
 - [nyms.data.names](_autosummary/nyms.data.names.html.md): Bundled data files (names), shipped inside the wheel.
 - [nyms.data.wordlists](_autosummary/nyms.data.wordlists.html.md): Bundled data files (wordlists), shipped inside the wheel.
 - [nyms.detection](_autosummary/nyms.detection.html.md): Named detection set-ups: which detectors run first, which run on the pseudonymised text.
-- [nyms.documents](_autosummary/nyms.documents.html.md): The text of a document file, for reading only: a &#96;.docx&#96; with the standard library.
+- [nyms.documents](_autosummary/nyms.documents.html.md): The text of a document file, for reading only: a .docx with the standard library.
 - [nyms.errors](_autosummary/nyms.errors.html.md): The one error a caller of the functions other programs call has to handle.
 - [nyms.keys](_autosummary/nyms.keys.html.md): Key management for a single user or a small team: where the project’s secret lives.
 - [nyms.lexicon](_autosummary/nyms.lexicon.html.md): Words that stand beside a person’s name without being part of it.
-- [nyms.mapping](_autosummary/nyms.mapping.html.md): The reversible mapping store: surrogate &lt;-&gt; original, per project, on a &#96;dol&#96; store.
-- [nyms.mcp_server](_autosummary/nyms.mcp_server.html.md): An MCP server over &#96;nyms.tools&#96;, with its own allow-list (&#96;pip install nyms&#91;mcp&#93;&#96;).
+- [nyms.mapping](_autosummary/nyms.mapping.html.md): The reversible mapping store: surrogate &lt;-&gt; original, per project, on a dol store.
+- [nyms.mcp_server](_autosummary/nyms.mcp_server.html.md): An MCP server over nyms.tools, with its own allow-list (pip install nyms&#91;mcp&#93;).
 - [nyms.model_detect](_autosummary/nyms.model_detect.html.md): Model-based detectors: a language model decides what is sensitive, at the detectors seam.
 - [nyms.policy](_autosummary/nyms.policy.html.md): The sensitivity policy: which detected spans get replaced, which are kept and reported.
 - [nyms.probe](_autosummary/nyms.probe.html.md): How identifying the text remains: the quasi-identifiers a run kept, and an optional model’s guesses.
@@ -33,8 +32,8 @@
 - [nyms.text](_autosummary/nyms.text.html.md): The functions other programs call: text in, text out, one function per direction.
 - [nyms.tools](_autosummary/nyms.tools.html.md): The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.
 - [nyms.tree](_autosummary/nyms.tree.html.md): A folder in, a pseudonymised sibling folder and a manifest out, and the way back.
-- [For AI agents](ai-agents.html.md): &#96;nyms&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-14 03:56 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [For AI agents](ai-agents.html.md): nyms ships artifacts for coding agents alongside its code. This page lists
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-20 23:03 UTC from commit cd6206e on branch main, for nyms 0....
 
 ## Optional
 

@@ -58,13 +58,13 @@ True
 | [`StoreError`](#nyms.mapping.StoreError)   | A mapping store could not be opened the way it was created (codec mismatch).   |
 |---------------------------------------------------------------|--------------------------------------------------------------------------------|
 
-### *class* nyms.mapping.MappingStore(store=None, , strategy=None, lock=None, generation=None)
+### *class* nyms.mapping.MappingStore(store=None, `*`, strategy=None, lock=None, generation=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.
 
-#### add(entity_type, text, , surrogate=None)
+#### add(entity_type, text, `*`, surrogate=None)
 
 Create a record for a new value (with a given *surrogate*, or one from the strategy).
 
@@ -177,7 +177,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 A lock held across processes and threads: `flock` on *path* (POSIX), `msvcrt.locking`
 on its first byte (Windows), plus a re-entrant thread lock.
 
-### nyms.mapping.local_mapping_store(project='default', , rootdir=None, codec=None)
+### nyms.mapping.local_mapping_store(project='default', `*`, rootdir=None, codec=None)
 
 A `dol` file store of records under the project dir, optionally through *codec*.
 
@@ -200,7 +200,7 @@ The identity of a value for the purpose of “same surrogate”.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.mapping.project_dir(project, , rootdir=None)
+### nyms.mapping.project_dir(project, `*`, rootdir=None)
 
 Where a project’s data lives: `<rootdir or ~/.local/share/nyms>/<project>`.
 

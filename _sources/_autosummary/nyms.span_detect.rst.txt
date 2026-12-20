@@ -11,11 +11,13 @@ nyms.span\_detect
       DEFAULT_MAX_WORDS
       DEFAULT_MAX_TOKENS
       GLINER_LABELS
+      DEFAULT_STOP_WORDS
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      is_stop_span
       load_gliner
       subword_counter
       tokenizer_limit

@@ -135,7 +135,7 @@ never candidates. *token_re* is the shape of the strategy’s tokens (`strategy.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)]
 
-### nyms.model_detect.chunks(text, max_chars=6000, , overlap=200)
+### nyms.model_detect.chunks(text, max_chars=6000, `*`, overlap=200)
 
 `(offset, piece)` pieces of at most about *max_chars*, cut at a blank line, else a
 line, else whitespace, and overlapping the previous piece by about *overlap* characters
@@ -151,7 +151,7 @@ line, else whitespace, and overlapping the previous piece by about *overlap* cha
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### nyms.model_detect.claude_complete(model='haiku', , timeout=300, runner=None)
+### nyms.model_detect.claude_complete(model='haiku', `*`, timeout=300, runner=None)
 
 Claude through the Claude Code CLI on the subscription (`claude -p`), via `aix`.
 
@@ -188,21 +188,21 @@ Whether *url* names this machine.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### nyms.model_detect.jev_post(, url='https://api.typesafe.ai/v1/systemone', key=None, timeout=60, opener=None)
+### nyms.model_detect.jev_post(`*`, url='https://api.typesafe.ai/v1/systemone', key=None, timeout=60, opener=None)
 
 A Jev request function `payload -> response`; the key from `$TYPESAFE_API_KEY`.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### nyms.model_detect.local_detector(model='qwen3.6:35b-a3b-coding', , url=None, allow_remote=False, \*\*kw)
+### nyms.model_detect.local_detector(model='qwen3.6:35b-a3b-coding', `*`, url=None, allow_remote=False, \*\*kw)
 
 A [`ModelDetector`](#nyms.model_detect.ModelDetector) on a local Ollama model.
 
 * **Return type:**
   [`ModelDetector`](#nyms.model_detect.ModelDetector)
 
-### nyms.model_detect.locate(text, entities, , types={'ADDRESS': 'a street address or a precise location of a person or a home', 'AMOUNT': 'a sum of money', 'CREDENTIAL': 'a password, API key, token or secret', 'DATE': "a date that is someone's birthday or another personal date", 'EMAIL': 'an e-mail address', 'IBAN': 'a bank account or IBAN number', 'ID_NUMBER': 'an identifier of a person or an account: national ID, passport, customer, account, membership, policy, case or tax number', 'ORG': 'the name of a company, organisation, school or institution', 'PERSON': "a person's name, full or partial (first name, surname, nickname, @handle)", 'PHONE': 'a telephone number', 'URL': 'a web address that points at a person or a private resource'}, detector='model', score=0.85, min_chars=2)
+### nyms.model_detect.locate(text, entities, `*`, types={'ADDRESS': 'a street address or a precise location of a person or a home', 'AMOUNT': 'a sum of money', 'CREDENTIAL': 'a password, API key, token or secret', 'DATE': "a date that is someone's birthday or another personal date", 'EMAIL': 'an e-mail address', 'IBAN': 'a bank account or IBAN number', 'ID_NUMBER': 'an identifier of a person or an account: national ID, passport, customer, account, membership, policy, case or tax number', 'ORG': 'the name of a company, organisation, school or institution', 'PERSON': "a person's name, full or partial (first name, surname, nickname, @handle)", 'PHONE': 'a telephone number', 'URL': 'a web address that points at a person or a private resource'}, detector='model', score=0.85, min_chars=2)
 
 Every occurrence in *text* of each reported entity, as spans.
 
@@ -218,7 +218,7 @@ the same, case-insensitive and whitespace-tolerant. An item found nowhere is dro
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)]
 
-### nyms.model_detect.ollama_complete(model='qwen3.6:35b-a3b-coding', , url=None, timeout=600, temperature=0.0, num_ctx=16384, allow_remote=False, opener=None)
+### nyms.model_detect.ollama_complete(model='qwen3.6:35b-a3b-coding', `*`, url=None, timeout=600, temperature=0.0, num_ctx=16384, allow_remote=False, opener=None)
 
 A local model through Ollama’s `/api/chat`, the schema as `format`. Stdlib only.
 
