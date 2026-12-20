@@ -28,7 +28,8 @@ Tasks and scores (all deterministic, so a run is comparable with the last):
 
 With ``--floor``, a ``floor`` row scores each task run a second time on the original text
 against the first: what a model's own variation costs, the line to read the other rows
-against (a deterministic model, like the fake, gives 1.0). The answers on the original text
+against (a deterministic model, like the fake, gives 1.0). It has no ``kept_names``: that
+column counts names in one answer, which is no comparison of two. The answers on the original text
 are asked once per document and task, shared by every policy.
 
 Also reported per policy: ``leaks`` (documents where an original value from the mapping
@@ -237,10 +238,13 @@ def run(
         for i, (_, text) in enumerate(docs):
             for task in TASKS:
                 again = cloud(task, text)
+                # the names only feed kept_names, which the floor leaves out; they are the
+                # first policy's (detection is the same in both)
                 for metric, value in score(
                     task, again, want(i, task, text), names_of.get(i, [])
                 ).items():
-                    acc[metric].append(value)
+                    if metric != "kept_names":
+                        acc[metric].append(value)
         row = {k: round(sum(v) / len(v), 3) for k, v in acc.items()}
         totals["floor"] = {**row, "documents": len(docs)}
     return totals

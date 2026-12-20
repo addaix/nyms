@@ -48,6 +48,7 @@ def test_the_original_is_asked_once_per_task_and_the_floor_asks_it_again():
     assert set(totals) == {"shift", "token", "floor"}
     # a deterministic model has no noise: the floor is perfect
     assert totals["floor"]["summary"] == totals["floor"]["reply"] == 1.0
+    assert totals["floor"]["deadlines"] == 1.0 and "kept_names" not in totals["floor"]
 
 
 def test_a_noisy_model_has_a_floor_below_one():
