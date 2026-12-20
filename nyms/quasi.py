@@ -609,9 +609,15 @@ def generalise_place_text(
     >>> h = {"10115": ["Berlin", "Germany"], "ZZ100": ["Zedland"], "Helsinki": ["Finland"]}
     >>> [generalise_place_text(t, h) for t in ("10115 Berlin", "ZZ100 Town", "00100, Helsinki")]
     ['Berlin', 'Zedland', 'Finland']
+    >>> generalise_place_text("5000 Odense C", {"Odense": ["Odense Municipality"]})
+    'Odense Municipality'
     """
     norm = " ".join(text.split())
     words = [w for w in re.split(r"[\s,;]+", norm) if w]
+    # a Danish postal district letter after the town ("5000 Odense C") is not part of its key
+    if len(words) > 2 and re.fullmatch(r"[NS][ØV]?|[ØVKCMJ]", words[-1]):
+        words = words[:-1]
+        norm = " ".join(words)
     keys = [norm]
     for i in range(1, len(words)):  # head and tail of each split: postcode, town
         keys += [" ".join(words[:i]), " ".join(words[i:])]
