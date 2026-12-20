@@ -1,4 +1,5 @@
-"""The text of a document file, for reading only: a ``.docx`` with the standard library.
+"""The text of a document file, for reading only: a ``.docx`` with the standard library, a
+``.pdf`` with ``pypdf`` (the ``pdf`` extra).
 
 What comes out is the text of the body, headers, footers, footnotes, endnotes and comments,
 one paragraph a line, table cells included. Nothing else of the file is carried over:
@@ -8,8 +9,14 @@ original layout; a re-identified answer is text. Ruby readings are dropped. Text
 capitals by its style is stored as typed, so a name typed in lower case comes out in lower
 case, where detectors see it less well.
 
-:data:`EXTRACTORS` maps a suffix to such a function; another format (PDF, say) is one more
+:data:`EXTRACTORS` maps a suffix to such a function; another format is one more
 ``path -> str`` entry, given to :func:`nyms.tree.pseudonymise_tree`.
+
+A PDF is read the same way, one way only (nyms#6): the text layer of its pages, in the order
+``pypdf`` finds it. A scan has no text layer and comes out empty; letters a PDF places one
+by one may come out spaced (``H a n s``), where no detector reads a name, so **check the
+text of a PDF before sharing it**. Without ``pypdf`` installed, ``.pdf`` is not in
+:data:`EXTRACTORS`, and a folder run leaves PDF files out, as it does any unknown file.
 """
 
 from __future__ import annotations
@@ -17,6 +24,7 @@ from __future__ import annotations
 import re
 import zipfile
 from collections.abc import Callable, Iterator, Mapping
+from importlib.util import find_spec
 from pathlib import Path
 from types import MappingProxyType
 from xml.etree import ElementTree
@@ -115,5 +123,48 @@ def docx_text(path: str | Path) -> str:
     return "".join(f"{line}\n" for line in lines)
 
 
-#: suffix -> ``path -> text``, for files whose text is not the file itself
-EXTRACTORS: Mapping[str, Callable[[Path], str]] = MappingProxyType({".docx": docx_text})
+#: limits on a PDF: pages read, and characters of text kept
+MAX_PDF_PAGES = 2_000
+MAX_PDF_CHARS = 20_000_000
+
+
+def pdf_text(path: str | Path) -> str:
+    """The text layer of the ``.pdf`` file at *path*, page by page (needs ``pypdf``).
+
+    Raises ``ValueError`` (naming no file) for anything that is not a readable PDF, an
+    encrypted one included, and ``ImportError`` when ``pypdf`` is not installed.
+    """
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        raise ImportError(
+            "reading a PDF needs the optional dependency: pip install 'nyms[pdf]'"
+        ) from None
+    try:
+        reader = PdfReader(str(path))
+        if reader.is_encrypted:
+            raise ValueError("encrypted")
+        if len(reader.pages) > MAX_PDF_PAGES:
+            raise ValueError("too many pages")
+        pages, size = [], 0
+        for page in reader.pages:
+            text = (page.extract_text() or "").rstrip("\n")
+            size += len(text)
+            if size > MAX_PDF_CHARS:
+                raise ValueError("too much text")
+            pages.append(text)
+    except Exception:
+        raise ValueError("not a readable .pdf file") from None
+    return "".join(f"{page}\n" for page in pages if page)
+
+
+def _extractors() -> Mapping[str, Callable[[Path], str]]:
+    found: dict[str, Callable[[Path], str]] = {".docx": docx_text}
+    if find_spec("pypdf") is not None:
+        found[".pdf"] = pdf_text
+    return MappingProxyType(found)
+
+
+#: suffix -> ``path -> text``, for files whose text is not the file itself (``.pdf`` only
+#: when ``pypdf`` is installed)
+EXTRACTORS: Mapping[str, Callable[[Path], str]] = _extractors()
