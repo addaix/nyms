@@ -1,4 +1,4 @@
-> built 2026-12-20 23:20 UTC from cc3f19c (main) · nyms 0.0.47. Details: build_info.json
+> built 2026-12-20 23:27 UTC from 0da99ea (main) · nyms 0.0.48. Details: build_info.json
 
 # index.html.md
 
@@ -3037,7 +3037,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'our', 'det', 'chefen', 'his', 'mit', 'enhver', 'og', 'navnet', 'myself', 'ingen', 'colleagues', 'client', 'themselves', 'landlord', 'a', 'himself', 'we', 'recipient', 'alle', 'anybody', 'members', 'visitors', 'who', 'somebody', 'vores', 'everyone', 'sir', 'eller', 'kære', 'os', 'manager', 'ansat', 'or', 'everybody', 'lederen', 'hende', 'modtageren', 'modtager', 'dit', 'ours', 'department', 'customer', 'hers', 'managers', 'deres', 'people', 'patient', 'name', 'kollegaer', 'anyone', 'their', 'visitor', 'yours', 'yourselves', 'the', 'your', 'brugerne', 'hendes', 'someone', 'ansatte', 'kunderne', 'nobody', 'its', 'kollega', 'colleague', 'staff', 'en', 'admin', 'medarbejdere', 'customers', 'and', 'kolleger', 'medarbejderen', 'navn', 'medarbejderne', 'they', 'kunder', 'afsenderen', 'jer', 'dem', 'brugeren', 'jeg', 'users', 'bruger', 'et', 'theirs', 'kunden', 'kollegaen', 'yourself', 'jeres', 'medarbejder', 'dig', 'applicant', 'administrator', 'i', 'herself', 'ourselves', 'whom', 'clients', 'it', 'user', 'them', 'mig', 'team', 'me', 'member', 'brugere', 'support', 'patients', 'afsender', 'employees', 'nogen', 'madam', 'tenant', 'applicants', 'us', 'him', 'employee'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'me', 'kunderne', 'visitor', 'them', 'medarbejderne', 'chefen', 'hende', 'name', 'kolleger', 'jer', 'kære', 'patient', 'everybody', 'anybody', 'jeg', 'enhver', 'their', 'visitors', 'us', 'navnet', 'kollegaen', 'himself', 'ansatte', 'i', 'nogen', 'det', 'kunder', 'herself', 'colleagues', 'mit', 'who', 'manager', 'madam', 'admin', 'brugere', 'employees', 'yourselves', 'they', 'anyone', 'him', 'colleague', 'mig', 'vores', 'medarbejderen', 'members', 'administrator', 'nobody', 'ingen', 'hers', 'tenant', 'lederen', 'ours', 'en', 'kunden', 'the', 'sir', 'deres', 'eller', 'his', 'everyone', 'medarbejder', 'your', 'applicant', 'modtageren', 'we', 'hendes', 'medarbejdere', 'os', 'brugeren', 'kollega', 'ansat', 'whom', 'and', 'customer', 'ourselves', 'jeres', 'its', 'or', 'people', 'team', 'department', 'dem', 'our', 'staff', 'client', 'landlord', 'it', 'brugerne', 'kollegaer', 'afsenderen', 'support', 'og', 'themselves', 'dig', 'user', 'managers', 'applicants', 'recipient', 'alle', 'users', 'a', 'clients', 'bruger', 'yourself', 'myself', 'someone', 'customers', 'somebody', 'employee', 'yours', 'navn', 'modtager', 'afsender', 'et', 'patients', 'member', 'dit', 'theirs'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -3977,18 +3977,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-20 23:20 UTC** from commit cc3f19c on branch main, for **nyms 0.0.47** (from pyproject.toml).
+This documentation was built on **2026-12-20 23:27 UTC** from commit 0da99ea on branch main, for **nyms 0.0.48** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.47) is behind the latest release on PyPI (0.0.48): `pip install nyms` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | cc3f19c264bc59b605edf926666741fa8a2efebb |
+| Commit              | 0da99ea465165c87fa02bc5c931482fdedc70401 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -3999,9 +3997,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 50693824625                                                                   |
+| Run          | 50694551052                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | cc3f19c264bc59b605edf926666741fa8a2efebb (in the history of the built commit) |
+| Event commit | 0da99ea465165c87fa02bc5c931482fdedc70401 (in the history of the built commit) |
 
 ## Tools
 
@@ -4026,13 +4024,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.48, newer than the documented version (0.0.47).
+Latest release: 0.0.48, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout cc3f19c264bc59b605edf926666741fa8a2efebb
+git checkout 0da99ea465165c87fa02bc5c931482fdedc70401
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
