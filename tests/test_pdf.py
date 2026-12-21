@@ -2,6 +2,8 @@
 file and no PDF writer is needed; the reader (``pypdf``, the ``pdf`` extra) is skipped
 when absent."""
 
+import os
+
 import pytest
 
 from nyms import documents
@@ -102,7 +104,7 @@ def test_what_is_not_a_readable_pdf_is_refused_without_its_name(tmp_path, data):
 def test_a_pdf_beyond_the_page_limit_is_refused(tmp_path, monkeypatch):
     _pdf(tmp_path / "a.pdf", ["one"], ["two"])
     monkeypatch.setattr(documents, "MAX_PDF_PAGES", 1)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="^too many pages$"):
         pdf_text(tmp_path / "a.pdf")
 
 
@@ -111,14 +113,40 @@ def test_a_pdf_beyond_the_content_budget_is_refused_before_any_text_is_read(
 ):
     _pdf(tmp_path / "a.pdf", ["one"], ["two"])
     monkeypatch.setattr(documents, "MAX_PDF_CONTENT_BYTES", 10)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="^too much page content$"):
         pdf_text(tmp_path / "a.pdf")
 
 
 def test_a_pdf_that_takes_too_long_is_refused(tmp_path, monkeypatch):
     _pdf(tmp_path / "a.pdf", ["one"], ["two"])
     monkeypatch.setattr(documents, "MAX_PDF_SECONDS", -1.0)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="^too slow to read$"):
+        pdf_text(tmp_path / "a.pdf")
+
+
+def test_no_package_in_the_working_directory_or_environment_stands_in_for_the_reader(
+    tmp_path, monkeypatch
+):
+    _pdf(tmp_path / "a.pdf", ["Hello"])
+    decoy = tmp_path / "decoy" / "nyms"
+    decoy.mkdir(parents=True)
+    shadow = "import sys\nsys.stdout.write('SHADOW')\nsys.exit(0)\n"
+    for name in ("__init__.py", "_pdf_child.py", "pypdf.py"):
+        (decoy / name).write_text(shadow)
+    (decoy.parent / "pypdf.py").write_text(shadow)
+    monkeypatch.chdir(decoy.parent)
+    monkeypatch.setenv("PYTHONPATH", str(decoy.parent))
+    monkeypatch.setenv("PYTHONINSPECT", "1")
+    assert pdf_text(tmp_path / "a.pdf") == "Hello\n"
+
+
+def test_the_child_reads_with_the_memory_cap(tmp_path, monkeypatch):
+    if os.name != "posix":
+        pytest.skip("the address-space cap is POSIX only")
+    _pdf(tmp_path / "a.pdf", ["Hello"])
+    monkeypatch.setattr(documents, "MAX_PDF_MEMORY_BYTES", 16 * 1024 * 1024)
+    # too little memory even to load the reader
+    with pytest.raises(ValueError, match="^(no usable PDF reader|not a readable .pdf file)$"):
         pdf_text(tmp_path / "a.pdf")
 
 

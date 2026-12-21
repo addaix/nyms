@@ -31,6 +31,9 @@ from types import MappingProxyType
 from xml.etree import ElementTree
 from xml.parsers import expat
 
+from nyms._pdf_child import REFUSALS as _PDF_REFUSALS
+from nyms._pdf_child import read_pdf as _read_pdf
+
 #: the parts of a .docx that hold running text, in reading order
 _DOCX_PARTS = re.compile(
     r"word/(?P<kind>header|document|footer|footnotes|endnotes|comments)\d*\.xml"
@@ -136,24 +139,14 @@ MAX_PDF_SECONDS = 60.0
 MAX_PDF_MEMORY_BYTES = 2 * 1024 * 1024 * 1024
 #: the oldest pypdf used: 6.0 bounds what a compressed stream may expand to
 _MIN_PYPDF = 6
-#: what the reader may say about a file (never its name or its text)
-_PDF_REFUSALS = frozenset(
-    {
-        "encrypted",
-        "too many pages",
-        "too much page content",
-        "too much text",
-        "not a readable .pdf file",
-        "no usable PDF reader",
-    }
-)
 
 
 def pdf_text(path: str | Path, *, isolated: bool = True) -> str:
     """The text layer of the ``.pdf`` file at *path*, page by page (needs ``pypdf``).
 
     Read in a child process (*isolated*, the default) that is killed past
-    :data:`MAX_PDF_SECONDS` and may use :data:`MAX_PDF_MEMORY_BYTES` (on POSIX). Raises
+    :data:`MAX_PDF_SECONDS` and may use :data:`MAX_PDF_MEMORY_BYTES` (on POSIX); starting it
+    costs about 0.15 s a file (``isolated=False`` reads in this process, for trusted files). Raises
     ``ValueError`` (naming no file) for anything that is not a readable PDF, an encrypted one
     or one beyond the limits included, and ``ImportError`` when ``pypdf`` is not installed (a
     broken install is a ``ValueError``, so a folder run leaves the file out).
@@ -173,75 +166,51 @@ def pdf_text(path: str | Path, *, isolated: bool = True) -> str:
 
 
 def _read_pdf_in_child(path: Path, limits: dict) -> str:
+    """:func:`nyms._pdf_child.read_pdf` in a child process: the module is loaded by its file
+    path, with this process's ``sys.path`` (less the current directory) and no ``PYTHON*``
+    variable, so no package in the working directory and no environment setting can stand
+    in for it; it imports nothing of nyms, so it starts fast; stdin is closed."""
     import json
-    import os
     import subprocess
     import sys
 
-    def cap_memory():  # in the child, before it runs
-        import resource
+    from nyms import _pdf_child
 
-        resource.setrlimit(
-            resource.RLIMIT_AS, (MAX_PDF_MEMORY_BYTES, MAX_PDF_MEMORY_BYTES)
-        )
-
-    package_parent = str(Path(__file__).resolve().parents[1])
-    env = dict(os.environ)
-    env["PYTHONPATH"] = os.pathsep.join(
-        [package_parent] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])
+    bootstrap = (
+        "import sys, json, importlib.util as u\n"
+        "sys.path[:] = json.loads(sys.argv[1])\n"
+        "s = u.spec_from_file_location('_nyms_pdf_child', sys.argv[2])\n"
+        "m = u.module_from_spec(s)\n"
+        "s.loader.exec_module(m)\n"
+        "sys.exit(m.main(sys.argv[2:]))"
     )
+    paths = [p for p in sys.path if p]
+    child_limits = {**limits, "max_memory_bytes": MAX_PDF_MEMORY_BYTES}
     try:
         done = subprocess.run(
-            [sys.executable, "-m", "nyms._pdf_child", str(path), json.dumps(limits)],
+            [
+                sys.executable,
+                "-E",
+                "-s",
+                "-c",
+                bootstrap,
+                json.dumps(paths),
+                str(Path(_pdf_child.__file__).resolve()),
+                str(path),
+                json.dumps(child_limits),
+            ],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             timeout=MAX_PDF_SECONDS,
-            env=env,
-            preexec_fn=cap_memory if os.name == "posix" else None,
         )
     except subprocess.TimeoutExpired:
         raise ValueError("too slow to read") from None
     if done.returncode == 0:
-        return done.stdout.decode("utf-8")
+        return done.stdout.decode("utf-8", "surrogatepass")
     said = done.stderr.decode("utf-8", "replace").strip().splitlines()[-1:]
     raise ValueError(
         said[0] if said and said[0] in _PDF_REFUSALS else "not a readable .pdf file"
     )
-
-
-def _read_pdf(
-    path: str | Path, *, max_pages: int, max_chars: int, max_content_bytes: int
-) -> str:
-    """The text layer, read in this process (the child's work: see :func:`pdf_text`)."""
-    try:
-        from pypdf import PdfReader
-    except Exception:
-        raise ValueError("no usable PDF reader") from None
-    try:
-        reader = PdfReader(str(path))
-        if reader.is_encrypted:
-            raise ValueError("encrypted")
-        if len(reader.pages) > max_pages:
-            raise ValueError("too many pages")
-        content = 0
-        for page in reader.pages:
-            stream = page.get_contents()
-            content += len(stream.get_data()) if stream is not None else 0
-            if content > max_content_bytes:
-                raise ValueError("too much page content")
-        pages, size = [], 0
-        for page in reader.pages:
-            text = (page.extract_text() or "").rstrip("\n")
-            size += len(text)
-            if size > max_chars:
-                raise ValueError("too much text")
-            pages.append(text)
-    except ValueError as e:
-        if str(e) in _PDF_REFUSALS:
-            raise
-        raise ValueError("not a readable .pdf file") from None
-    except Exception:
-        raise ValueError("not a readable .pdf file") from None
-    return "".join(f"{page}\n" for page in pages if page)
 
 
 def _pypdf_usable() -> bool:
