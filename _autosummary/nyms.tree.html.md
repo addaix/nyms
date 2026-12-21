@@ -9,7 +9,7 @@ not read), JSON or YAML with `\u` escapes for the same reason, a file that is no
 or not readable, hidden files, links. The output appears only when all of it was written,
 with a manifest (`MANIFEST_NAME`) of each file’s path, hash and span count.
 
-A Word document is read as text ([`nyms.documents`](nyms.documents.html.md#module-nyms.documents)) and written as `<name>.docx.txt`;
+A Word document, or a PDF with the `pdf` extra, is read as text ([`nyms.documents`](nyms.documents.html.md#module-nyms.documents)) and written as `<name>.docx.txt` or `<name>.pdf.txt`;
 the document itself is never copied.
 
 File and folder names get tokens only (a date in a name is not shifted but replaced), from

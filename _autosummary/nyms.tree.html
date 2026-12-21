@@ -421,7 +421,7 @@ suffix (e-mail and HTML files included, since they hide text in encodings the de
 not read), JSON or YAML with <code class="docutils literal notranslate"><span class="pre">\u</span></code> escapes for the same reason, a file that is not UTF-8
 or not readable, hidden files, links. The output appears only when all of it was written,
 with a manifest (<code class="xref py py-data docutils literal notranslate"><span class="pre">MANIFEST_NAME</span></code>) of each file’s path, hash and span count.</p>
-<p>A Word document is read as text (<a class="reference internal" href="nyms.documents.html#module-nyms.documents" title="nyms.documents"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nyms.documents</span></code></a>) and written as <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;.docx.txt</span></code>;
+<p>A Word document, or a PDF with the <code class="docutils literal notranslate"><span class="pre">pdf</span></code> extra, is read as text (<a class="reference internal" href="nyms.documents.html#module-nyms.documents" title="nyms.documents"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nyms.documents</span></code></a>) and written as <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;.docx.txt</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;.pdf.txt</span></code>;
 the document itself is never copied.</p>
 <p>File and folder names get tokens only (a date in a name is not shifted but replaced), from
 the first-pass detectors and from what the project knows, in any letter case, the parts of a

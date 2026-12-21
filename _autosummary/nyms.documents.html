@@ -414,7 +414,8 @@
                   
   <section id="module-nyms.documents">
 <span id="nyms-documents"></span><h1>nyms.documents<a class="headerlink" href="#module-nyms.documents" title="Link to this heading">#</a></h1>
-<p>The text of a document file, for reading only: a <code class="docutils literal notranslate"><span class="pre">.docx</span></code> with the standard library.</p>
+<p>The text of a document file, for reading only: a <code class="docutils literal notranslate"><span class="pre">.docx</span></code> with the standard library, a
+<code class="docutils literal notranslate"><span class="pre">.pdf</span></code> with <code class="docutils literal notranslate"><span class="pre">pypdf</span></code> (the <code class="docutils literal notranslate"><span class="pre">pdf</span></code> extra).</p>
 <p>What comes out is the text of the body, headers, footers, footnotes, endnotes and comments,
 one paragraph a line, table cells included. Nothing else of the file is carried over:
 formatting, pictures, charts, document properties (author, company) and tracked deletions
@@ -422,16 +423,24 @@ stay behind, which is what pseudonymising a copy wants. There is no way back int
 original layout; a re-identified answer is text. Ruby readings are dropped. Text shown in
 capitals by its style is stored as typed, so a name typed in lower case comes out in lower
 case, where detectors see it less well.</p>
-<p><a class="reference internal" href="#nyms.documents.EXTRACTORS" title="nyms.documents.EXTRACTORS"><code class="xref py py-data docutils literal notranslate"><span class="pre">EXTRACTORS</span></code></a> maps a suffix to such a function; another format (PDF, say) is one more
+<p><a class="reference internal" href="#nyms.documents.EXTRACTORS" title="nyms.documents.EXTRACTORS"><code class="xref py py-data docutils literal notranslate"><span class="pre">EXTRACTORS</span></code></a> maps a suffix to such a function; another format is one more
 <code class="docutils literal notranslate"><span class="pre">path</span> <span class="pre">-&gt;</span> <span class="pre">str</span></code> entry, given to <a class="reference internal" href="nyms.tree.html#nyms.tree.pseudonymise_tree" title="nyms.tree.pseudonymise_tree"><code class="xref py py-func docutils literal notranslate"><span class="pre">nyms.tree.pseudonymise_tree()</span></code></a>.</p>
+<p>A PDF is read the same way, one way only (nyms#6): the text layer of its pages, in the order
+<code class="docutils literal notranslate"><span class="pre">pypdf</span></code> finds it. A scan has no text layer and comes out empty; letters a PDF places one
+by one may come out spaced (<code class="docutils literal notranslate"><span class="pre">H</span> <span class="pre">a</span> <span class="pre">n</span> <span class="pre">s</span></code>), where no detector reads a name, so **check the
+text of a PDF before sharing it**. Without <code class="docutils literal notranslate"><span class="pre">pypdf</span></code> installed, <code class="docutils literal notranslate"><span class="pre">.pdf</span></code> is not in
+<a class="reference internal" href="#nyms.documents.EXTRACTORS" title="nyms.documents.EXTRACTORS"><code class="xref py py-data docutils literal notranslate"><span class="pre">EXTRACTORS</span></code></a>, and a folder run leaves PDF files out, as it does any unknown file.</p>
 <p class="rubric">Module Attributes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.documents.MAX_UNPACKED_BYTES" title="nyms.documents.MAX_UNPACKED_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_UNPACKED_BYTES</span></code></a></p></td>
 <td><p>limits on what is unpacked (a zip bomb is far beyond them, a long book well within)</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.documents.EXTRACTORS" title="nyms.documents.EXTRACTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EXTRACTORS</span></code></a></p></td>
-<td><p>suffix -&gt; <code class="docutils literal notranslate"><span class="pre">path</span> <span class="pre">-&gt;</span> <span class="pre">text</span></code>, for files whose text is not the file itself</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.documents.MAX_PDF_PAGES" title="nyms.documents.MAX_PDF_PAGES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_PDF_PAGES</span></code></a></p></td>
+<td><p>pages read, characters of text kept, bytes of page content (summed over pages, so one stream shared by every page counts once per page), and the seconds and bytes of memory the child process reading it may use.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.documents.EXTRACTORS" title="nyms.documents.EXTRACTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EXTRACTORS</span></code></a></p></td>
+<td><p>suffix -&gt; <code class="docutils literal notranslate"><span class="pre">path</span> <span class="pre">-&gt;</span> <span class="pre">text</span></code>, for files whose text is not the file itself (<code class="docutils literal notranslate"><span class="pre">.pdf</span></code> only when <code class="docutils literal notranslate"><span class="pre">pypdf</span></code> 6 or later is installed)</p></td>
 </tr>
 </tbody>
 </table>
@@ -442,13 +451,32 @@ case, where detectors see it less well.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.documents.docx_text" title="nyms.documents.docx_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">docx_text</span></code></a>(path)</p></td>
 <td><p>The running text of the <code class="docutils literal notranslate"><span class="pre">.docx</span></code> file at <em>path</em>.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.documents.pdf_text" title="nyms.documents.pdf_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pdf_text</span></code></a>(path, *[, isolated])</p></td>
+<td><p>The text layer of the <code class="docutils literal notranslate"><span class="pre">.pdf</span></code> file at <em>path</em>, page by page (needs <code class="docutils literal notranslate"><span class="pre">pypdf</span></code>).</p></td>
+</tr>
 </tbody>
 </table>
 </div>
 <dl class="py data">
 <dt class="sig sig-object py" id="nyms.documents.EXTRACTORS">
 <span class="sig-prename descclassname"><span class="pre">nyms.documents.</span></span><span class="sig-name descname"><span class="pre">EXTRACTORS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">mappingproxy({'.docx':</span> <span class="pre">&lt;function</span> <span class="pre">docx_text&gt;})</span></span><a class="headerlink" href="#nyms.documents.EXTRACTORS" title="Link to this definition">#</a></dt>
-<dd><p>suffix -&gt; <code class="docutils literal notranslate"><span class="pre">path</span> <span class="pre">-&gt;</span> <span class="pre">text</span></code>, for files whose text is not the file itself</p>
+<dd><p>suffix -&gt; <code class="docutils literal notranslate"><span class="pre">path</span> <span class="pre">-&gt;</span> <span class="pre">text</span></code>, for files whose text is not the file itself (<code class="docutils literal notranslate"><span class="pre">.pdf</span></code> only
+when <code class="docutils literal notranslate"><span class="pre">pypdf</span></code> 6 or later is installed)</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.documents.MAX_PDF_PAGES">
+<span class="sig-prename descclassname"><span class="pre">nyms.documents.</span></span><span class="sig-name descname"><span class="pre">MAX_PDF_PAGES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2000</span></span><a class="headerlink" href="#nyms.documents.MAX_PDF_PAGES" title="Link to this definition">#</a></dt>
+<dd><p>pages read, characters of text kept, bytes of page content (summed over
+pages, so one stream shared by every page counts once per page), and the seconds and bytes
+of memory the child process reading it may use. A small file can hold forms drawn
+thousands of times or fonts that take gigabytes; only a process that can be killed bounds
+them all.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>limits on a PDF</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py data">
@@ -462,6 +490,23 @@ case, where detectors see it less well.</p>
 <span class="sig-prename descclassname"><span class="pre">nyms.documents.</span></span><span class="sig-name descname"><span class="pre">docx_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/documents.html#docx_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.documents.docx_text" title="Link to this definition">#</a></dt>
 <dd><p>The running text of the <code class="docutils literal notranslate"><span class="pre">.docx</span></code> file at <em>path</em>.</p>
 <p>Raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> (naming no file) for anything that is not a readable document.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.documents.pdf_text">
+<span class="sig-prename descclassname"><span class="pre">nyms.documents.</span></span><span class="sig-name descname"><span class="pre">pdf_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">isolated</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/documents.html#pdf_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.documents.pdf_text" title="Link to this definition">#</a></dt>
+<dd><p>The text layer of the <code class="docutils literal notranslate"><span class="pre">.pdf</span></code> file at <em>path</em>, page by page (needs <code class="docutils literal notranslate"><span class="pre">pypdf</span></code>).</p>
+<p>Read in a child process (<em>isolated</em>, the default) that is killed past
+<code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_PDF_SECONDS</span></code> and may use <code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_PDF_MEMORY_BYTES</span></code> (on POSIX); starting it
+costs about 0.15 s a file (<code class="docutils literal notranslate"><span class="pre">isolated=False</span></code> reads in this process, for trusted files). Raises
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code> (naming no file) for anything that is not a readable PDF, an encrypted one
+or one beyond the limits included, and <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> when <code class="docutils literal notranslate"><span class="pre">pypdf</span></code> is not installed (a
+broken install is a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, so a folder run leaves the file out).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -519,8 +564,10 @@ case, where detectors see it less well.</p>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.documents.EXTRACTORS"><code class="docutils literal notranslate"><span class="pre">EXTRACTORS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.documents.MAX_PDF_PAGES"><code class="docutils literal notranslate"><span class="pre">MAX_PDF_PAGES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.documents.MAX_UNPACKED_BYTES"><code class="docutils literal notranslate"><span class="pre">MAX_UNPACKED_BYTES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.documents.docx_text"><code class="docutils literal notranslate"><span class="pre">docx_text()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.documents.pdf_text"><code class="docutils literal notranslate"><span class="pre">pdf_text()</span></code></a></li>
 </ul>
   </nav></div>
 

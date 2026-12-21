@@ -9,6 +9,7 @@ nyms.documents
    .. autosummary::
    
       MAX_UNPACKED_BYTES
+      MAX_PDF_PAGES
       EXTRACTORS
    
    .. rubric:: Functions
@@ -16,4 +17,5 @@ nyms.documents
    .. autosummary::
    
       docx_text
+      pdf_text
    

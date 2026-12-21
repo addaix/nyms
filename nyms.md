@@ -1,4 +1,4 @@
-> built 2026-12-21 00:18 UTC from 659bdeb (main) · nyms 0.0.53. Details: build_info.json
+> built 2026-12-21 00:28 UTC from 506e510 (main) · nyms 0.0.53. Details: build_info.json
 
 # index.html.md
 
@@ -127,7 +127,7 @@ nyms pseudonymise-tree notes/ --out notes-shared/ --project case42 --names "Hans
 nyms reidentify-tree answer/ --out answer-restored/ --project case42
 ```
 
-The output is a new folder: the UTF-8 text files rewritten under one project (and each `.docx` read as text, written as `<name>.docx.txt`; the document itself, its pictures and properties stay behind), names of files and folders included, and `nyms-manifest.json` (path, hash and span count of each file written). Anything else is left out, never copied: other suffixes (e-mail and HTML included), JSON or YAML with `\u` escapes, non-UTF-8, hidden files, links. **Check file names before sharing**: a name no detector can read there (`HansJensen.txt`) stays. From Python and for the exact rules: `nyms.tree`.
+The output is a new folder: the UTF-8 text files rewritten under one project (and each `.docx` read as text, written as `<name>.docx.txt`; the document itself, its pictures and properties stay behind; each `.pdf` likewise, as `<name>.pdf.txt`, with the `pdf` extra: `pip install 'nyms[pdf]'`, one way only, and check its text, since a PDF may place letters one by one), names of files and folders included, and `nyms-manifest.json` (path, hash and span count of each file written). Anything else is left out, never copied: other suffixes (e-mail and HTML included), JSON or YAML with `\u` escapes, non-UTF-8, hidden files, links. **Check file names before sharing**: a name no detector can read there (`HansJensen.txt`) stays. From Python and for the exact rules: `nyms.tree`.
 
 ## For other programs: one function per direction
 
@@ -807,7 +807,7 @@ two words identify about 1.7 million values and three about 2.2 billion.
 | [`core`](_autosummary/nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                                                                                |
 | [`data`](_autosummary/nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                                                                                 |
 | [`detection`](_autosummary/nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.                                                             |
-| [`documents`](_autosummary/nyms.documents.html.md#module-nyms.documents)       | The text of a document file, for reading only: a `.docx` with the standard library.                                                                  |
+| [`documents`](_autosummary/nyms.documents.html.md#module-nyms.documents)       | The text of a document file, for reading only: a `.docx` with the standard library, a `.pdf` with `pypdf` (the `pdf` extra).                         |
 | [`errors`](_autosummary/nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                                                                           |
 | [`keys`](_autosummary/nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.                                                                  |
 | [`lexicon`](_autosummary/nyms.lexicon.html.md#module-nyms.lexicon)           | Words that stand beside a person's name without being part of it.                                                                                    |
@@ -1268,7 +1268,8 @@ lazily here, but nothing is called until text is processed.
 
 # nyms.documents
 
-The text of a document file, for reading only: a `.docx` with the standard library.
+The text of a document file, for reading only: a `.docx` with the standard library, a
+`.pdf` with `pypdf` (the `pdf` extra).
 
 What comes out is the text of the body, headers, footers, footnotes, endnotes and comments,
 one paragraph a line, table cells included. Nothing else of the file is carried over:
@@ -1278,23 +1279,43 @@ original layout; a re-identified answer is text. Ruby readings are dropped. Text
 capitals by its style is stored as typed, so a name typed in lower case comes out in lower
 case, where detectors see it less well.
 
-[`EXTRACTORS`](_autosummary/nyms.documents.html.md#nyms.documents.EXTRACTORS) maps a suffix to such a function; another format (PDF, say) is one more
+[`EXTRACTORS`](_autosummary/nyms.documents.html.md#nyms.documents.EXTRACTORS) maps a suffix to such a function; another format is one more
 `path -> str` entry, given to [`nyms.tree.pseudonymise_tree()`](_autosummary/nyms.tree.html.md#nyms.tree.pseudonymise_tree).
+
+A PDF is read the same way, one way only (nyms#6): the text layer of its pages, in the order
+`pypdf` finds it. A scan has no text layer and comes out empty; letters a PDF places one
+by one may come out spaced (`H a n s`), where no detector reads a name, so \*\*check the
+text of a PDF before sharing it\*\*. Without `pypdf` installed, `.pdf` is not in
+[`EXTRACTORS`](_autosummary/nyms.documents.html.md#nyms.documents.EXTRACTORS), and a folder run leaves PDF files out, as it does any unknown file.
 
 ### Module Attributes
 
-| [`MAX_UNPACKED_BYTES`](_autosummary/nyms.documents.html.md#nyms.documents.MAX_UNPACKED_BYTES)   | limits on what is unpacked (a zip bomb is far beyond them, a long book well within)   |
-|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`EXTRACTORS`](_autosummary/nyms.documents.html.md#nyms.documents.EXTRACTORS)           | suffix -> `path -> text`, for files whose text is not the file itself                 |
+| [`MAX_UNPACKED_BYTES`](_autosummary/nyms.documents.html.md#nyms.documents.MAX_UNPACKED_BYTES)   | limits on what is unpacked (a zip bomb is far beyond them, a long book well within)                                                                                                                                |
+|-----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`MAX_PDF_PAGES`](_autosummary/nyms.documents.html.md#nyms.documents.MAX_PDF_PAGES)        | pages read, characters of text kept, bytes of page content (summed over pages, so one stream shared by every page counts once per page), and the seconds and bytes of memory the child process reading it may use. |
+| [`EXTRACTORS`](_autosummary/nyms.documents.html.md#nyms.documents.EXTRACTORS)           | suffix -> `path -> text`, for files whose text is not the file itself (`.pdf` only when `pypdf` 6 or later is installed)                                                                                           |
 
 ### Functions
 
-| [`docx_text`](_autosummary/nyms.documents.html.md#nyms.documents.docx_text)(path)   | The running text of the `.docx` file at *path*.   |
-|--------------------------------------------------------------------|---------------------------------------------------|
+| [`docx_text`](_autosummary/nyms.documents.html.md#nyms.documents.docx_text)(path)                | The running text of the `.docx` file at *path*.                            |
+|---------------------------------------------------------------------------------|----------------------------------------------------------------------------|
+| [`pdf_text`](_autosummary/nyms.documents.html.md#nyms.documents.pdf_text)(path, \*[, isolated]) | The text layer of the `.pdf` file at *path*, page by page (needs `pypdf`). |
 
 ### nyms.documents.EXTRACTORS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)], [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'.docx': <function docx_text>})*
 
-suffix -> `path -> text`, for files whose text is not the file itself
+suffix -> `path -> text`, for files whose text is not the file itself (`.pdf` only
+when `pypdf` 6 or later is installed)
+
+### nyms.documents.MAX_PDF_PAGES *= 2000*
+
+pages read, characters of text kept, bytes of page content (summed over
+pages, so one stream shared by every page counts once per page), and the seconds and bytes
+of memory the child process reading it may use. A small file can hold forms drawn
+thousands of times or fonts that take gigabytes; only a process that can be killed bounds
+them all.
+
+* **Type:**
+  limits on a PDF
 
 ### nyms.documents.MAX_UNPACKED_BYTES *= 33554432*
 
@@ -1305,6 +1326,20 @@ limits on what is unpacked (a zip bomb is far beyond them, a long book well with
 The running text of the `.docx` file at *path*.
 
 Raises `ValueError` (naming no file) for anything that is not a readable document.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### nyms.documents.pdf_text(path, `*`, isolated=True)
+
+The text layer of the `.pdf` file at *path*, page by page (needs `pypdf`).
+
+Read in a child process (*isolated*, the default) that is killed past
+`MAX_PDF_SECONDS` and may use `MAX_PDF_MEMORY_BYTES` (on POSIX); starting it
+costs about 0.15 s a file (`isolated=False` reads in this process, for trusted files). Raises
+`ValueError` (naming no file) for anything that is not a readable PDF, an encrypted one
+or one beyond the limits included, and `ImportError` when `pypdf` is not installed (a
+broken install is a `ValueError`, so a folder run leaves the file out).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -3060,7 +3095,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'ours', 'they', 'it', 'os', 'brugere', 'applicant', 'ansatte', 'yours', 'en', 'hers', 'brugerne', 'mig', 'chefen', 'members', 'medarbejderen', 'their', 'kollegaen', 'manager', 'kolleger', 'customer', 'hende', 'clients', 'dig', 'himself', 'nogen', 'anybody', 'kunder', 'visitor', 'det', 'kollegaer', 'visitors', 'his', 'jeres', 'employee', 'administrator', 'jeg', 'deres', 'navn', 'colleagues', 'applicants', 'theirs', 'kunderne', 'recipient', 'kunden', 'everybody', 'mit', 'patients', 'people', 'kollega', 'someone', 'sir', 'modtager', 'anyone', 'modtageren', 'vores', 'member', 'hendes', 'themselves', 'lederen', 'users', 'client', 'afsenderen', 'user', 'navnet', 'alle', 'a', 'us', 'og', 'admin', 'eller', 'everyone', 'whom', 'landlord', 'kære', 'department', 'managers', 'bruger', 'ingen', 'them', 'ansat', 'ourselves', 'et', 'team', 'we', 'me', 'jer', 'tenant', 'its', 'who', 'dit', 'afsender', 'yourself', 'staff', 'medarbejder', 'enhver', 'i', 'medarbejdere', 'customers', 'dem', 'myself', 'your', 'nobody', 'the', 'and', 'brugeren', 'medarbejderne', 'or', 'colleague', 'somebody', 'name', 'our', 'herself', 'him', 'support', 'patient', 'employees', 'madam', 'yourselves'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'him', 'patients', 'medarbejderen', 'brugerne', 'lederen', 'support', 'tenant', 'ours', 'dig', 'modtageren', 'someone', 'department', 'et', 'anyone', 'applicants', 'kære', 'yourselves', 'managers', 'employee', 'its', 'the', 'user', 'og', 'and', 'they', 'somebody', 'modtager', 'dit', 'members', 'kollegaer', 'whom', 'mit', 'customers', 'det', 'employees', 'chefen', 'hende', 'applicant', 'alle', 'navnet', 'users', 'member', 'patient', 'kunderne', 'yourself', 'dem', 'ingen', 'medarbejdere', 'himself', 'a', 'deres', 'your', 'or', 'clients', 'sir', 'os', 'people', 'colleague', 'customer', 'afsender', 'eller', 'brugere', 'everyone', 'themselves', 'bruger', 'anybody', 'jeg', 'kollegaen', 'herself', 'manager', 'visitors', 'navn', 'madam', 'his', 'hers', 'jeres', 'i', 'their', 'administrator', 'we', 'our', 'nogen', 'name', 'client', 'it', 'visitor', 'kunder', 'mig', 'ansatte', 'ansat', 'them', 'yours', 'medarbejder', 'who', 'brugeren', 'kunden', 'en', 'colleagues', 'nobody', 'recipient', 'jer', 'staff', 'us', 'kollega', 'ourselves', 'enhver', 'medarbejderne', 'myself', 'everybody', 'kolleger', 'me', 'afsenderen', 'theirs', 'admin', 'vores', 'landlord', 'hendes', 'team'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -3891,7 +3926,7 @@ not read), JSON or YAML with `\u` escapes for the same reason, a file that is no
 or not readable, hidden files, links. The output appears only when all of it was written,
 with a manifest (`MANIFEST_NAME`) of each file’s path, hash and span count.
 
-A Word document is read as text ([`nyms.documents`](_autosummary/nyms.documents.html.md#module-nyms.documents)) and written as `<name>.docx.txt`;
+A Word document, or a PDF with the `pdf` extra, is read as text ([`nyms.documents`](_autosummary/nyms.documents.html.md#module-nyms.documents)) and written as `<name>.docx.txt` or `<name>.pdf.txt`;
 the document itself is never copied.
 
 File and folder names get tokens only (a date in a name is not shifted but replaced), from
@@ -4000,20 +4035,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 00:18 UTC** from commit 659bdeb on branch main, for **nyms 0.0.53** (from pyproject.toml).
+This documentation was built on **2026-12-21 00:28 UTC** from commit 506e510 on branch main, for **nyms 0.0.53** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.53) is ahead of the latest release on PyPI (0.0.52): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 659bdeb449bb9b3357bf20fad1a78822f3ec8fd5 |
+| Commit              | 506e510dbc63f36651a4ab16cb71d8b126d524a3 |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.53                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/nyms           |
 
@@ -4022,9 +4055,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 50699676308                                                                   |
+| Run          | 50700801927                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | e016b4122f2f57cb342ee58e68ce0eaf529bc499 (in the history of the built commit) |
+| Event commit | 506e510dbc63f36651a4ab16cb71d8b126d524a3 (in the history of the built commit) |
 
 ## Tools
 
@@ -4049,13 +4082,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.52, older than the documented version (0.0.53).
+Latest release: 0.0.53, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 659bdeb449bb9b3357bf20fad1a78822f3ec8fd5
+git checkout 506e510dbc63f36651a4ab16cb71d8b126d524a3
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

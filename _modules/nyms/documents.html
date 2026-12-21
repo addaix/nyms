@@ -712,7 +712,8 @@ window.runMermaid = runMermaid;</script>
                 <article class="bd-article">
                   
   <h1>Source code for nyms.documents</h1><div class="highlight"><pre>
-<span></span><span class="sd">"""The text of a document file, for reading only: a ``.docx`` with the standard library.</span>
+<span></span><span class="sd">"""The text of a document file, for reading only: a ``.docx`` with the standard library, a</span>
+<span class="sd">``.pdf`` with ``pypdf`` (the ``pdf`` extra).</span>
 
 <span class="sd">What comes out is the text of the body, headers, footers, footnotes, endnotes and comments,</span>
 <span class="sd">one paragraph a line, table cells included. Nothing else of the file is carried over:</span>
@@ -722,19 +723,31 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">capitals by its style is stored as typed, so a name typed in lower case comes out in lower</span>
 <span class="sd">case, where detectors see it less well.</span>
 
-<span class="sd">:data:`EXTRACTORS` maps a suffix to such a function; another format (PDF, say) is one more</span>
+<span class="sd">:data:`EXTRACTORS` maps a suffix to such a function; another format is one more</span>
 <span class="sd">``path -&gt; str`` entry, given to :func:`nyms.tree.pseudonymise_tree`.</span>
+
+<span class="sd">A PDF is read the same way, one way only (nyms#6): the text layer of its pages, in the order</span>
+<span class="sd">``pypdf`` finds it. A scan has no text layer and comes out empty; letters a PDF places one</span>
+<span class="sd">by one may come out spaced (``H a n s``), where no detector reads a name, so **check the</span>
+<span class="sd">text of a PDF before sharing it**. Without ``pypdf`` installed, ``.pdf`` is not in</span>
+<span class="sd">:data:`EXTRACTORS`, and a folder run leaves PDF files out, as it does any unknown file.</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">zipfile</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">importlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">metadata</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">importlib.util</span><span class="w"> </span><span class="kn">import</span> <span class="n">find_spec</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">MappingProxyType</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xml.etree</span><span class="w"> </span><span class="kn">import</span> <span class="n">ElementTree</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">xml.parsers</span><span class="w"> </span><span class="kn">import</span> <span class="n">expat</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms._pdf_child</span><span class="w"> </span><span class="kn">import</span> <span class="n">REFUSALS</span> <span class="k">as</span> <span class="n">_PDF_REFUSALS</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms._pdf_child</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_pdf</span> <span class="k">as</span> <span class="n">_read_pdf</span>
 
 <span class="c1">#: the parts of a .docx that hold running text, in reading order</span>
 <span class="n">_DOCX_PARTS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
@@ -832,8 +845,128 @@ window.runMermaid = runMermaid;</script>
 
 
 
-<span class="c1">#: suffix -&gt; ``path -&gt; text``, for files whose text is not the file itself</span>
-<span class="n">EXTRACTORS</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">MappingProxyType</span><span class="p">({</span><span class="s2">".docx"</span><span class="p">:</span> <span class="n">docx_text</span><span class="p">})</span>
+<span class="c1">#: limits on a PDF: pages read, characters of text kept, bytes of page content (summed over</span>
+<span class="c1">#: pages, so one stream shared by every page counts once per page), and the seconds and bytes</span>
+<span class="c1">#: of memory the child process reading it may use. A small file can hold forms drawn</span>
+<span class="c1">#: thousands of times or fonts that take gigabytes; only a process that can be killed bounds</span>
+<span class="c1">#: them all.</span>
+<span class="n">MAX_PDF_PAGES</span> <span class="o">=</span> <span class="mi">2_000</span>
+<span class="n">MAX_PDF_CHARS</span> <span class="o">=</span> <span class="mi">20_000_000</span>
+<span class="n">MAX_PDF_CONTENT_BYTES</span> <span class="o">=</span> <span class="mi">64</span> <span class="o">*</span> <span class="mi">1024</span> <span class="o">*</span> <span class="mi">1024</span>
+<span class="n">MAX_PDF_SECONDS</span> <span class="o">=</span> <span class="mf">60.0</span>
+<span class="n">MAX_PDF_MEMORY_BYTES</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="mi">1024</span> <span class="o">*</span> <span class="mi">1024</span> <span class="o">*</span> <span class="mi">1024</span>
+<span class="c1">#: the oldest pypdf used: 6.0 bounds what a compressed stream may expand to</span>
+<span class="n">_MIN_PYPDF</span> <span class="o">=</span> <span class="mi">6</span>
+
+
+<div class="viewcode-block" id="pdf_text">
+<a class="viewcode-back" href="../../_autosummary/nyms.documents.html#nyms.documents.pdf_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">pdf_text</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">isolated</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The text layer of the ``.pdf`` file at *path*, page by page (needs ``pypdf``).</span>
+
+<span class="sd">    Read in a child process (*isolated*, the default) that is killed past</span>
+<span class="sd">    :data:`MAX_PDF_SECONDS` and may use :data:`MAX_PDF_MEMORY_BYTES` (on POSIX); starting it</span>
+<span class="sd">    costs about 0.15 s a file (``isolated=False`` reads in this process, for trusted files). Raises</span>
+<span class="sd">    ``ValueError`` (naming no file) for anything that is not a readable PDF, an encrypted one</span>
+<span class="sd">    or one beyond the limits included, and ``ImportError`` when ``pypdf`` is not installed (a</span>
+<span class="sd">    broken install is a ``ValueError``, so a folder run leaves the file out).</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">find_spec</span><span class="p">(</span><span class="s2">"pypdf"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
+            <span class="s2">"reading a PDF needs the optional dependency: pip install 'nyms[pdf]'"</span>
+        <span class="p">)</span>
+    <span class="n">limits</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"max_pages"</span><span class="p">:</span> <span class="n">MAX_PDF_PAGES</span><span class="p">,</span>
+        <span class="s2">"max_chars"</span><span class="p">:</span> <span class="n">MAX_PDF_CHARS</span><span class="p">,</span>
+        <span class="s2">"max_content_bytes"</span><span class="p">:</span> <span class="n">MAX_PDF_CONTENT_BYTES</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">isolated</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_read_pdf</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="o">**</span><span class="n">limits</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_read_pdf_in_child</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">limits</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_read_pdf_in_child</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">limits</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">""":func:`nyms._pdf_child.read_pdf` in a child Python process, isolated (``-I``: no</span>
+<span class="sd">    current directory on its path, no ``PYTHON*`` variable, no user site), which loads the</span>
+<span class="sd">    reader by its file path with this process's ``sys.path``: no file in the working</span>
+<span class="sd">    directory and no environment setting can stand in for it or for anything it imports. The</span>
+<span class="sd">    PDF's path goes on stdin, never the command line (where ``ps`` shows it); the text comes</span>
+<span class="sd">    back after :data:`nyms._pdf_child.HEADER`, so a program that is not the reader (a frozen</span>
+<span class="sd">    app's ``sys.executable``) reads as a refusal, never as the file's text."""</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">nyms</span><span class="w"> </span><span class="kn">import</span> <span class="n">_pdf_child</span>
+
+    <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">sys</span><span class="p">,</span> <span class="s2">"frozen"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"no Python to read a PDF in a child process: pdf_text(..., isolated=False)"</span>
+        <span class="p">)</span>
+    <span class="n">bootstrap</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">"import sys, json</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"d = json.loads(sys.stdin.buffer.read())</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"sys.path[:] = d['sys_path']</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"import importlib.util as u</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"s = u.spec_from_file_location('_nyms_pdf_child', sys.argv[1])</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"m = u.module_from_spec(s)</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"s.loader.exec_module(m)</span><span class="se">\n</span><span class="s2">"</span>
+        <span class="s2">"sys.exit(m.main([sys.argv[1], d['path'], sys.argv[2]]))"</span>
+    <span class="p">)</span>
+    <span class="n">request</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"sys_path"</span><span class="p">:</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">p</span><span class="p">],</span>
+        <span class="s2">"path"</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">fsdecode</span><span class="p">(</span><span class="n">path</span><span class="p">),</span>
+    <span class="p">}</span>
+    <span class="n">child_limits</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">limits</span><span class="p">,</span> <span class="s2">"max_memory_bytes"</span><span class="p">:</span> <span class="n">MAX_PDF_MEMORY_BYTES</span><span class="p">}</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+            <span class="p">[</span>
+                <span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span>
+                <span class="s2">"-I"</span><span class="p">,</span>
+                <span class="s2">"-c"</span><span class="p">,</span>
+                <span class="n">bootstrap</span><span class="p">,</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">_pdf_child</span><span class="o">.</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()),</span>
+                <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">child_limits</span><span class="p">),</span>
+            <span class="p">],</span>
+            <span class="nb">input</span><span class="o">=</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">request</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"ascii"</span><span class="p">),</span>
+            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">timeout</span><span class="o">=</span><span class="n">MAX_PDF_SECONDS</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"too slow to read"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"no Python to read a PDF in a child process"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+    <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">_pdf_child</span><span class="o">.</span><span class="n">HEADER</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">_pdf_child</span><span class="o">.</span><span class="n">HEADER</span><span class="p">)</span> <span class="p">:]</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"surrogatepass"</span><span class="p">)</span>
+    <span class="n">said</span> <span class="o">=</span> <span class="n">done</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[</span><span class="o">-</span><span class="mi">1</span><span class="p">:]</span>
+    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+        <span class="n">said</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">said</span> <span class="ow">and</span> <span class="n">said</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_PDF_REFUSALS</span> <span class="k">else</span> <span class="s2">"not a readable .pdf file"</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_pypdf_usable</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``pypdf`` is installed, at version :data:`_MIN_PYPDF` or later (read from its</span>
+<span class="sd">    metadata: importing it here would slow every import of nyms)."""</span>
+    <span class="k">if</span> <span class="n">find_spec</span><span class="p">(</span><span class="s2">"pypdf"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">major</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">metadata</span><span class="o">.</span><span class="n">version</span><span class="p">(</span><span class="s2">"pypdf"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="k">except</span> <span class="p">(</span><span class="n">metadata</span><span class="o">.</span><span class="n">PackageNotFoundError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">major</span> <span class="o">&gt;=</span> <span class="n">_MIN_PYPDF</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_extractors</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]:</span>
+    <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">".docx"</span><span class="p">:</span> <span class="n">docx_text</span><span class="p">}</span>
+    <span class="k">if</span> <span class="n">_pypdf_usable</span><span class="p">():</span>
+        <span class="n">found</span><span class="p">[</span><span class="s2">".pdf"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pdf_text</span>
+    <span class="k">return</span> <span class="n">MappingProxyType</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
+
+
+<span class="c1">#: suffix -&gt; ``path -&gt; text``, for files whose text is not the file itself (``.pdf`` only</span>
+<span class="c1">#: when ``pypdf`` 6 or later is installed)</span>
+<span class="n">EXTRACTORS</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">_extractors</span><span class="p">()</span>
 </pre></div>
 
                 </article>

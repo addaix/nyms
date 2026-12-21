@@ -1,19 +1,17 @@
 # About this build
 
-This documentation was built on **2026-12-21 00:18 UTC** from commit 659bdeb on branch main, for **nyms 0.0.53** (from pyproject.toml).
+This documentation was built on **2026-12-21 00:28 UTC** from commit 506e510 on branch main, for **nyms 0.0.53** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.53) is ahead of the latest release on PyPI (0.0.52): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 659bdeb449bb9b3357bf20fad1a78822f3ec8fd5 |
+| Commit              | 506e510dbc63f36651a4ab16cb71d8b126d524a3 |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.53                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/nyms           |
 
@@ -22,9 +20,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 50699676308                                                                   |
+| Run          | 50700801927                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | e016b4122f2f57cb342ee58e68ce0eaf529bc499 (in the history of the built commit) |
+| Event commit | 506e510dbc63f36651a4ab16cb71d8b126d524a3 (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +47,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.52, older than the documented version (0.0.53).
+Latest release: 0.0.53, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 659bdeb449bb9b3357bf20fad1a78822f3ec8fd5
+git checkout 506e510dbc63f36651a4ab16cb71d8b126d524a3
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

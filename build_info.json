@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-21T00:18:13Z",
+  "built_at": "2026-12-21T00:28:34Z",
   "package": {
     "name": "nyms",
     "version": "0.0.53",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "659bdeb449bb9b3357bf20fad1a78822f3ec8fd5",
-    "short_commit": "659bdeb",
+    "commit": "506e510dbc63f36651a4ab16cb71d8b126d524a3",
+    "short_commit": "506e510",
     "branch": "main",
-    "tags": [
-      "0.0.53"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/nyms",
-    "commit_url": "https://github.com/addaix/nyms/commit/659bdeb449bb9b3357bf20fad1a78822f3ec8fd5",
+    "commit_url": "https://github.com/addaix/nyms/commit/506e510dbc63f36651a4ab16cb71d8b126d524a3",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/nyms",
-    "sha": "e016b4122f2f57cb342ee58e68ce0eaf529bc499",
+    "sha": "506e510dbc63f36651a4ab16cb71d8b126d524a3",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50699676308",
-    "run_url": "https://github.com/addaix/nyms/actions/runs/50699676308",
+    "run_id": "50700801927",
+    "run_url": "https://github.com/addaix/nyms/actions/runs/50700801927",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -58,20 +56,18 @@
   },
   "site": {
     "modules_documented": 26,
-    "objects_documented": 287
+    "objects_documented": 289
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.52",
-    "relation": "ahead",
+    "latest": "0.0.53",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout 659bdeb449bb9b3357bf20fad1a78822f3ec8fd5\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout 506e510dbc63f36651a4ab16cb71d8b126d524a3\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.53) is ahead of the latest release on PyPI (0.0.52): these docs describe unreleased code."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }
