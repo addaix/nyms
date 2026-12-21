@@ -603,8 +603,17 @@ def test_initials_join_a_street_after_a_no_break_space_or_tab(text):
         ("Nørregade 4 3.4.2024", ["Nørregade 4"], ["3.4.2024"]),
         # item 3: the house number takes "14", the phone after it is still a phone
         ("Nørregade 14 23 45 67 89", ["23 45 67 89", "Nørregade 14"], []),
-        # item 4: a CPR number written with a space between its parts
-        ("Mette Holm 010190 1234", ["010190 1234", "1234"], []),
+        # item 4: a CPR number written with a space (or a no-break space) beside a CPR word
+        ("Mette Holm, CPR 010190 1234", ["010190 1234", "1234"], []),
+        ("Personnummer: 010190\xa01234", ["010190\xa01234"], []),
+        # ... but never a date-led voucher, invoice or order number
+        ("Bilag 230101 0001 til 230101 0099", [], ["230101 0001", "230101 0099"]),
+        ("Ordrenr. 120523 2024", [], ["120523 2024"]),
+        # a phone read never starts inside a group, so times are never split mid-group
+        # (they read as phones, as on main: "[PHONE_1] [PHONE_2] 16.30")
+        ("Tider: 12.30 13.45 14.00 15.15 16.30", ["14.[", "].30"], ["16.30"]),
+        # a floor and door stay in the address
+        ("Nørregade 4, 2.1", ["2.1"], []),
     ],
 )
 def test_address_phone_and_cpr_edges(text, gone, kept):

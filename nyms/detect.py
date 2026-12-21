@@ -279,6 +279,11 @@ def _cpr_validate(m: re.Match):
     text = m.group(0)
     if not cpr_date_ok(text):
         return False
+    if re.search(r"[ \xa0]", text):
+        # the parts spaced apart are also how date-led voucher, invoice and order numbers
+        # are written ("Bilag 230101 0001"): read only beside a CPR word (the context
+        # boost), never on the checksum, which one such number in eleven passes (nyms#105)
+        return 0.35
     score = 0.9 if "-" in text else 0.7
     return min(1.0, score + (0.1 if cpr_mod11_ok(text) else 0.0))
 
@@ -366,8 +371,12 @@ _DK_STREET_SUFFIX = (
 _STREET_INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
 _DK_STREET = rf"(?:{_STREET_INITIALS})?{_CAP_WORD}(?:\s{_CAP_WORD}){{0,3}}"
 # A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor),
-# never a digit before more digits ("Nørregade 4 3.4.2024": that is a date, nyms#105).
-_DK_FLOOR = r"(?:,?\s(?:st|kl|\d{1,2}(?!\.\d))\.(?:\s?(?:th|tv|mf|sal)\.?)?)?"
+# never the day of a date ("Nørregade 4 3.4.2024", nyms#105); a floor and door ("2.1") stay
+# one, so a time written "12.30" right after an address is taken into it (over, not under).
+_DK_FLOOR = (
+    r"(?:,?\s(?:st|kl|\d{1,2}(?!\.\d{1,3}\.))\.(?:\d{1,3}(?![.\d]))?"
+    r"(?:\s?(?:th|tv|mf|sal)\.?)?)?"
+)
 # Danish towns may end in a postal district letter, on the town's line: "København N",
 # "København SV", "Aarhus C", "Odense M", "Viby J" (C, M and J were missing: "8000 Aarhus C"
 # left the C beside the address, nyms#86). One of the new letters then ". Capital" may be
@@ -776,8 +785,9 @@ def default_detectors(
         Detector(
             "cpr",
             "CPR",
-            # a space between the parts too ("010190 1234"), as the mapping already reads it
-            re.compile(r"(?<![\d])\d{6}(?:-| (?=\d{4}(?![\d])))?\d{4}(?![\d])"),
+            # a space between the parts too ("CPR 010190 1234", a no-break space in Word and
+            # PDF text), as the mapping already reads it; scored by _cpr_validate
+            re.compile(r"(?<![\d])\d{6}(?:-|[ \xa0](?=\d{4}(?![\d])))?\d{4}(?![\d])"),
             0.9,
             _cpr_validate,
             context=(
@@ -817,7 +827,7 @@ def default_detectors(
             # read from every start, so candidates may overlap: in "Nørregade 14 23 45 67
             # 89" the house number takes "14" and "23 45 67 89" is still a phone (nyms#105)
             re.compile(
-                r"(?=(?P<phone>(?<![\d+])(?:\+45[\s.-]?|0045[\s.-]?)?"
+                r"(?=(?P<phone>(?<![\d+])(?<!\d[.-])(?:\+45[\s.-]?|0045[\s.-]?)?"
                 r"(?:\d{2}[\s.-]?){3}\d{2}(?![\d])))"
             ),
             0.7,
