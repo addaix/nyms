@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e95a51ae"></script>
+    <script src="../../_static/documentation_options.js?v=7ada5fdd"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.61" />
+  <meta name="docsearch:version" content="0.0.63" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1025,11 +1025,54 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="mf">0.4</span> <span class="k">if</span> <span class="n">cvr_ok</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span> <span class="k">else</span> <span class="kc">False</span>
 
 
+<span class="c1">#: The Danish phone read from every start (candidates may overlap), and left to right.</span>
+<span class="n">_DK_PHONE_READ</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?=(?P&lt;phone&gt;(?&lt;![\d+])(?&lt;!\d[.-])(?:\+45[\s.-]?|0045[\s.-]?)?"</span>
+    <span class="sa">r</span><span class="s2">"(?:\d</span><span class="si">{2}</span><span class="s2">[\s.-]?)</span><span class="si">{3}</span><span class="s2">\d</span><span class="si">{2}</span><span class="s2">(?![\d])))"</span>
+<span class="p">)</span>
+<span class="n">_DK_PHONE_PLAIN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?P&lt;phone&gt;(?&lt;![\d+])(?:\+45[\s.-]?|0045[\s.-]?)?(?:\d</span><span class="si">{2}</span><span class="s2">[\s.-]?)</span><span class="si">{3}</span><span class="s2">\d</span><span class="si">{2}</span><span class="s2">(?![\d]))"</span>
+<span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_dk_phone_validate</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">):</span>
     <span class="n">text</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"phone"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"+"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"00"</span><span class="p">):</span>
         <span class="k">return</span> <span class="mf">1.0</span>
     <span class="k">return</span> <span class="mf">0.7</span> <span class="k">if</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\s.-]"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span> <span class="k">else</span> <span class="mf">0.4</span>
+
+
+<span class="n">_DK_PHONE</span> <span class="o">=</span> <span class="n">OverlappingDetector</span><span class="p">(</span>
+    <span class="s2">"dk_phone"</span><span class="p">,</span>
+    <span class="s2">"PHONE"</span><span class="p">,</span>
+    <span class="c1"># read from every start, so candidates may overlap: in "Nørregade 14 23 45 67</span>
+    <span class="c1"># 89" the house number takes "14" and "23 45 67 89" is still a phone (nyms#105)</span>
+    <span class="n">_DK_PHONE_READ</span><span class="p">,</span>
+    <span class="mf">0.7</span><span class="p">,</span>
+    <span class="n">_dk_phone_validate</span><span class="p">,</span>
+    <span class="n">group</span><span class="o">=</span><span class="s2">"phone"</span><span class="p">,</span>
+    <span class="n">plain</span><span class="o">=</span><span class="n">_DK_PHONE_PLAIN</span><span class="p">,</span>
+    <span class="n">context</span><span class="o">=</span><span class="p">(</span><span class="s2">"tlf"</span><span class="p">,</span> <span class="s2">"telefon"</span><span class="p">,</span> <span class="s2">"mobil"</span><span class="p">,</span> <span class="s2">"mob"</span><span class="p">,</span> <span class="s2">"phone"</span><span class="p">,</span> <span class="s2">"tel"</span><span class="p">,</span> <span class="s2">"ring"</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="n">_INTL_PHONE</span> <span class="o">=</span> <span class="n">Detector</span><span class="p">(</span>
+    <span class="s2">"intl_phone"</span><span class="p">,</span>
+    <span class="s2">"PHONE"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+        <span class="sa">r</span><span class="s2">"(?&lt;![\d])\+(?!45)\d{1,3}[\s.-]?\(?\d{1,4}\)?(?:[\s.-]?\d{2,4}){2,4}(?![\d])"</span>
+    <span class="p">),</span>
+    <span class="mf">0.9</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_phone_starts_by_end</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">int</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Where the phone detectors put a phone in *text* (its starts, by its end), worked</span>
+<span class="sd">    out once per text (nyms#130)."""</span>
+    <span class="n">starts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="p">(</span><span class="n">_DK_PHONE</span><span class="p">,</span> <span class="n">_INTL_PHONE</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">span</span> <span class="ow">in</span> <span class="n">d</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+            <span class="n">starts</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">start</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">end</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">end</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">starts</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_iban_validate</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">):</span>
@@ -1203,8 +1246,18 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 
 <span class="n">_NUMERIC_DATE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})"</span><span class="p">)</span>
-<span class="c1">#: A phone written with dots, four pairs: never a date and two more digits.</span>
-<span class="n">_DOTTED_PHONE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;!\d)(?&lt;!\d\.)\d</span><span class="si">{2}</span><span class="s2">\.\d</span><span class="si">{2}</span><span class="s2">\.\d</span><span class="si">{2}</span><span class="s2">\.\d</span><span class="si">{2}</span><span class="s2">(?!\d|\.\d)"</span><span class="p">)</span>
+<span class="c1">#: A phone written as four pairs (dots or dashes, maybe after +45): never a date and two more digits.</span>
+<span class="n">_DOTTED_PHONE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="c1"># four pairs with one separator, a dot or a dash, all through ("12-03-24-56"), and the</span>
+    <span class="c1"># country prefix glued or not ("+4512.03.24.56", "0045.12.03.24.56"); never slashes,</span>
+    <span class="c1"># which dk_phone does not read, so dropping the date there would leave it in clear</span>
+    <span class="c1"># (only the phone's own separator joins it to more digits: "12.03.24.56-12.03.24.57" is two)</span>
+    <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+        <span class="sa">rf</span><span class="s2">"(?:(?&lt;![\d+])(?:\+45|0045)[\s.-]?|(?&lt;!\d)(?&lt;!\d</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">))"</span>
+        <span class="sa">rf</span><span class="s2">"\d</span><span class="se">{{</span><span class="s2">2</span><span class="se">}}</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">\d</span><span class="se">{{</span><span class="s2">2</span><span class="se">}}</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">\d</span><span class="se">{{</span><span class="s2">2</span><span class="se">}}</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">\d</span><span class="se">{{</span><span class="s2">2</span><span class="se">}}</span><span class="s2">(?!\d|</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">\d)"</span>
+        <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="p">(</span><span class="sa">r</span><span class="s2">"\."</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">)</span>
+    <span class="p">)</span>
+<span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_date_validate</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">):</span>
@@ -1223,15 +1276,34 @@ window.runMermaid = runMermaid;</script>
     <span class="n">num</span> <span class="o">=</span> <span class="n">_NUMERIC_DATE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">num</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">True</span>  <span class="c1"># a date written with a month name</span>
-    <span class="k">for</span> <span class="n">phone</span> <span class="ow">in</span> <span class="n">_DOTTED_PHONE</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">string</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="o">-</span> <span class="mi">9</span><span class="p">)):</span>
-        <span class="k">if</span> <span class="n">phone</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">():</span>
-            <span class="k">break</span>
-        <span class="k">if</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="o">&lt;=</span> <span class="n">phone</span><span class="o">.</span><span class="n">end</span><span class="p">():</span>
-            <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">_inside_dotted_phone</span><span class="p">(</span><span class="n">m</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>
     <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">c</span> <span class="o">=</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">num</span><span class="o">.</span><span class="n">groups</span><span class="p">())</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">num</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span> <span class="o">==</span> <span class="mi">4</span><span class="p">:</span>  <span class="c1"># ISO: year-month-day</span>
         <span class="k">return</span> <span class="mi">1</span> <span class="o">&lt;=</span> <span class="n">b</span> <span class="o">&lt;=</span> <span class="mi">12</span> <span class="ow">and</span> <span class="mi">1</span> <span class="o">&lt;=</span> <span class="n">c</span> <span class="o">&lt;=</span> <span class="mi">31</span>
     <span class="k">return</span> <span class="p">(</span><span class="mi">1</span> <span class="o">&lt;=</span> <span class="n">a</span> <span class="o">&lt;=</span> <span class="mi">31</span> <span class="ow">and</span> <span class="mi">1</span> <span class="o">&lt;=</span> <span class="n">b</span> <span class="o">&lt;=</span> <span class="mi">12</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="mi">1</span> <span class="o">&lt;=</span> <span class="n">a</span> <span class="o">&lt;=</span> <span class="mi">12</span> <span class="ow">and</span> <span class="mi">1</span> <span class="o">&lt;=</span> <span class="n">b</span> <span class="o">&lt;=</span> <span class="mi">31</span><span class="p">)</span>
+
+
+<span class="n">_PLUS_CODE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\+\d{0,3}[\s.-]?"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_inside_dotted_phone</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The date *m* lies inside a four-pair phone shape that a phone detector itself puts a</span>
+<span class="sd">    phone on, so the phone is replaced in its place. Where none does ("Tlf.</span>
+<span class="sd">    23456789+12-03-24-56"), the date stays, or nothing would replace the digits."""</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="o">-</span> <span class="mi">9</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">shape</span> <span class="ow">in</span> <span class="n">_DOTTED_PHONE</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">string</span><span class="p">,</span> <span class="n">start</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">shape</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">():</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="k">if</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">shape</span><span class="o">.</span><span class="n">end</span><span class="p">():</span>
+            <span class="k">continue</span>
+        <span class="c1"># a phone detector puts a phone exactly on the shape, or on it after a "+" country</span>
+        <span class="c1"># code: one starting earlier ("Den 12/03/24.12-03-24-56" reads "24.12-03-24") may</span>
+        <span class="c1"># lose to a date beside it, and then nothing would replace these digits</span>
+        <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">_phone_starts_by_end</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">string</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">shape</span><span class="o">.</span><span class="n">end</span><span class="p">(),</span> <span class="p">()):</span>
+            <span class="k">if</span> <span class="n">a</span> <span class="o">==</span> <span class="n">shape</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="ow">or</span> <span class="n">_PLUS_CODE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">string</span><span class="p">,</span> <span class="n">a</span><span class="p">,</span> <span class="n">shape</span><span class="o">.</span><span class="n">start</span><span class="p">()):</span>
+                <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
 
 
 <span class="n">_CASE_ID_CODE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\b(?:BS|SS|B|S|K|V)-\d{1,6}/\d</span><span class="si">{4}</span><span class="s2">(?:-[A-Z]</span><span class="si">{3}</span><span class="s2">)?\b"</span><span class="p">)</span>
@@ -1592,32 +1664,8 @@ window.runMermaid = runMermaid;</script>
         <span class="n">LeftExtendedDetector</span><span class="p">(</span>
             <span class="s2">"email"</span><span class="p">,</span> <span class="s2">"EMAIL"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"@[\w-]+(?:\.[\w-]+)+"</span><span class="p">),</span> <span class="mf">1.0</span>
         <span class="p">),</span>
-        <span class="n">OverlappingDetector</span><span class="p">(</span>
-            <span class="s2">"dk_phone"</span><span class="p">,</span>
-            <span class="s2">"PHONE"</span><span class="p">,</span>
-            <span class="c1"># read from every start, so candidates may overlap: in "Nørregade 14 23 45 67</span>
-            <span class="c1"># 89" the house number takes "14" and "23 45 67 89" is still a phone (nyms#105)</span>
-            <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-                <span class="sa">r</span><span class="s2">"(?=(?P&lt;phone&gt;(?&lt;![\d+])(?&lt;!\d[.-])(?:\+45[\s.-]?|0045[\s.-]?)?"</span>
-                <span class="sa">r</span><span class="s2">"(?:\d</span><span class="si">{2}</span><span class="s2">[\s.-]?)</span><span class="si">{3}</span><span class="s2">\d</span><span class="si">{2}</span><span class="s2">(?![\d])))"</span>
-            <span class="p">),</span>
-            <span class="mf">0.7</span><span class="p">,</span>
-            <span class="n">_dk_phone_validate</span><span class="p">,</span>
-            <span class="n">group</span><span class="o">=</span><span class="s2">"phone"</span><span class="p">,</span>
-            <span class="n">plain</span><span class="o">=</span><span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-                <span class="sa">r</span><span class="s2">"(?P&lt;phone&gt;(?&lt;![\d+])(?:\+45[\s.-]?|0045[\s.-]?)?"</span>
-                <span class="sa">r</span><span class="s2">"(?:\d</span><span class="si">{2}</span><span class="s2">[\s.-]?)</span><span class="si">{3}</span><span class="s2">\d</span><span class="si">{2}</span><span class="s2">(?![\d]))"</span>
-            <span class="p">),</span>
-            <span class="n">context</span><span class="o">=</span><span class="p">(</span><span class="s2">"tlf"</span><span class="p">,</span> <span class="s2">"telefon"</span><span class="p">,</span> <span class="s2">"mobil"</span><span class="p">,</span> <span class="s2">"mob"</span><span class="p">,</span> <span class="s2">"phone"</span><span class="p">,</span> <span class="s2">"tel"</span><span class="p">,</span> <span class="s2">"ring"</span><span class="p">),</span>
-        <span class="p">),</span>
-        <span class="n">Detector</span><span class="p">(</span>
-            <span class="s2">"intl_phone"</span><span class="p">,</span>
-            <span class="s2">"PHONE"</span><span class="p">,</span>
-            <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-                <span class="sa">r</span><span class="s2">"(?&lt;![\d])\+(?!45)\d{1,3}[\s.-]?\(?\d{1,4}\)?(?:[\s.-]?\d{2,4}){2,4}(?![\d])"</span>
-            <span class="p">),</span>
-            <span class="mf">0.9</span><span class="p">,</span>
-        <span class="p">),</span>
+        <span class="n">_DK_PHONE</span><span class="p">,</span>
+        <span class="n">_INTL_PHONE</span><span class="p">,</span>
         <span class="n">Detector</span><span class="p">(</span>
             <span class="s2">"iban"</span><span class="p">,</span>
             <span class="s2">"IBAN"</span><span class="p">,</span>
