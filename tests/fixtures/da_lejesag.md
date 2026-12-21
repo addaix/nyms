@@ -12,4 +12,6 @@ Rasmus Jensens kæreste, Freja Lindqvist, flyttede ind den 1. juni 2024. Udlejer
 
 Hr. Jensen gør gældende, at Vesterbro Ejendomme ApS uretmæssigt har tilbageholdt depositummet. Sagen er anlagt ved Københavns Byret.
 
+Nøglerne blev afleveret hos Familien Quorndahl på 2. sal.
+
 Bilag 3: mail fra Mette Holm af 2. september 2025 (se https://example.dk/sager/4521).

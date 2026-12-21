@@ -29,6 +29,27 @@ BESIDE_NAMES = frozenset(
 #: Tlf") never makes a lone "CEO" or "Tlf" stand for that person
 NOBODYS_NAMES = frozenset({"ceo", "cfo", "cto", "tlf", "mobil", "telefon"})
 
+#: capitalised words that stand before a surname and are no one's given name: a trade, a
+#: place, a family, a relative, a profession ("Bager Jensen", "Hotel Christiansen", "Familien
+#: Jensen", "Overlæge Nielsen"). Kept out of the name, as a title is, so only the surname is
+#: replaced and the word never stands for the person in a later document (nyms#108). Never a
+#: word that is also a given name (a test checks the bundled lists), nor a common surname
+#: (Major, Judge, Baker, Smith). Lower case, compared casefolded.
+NOT_GIVEN_NAMES = frozenset(
+    """
+    bager bageren slagter slagteren smed smeden tømrer murer maler købmand købmanden
+    frisør frisøren skrædder gartner gartneren landmand gårdejer fisker fiskeren mekaniker
+    grosserer vognmand hotel kro kroen restaurant café cafe bageri villa gården gård
+    familien familie familierne overlæge læge lægen doktor tandlæge dyrlæge sygeplejerske
+    jordemoder pastor præst præsten provst biskop lektor adjunkt rektor skoleinspektør
+    kaptajn oberst løjtnant onkel tante moster faster morbror farbror mormor farmor morfar
+    farfar bedstemor bedstefar oldemor oldefar nabo naboen fætter kusine enkefru konsul
+    borgmester butcher hotel family families uncle aunt auntie grandma grandpa granny
+    grandmother grandfather nanny doctor nurse reverend chef captain colonel sergeant
+    lieutenant detective inspector constable officer
+    """.split()
+)
+
 #: first words of a field label whose later words may be lower case ("Sent from:", "Mobile
 #: phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as
 #: before "Subject:" (nyms#87). Only known first words: "Holm sagde:" is a surname wrapped

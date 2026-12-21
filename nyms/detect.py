@@ -38,7 +38,7 @@ from functools import lru_cache
 from importlib import resources
 from typing import Protocol, runtime_checkable
 
-from nyms.lexicon import LABEL_HEADS, NOBODYS_NAMES, name_words
+from nyms.lexicon import LABEL_HEADS, NOBODYS_NAMES, NOT_GIVEN_NAMES, name_words
 from nyms.spans import Span, resolve_overlaps
 from nyms.taxonomy import SURROGATE_TYPE
 
@@ -485,8 +485,10 @@ _TITLE_NAME = re.compile(
     rf"{_TITLES}{_TITLE_SEP}{_NOT_A_TITLE}(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
 )
 
+#: two to four capitalised words; ``first`` and ``rest`` split them for
+#: :func:`_described_name_validate`
 _HEURISTIC_NAME = re.compile(
-    rf"(?<![{_UC}{_LC}\-])(?P<name>(?:{_INITIALS}|{_CAP_WORD})(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}){{1,3}})(?![{_UC}{_LC}])"
+    rf"(?<![{_UC}{_LC}\-])(?P<name>(?P<first>{_INITIALS}|{_CAP_WORD}){_NSEP}(?P<rest>(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}){{0,2}}))(?![{_UC}{_LC}])"
 )
 
 _ORG_SUFFIX = r"(?:ApS|A/S|I/S|IVS|K/S|P/S|Ltd\.?|Limited|Inc\.?|LLC|LLP|PLC|GmbH|AG|SA|S\.A\.|BV|B\.V\.|AB|AS|ASA|Oy|Oyj|Corp\.?|Co\.|Holding|Fonden|Foundation)"
@@ -546,7 +548,35 @@ def _is_heading_or_label(m: re.Match, *, min_words: int = 3) -> bool:
     return whole_line or text[end : end + 1] == ":"
 
 
+def _described(m: re.Match) -> bool:
+    """The match opens with a word that is no given name and stands before a surname
+    (:data:`~nyms.lexicon.NOT_GIVEN_NAMES`: "Bager Jensen", "Familien Jensen")."""
+    return m.group("first").casefold() in NOT_GIVEN_NAMES
+
+
 def _heuristic_name_validate(m: re.Match):
+    """The heuristic's score for a capitalised run, or ``False``; a run that opens with a
+    word that is no given name is :func:`_described_name_validate`'s."""
+    return False if _described(m) else _heuristic_score(m)
+
+
+def _described_name_validate(m: re.Match):
+    """"Bager Jensen", "Hotel Christiansen": the surname alone, at the score the whole run
+    would have had, so the word before it never stands for the person (nyms#108)."""
+    if not _described(m) or m.group("rest").split()[0].casefold() in NAME_STOPWORDS:
+        return False
+    return _heuristic_score(m)
+
+
+def _at_sentence_start(text: str, i: int) -> bool:
+    """Only white space between the start of *text* or the end of a sentence (``.!?:``) and
+    position *i*; reads back over the white space only, never copies the text."""
+    while i > 0 and text[i - 1].isspace():
+        i -= 1
+    return i == 0 or text[i - 1] in ".!?:"
+
+
+def _heuristic_score(m: re.Match):
     words = m.group("name").split()
     if (
         words[0].casefold().rstrip(".") in NAME_STOPWORDS
@@ -568,9 +598,7 @@ def _heuristic_name_validate(m: re.Match):
         return False
     if _is_heading_or_label(m, min_words=3) and not first_name:
         return False
-    before = m.string[: m.start()].rstrip()
-    sentence_start = not before or before[-1] in ".!?:\n"
-    return 0.4 if sentence_start else 0.5
+    return 0.4 if _at_sentence_start(m.string, m.start()) else 0.5
 
 
 #: a bundled first name this short ("Ib", "Bo", "Ea") is also a word: it counts only in
@@ -796,6 +824,14 @@ def default_detectors(
             0.5,
             _heuristic_name_validate,
             "name",
+        ),
+        Detector(
+            "described_name",
+            "PERSON",
+            _HEURISTIC_NAME,
+            0.5,
+            _described_name_validate,
+            "rest",
         ),
     ]
     detectors.extend(

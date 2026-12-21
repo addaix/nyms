@@ -93,21 +93,9 @@ def test_a_new_name_that_is_also_a_word_is_left_out(text):
         ("Ifølge Hansen var det forkert.", "Ifølge loven er det ulovligt."),
         ("Tak Hansen!", "Tak for i dag."),
         ("Store Møller kom forbi.", "Store dele af taget faldt."),
-        pytest.param(
-            "Vi ringede til Bager Jensen i går.",
-            "Bager i byen har lukket.",
-            marks=pytest.mark.xfail(strict=True, reason=PRE),
-        ),
-        pytest.param(
-            "De bor på Hotel Christiansen i Vejle.",
-            "Hotel d'Angleterre er dyrt.",
-            marks=pytest.mark.xfail(strict=True, reason=PRE),
-        ),
-        pytest.param(
-            "Brevet kom fra Familien Jensen i Aarhus.",
-            "Familien flyttede.",
-            marks=pytest.mark.xfail(strict=True, reason=PRE),
-        ),
+        ("Vi ringede til Bager Jensen i går.", "Bager i byen har lukket."),
+        ("De bor på Hotel Christiansen i Vejle.", "Hotel d'Angleterre er dyrt."),
+        ("Brevet kom fra Familien Jensen i Aarhus.", "Familien flyttede."),
         ("Aftalen med Møller Holding A/S er klar.", "Holding er et ord."),
         ("Smith Jensen & Co svarede.", "Smith kom ikke."),
     ],
@@ -135,8 +123,7 @@ def test_a_title_stays_outside_the_name_in_every_document(first, later):
     assert ps.reidentify(b).text == later, b
 
 
-@pytest.mark.xfail(strict=True, reason=PRE)
-def test_a_lower_case_occurrence_marks_the_word_as_no_name():
+def test_a_word_that_is_no_given_name_stays_outside_the_name():
     out = (
         _ps().pseudonymise("Hun talte med Overlæge Nielsen; en overlæge ved det.").text
     )
@@ -174,3 +161,26 @@ def test_a_first_name_main_left_in_clear_is_replaced(text, name):
 )
 def test_a_name_that_is_mainly_a_place_or_a_thing_is_left_out(text):
     assert "PERSON" not in _ps().pseudonymise(text).text, text
+
+
+@pytest.mark.parametrize(
+    "text, kept, replaced",
+    [
+        ("Vi ringede til Bager Jensen i går.", "Bager", "Jensen"),
+        ("Brevet kom fra Familien Jensen i Aarhus.", "Familien", "Jensen"),
+        ("We wrote to Uncle Quorndal yesterday.", "Uncle", "Quorndal"),
+        ("Hun talte med Overlæge Ada Nielsen.", "Overlæge", "Ada Nielsen"),
+    ],
+)
+def test_only_the_surname_after_such_a_word_is_replaced(text, kept, replaced):
+    ps = _ps()
+    out = ps.pseudonymise(text).text
+    assert kept in out and not any(w in out for w in replaced.split()), out
+    assert ps.reidentify(out).text == text
+
+
+def test_no_word_kept_before_a_surname_is_a_given_name():
+    from nyms.detect import bundled_first_names
+    from nyms.lexicon import NOT_GIVEN_NAMES
+
+    assert not NOT_GIVEN_NAMES & bundled_first_names()
