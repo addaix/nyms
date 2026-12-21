@@ -9,3 +9,8 @@ store nor send it, and retry later. The message never quotes the text being proc
 
 class DeidentificationError(RuntimeError):
     """Pseudonymisation failed as a whole; no partial result exists."""
+
+
+class MappingChangedWarning(UserWarning):
+    """What is being restored was written under another state of the mapping (records added
+    or set aside since) or another key: check what came back."""

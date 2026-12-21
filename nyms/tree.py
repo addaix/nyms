@@ -5,7 +5,11 @@ one token in every file. **Everything else is left out of the output**, never co
 suffix (e-mail and HTML files included, since they hide text in encodings the detectors do
 not read), JSON or YAML with ``\\u`` escapes for the same reason, a file that is not UTF-8
 or not readable, hidden files, links. The output appears only when all of it was written,
-with a manifest (:data:`MANIFEST_NAME`) of each file's path, hash and span count.
+with a manifest (:data:`MANIFEST_NAME`) of each file's path, hash and span count, and of the
+state of the mapping it was written under (:func:`mapping_state`: keyed digests, never a value
+or the key). On the way back, a manifest at the top of the folder is compared with the mapping
+as it is then: when records were added or set aside since, or another key is in use, the
+result says so and a :class:`~nyms.errors.MappingChangedWarning` is issued.
 
 A Word document, or a PDF with the ``pdf`` extra, is read as text (:mod:`nyms.documents`) and written as ``<name>.docx.txt`` or ``<name>.pdf.txt``;
 the document itself is never copied.
@@ -36,18 +40,21 @@ called twice per file.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import re
 import shutil
 import unicodedata
 import uuid
+import warnings
 from collections.abc import Callable, Collection, Iterator, Mapping
 from pathlib import Path
 from types import MappingProxyType
 
 from nyms.core import NAME_TITLES, Pseudonymiser
 from nyms.documents import EXTRACTORS
+from nyms.errors import MappingChangedWarning
 
 TEXT_SUFFIXES = frozenset(
     {".txt", ".md", ".markdown", ".rst", ".csv", ".tsv", ".json", ".jsonl"}
@@ -61,7 +68,8 @@ _MIN_NAME_PART = 3
 _MAX_NAME_BYTES = 255
 _GENITIVE = r"(?:['’]?s)?"
 MANIFEST_NAME = "nyms-manifest.json"
-MANIFEST_VERSION = 1
+#: 2 adds ``mapping`` (:func:`mapping_state`); a version 1 manifest is read as before
+MANIFEST_VERSION = 2
 _NAME_SEPARATORS = re.compile(r"[_\-.]")
 _BRACKET_TOKEN = re.compile(r"\[[A-Z][A-Z_]*_\d+\]")
 
@@ -219,6 +227,61 @@ def _restore_name(stem: str, p: Pseudonymiser) -> str:
     return stem
 
 
+def mapping_state(p: Pseudonymiser, *, key: bytes | None = None) -> dict:
+    """``{"key": id, "records": n, "digest": hex}``: which key and which state of the mapping
+    a tree is written under. Both are keyed with the project's key (*key*, default
+    ``p.key``), so neither a value nor the key can be read back or guessed from them; a
+    record added, set aside or pointed at another value changes the digest.
+
+    >>> p = Pseudonymiser("demo", store={}, key=b"k" * 32)
+    >>> before = mapping_state(p)
+    >>> _ = p.pseudonymise("Mail ada@example.com")
+    >>> after = mapping_state(p)
+    >>> before["records"], after["records"], before["key"] == after["key"], before["digest"] == after["digest"]
+    (0, 1, True, False)
+    """
+    key = p.key if key is None else key
+    rows = sorted((r.surrogate, r.entity_type, r.original) for r in p.mapping.records())
+    mac = hmac.new(key, b"nyms mapping state", hashlib.sha256)
+    for row in rows:
+        mac.update(json.dumps(row).encode() + b"\n")
+    return {
+        "key": hmac.new(key, b"nyms key id", hashlib.sha256).hexdigest()[:16],
+        "records": len(rows),
+        "digest": mac.hexdigest(),
+    }
+
+
+def _mapping_check(source: Path, p: Pseudonymiser) -> str:
+    """How the mapping now compares with the one *source*'s manifest was written under:
+    ``"unchanged"``, ``"changed"``, ``"other key"``, or ``"not recorded"`` (no manifest, an
+    unreadable one, or version 1). Warns on a change; the message names no value."""
+    try:
+        written = json.loads((source / MANIFEST_NAME).read_text("utf-8")).get("mapping")
+    except (OSError, ValueError, AttributeError):
+        return "not recorded"
+    if not isinstance(written, dict):
+        return "not recorded"
+    key = p.existing_key()
+    now = mapping_state(p, key=key) if key is not None else None
+    if now is None or now["key"] != written.get("key"):
+        warnings.warn(
+            "this folder was written under another key of the project: check what came back",
+            MappingChangedWarning,
+            stacklevel=3,
+        )
+        return "other key"
+    if now["digest"] != written.get("digest"):
+        warnings.warn(
+            f"the mapping changed since this folder was written ({written.get('records')} "
+            f"records then, {now['records']} now): check what came back",
+            MappingChangedWarning,
+            stacklevel=3,
+        )
+        return "changed"
+    return "unchanged"
+
+
 def _span_count(result) -> int:
     return sum(
         map(len, (result.replacements, result.post_replacements, result.transformed))
@@ -345,6 +408,7 @@ def pseudonymise_tree(
             {"path": t, "sha256": hashlib.sha256(d).hexdigest(), "spans": n}
             for t, d, n in planned
         ],
+        "mapping": mapping_state(p),
     }
     listing = (json.dumps(manifest, indent=2) + "\n").encode()
     _write_all(out, [(t, d) for t, d, _ in planned] + [(MANIFEST_NAME, listing)])
@@ -361,10 +425,14 @@ def reidentify_tree(
     """Put the originals back into every text file and name of *source* (edited or new files
     included), writing into the new folder *out*.
 
-    A name whose original would not be one plain path component keeps its token.
+    A name whose original would not be one plain path component keeps its token. ``mapping``
+    in the result compares the mapping with the one *source*'s manifest records (see
+    :func:`_mapping_check`); a change is also issued as a
+    :class:`~nyms.errors.MappingChangedWarning`.
     """
     source, out, p = Path(source), Path(out), pseudonymiser
     _check_folders(source, out)
+    mapping = _mapping_check(source, p)
     files, left_out = _text_files(source, suffixes)
     restored, unmatched, planned = 0, set(), []
     for relative, text in files:
@@ -382,4 +450,5 @@ def reidentify_tree(
         "restored": restored,
         "unmatched": sorted(unmatched),
         "left_out": left_out,
+        "mapping": mapping,
     }

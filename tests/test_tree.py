@@ -6,6 +6,7 @@ import json
 import pytest
 
 from nyms.core import Pseudonymiser
+from nyms.errors import MappingChangedWarning
 from nyms.tree import MANIFEST_NAME, pseudonymise_tree, reidentify_tree
 
 
@@ -47,9 +48,10 @@ def test_round_trip_with_one_token_across_files_and_names(tmp_path):
         assert entry["sha256"] == hashlib.sha256(data).hexdigest()
     written = (tmp_path / "out" / MANIFEST_NAME).read_text()
     assert "Hans" not in written and "hans@" not in written
-    assert set(json.loads(written)) == {"version", "files"}
+    assert set(json.loads(written)) == {"version", "files", "mapping"}
     done = reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=nym)
     assert _read(tmp_path / "back") == files and done["unmatched"] == []
+    assert done["mapping"] == "unchanged"
 
 
 def test_a_value_first_seen_in_the_last_file_is_replaced_in_the_first(tmp_path):
@@ -234,5 +236,86 @@ def test_the_output_cannot_hide_inside_the_source_by_letter_case(tmp_path):
     if not (tmp_path / "DATA").exists():
         pytest.skip("a case-sensitive disk: the two spellings are two folders")
     with pytest.raises(ValueError, match="outside"):
-        pseudonymise_tree(tmp_path / "data", tmp_path / "DATA" / "shared", pseudonymiser=_nym())
+        pseudonymise_tree(
+            tmp_path / "data", tmp_path / "DATA" / "shared", pseudonymiser=_nym()
+        )
     assert not (tmp_path / "data" / "shared").exists()
+
+
+def _write_and_change(tmp_path, change):
+    """A tree written, *change* applied to its pseudonymiser, then the tree restored."""
+    _make(tmp_path / "in", {"a.txt": "Mail hans@example.com"})
+    nym = _nym()
+    pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
+    change(nym)
+    return reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=nym)
+
+
+def test_a_restore_says_the_mapping_changed_since_the_tree_was_written(tmp_path):
+    # nyms#100: a new value added to the project after the tree was written
+    with pytest.warns(MappingChangedWarning, match="1 records then, 2 now") as caught:
+        done = _write_and_change(
+            tmp_path, lambda nym: nym.pseudonymise("Mail ada@example.org")
+        )
+    assert done["mapping"] == "changed"
+    assert _read(tmp_path / "back") == {"a.txt": "Mail hans@example.com"}
+    assert not any("example" in str(w.message) for w in caught)
+
+
+def test_a_restore_under_another_key_says_so(tmp_path):
+    _make(tmp_path / "in", {"a.txt": "Mail hans@example.com"})
+    store = {}
+    nym = Pseudonymiser("t", store=store, key=b"k" * 32)
+    pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
+    rotated = Pseudonymiser("t", store=store, key=b"o" * 32)
+    with pytest.warns(MappingChangedWarning, match="another key"):
+        done = reidentify_tree(
+            tmp_path / "out", tmp_path / "back", pseudonymiser=rotated
+        )
+    assert done["mapping"] == "other key"
+
+
+def test_a_restore_with_the_same_mapping_says_nothing(tmp_path, recwarn):
+    done = _write_and_change(tmp_path, lambda nym: None)
+    assert done["mapping"] == "unchanged"
+    assert not [w for w in recwarn if issubclass(w.category, MappingChangedWarning)]
+
+
+@pytest.mark.parametrize(
+    "manifest", ['{"version": 1, "files": []}', "not json", "[1, 2]", None]
+)
+def test_a_folder_without_a_recorded_mapping_is_restored_as_before(
+    tmp_path, manifest, recwarn
+):
+    _make(tmp_path / "in", {"a.txt": "Mail hans@example.com"})
+    nym = _nym()
+    pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
+    nym.pseudonymise(
+        "Mail ada@example.org"
+    )  # a change that would otherwise be reported
+    if manifest is None:
+        (tmp_path / "out" / MANIFEST_NAME).unlink()
+    else:
+        (tmp_path / "out" / MANIFEST_NAME).write_text(manifest)
+    done = reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=nym)
+    assert done["mapping"] == "not recorded"
+    assert _read(tmp_path / "back") == {"a.txt": "Mail hans@example.com"}
+    assert not [w for w in recwarn if issubclass(w.category, MappingChangedWarning)]
+
+
+def test_the_recorded_mapping_holds_no_value_and_no_key(tmp_path):
+    _make(tmp_path / "in", {"a.txt": "Mail hans@example.com"})
+    nym = _nym()
+    pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
+    written = json.loads((tmp_path / "out" / MANIFEST_NAME).read_text())
+    assert written["version"] == 2 and set(written["mapping"]) == {
+        "key",
+        "records",
+        "digest",
+    }
+    text = json.dumps(written)
+    assert "hans" not in text and (b"k" * 32).hex() not in text and "k" * 32 not in text
+    unkeyed = hashlib.sha256(
+        json.dumps(["[EMAIL_1]", "EMAIL", "hans@example.com"]).encode() + b"\n"
+    )
+    assert unkeyed.hexdigest() != written["mapping"]["digest"]

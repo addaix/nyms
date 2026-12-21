@@ -340,6 +340,16 @@ class Pseudonymiser:
     def key(self) -> bytes:
         return self._key if self._key is not None else resolve_key(self.project)
 
+    def existing_key(self) -> bytes | None:
+        """The project's key when it has one, else ``None``; unlike :attr:`key`, never
+        creates one."""
+        if self._key is not None or "key" in self.__dict__:
+            return self.key
+        try:
+            return resolve_key(self.project, create=False)
+        except FileNotFoundError:
+            return None
+
     # -- the four verbs -------------------------------------------------------
     def detect(self, text: str) -> list[Span]:
         # as pseudonymise() resolves them: a declared name outranks the word lists
