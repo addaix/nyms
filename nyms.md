@@ -1,4 +1,4 @@
-> built 2026-12-21 18:48 UTC from 2f0dfad (main) · nyms 0.0.57. Details: build_info.json
+> built 2026-12-21 21:44 UTC from f188696 (main) · nyms 0.0.58. Details: build_info.json
 
 # index.html.md
 
@@ -231,22 +231,22 @@ back into whatever the AI answers.
 
 ### Classes
 
-| [`Pseudonymiser`](_autosummary/nyms.html.md#nyms.Pseudonymiser)([project, detectors, ...])          | The facade.                                                                           |
-|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`Reidentified`](_autosummary/nyms.html.md#nyms.Reidentified)(text, restored, unmatched[, ...])    | What `Pseudonymiser.reidentify()` returns.                                            |
-| [`Result`](_autosummary/nyms.html.md#nyms.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns.                                          |
-| [`Detector`](_autosummary/nyms.html.md#nyms.Detector)(name, entity_type, pattern[, ...])       | A regex detector with an optional validator and context words.                        |
-| [`DetectorLike`](_autosummary/nyms.html.md#nyms.DetectorLike)(\*args, \*\*kwargs)                  | Anything that turns text into spans.                                                  |
-| [`MappingStore`](_autosummary/nyms.html.md#nyms.MappingStore)([store, strategy, lock, generation]) | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.   |
-| [`Policy`](_autosummary/nyms.html.md#nyms.Policy)([name, include, exclude, min_score, ...])  | What to do with detected spans.                                                       |
-| [`QiReport`](_autosummary/nyms.html.md#nyms.QiReport)([kept_by_type, per_person, ...])         | What [`qi_report()`](_autosummary/nyms.html.md#nyms.qi_report) returns.            |
-| [`Span`](_autosummary/nyms.html.md#nyms.Span)(start, end, entity_type, text[, score, ...]) | One detected occurrence of an entity in a text.                                       |
-| [`Aliases`](_autosummary/nyms.html.md#nyms.Aliases)(aliases[, fallback])                      | The user's own surrogates for some values; *fallback* for the rest.                   |
-| [`Counter`](_autosummary/nyms.html.md#nyms.Counter)([template])                               | `[PERSON_1]`-style typed counters, numbered per entity type within the project.       |
-| [`KeyedHash`](_autosummary/nyms.html.md#nyms.KeyedHash)(key[, n_chars, template])               | HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.           |
-| [`KeyedWords`](_autosummary/nyms.html.md#nyms.KeyedWords)(key[, n_words, wordlist, ...])         | Keyed hash (HMAC-SHA-256) rendered as readable words.                                 |
-| [`RandomWords`](_autosummary/nyms.html.md#nyms.RandomWords)([n_words, wordlist, templates, ...])  | Random readable words (a tokenisation vault): no key, no information about the value. |
-| [`EntityType`](_autosummary/nyms.html.md#nyms.EntityType)(name, identifier_class, tier[, ...])   | One entity type and its place in the taxonomy.                                        |
+| [`Pseudonymiser`](_autosummary/nyms.html.md#nyms.Pseudonymiser)([project, detectors, ...])          | The facade.                                                                               |
+|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`Reidentified`](_autosummary/nyms.html.md#nyms.Reidentified)(text, restored, unmatched[, ...])    | What [`Pseudonymiser.reidentify()`](_autosummary/nyms.html.md#nyms.Pseudonymiser.reidentify) returns. |
+| [`Result`](_autosummary/nyms.html.md#nyms.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns.                                              |
+| [`Detector`](_autosummary/nyms.html.md#nyms.Detector)(name, entity_type, pattern[, ...])       | A regex detector with an optional validator and context words.                            |
+| [`DetectorLike`](_autosummary/nyms.html.md#nyms.DetectorLike)(\*args, \*\*kwargs)                  | Anything that turns text into spans.                                                      |
+| [`MappingStore`](_autosummary/nyms.html.md#nyms.MappingStore)([store, strategy, lock, generation]) | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.       |
+| [`Policy`](_autosummary/nyms.html.md#nyms.Policy)([name, include, exclude, min_score, ...])  | What to do with detected spans.                                                           |
+| [`QiReport`](_autosummary/nyms.html.md#nyms.QiReport)([kept_by_type, per_person, ...])         | What [`qi_report()`](_autosummary/nyms.html.md#nyms.qi_report) returns.                |
+| [`Span`](_autosummary/nyms.html.md#nyms.Span)(start, end, entity_type, text[, score, ...]) | One detected occurrence of an entity in a text.                                           |
+| [`Aliases`](_autosummary/nyms.html.md#nyms.Aliases)(aliases[, fallback])                      | The user's own surrogates for some values; *fallback* for the rest.                       |
+| [`Counter`](_autosummary/nyms.html.md#nyms.Counter)([template])                               | `[PERSON_1]`-style typed counters, numbered per entity type within the project.           |
+| [`KeyedHash`](_autosummary/nyms.html.md#nyms.KeyedHash)(key[, n_chars, template])               | HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.               |
+| [`KeyedWords`](_autosummary/nyms.html.md#nyms.KeyedWords)(key[, n_words, wordlist, ...])         | Keyed hash (HMAC-SHA-256) rendered as readable words.                                     |
+| [`RandomWords`](_autosummary/nyms.html.md#nyms.RandomWords)([n_words, wordlist, templates, ...])  | Random readable words (a tokenisation vault): no key, no information about the value.     |
+| [`EntityType`](_autosummary/nyms.html.md#nyms.EntityType)(name, identifier_class, tier[, ...])   | One entity type and its place in the taxonomy.                                            |
 
 ### Exceptions
 
@@ -545,6 +545,25 @@ environment variable set but empty, say).
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+#### reidentify(text)
+
+Put the originals back in *text* (a model’s answer, or the pseudonymised text
+: itself). When *text* is exactly what this pseudonymiser recently returned (the
+  document’s own round trip), a value it wrote in more than one way (`Mette Holm`,
+  then 
+  <br/>
+  ```
+  ``
+  ```
+  <br/>
+  Mette
+
+Holm\`\`) comes back as each occurrence was written; any other text
+: gets the stored original.
+
+* **Return type:**
+  [`Reidentified`](_autosummary/nyms.core.html.md#nyms.core.Reidentified)
+
 #### state_secret(`*`, create=False)
 
 A random secret of the project, kept beside its local mapping and never in what is
@@ -612,7 +631,7 @@ Random readable words (a tokenisation vault): no key, no information about the v
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-What `Pseudonymiser.reidentify()` returns.
+What [`Pseudonymiser.reidentify()`](_autosummary/nyms.html.md#nyms.Pseudonymiser.reidentify) returns.
 
 #### ambiguous *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
@@ -1096,22 +1115,28 @@ True
 
 ### Module Attributes
 
-| [`KNOWN_NAME_DETECTORS`](_autosummary/nyms.core.html.md#nyms.core.KNOWN_NAME_DETECTORS)   | exact, so a known name inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.   |
-|-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| [`DATE_YIELDING_TYPES`](_autosummary/nyms.core.html.md#nyms.core.DATE_YIELDING_TYPES)    | Types a date beats outright when they overlap it (the date detector is the more specific).                      |
-| [`SHIELD_TYPES`](_autosummary/nyms.core.html.md#nyms.core.SHIELD_TYPES)           | Kept types whose spans shield their inside from the stage-2 (model) pass.                                       |
-| [`PROMOTABLE_TYPES`](_autosummary/nyms.core.html.md#nyms.core.PROMOTABLE_TYPES)       | structured identifiers, whose match is unambiguous.                                                             |
+| [`FORMS_KEPT`](_autosummary/nyms.core.html.md#nyms.core.FORMS_KEPT)           | How many recently pseudonymised texts keep their per-occurrence forms (see [`Pseudonymiser.reidentify()`](_autosummary/nyms.core.html.md#nyms.core.Pseudonymiser.reidentify)).   |
+|-----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`KNOWN_NAME_DETECTORS`](_autosummary/nyms.core.html.md#nyms.core.KNOWN_NAME_DETECTORS) | exact, so a known name inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.                                              |
+| [`DATE_YIELDING_TYPES`](_autosummary/nyms.core.html.md#nyms.core.DATE_YIELDING_TYPES)  | Types a date beats outright when they overlap it (the date detector is the more specific).                                                                 |
+| [`SHIELD_TYPES`](_autosummary/nyms.core.html.md#nyms.core.SHIELD_TYPES)         | Kept types whose spans shield their inside from the stage-2 (model) pass.                                                                                  |
+| [`PROMOTABLE_TYPES`](_autosummary/nyms.core.html.md#nyms.core.PROMOTABLE_TYPES)     | structured identifiers, whose match is unambiguous.                                                                                                        |
 
 ### Classes
 
-| [`Pseudonymiser`](_autosummary/nyms.core.html.md#nyms.core.Pseudonymiser)([project, detectors, ...])          | The facade.                                  |
-|----------------------------------------------------------------------------------------------------|----------------------------------------------|
-| [`Reidentified`](_autosummary/nyms.core.html.md#nyms.core.Reidentified)(text, restored, unmatched[, ...])    | What `Pseudonymiser.reidentify()` returns.   |
-| [`Result`](_autosummary/nyms.core.html.md#nyms.core.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns. |
+| [`Pseudonymiser`](_autosummary/nyms.core.html.md#nyms.core.Pseudonymiser)([project, detectors, ...])          | The facade.                                                                               |
+|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`Reidentified`](_autosummary/nyms.core.html.md#nyms.core.Reidentified)(text, restored, unmatched[, ...])    | What [`Pseudonymiser.reidentify()`](_autosummary/nyms.core.html.md#nyms.core.Pseudonymiser.reidentify) returns. |
+| [`Result`](_autosummary/nyms.core.html.md#nyms.core.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns.                                              |
 
 ### nyms.core.DATE_YIELDING_TYPES *= frozenset({'PHONE', 'POSTCODE_CITY'})*
 
 Types a date beats outright when they overlap it (the date detector is the more specific).
+
+### nyms.core.FORMS_KEPT *= 64*
+
+How many recently pseudonymised texts keep their per-occurrence forms (see
+[`Pseudonymiser.reidentify()`](_autosummary/nyms.core.html.md#nyms.core.Pseudonymiser.reidentify)).
 
 ### nyms.core.KNOWN_NAME_DETECTORS *= frozenset({'known_components', 'known_names', 'known_values'})*
 
@@ -1151,6 +1176,25 @@ environment variable set but empty, say).
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+#### reidentify(text)
+
+Put the originals back in *text* (a model’s answer, or the pseudonymised text
+: itself). When *text* is exactly what this pseudonymiser recently returned (the
+  document’s own round trip), a value it wrote in more than one way (`Mette Holm`,
+  then 
+  <br/>
+  ```
+  ``
+  ```
+  <br/>
+  Mette
+
+Holm\`\`) comes back as each occurrence was written; any other text
+: gets the stored original.
+
+* **Return type:**
+  [`Reidentified`](_autosummary/nyms.core.html.md#nyms.core.Reidentified)
+
 #### state_secret(`*`, create=False)
 
 A random secret of the project, kept beside its local mapping and never in what is
@@ -1175,7 +1219,7 @@ words) falls back to the keyed-hash shape.
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-What `Pseudonymiser.reidentify()` returns.
+What [`Pseudonymiser.reidentify()`](_autosummary/nyms.core.html.md#nyms.core.Pseudonymiser.reidentify) returns.
 
 #### ambiguous *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
@@ -3218,7 +3262,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'she', 'de', 'hun', 'her', 'ham', 'sin', 'he', 'sit', 'din', 'you', 'du'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'hun', 'sit', 'ham', 'you', 'she', 'de', 'du', 'her', 'sin', 'din', 'he'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3232,7 +3276,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'whom', 'everybody', 'employee', 'manager', 'support', 'hers', 'department', 'the', 'ingen', 'kære', 'modtager', 'alle', 'kunder', 'your', 'hende', 'himself', 'applicants', 'anybody', 'colleagues', 'navnet', 'patient', 'medarbejdere', 'colleague', 'ours', 'yourselves', 'client', 'landlord', 'kolleger', 'et', 'kollega', 'our', 'mig', 'og', 'jer', 'customers', 'dem', 'members', 'visitor', 'kunderne', 'a', 'users', 'someone', 'managers', 'who', 'him', 'eller', 'jeres', 'his', 'staff', 'chefen', 'myself', 'brugeren', 'yourself', 'they', 'kollegaer', 'dig', 'enhver', 'deres', 'brugere', 'name', 'member', 'ansatte', 'yours', 'themselves', 'employees', 'user', 'everyone', 'jeg', 'dit', 'recipient', 'medarbejderen', 'visitors', 'ansat', 'admin', 'vores', 'administrator', 'people', 'me', 'it', 'team', 'tenant', 'afsenderen', 'patients', 'i', 'herself', 'somebody', 'them', 'kollegaen', 'applicant', 'kunden', 'sir', 'det', 'navn', 'and', 'nobody', 'or', 'us', 'customer', 'modtageren', 'lederen', 'their', 'its', 'medarbejder', 'medarbejderne', 'we', 'theirs', 'os', 'nogen', 'anyone', 'bruger', 'hendes', 'madam', 'afsender', 'clients', 'brugerne', 'ourselves', 'en', 'mit'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'vores', 'employees', 'it', 'admin', 'enhver', 'myself', 'employee', 'managers', 'who', 'navn', 'en', 'someone', 'patients', 'whom', 'applicants', 'users', 'deres', 'hers', 'they', 'the', 'colleagues', 'member', 'kollegaer', 'ours', 'sir', 'bruger', 'afsender', 'manager', 'customer', 'himself', 'his', 'somebody', 'anyone', 'anybody', 'mig', 'recipient', 'landlord', 'kollega', 'them', 'name', 'eller', 'os', 'modtageren', 'everybody', 'patient', 'us', 'themselves', 'dig', 'alle', 'their', 'det', 'hende', 'hendes', 'department', 'medarbejderen', 'visitors', 'team', 'madam', 'everyone', 'ansat', 'afsenderen', 'support', 'yourself', 'kollegaen', 'visitor', 'me', 'client', 'clients', 'et', 'customers', 'tenant', 'theirs', 'its', 'jer', 'ourselves', 'mit', 'yourselves', 'nogen', 'brugere', 'og', 'jeg', 'or', 'kære', 'medarbejderne', 'members', 'staff', 'administrator', 'kunder', 'nobody', 'people', 'dit', 'medarbejdere', 'ansatte', 'modtager', 'jeres', 'colleague', 'kunden', 'navnet', 'a', 'medarbejder', 'ingen', 'yours', 'i', 'herself', 'brugerne', 'our', 'kunderne', 'lederen', 'your', 'applicant', 'we', 'user', 'chefen', 'brugeren', 'him', 'dem', 'kolleger', 'and'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4242,7 +4286,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 18:48 UTC** from commit 2f0dfad on branch main, for **nyms 0.0.57** (from pyproject.toml).
+This documentation was built on **2026-12-21 21:44 UTC** from commit f188696 on branch main, for **nyms 0.0.58** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4251,7 +4295,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 2f0dfad8bf2ebc48c0a4079969b9166bd70d7f1b |
+| Commit              | f188696dbd174cb2404a81bbc3d09f5d2080d1b7 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4262,9 +4306,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 50872814995                                                                   |
+| Run          | 50905998331                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 2f0dfad8bf2ebc48c0a4079969b9166bd70d7f1b (in the history of the built commit) |
+| Event commit | f188696dbd174cb2404a81bbc3d09f5d2080d1b7 (in the history of the built commit) |
 
 ## Tools
 
@@ -4289,13 +4333,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.57, the same as the documented version.
+Latest release: 0.0.58, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 2f0dfad8bf2ebc48c0a4079969b9166bd70d7f1b
+git checkout f188696dbd174cb2404a81bbc3d09f5d2080d1b7
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-21 18:48 UTC** from commit 2f0dfad on branch main, for **nyms 0.0.57** (from pyproject.toml).
+This documentation was built on **2026-12-21 21:44 UTC** from commit f188696 on branch main, for **nyms 0.0.58** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 2f0dfad8bf2ebc48c0a4079969b9166bd70d7f1b |
+| Commit              | f188696dbd174cb2404a81bbc3d09f5d2080d1b7 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 50872814995                                                                   |
+| Run          | 50905998331                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 2f0dfad8bf2ebc48c0a4079969b9166bd70d7f1b (in the history of the built commit) |
+| Event commit | f188696dbd174cb2404a81bbc3d09f5d2080d1b7 (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +47,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.57, the same as the documented version.
+Latest release: 0.0.58, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 2f0dfad8bf2ebc48c0a4079969b9166bd70d7f1b
+git checkout f188696dbd174cb2404a81bbc3d09f5d2080d1b7
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

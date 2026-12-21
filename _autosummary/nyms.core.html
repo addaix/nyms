@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=2bfb35b6"></script>
+    <script src="../_static/documentation_options.js?v=c3e19674"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.57" />
+  <meta name="docsearch:version" content="0.0.58" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -450,16 +450,19 @@ is replaced and added to the mapping too.</p>
 <p class="rubric">Module Attributes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.KNOWN_NAME_DETECTORS" title="nyms.core.KNOWN_NAME_DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KNOWN_NAME_DETECTORS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.FORMS_KEPT" title="nyms.core.FORMS_KEPT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FORMS_KEPT</span></code></a></p></td>
+<td><p>How many recently pseudonymised texts keep their per-occurrence forms (see <a class="reference internal" href="#nyms.core.Pseudonymiser.reidentify" title="nyms.core.Pseudonymiser.reidentify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.reidentify()</span></code></a>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.core.KNOWN_NAME_DETECTORS" title="nyms.core.KNOWN_NAME_DETECTORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KNOWN_NAME_DETECTORS</span></code></a></p></td>
 <td><p>exact, so a known name inside a kept span (&quot;2023 Hans Jensen&quot; read as a postcode and town) is still replaced.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.core.DATE_YIELDING_TYPES" title="nyms.core.DATE_YIELDING_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DATE_YIELDING_TYPES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.DATE_YIELDING_TYPES" title="nyms.core.DATE_YIELDING_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DATE_YIELDING_TYPES</span></code></a></p></td>
 <td><p>Types a date beats outright when they overlap it (the date detector is the more specific).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.SHIELD_TYPES" title="nyms.core.SHIELD_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHIELD_TYPES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.core.SHIELD_TYPES" title="nyms.core.SHIELD_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SHIELD_TYPES</span></code></a></p></td>
 <td><p>Kept types whose spans shield their inside from the stage-2 (model) pass.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.core.PROMOTABLE_TYPES" title="nyms.core.PROMOTABLE_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROMOTABLE_TYPES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.PROMOTABLE_TYPES" title="nyms.core.PROMOTABLE_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROMOTABLE_TYPES</span></code></a></p></td>
 <td><p>structured identifiers, whose match is unambiguous.</p></td>
 </tr>
 </tbody>
@@ -472,7 +475,7 @@ is replaced and added to the mapping too.</p>
 <td><p>The facade.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.core.Reidentified" title="nyms.core.Reidentified"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Reidentified</span></code></a>(text, restored, unmatched[, ...])</p></td>
-<td><p>What <code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.reidentify()</span></code> returns.</p></td>
+<td><p>What <a class="reference internal" href="#nyms.core.Pseudonymiser.reidentify" title="nyms.core.Pseudonymiser.reidentify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.reidentify()</span></code></a> returns.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.core.Result" title="nyms.core.Result"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Result</span></code></a>(text, replaced, kept, replacements[, ...])</p></td>
 <td><p>What <code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.pseudonymise()</span></code> returns.</p></td>
@@ -484,6 +487,13 @@ is replaced and added to the mapping too.</p>
 <dt class="sig sig-object py" id="nyms.core.DATE_YIELDING_TYPES">
 <span class="sig-prename descclassname"><span class="pre">nyms.core.</span></span><span class="sig-name descname"><span class="pre">DATE_YIELDING_TYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'PHONE',</span> <span class="pre">'POSTCODE_CITY'})</span></span><a class="headerlink" href="#nyms.core.DATE_YIELDING_TYPES" title="Link to this definition">#</a></dt>
 <dd><p>Types a date beats outright when they overlap it (the date detector is the more specific).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.core.FORMS_KEPT">
+<span class="sig-prename descclassname"><span class="pre">nyms.core.</span></span><span class="sig-name descname"><span class="pre">FORMS_KEPT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">64</span></span><a class="headerlink" href="#nyms.core.FORMS_KEPT" title="Link to this definition">#</a></dt>
+<dd><p>How many recently pseudonymised texts keep their per-occurrence forms (see
+<a class="reference internal" href="#nyms.core.Pseudonymiser.reidentify" title="nyms.core.Pseudonymiser.reidentify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.reidentify()</span></code></a>).</p>
 </dd></dl>
 
 <dl class="py data">
@@ -542,6 +552,24 @@ environment variable set but empty, say).</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="nyms.core.Pseudonymiser.reidentify">
+<span class="sig-name descname"><span class="pre">reidentify</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Pseudonymiser.reidentify"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.core.Pseudonymiser.reidentify" title="Link to this definition">#</a></dt>
+<dd><dl class="simple">
+<dt>Put the originals back in <em>text</em> (a model’s answer, or the pseudonymised text</dt><dd><p>itself). When <em>text</em> is exactly what this pseudonymiser recently returned (the
+document’s own round trip), a value it wrote in more than one way (<code class="docutils literal notranslate"><span class="pre">Mette</span> <span class="pre">Holm</span></code>,
+then <a href="#id1"><span class="problematic" id="id2">``</span></a>Mette</p>
+</dd>
+<dt>Holm``) comes back as each occurrence was written; any other text</dt><dd><p>gets the stored original.</p>
+</dd>
+</dl>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#nyms.core.Reidentified" title="nyms.core.Reidentified"><code class="xref py py-class docutils literal notranslate"><span class="pre">Reidentified</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="nyms.core.Pseudonymiser.state_secret">
 <span class="sig-name descname"><span class="pre">state_secret</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">create</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Pseudonymiser.state_secret"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.core.Pseudonymiser.state_secret" title="Link to this definition">#</a></dt>
 <dd><p>A random secret of the project, kept beside its local mapping and never in what is
@@ -575,7 +603,7 @@ words) falls back to the keyed-hash shape.</p>
 <dt class="sig sig-object py" id="nyms.core.Reidentified">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.core.</span></span><span class="sig-name descname"><span class="pre">Reidentified</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">restored</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unmatched</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ambiguous</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dates_shifted_back</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">amounts_scaled_back</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Reidentified"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.core.Reidentified" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
-<p>What <code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.reidentify()</span></code> returns.</p>
+<p>What <a class="reference internal" href="#nyms.core.Pseudonymiser.reidentify" title="nyms.core.Pseudonymiser.reidentify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.reidentify()</span></code></a> returns.</p>
 <dl class="field-list simple">
 </dl>
 <dl class="py attribute">
@@ -694,11 +722,13 @@ Not surrogates, so not in <a class="reference internal" href="#nyms.core.Result.
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.DATE_YIELDING_TYPES"><code class="docutils literal notranslate"><span class="pre">DATE_YIELDING_TYPES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.FORMS_KEPT"><code class="docutils literal notranslate"><span class="pre">FORMS_KEPT</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.KNOWN_NAME_DETECTORS"><code class="docutils literal notranslate"><span class="pre">KNOWN_NAME_DETECTORS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.PROMOTABLE_TYPES"><code class="docutils literal notranslate"><span class="pre">PROMOTABLE_TYPES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.check"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.check()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.existing_key"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.existing_key()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.reidentify"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.reidentify()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.state_secret"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.state_secret()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.token_re"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.token_re</span></code></a></li>
 </ul>

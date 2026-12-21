@@ -41,22 +41,28 @@ True
 
 ### Module Attributes
 
-| [`KNOWN_NAME_DETECTORS`](#nyms.core.KNOWN_NAME_DETECTORS)   | exact, so a known name inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.   |
-|-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| [`DATE_YIELDING_TYPES`](#nyms.core.DATE_YIELDING_TYPES)    | Types a date beats outright when they overlap it (the date detector is the more specific).                      |
-| [`SHIELD_TYPES`](#nyms.core.SHIELD_TYPES)           | Kept types whose spans shield their inside from the stage-2 (model) pass.                                       |
-| [`PROMOTABLE_TYPES`](#nyms.core.PROMOTABLE_TYPES)       | structured identifiers, whose match is unambiguous.                                                             |
+| [`FORMS_KEPT`](#nyms.core.FORMS_KEPT)           | How many recently pseudonymised texts keep their per-occurrence forms (see [`Pseudonymiser.reidentify()`](#nyms.core.Pseudonymiser.reidentify)).   |
+|-----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`KNOWN_NAME_DETECTORS`](#nyms.core.KNOWN_NAME_DETECTORS) | exact, so a known name inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.                                              |
+| [`DATE_YIELDING_TYPES`](#nyms.core.DATE_YIELDING_TYPES)  | Types a date beats outright when they overlap it (the date detector is the more specific).                                                                 |
+| [`SHIELD_TYPES`](#nyms.core.SHIELD_TYPES)         | Kept types whose spans shield their inside from the stage-2 (model) pass.                                                                                  |
+| [`PROMOTABLE_TYPES`](#nyms.core.PROMOTABLE_TYPES)     | structured identifiers, whose match is unambiguous.                                                                                                        |
 
 ### Classes
 
-| [`Pseudonymiser`](#nyms.core.Pseudonymiser)([project, detectors, ...])          | The facade.                                  |
-|----------------------------------------------------------------------------------------------------|----------------------------------------------|
-| [`Reidentified`](#nyms.core.Reidentified)(text, restored, unmatched[, ...])    | What `Pseudonymiser.reidentify()` returns.   |
-| [`Result`](#nyms.core.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns. |
+| [`Pseudonymiser`](#nyms.core.Pseudonymiser)([project, detectors, ...])          | The facade.                                                                               |
+|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`Reidentified`](#nyms.core.Reidentified)(text, restored, unmatched[, ...])    | What [`Pseudonymiser.reidentify()`](#nyms.core.Pseudonymiser.reidentify) returns. |
+| [`Result`](#nyms.core.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns.                                              |
 
 ### nyms.core.DATE_YIELDING_TYPES *= frozenset({'PHONE', 'POSTCODE_CITY'})*
 
 Types a date beats outright when they overlap it (the date detector is the more specific).
+
+### nyms.core.FORMS_KEPT *= 64*
+
+How many recently pseudonymised texts keep their per-occurrence forms (see
+[`Pseudonymiser.reidentify()`](#nyms.core.Pseudonymiser.reidentify)).
 
 ### nyms.core.KNOWN_NAME_DETECTORS *= frozenset({'known_components', 'known_names', 'known_values'})*
 
@@ -96,6 +102,25 @@ environment variable set but empty, say).
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+#### reidentify(text)
+
+Put the originals back in *text* (a model’s answer, or the pseudonymised text
+: itself). When *text* is exactly what this pseudonymiser recently returned (the
+  document’s own round trip), a value it wrote in more than one way (`Mette Holm`,
+  then 
+  <br/>
+  ```
+  ``
+  ```
+  <br/>
+  Mette
+
+Holm\`\`) comes back as each occurrence was written; any other text
+: gets the stored original.
+
+* **Return type:**
+  [`Reidentified`](#nyms.core.Reidentified)
+
 #### state_secret(`*`, create=False)
 
 A random secret of the project, kept beside its local mapping and never in what is
@@ -120,7 +145,7 @@ words) falls back to the keyed-hash shape.
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-What `Pseudonymiser.reidentify()` returns.
+What [`Pseudonymiser.reidentify()`](#nyms.core.Pseudonymiser.reidentify) returns.
 
 #### ambiguous *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
