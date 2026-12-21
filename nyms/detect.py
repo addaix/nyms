@@ -485,8 +485,12 @@ _DOTTED_PHONE = re.compile(
     # four pairs with one separator, a dot or a dash, all through ("12-03-24-56"), and the
     # country prefix glued or not ("+4512.03.24.56", "0045.12.03.24.56"); never slashes,
     # which dk_phone does not read, so dropping the date there would leave it in clear
-    r"(?:(?<![\d+])(?:\+45|0045)[\s.-]?|(?<!\d)(?<!\d[.-]))"
-    r"\d{2}(?P<sep>[.-])\d{2}(?P=sep)\d{2}(?P=sep)\d{2}(?!\d|[.-]\d)"
+    # (only the phone's own separator joins it to more digits: "12.03.24.56-12.03.24.57" is two)
+    "|".join(
+        rf"(?:(?<![\d+])(?:\+45|0045)[\s.-]?|(?<!\d)(?<!\d{e}))"
+        rf"\d{{2}}{e}\d{{2}}{e}\d{{2}}{e}\d{{2}}(?!\d|{e}\d)"
+        for e in (r"\.", "-")
+    )
 )
 
 
