@@ -1,7 +1,8 @@
 """Danish names from Statistics Denmark (nyms#5): the lists load and carry their source, the
 new first names are replaced where main left them in clear, and no name that is mainly a word,
-a place or a thing is bundled. The surnames ship as data; no detector reads them yet, so the
-pair cases below guard main's behaviour (a rule that used them is a follow-up)."""
+a place or a thing is bundled. The surnames ship as data; no detector reads them yet. A word
+that is no given name before a surname (a trade, a place, a family: nyms#108) stays outside
+the name, so it never stands for the person in a later document."""
 
 import re
 from importlib import resources
@@ -170,6 +171,8 @@ def test_a_name_that_is_mainly_a_place_or_a_thing_is_left_out(text):
         ("Brevet kom fra Familien Jensen i Aarhus.", "Familien", "Jensen"),
         ("We wrote to Uncle Quorndal yesterday.", "Uncle", "Quorndal"),
         ("Hun talte med Overlæge Ada Nielsen.", "Overlæge", "Ada Nielsen"),
+        ("Brevet kom fra Familien de Quorndahl i Aarhus.", "Familien", "Quorndahl"),
+        ("Brevet kom fra Familien af Quorndahl i Aarhus.", "Familien", "Quorndahl"),
     ],
 )
 def test_only_the_surname_after_such_a_word_is_replaced(text, kept, replaced):
@@ -184,3 +187,11 @@ def test_no_word_kept_before_a_surname_is_a_given_name():
     from nyms.lexicon import NOT_GIVEN_NAMES
 
     assert not NOT_GIVEN_NAMES & bundled_first_names()
+
+
+def test_a_list_word_that_is_also_the_surname_stays_in_the_name():
+    ps = _ps()
+    text = "Vi ringede til Smed Smed Hansen i går."
+    out = ps.pseudonymise(text).text
+    assert "Smed" not in out and "Hansen" not in out, out
+    assert ps.reidentify(out).text == text

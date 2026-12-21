@@ -550,8 +550,10 @@ def _is_heading_or_label(m: re.Match, *, min_words: int = 3) -> bool:
 
 def _described(m: re.Match) -> bool:
     """The match opens with a word that is no given name and stands before a surname
-    (:data:`~nyms.lexicon.NOT_GIVEN_NAMES`: "Bager Jensen", "Familien Jensen")."""
-    return m.group("first").casefold() in NOT_GIVEN_NAMES
+    (:data:`~nyms.lexicon.NOT_GIVEN_NAMES`: "Bager Jensen", "Familien Jensen") that is not
+    also one of the name's own words ("Smed Smed Hansen": Smed is a surname too)."""
+    first = m.group("first").casefold()
+    return first in NOT_GIVEN_NAMES and first not in m.group("rest").casefold().split()
 
 
 def _heuristic_name_validate(m: re.Match):
@@ -563,7 +565,11 @@ def _heuristic_name_validate(m: re.Match):
 def _described_name_validate(m: re.Match):
     """"Bager Jensen", "Hotel Christiansen": the surname alone, at the score the whole run
     would have had, so the word before it never stands for the person (nyms#108)."""
-    if not _described(m) or m.group("rest").split()[0].casefold() in NAME_STOPWORDS:
+    if not _described(m):
+        return False
+    # the first capitalised word of the rest (after a particle: "Familien de Quorndahl")
+    rest = [w for w in m.group("rest").split() if not re.fullmatch(_PARTICLE, w)]
+    if not rest or rest[0].casefold() in NAME_STOPWORDS:
         return False
     return _heuristic_score(m)
 

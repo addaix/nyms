@@ -45,7 +45,7 @@ NOT_GIVEN_NAMES = frozenset(
     kaptajn oberst løjtnant onkel tante moster faster morbror farbror mormor farmor morfar
     farfar bedstemor bedstefar oldemor oldefar nabo naboen fætter kusine enkefru konsul
     borgmester butcher hotel family families uncle aunt auntie grandma grandpa granny
-    grandmother grandfather nanny doctor nurse reverend chef captain colonel sergeant
+    grandmother grandfather doctor nurse reverend chef captain colonel sergeant
     lieutenant detective inspector constable officer
     """.split()
 )
