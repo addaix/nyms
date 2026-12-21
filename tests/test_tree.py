@@ -249,21 +249,30 @@ def no_key_env(monkeypatch, tmp_path):
     return tmp_path / "cfg"
 
 
+def _local(tmp_path, project="t", key=None):
+    """A project with its mapping in a folder, as the CLI makes it."""
+    return Pseudonymiser(project, rootdir=tmp_path / "data", key=key)
+
+
 def _written(tmp_path, nym, files=None):
     _make(tmp_path / "in", files or {"a.txt": "Mail hans@example.com"})
     pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
     return json.loads((tmp_path / "out" / MANIFEST_NAME).read_text())
 
 
-def _restore(tmp_path, nym):
-    return reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=nym)
+def _restore(tmp_path, nym, out="back"):
+    return reidentify_tree(tmp_path / "out", tmp_path / out, pseudonymiser=nym)
+
+
+def _no_mapping_warning(recwarn):
+    return not [w for w in recwarn if issubclass(w.category, MappingChangedWarning)]
 
 
 @pytest.mark.parametrize("key", [b"k" * 32, None])
 def test_a_restore_says_the_mapping_changed_since_the_tree_was_written(tmp_path, no_key_env, key):
     # nyms#100: a new value added to the project after the tree was written, with a key and
-    # without one
-    nym = Pseudonymiser("t", store={}, key=key)
+    # without one (the digest is then keyed with the project's own secret)
+    nym = _local(tmp_path, key=key)
     _written(tmp_path, nym)
     nym.pseudonymise("Mail ada@example.org")
     with pytest.warns(MappingChangedWarning, match="the mapping changed") as caught:
@@ -273,15 +282,26 @@ def test_a_restore_says_the_mapping_changed_since_the_tree_was_written(tmp_path,
     assert not any("example" in str(w.message) for w in caught)
 
 
-def test_a_value_pointed_elsewhere_is_a_change(tmp_path):
-    store = {}
-    nym = Pseudonymiser("t", store=store, key=b"k" * 32)
+@pytest.mark.parametrize("key", [b"k" * 32, None])
+def test_a_value_pointed_elsewhere_is_a_change(tmp_path, no_key_env, key):
+    nym = _local(tmp_path, key=key)
     _written(tmp_path, nym)
-    (surrogate,) = store
+    from nyms.mapping import local_mapping_store
+
+    store = local_mapping_store("t", rootdir=tmp_path / "data")
+    (surrogate,) = list(store)
     store[surrogate] = {**store[surrogate], "original": "eve@example.com"}
     with pytest.warns(MappingChangedWarning):
-        done = _restore(tmp_path, Pseudonymiser("t", store=store, key=b"k" * 32))
-    assert done["mapping"] == "changed"
+        assert _restore(tmp_path, _local(tmp_path, key=key))["mapping"] == "changed"
+
+
+def test_a_folder_restored_in_another_project_without_keys_says_so(tmp_path, no_key_env):
+    nym = _local(tmp_path, "a")
+    _written(tmp_path, nym)
+    other = _local(tmp_path, "b")
+    other.pseudonymise("Mail hans@example.com")  # the same token, another project
+    with pytest.warns(MappingChangedWarning):
+        assert _restore(tmp_path, other)["mapping"] in ("changed", "no key")
 
 
 def test_a_restore_under_another_key_or_none_says_so(tmp_path, no_key_env):
@@ -289,40 +309,50 @@ def test_a_restore_under_another_key_or_none_says_so(tmp_path, no_key_env):
     _written(tmp_path, Pseudonymiser("t", store=store, key=b"k" * 32))
     with pytest.warns(MappingChangedWarning, match="another key"):
         assert _restore(tmp_path, Pseudonymiser("t", store=store, key=b"o" * 32))["mapping"] == "other key"
-    with pytest.warns(MappingChangedWarning, match="does not have here"):
-        done = reidentify_tree(tmp_path / "out", tmp_path / "back2",
-                               pseudonymiser=Pseudonymiser("t", store=store))
-    assert done["mapping"] == "no key"
+    with pytest.warns(MappingChangedWarning, match="have here"):
+        assert _restore(tmp_path, Pseudonymiser("t", store=store), "back2")["mapping"] == "no key"
     assert not any(no_key_env.rglob("*.key"))  # a restore never creates a key
 
 
 @pytest.mark.parametrize("key", [b"k" * 32, None])
 def test_a_restore_with_the_same_mapping_says_nothing(tmp_path, no_key_env, recwarn, key):
-    nym = Pseudonymiser("t", store={}, key=key)
+    nym = _local(tmp_path, key=key)
     _written(tmp_path, nym)
     assert _restore(tmp_path, nym)["mapping"] == "unchanged"
-    assert not [w for w in recwarn if issubclass(w.category, MappingChangedWarning)]
+    assert _no_mapping_warning(recwarn)
 
 
-def test_writing_a_tree_creates_no_key(tmp_path, no_key_env):
-    written = _written(tmp_path, Pseudonymiser("t", store={}))
-    assert written["mapping"]["key"] is None
+def test_writing_a_tree_creates_no_key_and_keeps_its_secret_out_of_the_folder(tmp_path, no_key_env):
+    nym = _local(tmp_path)
+    written = _written(tmp_path, nym)
+    assert written["mapping"]["key"] is None and written["mapping"]["digest"]
     assert not any(no_key_env.rglob("*.key"))
+    secret = nym.state_secret()
+    assert secret and secret.hex() not in json.dumps(written)
+    assert not any(p.name == "state.secret" for p in (tmp_path / "out").rglob("*"))
 
 
-def test_a_key_the_environment_cannot_give_never_stops_a_restore(tmp_path, no_key_env, monkeypatch):
-    store = {}
-    _written(tmp_path, Pseudonymiser("t", store=store))
+def test_a_store_the_caller_gave_without_a_key_records_no_digest(tmp_path, no_key_env, recwarn):
+    nym = Pseudonymiser("t", store={})
+    assert _written(tmp_path, nym)["mapping"]["digest"] is None
+    nym.pseudonymise("Mail ada@example.org")
+    assert _restore(tmp_path, nym)["mapping"] == "not recorded"
+    assert _no_mapping_warning(recwarn)
+
+
+def test_a_key_the_environment_cannot_give_never_stops_a_write_or_a_restore(tmp_path, no_key_env, monkeypatch):
     monkeypatch.setenv("NYMS_KEY", "")
-    done = _restore(tmp_path, Pseudonymiser("t", store=store))
-    assert done["mapping"] == "unchanged"
+    nym = _local(tmp_path)
+    _written(tmp_path, nym)
+    assert _restore(tmp_path, nym)["mapping"] == "unchanged"
     assert _read(tmp_path / "back") == {"a.txt": "Mail hans@example.com"}
 
 
 @pytest.mark.parametrize(
     "mapping",
-    ["absent", "not json", [1, 2], "x", {"nonce": "zz", "key": None, "digest": "d"},
-     {"nonce": "00", "key": None}, {"nonce": "00", "key": None, "digest": "\u00e6\x1b[2J"}],
+    ["absent", "not json", "deep", [1, 2], "x", {"nonce": "zz", "key": None, "digest": "d"},
+     {"nonce": "00", "key": None}, {"nonce": "00", "key": None, "digest": None},
+     {"nonce": "00", "key": None, "digest": "\u00e6\x1b[2J"}, {"nonce": "00", "key": [1], "digest": "d"}],
 )
 def test_a_folder_without_a_readable_mapping_is_restored_as_before(tmp_path, mapping, recwarn):
     nym = _nym()
@@ -333,28 +363,29 @@ def test_a_folder_without_a_readable_mapping_is_restored_as_before(tmp_path, map
         path.unlink()
     elif mapping == "not json":
         path.write_text("not json")
+    elif mapping == "deep":
+        path.write_text('{"mapping": ' + "[" * 200_000 + "]" * 200_000 + "}")
     else:
         path.write_text(json.dumps({**written, "mapping": mapping}))
     done = _restore(tmp_path, nym)
     assert _read(tmp_path / "back") == {"a.txt": "Mail hans@example.com"}
-    if isinstance(mapping, dict) and "digest" in mapping and mapping["nonce"] == "00":
-        assert done["mapping"] == "changed"  # a forged digest is only a mismatch
+    if isinstance(mapping, dict) and mapping.get("digest") and mapping["nonce"] == "00":
+        assert done["mapping"] in ("changed", "other key", "no key")  # forged: only a mismatch
     else:
         assert done["mapping"] == "not recorded"
-        assert not [w for w in recwarn if issubclass(w.category, MappingChangedWarning)]
+        assert _no_mapping_warning(recwarn)
 
 
-def test_the_recorded_mapping_holds_no_value_no_key_and_links_nothing(tmp_path):
-    store = {}
-    nym = Pseudonymiser("t", store=store, key=b"k" * 32)
+@pytest.mark.parametrize("key", [b"k" * 32, None])
+def test_the_recorded_mapping_holds_no_value_no_count_and_links_nothing(tmp_path, no_key_env, key):
+    nym = _local(tmp_path, key=key)
     written = _written(tmp_path, nym)
     text = json.dumps(written)
-    assert "hans" not in text and (b"k" * 32).hex() not in text and "k" * 32 not in text
+    assert "hans" not in text and (b"k" * 32).hex() not in text
     assert set(written["mapping"]) == {"nonce", "key", "digest"}  # no record count
     # salted: a second folder of the same project and mapping shares no field with the first
-    again = json.loads(json.dumps(pseudonymise_tree(tmp_path / "in", tmp_path / "out2", pseudonymiser=nym)))
-    assert all(again["mapping"][k] != written["mapping"][k] for k in ("nonce", "key", "digest"))
-    # keyed: the same mapping and nonce under another key gives another digest
+    again = pseudonymise_tree(tmp_path / "in", tmp_path / "out2", pseudonymiser=nym)["mapping"]
+    assert all(again[k] != written["mapping"][k] for k in ("nonce", "digest"))
+    # keyed: without the project's key or secret, the digest cannot be recomputed
     nonce = bytes.fromhex(written["mapping"]["nonce"])
-    other = Pseudonymiser("t", store=store, key=b"o" * 32)
-    assert other.mapping.state_digest(nonce=nonce, key=b"o" * 32) != written["mapping"]["digest"]
+    assert nym.mapping.state_digest(key=b"guess" * 8, nonce=nonce) != written["mapping"]["digest"]

@@ -49,8 +49,10 @@ True
 
 from __future__ import annotations
 
+import os
 import re
 import unicodedata
+import uuid
 from collections import Counter as _Counter
 from collections.abc import Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, is_dataclass, replace
@@ -248,7 +250,7 @@ class Pseudonymiser:
                 self.detectors += [
                     d for d in default_detectors() if detector_name(d) == name
                 ]
-        self._date_check = self._amount_check = None
+        self._date_check = self._amount_check = self._state_secret = None
         self._key_ok: set[str] = set()
         lock = None
         generation = None
@@ -263,6 +265,7 @@ class Pseudonymiser:
             store = local_mapping_store(project, rootdir=rootdir, codec=codec)
             lock = file_lock(project_dir(project, rootdir=rootdir) / ".lock")
             generation = project_dir(project, rootdir=rootdir) / "generation"
+            self._state_secret = project_dir(project, rootdir=rootdir) / "state.secret"
         self.mapping = MappingStore(
             store,
             strategy=Counter() if strategy is None else strategy,
@@ -339,6 +342,36 @@ class Pseudonymiser:
     @cached_property
     def key(self) -> bytes:
         return self._key if self._key is not None else resolve_key(self.project)
+
+    def state_secret(self, *, create: bool = False) -> bytes | None:
+        """A random secret of the project, kept beside its local mapping and never in what is
+        shared: what a digest of the mapping is keyed with when the project has no key (see
+        :func:`nyms.tree.mapping_state`). It is not a key, so making it pins nothing.
+        ``None`` for a store the caller gave (there is no folder to keep it in), when there is
+        none yet and *create* is false, or when it cannot be read or written; never raises."""
+        path = self._state_secret
+        if path is None:
+            return None
+        try:
+            if not path.exists():
+                if not create:
+                    return None
+                path.parent.mkdir(parents=True, exist_ok=True)
+                staging = path.with_name(f".{path.name}.{uuid.uuid4().hex}")
+                try:
+                    staging.write_text(os.urandom(32).hex(), "utf-8")
+                    os.chmod(staging, 0o600)
+                    try:
+                        os.link(
+                            staging, path
+                        )  # the first writer wins, never half a file
+                    except FileExistsError:
+                        pass
+                finally:
+                    staging.unlink(missing_ok=True)
+            return bytes.fromhex(path.read_text("utf-8").strip()) or None
+        except (OSError, ValueError):  # unreadable or unwritable: there is none
+            return None
 
     def existing_key(self) -> bytes | None:
         """The project's key when it has one, else ``None``; unlike :attr:`key`, never

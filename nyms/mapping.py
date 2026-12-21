@@ -262,27 +262,21 @@ class MappingStore:
             lambda: [Record.from_dict(self._store[s]) for s in list(self._store)],
         )
 
-    def state_digest(self, *, nonce: bytes, key: bytes | None = None) -> str:
-        """A digest of the table's state, salted with *nonce* (so two digests of one table
-        cannot be linked): with *key*, an HMAC over every surrogate, type and original, which
-        changes when a record is added, set aside or pointed at another value; without one,
-        a hash over the surrogates and types only, so that no value can be guessed from it.
+    def state_digest(self, *, key: bytes, nonce: bytes) -> str:
+        """An HMAC under *key* of every surrogate, type and original, salted with *nonce* (so
+        two digests of one table cannot be linked): it changes when a record is added, set
+        aside or pointed at another value, and without *key* nothing in it can be guessed.
 
         >>> m = MappingStore()
-        >>> a = m.state_digest(nonce=b"n", key=b"k" * 32)
+        >>> a = m.state_digest(key=b"k" * 32, nonce=b"n")
         >>> _ = m.resolve("EMAIL", "ada@example.com")
-        >>> a == m.state_digest(nonce=b"n", key=b"k" * 32), a == m.state_digest(nonce=b"o", key=b"k" * 32)
+        >>> a == m.state_digest(key=b"k" * 32, nonce=b"n"), a == m.state_digest(key=b"k" * 32, nonce=b"o")
         (False, False)
         """
-        if key is None:
-            mac = hashlib.sha256(b"nyms mapping state\0" + nonce)
-            rows = sorted((r.surrogate, r.entity_type) for r in self.records())
-        else:
-            mac = hmac.new(key, b"nyms mapping state\0" + nonce, hashlib.sha256)
-            rows = sorted(
-                (r.surrogate, r.entity_type, r.original) for r in self.records()
-            )
-        for row in rows:
+        mac = hmac.new(key, b"nyms mapping state\0" + nonce, hashlib.sha256)
+        for row in sorted(
+            (r.surrogate, r.entity_type, r.original) for r in self.records()
+        ):
             mac.update(json.dumps(row).encode() + b"\n")
         return mac.hexdigest()
 

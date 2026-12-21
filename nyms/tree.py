@@ -230,12 +230,13 @@ def _restore_name(stem: str, p: Pseudonymiser) -> str:
 
 
 def mapping_state(p: Pseudonymiser, *, nonce: bytes | None = None) -> dict:
-    """``{"nonce": hex, "key": id or None, "digest": hex}``: which key and which state of the
-    mapping a tree is written under. Salted with a fresh *nonce*, so two folders cannot be
-    linked to each other or to a project; keyed with the project's key when it has one
-    (never creating one), so no value can be guessed from it (see
-    :meth:`~nyms.mapping.MappingStore.state_digest`). A key that cannot be read counts as
-    none.
+    """``{"nonce": hex, "key": id or None, "digest": hex or None}``: which key and which state
+    of the mapping a tree is written under. Salted with a fresh *nonce*, so two folders cannot
+    be linked to each other or to a project; the digest
+    (:meth:`~nyms.mapping.MappingStore.state_digest`) is keyed with the project's key when it
+    has one (never creating one; one that cannot be read counts as none), else with the
+    project's :meth:`~nyms.core.Pseudonymiser.state_secret`, so nothing in it can be guessed.
+    With neither (a store the caller gave, and no key) the digest is ``None``.
 
     >>> p = Pseudonymiser("demo", store={}, key=b"k" * 32)
     >>> before = mapping_state(p, nonce=b"n")
@@ -246,10 +247,13 @@ def mapping_state(p: Pseudonymiser, *, nonce: bytes | None = None) -> dict:
     """
     nonce = os.urandom(16) if nonce is None else nonce
     key = _key_or_none(p)
+    secret = key if key is not None else p.state_secret(create=True)
     return {
         "nonce": nonce.hex(),
         "key": None if key is None else _key_id(key, nonce),
-        "digest": p.mapping.state_digest(nonce=nonce, key=key),
+        "digest": None
+        if secret is None
+        else p.mapping.state_digest(key=secret, nonce=nonce),
     }
 
 
@@ -268,9 +272,12 @@ def _key_id(key: bytes, nonce: bytes) -> str:
 MAPPING_CHECKS = MappingProxyType(
     {
         "unchanged": None,
-        "changed": "the mapping changed since this folder was written: check what came back",
-        "other key": "this folder was written under another key of the project: check what came back",
-        "no key": "this folder was written under a key the project does not have here: check what came back",
+        "changed": "the mapping changed since this folder was written, or it was written "
+        "in another project: check what came back",
+        "other key": "this folder was written under another key of the project: "
+        "check what came back",
+        "no key": "this folder was written under a key or a mapping this project does not "
+        "have here (or cannot read): check what came back",
         "not recorded": None,
     }
 )
@@ -278,21 +285,31 @@ MAPPING_CHECKS = MappingProxyType(
 
 def _mapping_check(source: Path, p: Pseudonymiser) -> str:
     """One of :data:`MAPPING_CHECKS`: how the mapping now compares with the one *source*'s
-    manifest was written under (``"not recorded"``: no manifest, an unreadable one, or one
-    of version 1). Issues the warning for a change; it names no value."""
+    manifest was written under (``"not recorded"``: no manifest, an unreadable one, one of
+    version 1, or one written with no digest). Issues the warning for a change; it names no
+    value."""
     try:
         written = json.loads((source / MANIFEST_NAME).read_text("utf-8")).get("mapping")
         nonce = bytes.fromhex(written["nonce"])
         was_key, was = written["key"], written["digest"]
-    except (OSError, ValueError, AttributeError, TypeError, KeyError):
+    except Exception:  # whatever the folder holds, a restore goes on as before
         return "not recorded"
-    key = _key_or_none(p)
-    if was_key is not None and key is None:
-        status = "no key"
-    elif was_key is not None and was_key != _key_id(key, nonce):
-        status = "other key"
+    if was is None:
+        return "not recorded"
+    if was_key is not None:
+        key = _key_or_none(p)
+        status = (
+            "no key"
+            if key is None
+            else "other key"
+            if was_key != _key_id(key, nonce)
+            else None
+        )
     else:
-        now = p.mapping.state_digest(nonce=nonce, key=key if was_key else None)
+        key = p.state_secret()
+        status = "no key" if key is None else None
+    if status is None:
+        now = p.mapping.state_digest(key=key, nonce=nonce)
         status = "unchanged" if was == now else "changed"
     if MAPPING_CHECKS[status]:
         warnings.warn(MAPPING_CHECKS[status], MappingChangedWarning, stacklevel=3)
@@ -443,8 +460,8 @@ def reidentify_tree(
     included), writing into the new folder *out*.
 
     A name whose original would not be one plain path component keeps its token. ``mapping``
-    in the result compares the mapping with the one *source*'s manifest records (see
-    :func:`_mapping_check`); a change is also issued as a
+    in the result compares the mapping with the one *source*'s manifest records (one of
+    :data:`MAPPING_CHECKS`); a change is also issued as a
     :class:`~nyms.errors.MappingChangedWarning`.
     """
     source, out, p = Path(source), Path(out), pseudonymiser
