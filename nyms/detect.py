@@ -480,8 +480,14 @@ _DATE = re.compile(
 )
 
 _NUMERIC_DATE = re.compile(r"(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})")
-#: A phone written with dots, four pairs: never a date and two more digits.
-_DOTTED_PHONE = re.compile(r"(?<!\d)(?<!\d\.)\d{2}\.\d{2}\.\d{2}\.\d{2}(?!\d|\.\d)")
+#: A phone written as four pairs (dots or dashes, maybe after +45): never a date and two more digits.
+_DOTTED_PHONE = re.compile(
+    # four pairs with one separator, a dot or a dash, all through ("12-03-24-56"), and the
+    # country prefix glued or not ("+4512.03.24.56", "0045.12.03.24.56"); never slashes,
+    # which dk_phone does not read, so dropping the date there would leave it in clear
+    r"(?:(?<![\d+])(?:\+45|0045)[\s.-]?|(?<!\d)(?<!\d[.-]))"
+    r"\d{2}(?P<sep>[.-])\d{2}(?P=sep)\d{2}(?P=sep)\d{2}(?!\d|[.-]\d)"
+)
 
 
 def _date_validate(m: re.Match):
