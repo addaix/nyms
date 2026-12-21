@@ -473,11 +473,34 @@ _MONTHS_EN = (
     r"Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?"
 )
 _DATE = re.compile(
-    r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2}))(?!\d)"
+    # a numeric date never runs on into ".digit" on either side: "Tlf. 12.03.24.56" is a
+    # phone written with dots, not a date and two more digits (nyms#127)
+    r"(?<!\d)(?<!\d\.)(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2}))(?!\d)(?!\.\d)"
     rf"|(?<![\w])(?:den\s)?\d{{1,2}}\.?\s{_MONTHS_DA}(?:\s\d{{4}})?(?![{_LC}])"
     rf"|(?<![\w])\d{{1,2}}(?:st|nd|rd|th)?\s(?:of\s)?{_MONTHS_EN}(?:,?\s\d{{4}})?\b"
     rf"|(?<![\w]){_MONTHS_EN}\s\d{{1,2}}(?:st|nd|rd|th)?(?:,?\s\d{{4}})?\b"
 )
+
+_NUMERIC_DATE = re.compile(r"(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})")
+
+
+def _date_validate(m: re.Match):
+    """Drop a numeric date no calendar has: neither day-month (``23.04``) nor month-day
+    (``04/23``) fits, as in a phone written with dots (``Tlf. 23.45.67.89``), which a date
+    would otherwise beat and leave in clear (nyms#127). Bounds only (31 days, 12 months):
+    a day the month lacks (``30.02``) is still a date as written.
+
+    >>> [bool(_date_validate(_DATE.search(t))) for t in ("23.04.24", "04/23/2024", "2024-03-05", "23.45.67", "12.34.56")]
+    [True, True, True, False, False]
+    """
+    num = _NUMERIC_DATE.fullmatch(m.group(0))
+    if num is None:
+        return True  # a date written with a month name
+    a, b, c = (int(x) for x in num.groups())
+    if len(num.group(1)) == 4:  # ISO: year-month-day
+        return 1 <= b <= 12 and 1 <= c <= 31
+    return (1 <= a <= 31 and 1 <= b <= 12) or (1 <= a <= 12 and 1 <= b <= 31)
+
 
 _CASE_ID_CODE = re.compile(r"\b(?:BS|SS|B|S|K|V)-\d{1,6}/\d{4}(?:-[A-Z]{3})?\b")
 _CASE_ID_LABELLED = re.compile(
@@ -894,7 +917,7 @@ def default_detectors(
             0.6,
         ),
         Detector("amount", "AMOUNT", _AMOUNT, 0.95),
-        Detector("date", "DATE", _DATE, 0.9),
+        Detector("date", "DATE", _DATE, 0.9, _date_validate),
         Detector("case_id", "CASE_ID", _CASE_ID_CODE, 0.9),
         Detector("case_id_labelled", "CASE_ID", _CASE_ID_LABELLED, 0.9, None, "id"),
         Detector(
