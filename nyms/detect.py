@@ -33,7 +33,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from importlib import resources
 from typing import Protocol, runtime_checkable
@@ -870,6 +870,18 @@ def default_detectors(
     return detectors
 
 
+def _not_before_a_name(validate: Validator) -> Validator:
+    """*validate*, refusing a match a capitalised word follows on its line."""
+    after = re.compile(rf"{_HSPACE}+[{_UC}]")
+
+    def refuse_before_a_name(m: re.Match):
+        if after.match(m.string, m.end("name")):
+            return False
+        return validate(m)
+
+    return refuse_before_a_name
+
+
 def name_components(
     full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_NAMES
 ) -> dict[str, str]:
@@ -888,10 +900,8 @@ def name_components(
         words = full.split()
         if len(words) < 2:
             continue
-        for i, w in enumerate(words):
+        for w in words:
             key = w.casefold().strip(".,")
-            if key in NOT_GIVEN_NAMES and i < len(words) - 1:
-                continue  # "Familien" in "Hej Familien Jensen" (nyms#108); a surname last
             if (
                 len(key) < 3
                 or key in NAME_STOPWORDS
@@ -992,23 +1002,29 @@ def known_values_detectors(
     )
     # a word the project holds as a value of its own ("Holm", after "Hr. Holm") stands for
     # that value, not for a longer name that shares it: the same text, the same token
-    lone = {p.casefold() for p in persons if len(p.split()) == 1}
-    components = {k: v for k, v in components.items() if k not in lone}
-    if components:
-        out.append(
-            gazetteer_detector(
-                components,
-                name="known_components",
-                entity_type="PERSON",
-                score=0.95,
-                surname_tail=False,
-                single_word_score=0.95,
-                value_of_name=lambda text: components.get(
-                    re.sub(r"(?:'s|’s|s)$", "", text.casefold()),
-                    components.get(text.casefold()),
-                ),
-            )
+    lone = {p.casefold(): p for p in persons if len(p.split()) == 1}
+    components = {k: lone.get(k, v) for k, v in components.items()}
+    # a word that is no given name ("Smed", "Familien") stands for its person only when no
+    # capitalised word follows it: before one, it describes that name ("Familien Jensen")
+    described = {k: v for k, v in components.items() if k in NOT_GIVEN_NAMES}
+    for part, followed in ((components.keys() - described.keys(), True), (described, False)):
+        if not part:
+            continue
+        d = gazetteer_detector(
+            part,
+            name="known_components",
+            entity_type="PERSON",
+            score=0.95,
+            surname_tail=False,
+            single_word_score=0.95,
+            value_of_name=lambda text: components.get(
+                re.sub(r"(?:'s|’s|s)$", "", text.casefold()),
+                components.get(text.casefold()),
+            ),
         )
+        if not followed:
+            d = replace(d, validate=_not_before_a_name(d.validate))
+        out.append(d)
     surrogates = sorted({r.surrogate for r in recs}, key=len, reverse=True)
     if surrogates:
         alt = "|".join(re.escape(s) for s in surrogates)

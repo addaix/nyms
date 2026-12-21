@@ -242,3 +242,42 @@ def test_the_same_document_gives_the_same_output_again():
     first = ps.pseudonymise(text).text
     again = ps.pseudonymise(text).text
     assert first == again and ps.reidentify(again).text == text, (first, again)
+
+
+@pytest.mark.parametrize(
+    ("first", "later", "word"),
+    [
+        ("Peter Smed Jensen kom.", "Smed ringede.", "Smed"),
+        ("Hans Bager Quorndahl kom.", "Bager ringede.", "Bager"),
+        ("John Captain Smith came.", "Later Captain replied.", "Captain"),
+    ],
+)
+def test_a_word_inside_a_full_name_is_still_its_component(first, later, word):
+    ps = _ps()
+    ps.pseudonymise(first)
+    assert word not in ps.pseudonymise(later).text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Hans Fisker kom. Vi talte med Fisker Jensen om båden.",
+        "Anne Hotel kom. Brev fra Hotel Quorndahl.",
+    ],
+)
+def test_a_word_kept_apart_before_another_surname_is_no_component(text):
+    ps = _ps()
+    out = ps.pseudonymise(text).text
+    assert ps.reidentify(out).text == text, out
+
+
+def test_a_known_lone_value_keeps_the_component_score():
+    from nyms.policy import Policy
+
+    ps = Pseudonymiser(
+        "t", store={}, key=b"k" * 32,
+        policy=Policy.default(min_score_by_type={"PERSON": 0.9}),
+    )  # fmt: skip
+    ps.pseudonymise("Hr. Holm ringede.")
+    out = ps.pseudonymise("Anne Holm kom. Senere ringede Holm. Holms bil.").text
+    assert "Holm" not in out, out
