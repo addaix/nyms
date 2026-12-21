@@ -16,6 +16,7 @@ nyms.lexicon
       PRONOUNS
       ROLE_NOUNS
       JOINING_WORDS
+      PERSON_LOWER_CASE_STOP_WORDS
    
    .. rubric:: Functions
 

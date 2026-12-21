@@ -39,25 +39,31 @@ model’s configuration), which a long address or e-mail address reaches: use
 
 ### Module Attributes
 
-| [`DEFAULT_MAX_WORDS`](#nyms.span_detect.DEFAULT_MAX_WORDS)   | words per window, well under what the model reads, and the words two windows share                                                                                              |
-|----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`DEFAULT_MAX_TOKENS`](#nyms.span_detect.DEFAULT_MAX_TOKENS)  | the most subwords a window may fill (with the label prompt); a tokenizer that states a lower limit lowers it, and the subwords kept free on top of the label prompt's own count |
-| [`GLINER_LABELS`](#nyms.span_detect.GLINER_LABELS)       | model label -> nyms entity type                                                                                                                                                 |
-| [`DEFAULT_STOP_WORDS`](#nyms.span_detect.DEFAULT_STOP_WORDS)  | entity type -> words a span of that type may not be made of only                                                                                                                |
+| [`DEFAULT_MAX_WORDS`](#nyms.span_detect.DEFAULT_MAX_WORDS)             | words per window, well under what the model reads, and the words two windows share                                                                                              |
+|--------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DEFAULT_MAX_TOKENS`](#nyms.span_detect.DEFAULT_MAX_TOKENS)            | the most subwords a window may fill (with the label prompt); a tokenizer that states a lower limit lowers it, and the subwords kept free on top of the label prompt's own count |
+| [`GLINER_LABELS`](#nyms.span_detect.GLINER_LABELS)                 | model label -> nyms entity type                                                                                                                                                 |
+| [`DEFAULT_STOP_WORDS`](#nyms.span_detect.DEFAULT_STOP_WORDS)            | entity type -> words a span of that type may not be made of only                                                                                                                |
+| [`DEFAULT_LOWER_CASE_STOP_WORDS`](#nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS) | entity type -> words that count as stop words only when written in lower case ("you" is dropped, "You" may be a surname and is kept)                                            |
 
 ### Functions
 
-| [`is_stop_span`](#nyms.span_detect.is_stop_span)(span, stop_words)                    | Whether *span* is plain words, every one (casefolded, a possessive `'s` aside) a stop word of its type: `"IT manager"`, `"user's name"` and `"Sir or Madam"` are; `"Ada"`, `"IT manager Ada Holm"` and `"[PERSON_1] Min"` are not.   |
-|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`load_gliner`](#nyms.span_detect.load_gliner)(model)                                | The GLiNER model called *model*: anything with `predict_entities`.                                                                                                                                                                   |
-| [`subword_counter`](#nyms.span_detect.subword_counter)(model)                            | `word -> subwords` from the tokenizer a GLiNER model reads with, or `None` when the model does not expose one (then windows are counted in words only, with a warning).                                                              |
-| [`tokenizer_limit`](#nyms.span_detect.tokenizer_limit)(model)                            | The subwords the model's tokenizer keeps, when it states a finite limit (a tokenizer without one reports a huge `model_max_length` and cuts nothing).                                                                                |
-| [`word_windows`](#nyms.span_detect.word_windows)(text, \*, max_words, overlap[, ...]) | `(offset, piece)` windows of at most *max_words* words, *overlap* of them shared.                                                                                                                                                    |
+| [`is_stop_span`](#nyms.span_detect.is_stop_span)(span, stop_words, \*[, lower_case])   | Whether *span* is plain words, every one (a possessive `'s` aside) a stop word of its type, casefolded, or one of its *lower_case* words written in lower case: `"IT manager"`, `"user's name"` and `"Sir or Madam"` are; `"Ada"`, `"IT manager Ada Holm"` and `"[PERSON_1] Min"` are not; `"you"` is when *lower_case* has it, `"You"` (a surname too) never is.   |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`load_gliner`](#nyms.span_detect.load_gliner)(model)                                 | The GLiNER model called *model*: anything with `predict_entities`.                                                                                                                                                                                                                                                                                                  |
+| [`subword_counter`](#nyms.span_detect.subword_counter)(model)                             | `word -> subwords` from the tokenizer a GLiNER model reads with, or `None` when the model does not expose one (then windows are counted in words only, with a warning).                                                                                                                                                                                             |
+| [`tokenizer_limit`](#nyms.span_detect.tokenizer_limit)(model)                             | The subwords the model's tokenizer keeps, when it states a finite limit (a tokenizer without one reports a huge `model_max_length` and cuts nothing).                                                                                                                                                                                                               |
+| [`word_windows`](#nyms.span_detect.word_windows)(text, \*, max_words, overlap[, ...])  | `(offset, piece)` windows of at most *max_words* words, *overlap* of them shared.                                                                                                                                                                                                                                                                                   |
 
 ### Classes
 
 | [`GlinerDetector`](#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
+
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'din', 'de', 'sit', 'she', 'you', 'ham', 'hun', 'sin', 'her', 'du', 'he'})})*
+
+entity type -> words that count as stop words only when written in lower case (“you” is
+dropped, “You” may be a surname and is kept)
 
 ### nyms.span_detect.DEFAULT_MAX_TOKENS *= 512*
 
@@ -68,7 +74,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'him', 'patients', 'medarbejderen', 'brugerne', 'lederen', 'support', 'tenant', 'ours', 'dig', 'modtageren', 'someone', 'department', 'et', 'anyone', 'applicants', 'kære', 'yourselves', 'managers', 'employee', 'its', 'the', 'user', 'og', 'and', 'they', 'somebody', 'modtager', 'dit', 'members', 'kollegaer', 'whom', 'mit', 'customers', 'det', 'employees', 'chefen', 'hende', 'applicant', 'alle', 'navnet', 'users', 'member', 'patient', 'kunderne', 'yourself', 'dem', 'ingen', 'medarbejdere', 'himself', 'a', 'deres', 'your', 'or', 'clients', 'sir', 'os', 'people', 'colleague', 'customer', 'afsender', 'eller', 'brugere', 'everyone', 'themselves', 'bruger', 'anybody', 'jeg', 'kollegaen', 'herself', 'manager', 'visitors', 'navn', 'madam', 'his', 'hers', 'jeres', 'i', 'their', 'administrator', 'we', 'our', 'nogen', 'name', 'client', 'it', 'visitor', 'kunder', 'mig', 'ansatte', 'ansat', 'them', 'yours', 'medarbejder', 'who', 'brugeren', 'kunden', 'en', 'colleagues', 'nobody', 'recipient', 'jer', 'staff', 'us', 'kollega', 'ourselves', 'enhver', 'medarbejderne', 'myself', 'everybody', 'kolleger', 'me', 'afsenderen', 'theirs', 'admin', 'vores', 'landlord', 'hendes', 'team'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'our', 'colleague', 'staff', 'kollegaer', 'name', 'hende', 'patients', 'manager', 'and', 'they', 'them', 'theirs', 'vores', 'lederen', 'bruger', 'team', 'kollegaen', 'who', 'its', 'i', 'everybody', 'someone', 'modtageren', 'en', 'et', 'kære', 'user', 'managers', 'we', 'it', 'us', 'kolleger', 'tenant', 'kollega', 'your', 'det', 'users', 'chefen', 'dem', 'patient', 'his', 'kunden', 'modtager', 'jeg', 'colleagues', 'medarbejdere', 'themselves', 'medarbejderen', 'recipient', 'applicants', 'or', 'dit', 'os', 'enhver', 'administrator', 'kunder', 'him', 'brugerne', 'madam', 'anyone', 'yourselves', 'medarbejderne', 'nobody', 'hendes', 'ours', 'whom', 'navn', 'kunderne', 'jer', 'applicant', 'herself', 'department', 'ourselves', 'yours', 'anybody', 'admin', 'ansatte', 'member', 'a', 'sir', 'deres', 'dig', 'employees', 'visitor', 'brugeren', 'og', 'members', 'alle', 'visitors', 'people', 'ansat', 'somebody', 'nogen', 'medarbejder', 'clients', 'myself', 'everyone', 'employee', 'support', 'yourself', 'afsenderen', 'jeres', 'client', 'brugere', 'their', 'landlord', 'hers', 'ingen', 'mit', 'eller', 'me', 'the', 'navnet', 'mig', 'customer', 'customers', 'himself', 'afsender'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -76,7 +82,7 @@ entity type -> words a span of that type may not be made of only
 
 model label -> nyms entity type
 
-### *class* nyms.span_detect.GlinerDetector(model='urchade/gliner_multi_pii-v1', load=<functools._lru_cache_wrapper object>, labels=<factory>, threshold=0.5, max_words=200, overlap_words=30, max_tokens=512, subwords=<function subword_counter>, stop_words=<factory>, name='gliner', entity_type=None)
+### *class* nyms.span_detect.GlinerDetector(model='urchade/gliner_multi_pii-v1', load=<functools._lru_cache_wrapper object>, labels=<factory>, threshold=0.5, max_words=200, overlap_words=30, max_tokens=512, subwords=<function subword_counter>, stop_words=<factory>, lower_case_stop_words=<factory>, name='gliner', entity_type=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -94,6 +100,11 @@ process, since every new detector would otherwise load the weights again.
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
+#### lower_case_stop_words *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+entity type -> words that are stop words only when written in lower case (“you”, not
+“You”, which may be a surname); pass `{}` here and to `stop_words` to keep every span
+
 #### max_tokens *: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= 512*
 
 subwords the model reads; `None` counts words only
@@ -101,7 +112,7 @@ subwords the model reads; `None` counts words only
 #### stop_words *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
 entity type -> words a span of it may not be made of only (pronouns, role nouns);
-pass `{}` to keep every span the model reports
+pass `{}` here and to `lower_case_stop_words` to keep every span the model reports
 
 #### subwords()
 
@@ -110,16 +121,21 @@ pass `{}` to keep every span the model reports
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`int`](https://docs.python.org/3/builtins/functions.html#int)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### nyms.span_detect.is_stop_span(span, stop_words)
+### nyms.span_detect.is_stop_span(span, stop_words, `*`, lower_case=mappingproxy({}))
 
-Whether *span* is plain words, every one (casefolded, a possessive `'s` aside) a stop
-word of its type: `"IT manager"`, `"user's name"` and `"Sir or Madam"` are;
-`"Ada"`, `"IT manager Ada Holm"` and `"[PERSON_1] Min"` are not.
+Whether *span* is plain words, every one (a possessive `'s` aside) a stop word of its
+type, casefolded, or one of its *lower_case* words written in lower case:
+`"IT manager"`, `"user's name"` and `"Sir or Madam"` are; `"Ada"`,
+`"IT manager Ada Holm"` and `"[PERSON_1] Min"` are not; `"you"` is when *lower_case*
+has it, `"You"` (a surname too) never is.
 
 ```pycon
 >>> stop = {"PERSON": PERSON_STOP_WORDS}
 >>> [is_stop_span(Span(0, 1, "PERSON", t), stop) for t in ("user's name", "Ada", "Kunden", "[PERSON_1] you")]
 [True, False, True, False]
+>>> lower = {"PERSON": PERSON_LOWER_CASE_STOP_WORDS}
+>>> [is_stop_span(Span(0, 1, "PERSON", t), stop, lower_case=lower) for t in ("you", "You", "the customer he")]
+[True, False, True]
 ```
 
 * **Return type:**

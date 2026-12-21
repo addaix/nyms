@@ -1,4 +1,4 @@
-> built 2026-12-21 00:28 UTC from 506e510 (main) · nyms 0.0.53. Details: build_info.json
+> built 2026-12-21 13:51 UTC from 0256217 (main) · nyms 0.0.54. Details: build_info.json
 
 # index.html.md
 
@@ -1506,15 +1506,16 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 
 ### Module Attributes
 
-| [`BESIDE_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.BESIDE_NAMES)   | stored as a value, such a word would be replaced everywhere in the project from then on; stripped from a trimmed piece, and never stored as a leftover name part                                                                                                                                  |
-|-----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`NOBODYS_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NOBODYS_NAMES)  | Coo is a surname; not Tel, Fax: rare surnames): a value a detector stored with one ("Jensen CEO", "Brown Tlf") never makes a lone "CEO" or "Tlf" stand for that person                                                                                                                            |
-| [`LABEL_HEADS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.LABEL_HEADS)    | ", "Mobile phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as before "Subject:" (nyms#87).                                                                                                                                                                      |
-| [`NEVER_SURNAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NEVER_SURNAMES) | letter labels that are never a surname, though some are given names elsewhere (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed piece wherever they stand                                                                                        |
-| [`NOT_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NOT_NAMES)      | what a trimmed piece loses at its ends                                                                                                                                                                                                                                                            |
-| [`PRONOUNS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.PRONOUNS)       | Pronouns and indefinites, English and Danish ("I" is also the Danish plural you).                                                                                                                                                                                                                 |
-| [`ROLE_NOUNS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.ROLE_NOUNS)     | Generic role nouns of forms and letters ("Customer", "IT manager", "Kunden").                                                                                                                                                                                                                     |
-| [`JOINING_WORDS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.JOINING_WORDS)  | What a model takes for a person though it names no one (nyms#77, measured in docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is dropped by [`nyms.span_detect.GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector). |
+| [`BESIDE_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.BESIDE_NAMES)                 | stored as a value, such a word would be replaced everywhere in the project from then on; stripped from a trimmed piece, and never stored as a leftover name part                                                                                                                                  |
+|-------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`NOBODYS_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NOBODYS_NAMES)                | Coo is a surname; not Tel, Fax: rare surnames): a value a detector stored with one ("Jensen CEO", "Brown Tlf") never makes a lone "CEO" or "Tlf" stand for that person                                                                                                                            |
+| [`LABEL_HEADS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.LABEL_HEADS)                  | ", "Mobile phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as before "Subject:" (nyms#87).                                                                                                                                                                      |
+| [`NEVER_SURNAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NEVER_SURNAMES)               | letter labels that are never a surname, though some are given names elsewhere (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed piece wherever they stand                                                                                        |
+| [`NOT_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NOT_NAMES)                    | what a trimmed piece loses at its ends                                                                                                                                                                                                                                                            |
+| [`PRONOUNS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.PRONOUNS)                     | Pronouns and indefinites, English and Danish ("I" is also the Danish plural you).                                                                                                                                                                                                                 |
+| [`ROLE_NOUNS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.ROLE_NOUNS)                   | Generic role nouns of forms and letters ("Customer", "IT manager", "Kunden").                                                                                                                                                                                                                     |
+| [`JOINING_WORDS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.JOINING_WORDS)                | What a model takes for a person though it names no one (nyms#77, measured in docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is dropped by [`nyms.span_detect.GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector). |
+| [`PERSON_LOWER_CASE_STOP_WORDS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS) | a model's PERSON span made only of these, written in lower case, is noise (nyms#98).                                                                                                                                                                                                              |
 
 ### Functions
 
@@ -1570,12 +1571,26 @@ what a trimmed piece loses at its ends
 * **Type:**
   never a name, wherever it stands
 
+### nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS *= frozenset({'de', 'din', 'du', 'ham', 'he', 'her', 'hun', 'she', 'sin', 'sit', 'you'})*
+
+a model’s PERSON span made only
+of these, written in lower case, is noise (nyms#98). “you” and “her” in running text are
+pronouns; “You” and “Her” may be surnames and are kept (fail closed). Each word here is
+a surname or a name abroad (He, She, Her, You, Du, Sin, Sit, De, Hun, Din, Ham) that
+hardly stands alone in lower case. Left off, because lower-case chat names people with
+them or their short forms (“hej hans”, “hi min”, “hej sine”: the reviews of nyms#79 and
+nyms#111): han, hans, vi, man, min, an, sine, dine, my, mine, sig, den.
+
+* **Type:**
+  Pronouns that are also names, so not in [`PRONOUNS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.PRONOUNS)
+
 ### nyms.lexicon.PRONOUNS *= frozenset({'alle', 'anybody', 'anyone', 'dem', 'deres', 'dig', 'dit', 'enhver', 'everybody', 'everyone', 'hende', 'hendes', 'hers', 'herself', 'him', 'himself', 'his', 'i', 'ingen', 'it', 'its', 'jeg', 'jer', 'jeres', 'me', 'mig', 'mit', 'myself', 'nobody', 'nogen', 'os', 'our', 'ours', 'ourselves', 'somebody', 'someone', 'their', 'theirs', 'them', 'themselves', 'they', 'us', 'vores', 'we', 'who', 'whom', 'your', 'yours', 'yourself', 'yourselves'})*
 
 Pronouns and indefinites, English and Danish (“I” is also the Danish plural you). Left out
 because they are also names (a name left in clear is a leak, a pronoun replaced is only
 noise): han, ham, man, min, mine, din, dine, sin, sine, sig, sit, de, den, vi, hun, an, du,
-my, he, she, her, you (He, She, You, Sit and Her are Chinese and Hmong surnames).
+my, he, she, her, you (He, She, You, Sit and Her are Chinese and Hmong surnames); some come
+back in lower case through [`PERSON_LOWER_CASE_STOP_WORDS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS).
 
 ### nyms.lexicon.ROLE_NOUNS *= frozenset({'admin', 'administrator', 'afsender', 'afsenderen', 'ansat', 'ansatte', 'applicant', 'applicants', 'bruger', 'brugere', 'brugeren', 'brugerne', 'chefen', 'client', 'clients', 'colleague', 'colleagues', 'customer', 'customers', 'department', 'employee', 'employees', 'kollega', 'kollegaen', 'kollegaer', 'kolleger', 'kunden', 'kunder', 'kunderne', 'landlord', 'lederen', 'manager', 'managers', 'medarbejder', 'medarbejdere', 'medarbejderen', 'medarbejderne', 'member', 'members', 'modtager', 'modtageren', 'name', 'navn', 'navnet', 'patient', 'patients', 'people', 'recipient', 'staff', 'support', 'team', 'tenant', 'user', 'users', 'visitor', 'visitors'})*
 
@@ -3066,25 +3081,31 @@ model’s configuration), which a long address or e-mail address reaches: use
 
 ### Module Attributes
 
-| [`DEFAULT_MAX_WORDS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.DEFAULT_MAX_WORDS)   | words per window, well under what the model reads, and the words two windows share                                                                                              |
-|----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`DEFAULT_MAX_TOKENS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.DEFAULT_MAX_TOKENS)  | the most subwords a window may fill (with the label prompt); a tokenizer that states a lower limit lowers it, and the subwords kept free on top of the label prompt's own count |
-| [`GLINER_LABELS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GLINER_LABELS)       | model label -> nyms entity type                                                                                                                                                 |
-| [`DEFAULT_STOP_WORDS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.DEFAULT_STOP_WORDS)  | entity type -> words a span of that type may not be made of only                                                                                                                |
+| [`DEFAULT_MAX_WORDS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.DEFAULT_MAX_WORDS)             | words per window, well under what the model reads, and the words two windows share                                                                                              |
+|--------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DEFAULT_MAX_TOKENS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.DEFAULT_MAX_TOKENS)            | the most subwords a window may fill (with the label prompt); a tokenizer that states a lower limit lowers it, and the subwords kept free on top of the label prompt's own count |
+| [`GLINER_LABELS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GLINER_LABELS)                 | model label -> nyms entity type                                                                                                                                                 |
+| [`DEFAULT_STOP_WORDS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.DEFAULT_STOP_WORDS)            | entity type -> words a span of that type may not be made of only                                                                                                                |
+| [`DEFAULT_LOWER_CASE_STOP_WORDS`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS) | entity type -> words that count as stop words only when written in lower case ("you" is dropped, "You" may be a surname and is kept)                                            |
 
 ### Functions
 
-| [`is_stop_span`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.is_stop_span)(span, stop_words)                    | Whether *span* is plain words, every one (casefolded, a possessive `'s` aside) a stop word of its type: `"IT manager"`, `"user's name"` and `"Sir or Madam"` are; `"Ada"`, `"IT manager Ada Holm"` and `"[PERSON_1] Min"` are not.   |
-|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`load_gliner`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.load_gliner)(model)                                | The GLiNER model called *model*: anything with `predict_entities`.                                                                                                                                                                   |
-| [`subword_counter`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.subword_counter)(model)                            | `word -> subwords` from the tokenizer a GLiNER model reads with, or `None` when the model does not expose one (then windows are counted in words only, with a warning).                                                              |
-| [`tokenizer_limit`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.tokenizer_limit)(model)                            | The subwords the model's tokenizer keeps, when it states a finite limit (a tokenizer without one reports a huge `model_max_length` and cuts nothing).                                                                                |
-| [`word_windows`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.word_windows)(text, \*, max_words, overlap[, ...]) | `(offset, piece)` windows of at most *max_words* words, *overlap* of them shared.                                                                                                                                                    |
+| [`is_stop_span`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.is_stop_span)(span, stop_words, \*[, lower_case])   | Whether *span* is plain words, every one (a possessive `'s` aside) a stop word of its type, casefolded, or one of its *lower_case* words written in lower case: `"IT manager"`, `"user's name"` and `"Sir or Madam"` are; `"Ada"`, `"IT manager Ada Holm"` and `"[PERSON_1] Min"` are not; `"you"` is when *lower_case* has it, `"You"` (a surname too) never is.   |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`load_gliner`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.load_gliner)(model)                                 | The GLiNER model called *model*: anything with `predict_entities`.                                                                                                                                                                                                                                                                                                  |
+| [`subword_counter`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.subword_counter)(model)                             | `word -> subwords` from the tokenizer a GLiNER model reads with, or `None` when the model does not expose one (then windows are counted in words only, with a warning).                                                                                                                                                                                             |
+| [`tokenizer_limit`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.tokenizer_limit)(model)                             | The subwords the model's tokenizer keeps, when it states a finite limit (a tokenizer without one reports a huge `model_max_length` and cuts nothing).                                                                                                                                                                                                               |
+| [`word_windows`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.word_windows)(text, \*, max_words, overlap[, ...])  | `(offset, piece)` windows of at most *max_words* words, *overlap* of them shared.                                                                                                                                                                                                                                                                                   |
 
 ### Classes
 
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
+
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'din', 'de', 'sit', 'she', 'you', 'ham', 'hun', 'sin', 'her', 'du', 'he'})})*
+
+entity type -> words that count as stop words only when written in lower case (“you” is
+dropped, “You” may be a surname and is kept)
 
 ### nyms.span_detect.DEFAULT_MAX_TOKENS *= 512*
 
@@ -3095,7 +3116,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'him', 'patients', 'medarbejderen', 'brugerne', 'lederen', 'support', 'tenant', 'ours', 'dig', 'modtageren', 'someone', 'department', 'et', 'anyone', 'applicants', 'kære', 'yourselves', 'managers', 'employee', 'its', 'the', 'user', 'og', 'and', 'they', 'somebody', 'modtager', 'dit', 'members', 'kollegaer', 'whom', 'mit', 'customers', 'det', 'employees', 'chefen', 'hende', 'applicant', 'alle', 'navnet', 'users', 'member', 'patient', 'kunderne', 'yourself', 'dem', 'ingen', 'medarbejdere', 'himself', 'a', 'deres', 'your', 'or', 'clients', 'sir', 'os', 'people', 'colleague', 'customer', 'afsender', 'eller', 'brugere', 'everyone', 'themselves', 'bruger', 'anybody', 'jeg', 'kollegaen', 'herself', 'manager', 'visitors', 'navn', 'madam', 'his', 'hers', 'jeres', 'i', 'their', 'administrator', 'we', 'our', 'nogen', 'name', 'client', 'it', 'visitor', 'kunder', 'mig', 'ansatte', 'ansat', 'them', 'yours', 'medarbejder', 'who', 'brugeren', 'kunden', 'en', 'colleagues', 'nobody', 'recipient', 'jer', 'staff', 'us', 'kollega', 'ourselves', 'enhver', 'medarbejderne', 'myself', 'everybody', 'kolleger', 'me', 'afsenderen', 'theirs', 'admin', 'vores', 'landlord', 'hendes', 'team'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'our', 'colleague', 'staff', 'kollegaer', 'name', 'hende', 'patients', 'manager', 'and', 'they', 'them', 'theirs', 'vores', 'lederen', 'bruger', 'team', 'kollegaen', 'who', 'its', 'i', 'everybody', 'someone', 'modtageren', 'en', 'et', 'kære', 'user', 'managers', 'we', 'it', 'us', 'kolleger', 'tenant', 'kollega', 'your', 'det', 'users', 'chefen', 'dem', 'patient', 'his', 'kunden', 'modtager', 'jeg', 'colleagues', 'medarbejdere', 'themselves', 'medarbejderen', 'recipient', 'applicants', 'or', 'dit', 'os', 'enhver', 'administrator', 'kunder', 'him', 'brugerne', 'madam', 'anyone', 'yourselves', 'medarbejderne', 'nobody', 'hendes', 'ours', 'whom', 'navn', 'kunderne', 'jer', 'applicant', 'herself', 'department', 'ourselves', 'yours', 'anybody', 'admin', 'ansatte', 'member', 'a', 'sir', 'deres', 'dig', 'employees', 'visitor', 'brugeren', 'og', 'members', 'alle', 'visitors', 'people', 'ansat', 'somebody', 'nogen', 'medarbejder', 'clients', 'myself', 'everyone', 'employee', 'support', 'yourself', 'afsenderen', 'jeres', 'client', 'brugere', 'their', 'landlord', 'hers', 'ingen', 'mit', 'eller', 'me', 'the', 'navnet', 'mig', 'customer', 'customers', 'himself', 'afsender'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -3103,7 +3124,7 @@ entity type -> words a span of that type may not be made of only
 
 model label -> nyms entity type
 
-### *class* nyms.span_detect.GlinerDetector(model='urchade/gliner_multi_pii-v1', load=<functools._lru_cache_wrapper object>, labels=<factory>, threshold=0.5, max_words=200, overlap_words=30, max_tokens=512, subwords=<function subword_counter>, stop_words=<factory>, name='gliner', entity_type=None)
+### *class* nyms.span_detect.GlinerDetector(model='urchade/gliner_multi_pii-v1', load=<functools._lru_cache_wrapper object>, labels=<factory>, threshold=0.5, max_words=200, overlap_words=30, max_tokens=512, subwords=<function subword_counter>, stop_words=<factory>, lower_case_stop_words=<factory>, name='gliner', entity_type=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3121,6 +3142,11 @@ process, since every new detector would otherwise load the weights again.
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
+#### lower_case_stop_words *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+
+entity type -> words that are stop words only when written in lower case (“you”, not
+“You”, which may be a surname); pass `{}` here and to `stop_words` to keep every span
+
 #### max_tokens *: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= 512*
 
 subwords the model reads; `None` counts words only
@@ -3128,7 +3154,7 @@ subwords the model reads; `None` counts words only
 #### stop_words *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
 entity type -> words a span of it may not be made of only (pronouns, role nouns);
-pass `{}` to keep every span the model reports
+pass `{}` here and to `lower_case_stop_words` to keep every span the model reports
 
 #### subwords()
 
@@ -3137,16 +3163,21 @@ pass `{}` to keep every span the model reports
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`int`](https://docs.python.org/3/builtins/functions.html#int)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### nyms.span_detect.is_stop_span(span, stop_words)
+### nyms.span_detect.is_stop_span(span, stop_words, `*`, lower_case=mappingproxy({}))
 
-Whether *span* is plain words, every one (casefolded, a possessive `'s` aside) a stop
-word of its type: `"IT manager"`, `"user's name"` and `"Sir or Madam"` are;
-`"Ada"`, `"IT manager Ada Holm"` and `"[PERSON_1] Min"` are not.
+Whether *span* is plain words, every one (a possessive `'s` aside) a stop word of its
+type, casefolded, or one of its *lower_case* words written in lower case:
+`"IT manager"`, `"user's name"` and `"Sir or Madam"` are; `"Ada"`,
+`"IT manager Ada Holm"` and `"[PERSON_1] Min"` are not; `"you"` is when *lower_case*
+has it, `"You"` (a surname too) never is.
 
 ```pycon
 >>> stop = {"PERSON": PERSON_STOP_WORDS}
 >>> [is_stop_span(Span(0, 1, "PERSON", t), stop) for t in ("user's name", "Ada", "Kunden", "[PERSON_1] you")]
 [True, False, True, False]
+>>> lower = {"PERSON": PERSON_LOWER_CASE_STOP_WORDS}
+>>> [is_stop_span(Span(0, 1, "PERSON", t), stop, lower_case=lower) for t in ("you", "You", "the customer he")]
+[True, False, True]
 ```
 
 * **Return type:**
@@ -4035,7 +4066,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 00:28 UTC** from commit 506e510 on branch main, for **nyms 0.0.53** (from pyproject.toml).
+This documentation was built on **2026-12-21 13:51 UTC** from commit 0256217 on branch main, for **nyms 0.0.54** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4044,7 +4075,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 506e510dbc63f36651a4ab16cb71d8b126d524a3 |
+| Commit              | 0256217fcc1e5a3c7d9bb0185219adbb9d231141 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4055,9 +4086,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 50700801927                                                                   |
+| Run          | 50815092781                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 506e510dbc63f36651a4ab16cb71d8b126d524a3 (in the history of the built commit) |
+| Event commit | 0256217fcc1e5a3c7d9bb0185219adbb9d231141 (in the history of the built commit) |
 
 ## Tools
 
@@ -4082,13 +4113,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.53, the same as the documented version.
+Latest release: 0.0.54, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 506e510dbc63f36651a4ab16cb71d8b126d524a3
+git checkout 0256217fcc1e5a3c7d9bb0185219adbb9d231141
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

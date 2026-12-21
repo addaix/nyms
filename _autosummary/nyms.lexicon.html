@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=d78a2f11"></script>
+    <script src="../_static/documentation_options.js?v=1c03bfdc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.53" />
+  <meta name="docsearch:version" content="0.0.54" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -451,6 +451,9 @@ on purpose: rejecting them would leave a real name in clear, which is worse.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.JOINING_WORDS" title="nyms.lexicon.JOINING_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JOINING_WORDS</span></code></a></p></td>
 <td><p>What a model takes for a person though it names no one (nyms#77, measured in docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is dropped by <a class="reference internal" href="nyms.span_detect.html#nyms.span_detect.GlinerDetector" title="nyms.span_detect.GlinerDetector"><code class="xref py py-class docutils literal notranslate"><span class="pre">nyms.span_detect.GlinerDetector</span></code></a>.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS" title="nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></code></a></p></td>
+<td><p>a model's PERSON span made only of these, written in lower case, is noise (nyms#98).</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -533,12 +536,30 @@ Tlf”) never makes a lone “CEO” or “Tlf” stand for that person</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS">
+<span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'de',</span> <span class="pre">'din',</span> <span class="pre">'du',</span> <span class="pre">'ham',</span> <span class="pre">'he',</span> <span class="pre">'her',</span> <span class="pre">'hun',</span> <span class="pre">'she',</span> <span class="pre">'sin',</span> <span class="pre">'sit',</span> <span class="pre">'you'})</span></span><a class="headerlink" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS" title="Link to this definition">#</a></dt>
+<dd><p>a model’s PERSON span made only
+of these, written in lower case, is noise (nyms#98). “you” and “her” in running text are
+pronouns; “You” and “Her” may be surnames and are kept (fail closed). Each word here is
+a surname or a name abroad (He, She, Her, You, Du, Sin, Sit, De, Hun, Din, Ham) that
+hardly stands alone in lower case. Left off, because lower-case chat names people with
+them or their short forms (“hej hans”, “hi min”, “hej sine”: the reviews of nyms#79 and
+nyms#111): han, hans, vi, man, min, an, sine, dine, my, mine, sig, den.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Pronouns that are also names, so not in <a class="reference internal" href="#nyms.lexicon.PRONOUNS" title="nyms.lexicon.PRONOUNS"><code class="xref py py-data docutils literal notranslate"><span class="pre">PRONOUNS</span></code></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="nyms.lexicon.PRONOUNS">
 <span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">PRONOUNS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'alle',</span> <span class="pre">'anybody',</span> <span class="pre">'anyone',</span> <span class="pre">'dem',</span> <span class="pre">'deres',</span> <span class="pre">'dig',</span> <span class="pre">'dit',</span> <span class="pre">'enhver',</span> <span class="pre">'everybody',</span> <span class="pre">'everyone',</span> <span class="pre">'hende',</span> <span class="pre">'hendes',</span> <span class="pre">'hers',</span> <span class="pre">'herself',</span> <span class="pre">'him',</span> <span class="pre">'himself',</span> <span class="pre">'his',</span> <span class="pre">'i',</span> <span class="pre">'ingen',</span> <span class="pre">'it',</span> <span class="pre">'its',</span> <span class="pre">'jeg',</span> <span class="pre">'jer',</span> <span class="pre">'jeres',</span> <span class="pre">'me',</span> <span class="pre">'mig',</span> <span class="pre">'mit',</span> <span class="pre">'myself',</span> <span class="pre">'nobody',</span> <span class="pre">'nogen',</span> <span class="pre">'os',</span> <span class="pre">'our',</span> <span class="pre">'ours',</span> <span class="pre">'ourselves',</span> <span class="pre">'somebody',</span> <span class="pre">'someone',</span> <span class="pre">'their',</span> <span class="pre">'theirs',</span> <span class="pre">'them',</span> <span class="pre">'themselves',</span> <span class="pre">'they',</span> <span class="pre">'us',</span> <span class="pre">'vores',</span> <span class="pre">'we',</span> <span class="pre">'who',</span> <span class="pre">'whom',</span> <span class="pre">'your',</span> <span class="pre">'yours',</span> <span class="pre">'yourself',</span> <span class="pre">'yourselves'})</span></span><a class="headerlink" href="#nyms.lexicon.PRONOUNS" title="Link to this definition">#</a></dt>
 <dd><p>Pronouns and indefinites, English and Danish (“I” is also the Danish plural you). Left out
 because they are also names (a name left in clear is a leak, a pronoun replaced is only
 noise): han, ham, man, min, mine, din, dine, sin, sine, sig, sit, de, den, vi, hun, an, du,
-my, he, she, her, you (He, She, You, Sit and Her are Chinese and Hmong surnames).</p>
+my, he, she, her, you (He, She, You, Sit and Her are Chinese and Hmong surnames); some come
+back in lower case through <a class="reference internal" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS" title="nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -621,6 +642,7 @@ are taken out of them.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NEVER_SURNAMES"><code class="docutils literal notranslate"><span class="pre">NEVER_SURNAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOBODYS_NAMES"><code class="docutils literal notranslate"><span class="pre">NOBODYS_NAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOT_NAMES"><code class="docutils literal notranslate"><span class="pre">NOT_NAMES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS"><code class="docutils literal notranslate"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.PRONOUNS"><code class="docutils literal notranslate"><span class="pre">PRONOUNS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.ROLE_NOUNS"><code class="docutils literal notranslate"><span class="pre">ROLE_NOUNS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.name_words"><code class="docutils literal notranslate"><span class="pre">name_words()</span></code></a></li>

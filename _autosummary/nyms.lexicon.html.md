@@ -15,15 +15,16 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 
 ### Module Attributes
 
-| [`BESIDE_NAMES`](#nyms.lexicon.BESIDE_NAMES)   | stored as a value, such a word would be replaced everywhere in the project from then on; stripped from a trimmed piece, and never stored as a leftover name part                                                                                                                                  |
-|-----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`NOBODYS_NAMES`](#nyms.lexicon.NOBODYS_NAMES)  | Coo is a surname; not Tel, Fax: rare surnames): a value a detector stored with one ("Jensen CEO", "Brown Tlf") never makes a lone "CEO" or "Tlf" stand for that person                                                                                                                            |
-| [`LABEL_HEADS`](#nyms.lexicon.LABEL_HEADS)    | ", "Mobile phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as before "Subject:" (nyms#87).                                                                                                                                                                      |
-| [`NEVER_SURNAMES`](#nyms.lexicon.NEVER_SURNAMES) | letter labels that are never a surname, though some are given names elsewhere (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed piece wherever they stand                                                                                        |
-| [`NOT_NAMES`](#nyms.lexicon.NOT_NAMES)      | what a trimmed piece loses at its ends                                                                                                                                                                                                                                                            |
-| [`PRONOUNS`](#nyms.lexicon.PRONOUNS)       | Pronouns and indefinites, English and Danish ("I" is also the Danish plural you).                                                                                                                                                                                                                 |
-| [`ROLE_NOUNS`](#nyms.lexicon.ROLE_NOUNS)     | Generic role nouns of forms and letters ("Customer", "IT manager", "Kunden").                                                                                                                                                                                                                     |
-| [`JOINING_WORDS`](#nyms.lexicon.JOINING_WORDS)  | What a model takes for a person though it names no one (nyms#77, measured in docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is dropped by [`nyms.span_detect.GlinerDetector`](nyms.span_detect.html.md#nyms.span_detect.GlinerDetector). |
+| [`BESIDE_NAMES`](#nyms.lexicon.BESIDE_NAMES)                 | stored as a value, such a word would be replaced everywhere in the project from then on; stripped from a trimmed piece, and never stored as a leftover name part                                                                                                                                  |
+|-------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`NOBODYS_NAMES`](#nyms.lexicon.NOBODYS_NAMES)                | Coo is a surname; not Tel, Fax: rare surnames): a value a detector stored with one ("Jensen CEO", "Brown Tlf") never makes a lone "CEO" or "Tlf" stand for that person                                                                                                                            |
+| [`LABEL_HEADS`](#nyms.lexicon.LABEL_HEADS)                  | ", "Mobile phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as before "Subject:" (nyms#87).                                                                                                                                                                      |
+| [`NEVER_SURNAMES`](#nyms.lexicon.NEVER_SURNAMES)               | letter labels that are never a surname, though some are given names elsewhere (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed piece wherever they stand                                                                                        |
+| [`NOT_NAMES`](#nyms.lexicon.NOT_NAMES)                    | what a trimmed piece loses at its ends                                                                                                                                                                                                                                                            |
+| [`PRONOUNS`](#nyms.lexicon.PRONOUNS)                     | Pronouns and indefinites, English and Danish ("I" is also the Danish plural you).                                                                                                                                                                                                                 |
+| [`ROLE_NOUNS`](#nyms.lexicon.ROLE_NOUNS)                   | Generic role nouns of forms and letters ("Customer", "IT manager", "Kunden").                                                                                                                                                                                                                     |
+| [`JOINING_WORDS`](#nyms.lexicon.JOINING_WORDS)                | What a model takes for a person though it names no one (nyms#77, measured in docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is dropped by [`nyms.span_detect.GlinerDetector`](nyms.span_detect.html.md#nyms.span_detect.GlinerDetector). |
+| [`PERSON_LOWER_CASE_STOP_WORDS`](#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS) | a model's PERSON span made only of these, written in lower case, is noise (nyms#98).                                                                                                                                                                                                              |
 
 ### Functions
 
@@ -79,12 +80,26 @@ what a trimmed piece loses at its ends
 * **Type:**
   never a name, wherever it stands
 
+### nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS *= frozenset({'de', 'din', 'du', 'ham', 'he', 'her', 'hun', 'she', 'sin', 'sit', 'you'})*
+
+a model’s PERSON span made only
+of these, written in lower case, is noise (nyms#98). “you” and “her” in running text are
+pronouns; “You” and “Her” may be surnames and are kept (fail closed). Each word here is
+a surname or a name abroad (He, She, Her, You, Du, Sin, Sit, De, Hun, Din, Ham) that
+hardly stands alone in lower case. Left off, because lower-case chat names people with
+them or their short forms (“hej hans”, “hi min”, “hej sine”: the reviews of nyms#79 and
+nyms#111): han, hans, vi, man, min, an, sine, dine, my, mine, sig, den.
+
+* **Type:**
+  Pronouns that are also names, so not in [`PRONOUNS`](#nyms.lexicon.PRONOUNS)
+
 ### nyms.lexicon.PRONOUNS *= frozenset({'alle', 'anybody', 'anyone', 'dem', 'deres', 'dig', 'dit', 'enhver', 'everybody', 'everyone', 'hende', 'hendes', 'hers', 'herself', 'him', 'himself', 'his', 'i', 'ingen', 'it', 'its', 'jeg', 'jer', 'jeres', 'me', 'mig', 'mit', 'myself', 'nobody', 'nogen', 'os', 'our', 'ours', 'ourselves', 'somebody', 'someone', 'their', 'theirs', 'them', 'themselves', 'they', 'us', 'vores', 'we', 'who', 'whom', 'your', 'yours', 'yourself', 'yourselves'})*
 
 Pronouns and indefinites, English and Danish (“I” is also the Danish plural you). Left out
 because they are also names (a name left in clear is a leak, a pronoun replaced is only
 noise): han, ham, man, min, mine, din, dine, sin, sine, sig, sit, de, den, vi, hun, an, du,
-my, he, she, her, you (He, She, You, Sit and Her are Chinese and Hmong surnames).
+my, he, she, her, you (He, She, You, Sit and Her are Chinese and Hmong surnames); some come
+back in lower case through [`PERSON_LOWER_CASE_STOP_WORDS`](#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS).
 
 ### nyms.lexicon.ROLE_NOUNS *= frozenset({'admin', 'administrator', 'afsender', 'afsenderen', 'ansat', 'ansatte', 'applicant', 'applicants', 'bruger', 'brugere', 'brugeren', 'brugerne', 'chefen', 'client', 'clients', 'colleague', 'colleagues', 'customer', 'customers', 'department', 'employee', 'employees', 'kollega', 'kollegaen', 'kollegaer', 'kolleger', 'kunden', 'kunder', 'kunderne', 'landlord', 'lederen', 'manager', 'managers', 'medarbejder', 'medarbejdere', 'medarbejderen', 'medarbejderne', 'member', 'members', 'modtager', 'modtageren', 'name', 'navn', 'navnet', 'patient', 'patients', 'people', 'recipient', 'staff', 'support', 'team', 'tenant', 'user', 'users', 'visitor', 'visitors'})*
 

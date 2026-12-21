@@ -12,6 +12,7 @@ nyms.span\_detect
       DEFAULT_MAX_TOKENS
       GLINER_LABELS
       DEFAULT_STOP_WORDS
+      DEFAULT_LOWER_CASE_STOP_WORDS
    
    .. rubric:: Functions
 
