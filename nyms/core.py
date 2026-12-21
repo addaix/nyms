@@ -392,7 +392,7 @@ class Pseudonymiser:
             raw=raw,
         )
         replaced = [
-            first.get((s.start, s.end), s) if s.detector == "known_values" else s
+            first.get((s.start, s.end), s) if s.detector in KNOWN_NAME_DETECTORS else s
             for s in replaced
         ]
         # Quasi-identifier actions (a date shifted, generalised) on the spans the policy

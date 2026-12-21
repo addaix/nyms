@@ -206,3 +206,21 @@ def test_a_list_word_that_is_also_the_surname_stays_in_the_name():
 def test_where_the_word_cannot_be_kept_out_the_run_is_replaced_as_on_main(text):
     out = _ps().pseudonymise(text).text
     assert "Quorndahl" not in out, out
+
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Brev til Familien Jensen. Anne Jensen ringede senere.",
+        "We wrote to Adjunkt Smith and to Mary Smith.",
+        "Hr. Holm sagde ja. Anne Holm kommer i morgen.",  # nyms#120
+        "Vi talte med Mette og Mette Holm kom.",
+        "Vi ringede til Bager Quorndahl-Bager i går.",
+    ],
+)
+def test_a_surname_kept_apart_round_trips_beside_a_full_name(text):
+    ps = _ps()
+    out = ps.pseudonymise(text).text
+    assert "Quorndahl" not in out and "Jensen" not in out and "Holm" not in out, out
+    assert ps.reidentify(out).text == text

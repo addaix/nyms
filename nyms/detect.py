@@ -553,7 +553,9 @@ def _described(m: re.Match) -> bool:
     (:data:`~nyms.lexicon.NOT_GIVEN_NAMES`: "Bager Jensen", "Familien Jensen") that is not
     also one of the name's own words ("Smed Smed Hansen": Smed is a surname too)."""
     first = m.group("first").casefold()
-    return first in NOT_GIVEN_NAMES and first not in m.group("rest").casefold().split()
+    return first in NOT_GIVEN_NAMES and first not in re.split(
+        r"[\s-]+", m.group("rest").casefold()
+    )
 
 
 def _heuristic_name_validate(m: re.Match):
