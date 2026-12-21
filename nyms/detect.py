@@ -584,13 +584,15 @@ def _heuristic_name_validate(m: re.Match):
 
 
 def _described_name_validate(m: re.Match):
-    """"Bager Jensen", "Hotel Christiansen": the surname alone, at the score the whole run
+    """ "Bager Jensen", "Hotel Christiansen": the surname alone, at the score the whole run
     would have had, so the word before it never stands for the person (nyms#108)."""
     if not _described(m):
         return False
     # the first capitalised word of the rest (after a particle: "Familien de Quorndahl")
     rest = [
-        w for w in m.group("rest").split() if not re.fullmatch(_PARTICLE, w, re.IGNORECASE)
+        w
+        for w in m.group("rest").split()
+        if not re.fullmatch(_PARTICLE, w, re.IGNORECASE)
     ]
     if not rest or rest[0].casefold() in NAME_STOPWORDS:
         return False
@@ -1064,7 +1066,10 @@ def known_values_detectors(
             components.get(text.casefold()),
         )
 
-    for part, followed in ((components.keys() - described.keys(), True), (described, False)):
+    for part, followed in (
+        (components.keys() - described.keys(), True),
+        (described, False),
+    ):
         if not part:
             continue
         d = gazetteer_detector(
