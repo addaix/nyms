@@ -1031,7 +1031,11 @@ def _tolerant_pattern(
             glued.append(rf"\[\s*(?i:{loose})\s*\]")
             worded.append(rf"(?i:{loose})(?![\w])")
         else:
-            worded.append(r"\s+".join(re.escape(p) for p in s.split()) + r"(?![\w])")
+            exact = r"\s+".join(re.escape(p) for p in s.split()) + r"(?![\w])"
+            if re.match(r"\w", s):
+                worded.append(exact)
+            else:  # an alias such as "[ORG_1] Nord": in the group of its first character
+                glued.append(rf"(?<![\w]){exact}")
     words_body = "|".join(worded)
     if parts:
         words = "|".join(re.escape(w) for w in sorted(parts, key=len, reverse=True))
@@ -1046,7 +1050,8 @@ def _tolerant_pattern(
     # A word boundary before every form that starts with a word character, checked once for
     # them all; a bracketed or hashed token is matched whole even when glued to a word
     # ("Rapport_[PHONE_1]", nyms#129). The two groups never start on the same character,
-    # so splitting them keeps each match what one longest-first alternation gave.
+    # so splitting them keeps each match what one longest-first alternation gave (a form is
+    # placed by its first character, so an alias opening with "[" competes with "[ORG_1]").
     branches = ([f"(?:{'|'.join(glued)})"] if glued else []) + [
         rf"(?<![\w])(?:{words_body})"
     ]

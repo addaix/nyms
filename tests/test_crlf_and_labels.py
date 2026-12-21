@@ -308,3 +308,14 @@ def test_a_surrogate_glued_to_a_word_round_trips(text, keyed):
     out = p.pseudonymise(text).text
     assert out != text
     assert p.reidentify(out).text == text
+
+
+def test_an_alias_opening_with_a_bracketed_surrogate_still_wins_over_it():
+    """nyms#129 review: an alias such as ``[ORG_1] Nord`` is longer than ``[ORG_1]`` and
+    must be restored as itself, not as ``[ORG_1]`` followed by `` Nord``."""
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    p.pseudonymise("Ring til Acme A/S i dag.")
+    first = next(iter(p.mapping.records())).surrogate
+    p.mapping.alias("ORG", "Nordlys Holding ApS", first + " Nord")
+    back = p.reidentify(f"{first} Nord betaler; {first} ringer.").text
+    assert back == "Nordlys Holding ApS betaler; Acme A/S ringer."
