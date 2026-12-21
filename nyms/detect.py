@@ -559,7 +559,7 @@ def _described(m: re.Match) -> bool:
 def _heuristic_name_validate(m: re.Match):
     """The heuristic's score for a capitalised run, or ``False``; a run that opens with a
     word that is no given name is :func:`_described_name_validate`'s."""
-    return False if _described(m) else _heuristic_score(m)
+    return False if _described_name_validate(m) else _heuristic_score(m)
 
 
 def _described_name_validate(m: re.Match):
@@ -568,7 +568,9 @@ def _described_name_validate(m: re.Match):
     if not _described(m):
         return False
     # the first capitalised word of the rest (after a particle: "Familien de Quorndahl")
-    rest = [w for w in m.group("rest").split() if not re.fullmatch(_PARTICLE, w)]
+    rest = [
+        w for w in m.group("rest").split() if not re.fullmatch(_PARTICLE, w, re.IGNORECASE)
+    ]
     if not rest or rest[0].casefold() in NAME_STOPWORDS:
         return False
     return _heuristic_score(m)

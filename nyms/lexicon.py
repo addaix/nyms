@@ -34,19 +34,21 @@ NOBODYS_NAMES = frozenset({"ceo", "cfo", "cto", "tlf", "mobil", "telefon"})
 #: Jensen", "Overlæge Nielsen"). Kept out of the name, as a title is, so only the surname is
 #: replaced and the word never stands for the person in a later document (nyms#108). Never a
 #: word that is also a given name (a test checks the bundled lists), nor a common surname
-#: (Major, Judge, Baker, Smith). Lower case, compared casefolded.
+#: (Major, Judge, Baker, Smith, Butcher, Constable, Villa, Pastor). A rarer surname here
+#: (Smed, Bager, Fisker) that opens a two-part surname with no given name before it stays
+#: outside the name: the trade-off nyms#108 chose. Lower case, compared casefolded.
 NOT_GIVEN_NAMES = frozenset(
     """
     bager bageren slagter slagteren smed smeden tømrer murer maler købmand købmanden
     frisør frisøren skrædder gartner gartneren landmand gårdejer fisker fiskeren mekaniker
-    grosserer vognmand hotel kro kroen restaurant café cafe bageri villa gården gård
+    grosserer vognmand hotel kro kroen restaurant café cafe bageri gården gård
     familien familie familierne overlæge læge lægen doktor tandlæge dyrlæge sygeplejerske
-    jordemoder pastor præst præsten provst biskop lektor adjunkt rektor skoleinspektør
+    jordemoder præst præsten provst biskop lektor adjunkt rektor skoleinspektør
     kaptajn oberst løjtnant onkel tante moster faster morbror farbror mormor farmor morfar
     farfar bedstemor bedstefar oldemor oldefar nabo naboen fætter kusine enkefru konsul
-    borgmester butcher hotel family families uncle aunt auntie grandma grandpa granny
+    borgmester hotel family families uncle aunt auntie grandma grandpa granny
     grandmother grandfather doctor nurse reverend chef captain colonel sergeant
-    lieutenant detective inspector constable officer
+    lieutenant detective inspector officer
     """.split()
 )
 

@@ -173,6 +173,9 @@ def test_a_name_that_is_mainly_a_place_or_a_thing_is_left_out(text):
         ("Hun talte med Overlæge Ada Nielsen.", "Overlæge", "Ada Nielsen"),
         ("Brevet kom fra Familien de Quorndahl i Aarhus.", "Familien", "Quorndahl"),
         ("Brevet kom fra Familien af Quorndahl i Aarhus.", "Familien", "Quorndahl"),
+        ("We wrote to Doctor De Souza yesterday.", "Doctor", "Souza"),
+        ("Brevet kom fra Familien De Neergaard i Aarhus.", "Familien", "Neergaard"),
+        ("We wrote to Nurse Du Bois yesterday.", "Nurse", "Bois"),
     ],
 )
 def test_only_the_surname_after_such_a_word_is_replaced(text, kept, replaced):
@@ -195,3 +198,11 @@ def test_a_list_word_that_is_also_the_surname_stays_in_the_name():
     out = ps.pseudonymise(text).text
     assert "Smed" not in out and "Hansen" not in out, out
     assert ps.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "text", ["Vi ringede til Bager Og Quorndahl i går.", "We wrote to Uncle The Quorndahl today."]
+)
+def test_where_the_word_cannot_be_kept_out_the_run_is_replaced_as_on_main(text):
+    out = _ps().pseudonymise(text).text
+    assert "Quorndahl" not in out, out
