@@ -324,3 +324,21 @@ def test_the_tail_of_a_name_in_the_same_document_is_replaced_whole(text, strict)
     out = ps.pseudonymise(text).text
     assert not re.search(r"Smed|Bager|Jensen|Holm", out), out
     assert ps.reidentify(out).text == text, out
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_a_tail_seen_once_leaves_the_surname_a_component(strict):
+    from nyms.policy import Policy
+
+    policy = Policy.strict() if strict else Policy.default()
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, policy=policy)
+    ps.pseudonymise("Peter Smed Quorndahl kom.")
+    ps.pseudonymise("Vi ringede til Smed Quorndahl.")
+    assert "Quorndahl" not in ps.pseudonymise("Quorndahl ringede i dag.").text
+
+
+def test_a_list_word_before_another_persons_surname_is_no_component():
+    ps = _ps()
+    text = "Brev fra Hotel Quorndahl til HOTEL The Zorbeth Quorndahl i går."
+    out = ps.pseudonymise(text).text
+    assert ps.reidentify(out).text == text, out

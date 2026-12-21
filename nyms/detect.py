@@ -550,7 +550,8 @@ def _is_heading_or_label(m: re.Match, *, min_words: int = 3) -> bool:
     line_start = nl + 1
     line_end = hi if line_end < 0 else line_end
     i = line_start  # the last character before the line, past white space, never copied
-    while i > 0 and text[i - 1].isspace():
+    floor = max(0, line_start - LINE_WINDOW)
+    while i > floor and text[i - 1].isspace():
         i -= 1
     signature = i > 0 and text[i - 1] == ","  # "Regards," then the sender's name below
     whole_line = (
@@ -899,15 +900,18 @@ def _not_before_a_name(
             if _described_name_validate(run) is not False:
                 own = value_of(m.group("name"))
                 own_words = {w.casefold() for w in (own or "").split()}
-                words = [
-                    re.sub(r"(?:'s|’s|s)$", "", w.casefold())
-                    if w.casefold() not in own_words
-                    else w.casefold()
-                    for w in run.group("rest").split()
-                    if not re.fullmatch(_PARTICLE, w, re.IGNORECASE)
-                ]
-                if not own_words or any(w not in own_words for w in words):
+                if not own_words:
                     return False
+                for w in run.group("rest").split():
+                    if re.fullmatch(_PARTICLE, w, re.IGNORECASE):
+                        continue
+                    key = w.casefold()
+                    if key not in own_words:
+                        key = re.sub(r"(?:'s|’s|s)$", "", key)
+                    # the person's own word, standing for no one else
+                    other = value_of(key)
+                    if key not in own_words or other not in (None, own):
+                        return False
         return validate(m)
 
     return refuse_before_a_name
@@ -927,9 +931,17 @@ def name_components(
     {'rasmus': 'Rasmus Jensen', 'mette': 'Mette Jensen'}
     """
     owners: dict[str, set[str]] = {}
+    full_names = list(full_names)
+    # a name that is the tail of a longer known name ("Smed Jensen" of "Peter Smed Jensen")
+    # is that person's; it owns no word, or the person's own words would have two owners
+    tails = {
+        " ".join(w.casefold() for w in words[i:])
+        for words in (f.split() for f in full_names)
+        for i in range(1, len(words) - 1)
+    }
     for full in full_names:
         words = full.split()
-        if len(words) < 2:
+        if len(words) < 2 or full.casefold() in tails:
             continue
         for w in words:
             key = w.casefold().strip(".,")
