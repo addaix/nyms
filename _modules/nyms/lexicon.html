@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=8f83b1af"></script>
+    <script src="../../_static/documentation_options.js?v=2bfb35b6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.56" />
+  <meta name="docsearch:version" content="0.0.57" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -742,6 +742,29 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: not Tel, Fax: rare surnames): a value a detector stored with one ("Jensen CEO", "Brown</span>
 <span class="c1">#: Tlf") never makes a lone "CEO" or "Tlf" stand for that person</span>
 <span class="n">NOBODYS_NAMES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ceo"</span><span class="p">,</span> <span class="s2">"cfo"</span><span class="p">,</span> <span class="s2">"cto"</span><span class="p">,</span> <span class="s2">"tlf"</span><span class="p">,</span> <span class="s2">"mobil"</span><span class="p">,</span> <span class="s2">"telefon"</span><span class="p">})</span>
+
+<span class="c1">#: capitalised words that stand before a surname and are no one's given name: a trade, a</span>
+<span class="c1">#: place, a family, a relative, a profession ("Bager Jensen", "Hotel Christiansen", "Familien</span>
+<span class="c1">#: Jensen", "Overlæge Nielsen"). Kept out of the name, as a title is, so only the surname is</span>
+<span class="c1">#: replaced and the word never stands for the person in a later document (nyms#108). Never a</span>
+<span class="c1">#: word that is also a given name (a test checks the bundled lists), nor a common surname</span>
+<span class="c1">#: (Major, Judge, Baker, Smith, Butcher, Constable, Villa, Pastor). A rarer surname here</span>
+<span class="c1">#: (Smed, Bager, Fisker) that opens a two-part surname with no given name before it stays</span>
+<span class="c1">#: outside the name: the trade-off nyms#108 chose. Lower case, compared casefolded.</span>
+<span class="n">NOT_GIVEN_NAMES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    bager bageren slagter slagteren smed smeden tømrer murer maler købmand købmanden</span>
+<span class="sd">    frisør frisøren skrædder gartner gartneren landmand gårdejer fisker fiskeren mekaniker</span>
+<span class="sd">    grosserer vognmand hotel kro kroen restaurant café cafe bageri gården gård</span>
+<span class="sd">    familien familie familierne overlæge læge lægen doktor tandlæge dyrlæge sygeplejerske</span>
+<span class="sd">    jordemoder præst præsten provst biskop lektor adjunkt rektor skoleinspektør</span>
+<span class="sd">    kaptajn oberst løjtnant onkel tante moster faster morbror farbror mormor farmor morfar</span>
+<span class="sd">    farfar bedstemor bedstefar oldemor oldefar nabo naboen fætter kusine enkefru konsul</span>
+<span class="sd">    borgmester hotel family families uncle aunt auntie grandma grandpa granny</span>
+<span class="sd">    grandmother grandfather doctor nurse reverend chef captain colonel sergeant</span>
+<span class="sd">    lieutenant detective inspector officer</span>
+<span class="sd">    """</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<span class="p">)</span>
 
 <span class="c1">#: first words of a field label whose later words may be lower case ("Sent from:", "Mobile</span>
 <span class="c1">#: phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as</span>

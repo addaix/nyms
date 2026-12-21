@@ -18,6 +18,7 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 | [`BESIDE_NAMES`](#nyms.lexicon.BESIDE_NAMES)                 | stored as a value, such a word would be replaced everywhere in the project from then on; stripped from a trimmed piece, and never stored as a leftover name part                                                                                                                                  |
 |-------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`NOBODYS_NAMES`](#nyms.lexicon.NOBODYS_NAMES)                | Coo is a surname; not Tel, Fax: rare surnames): a value a detector stored with one ("Jensen CEO", "Brown Tlf") never makes a lone "CEO" or "Tlf" stand for that person                                                                                                                            |
+| [`NOT_GIVEN_NAMES`](#nyms.lexicon.NOT_GIVEN_NAMES)              | a trade, a place, a family, a relative, a profession ("Bager Jensen", "Hotel Christiansen", "Familien Jensen", "Overlæge Nielsen").                                                                                                                                                               |
 | [`LABEL_HEADS`](#nyms.lexicon.LABEL_HEADS)                  | ", "Mobile phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as before "Subject:" (nyms#87).                                                                                                                                                                      |
 | [`NEVER_SURNAMES`](#nyms.lexicon.NEVER_SURNAMES)               | letter labels that are never a surname, though some are given names elsewhere (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed piece wherever they stand                                                                                        |
 | [`NOT_NAMES`](#nyms.lexicon.NOT_NAMES)                    | what a trimmed piece loses at its ends                                                                                                                                                                                                                                                            |
@@ -72,6 +73,20 @@ Tlf”) never makes a lone “CEO” or “Tlf” stand for that person
 
 * **Type:**
   abbreviations and labels that are no one’s name in any case (not COO
+
+### nyms.lexicon.NOT_GIVEN_NAMES *= frozenset({'adjunkt', 'aunt', 'auntie', 'bager', 'bageren', 'bageri', 'bedstefar', 'bedstemor', 'biskop', 'borgmester', 'cafe', 'café', 'captain', 'chef', 'colonel', 'detective', 'doctor', 'doktor', 'dyrlæge', 'enkefru', 'familie', 'familien', 'familierne', 'families', 'family', 'farbror', 'farfar', 'farmor', 'faster', 'fisker', 'fiskeren', 'frisør', 'frisøren', 'fætter', 'gartner', 'gartneren', 'grandfather', 'grandma', 'grandmother', 'grandpa', 'granny', 'grosserer', 'gård', 'gårdejer', 'gården', 'hotel', 'inspector', 'jordemoder', 'kaptajn', 'konsul', 'kro', 'kroen', 'kusine', 'købmand', 'købmanden', 'landmand', 'lektor', 'lieutenant', 'læge', 'lægen', 'løjtnant', 'maler', 'mekaniker', 'morbror', 'morfar', 'mormor', 'moster', 'murer', 'nabo', 'naboen', 'nurse', 'oberst', 'officer', 'oldefar', 'oldemor', 'onkel', 'overlæge', 'provst', 'præst', 'præsten', 'rektor', 'restaurant', 'reverend', 'sergeant', 'skoleinspektør', 'skrædder', 'slagter', 'slagteren', 'smed', 'smeden', 'sygeplejerske', 'tandlæge', 'tante', 'tømrer', 'uncle', 'vognmand'})*
+
+a trade, a
+place, a family, a relative, a profession (“Bager Jensen”, “Hotel Christiansen”, “Familien
+Jensen”, “Overlæge Nielsen”). Kept out of the name, as a title is, so only the surname is
+replaced and the word never stands for the person in a later document (nyms#108). Never a
+word that is also a given name (a test checks the bundled lists), nor a common surname
+(Major, Judge, Baker, Smith, Butcher, Constable, Villa, Pastor). A rarer surname here
+(Smed, Bager, Fisker) that opens a two-part surname with no given name before it stays
+outside the name: the trade-off nyms#108 chose. Lower case, compared casefolded.
+
+* **Type:**
+  capitalised words that stand before a surname and are no one’s given name
 
 ### nyms.lexicon.NOT_NAMES *= frozenset({'and', 'att', 'attn', 'ceo', 'cfo', 'cto', 'dear', 'dr', 'eller', 'emne', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mobil', 'mr', 'mrs', 'ms', 'mvh', 'mx', 'og', 'or', 'prof', 'sir', 'subject', 'telefon', 'tlf', 'und', 'vedr', 'vedrørende'})*
 

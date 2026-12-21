@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=8f83b1af"></script>
+    <script src="../_static/documentation_options.js?v=2bfb35b6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.56" />
+  <meta name="docsearch:version" content="0.0.57" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -433,25 +433,28 @@ on purpose: rejecting them would leave a real name in clear, which is worse.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.NOBODYS_NAMES" title="nyms.lexicon.NOBODYS_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOBODYS_NAMES</span></code></a></p></td>
 <td><p>Coo is a surname; not Tel, Fax: rare surnames): a value a detector stored with one (&quot;Jensen CEO&quot;, &quot;Brown Tlf&quot;) never makes a lone &quot;CEO&quot; or &quot;Tlf&quot; stand for that person</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.LABEL_HEADS" title="nyms.lexicon.LABEL_HEADS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LABEL_HEADS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.NOT_GIVEN_NAMES" title="nyms.lexicon.NOT_GIVEN_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOT_GIVEN_NAMES</span></code></a></p></td>
+<td><p>a trade, a place, a family, a relative, a profession (&quot;Bager Jensen&quot;, &quot;Hotel Christiansen&quot;, &quot;Familien Jensen&quot;, &quot;Overlæge Nielsen&quot;).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.LABEL_HEADS" title="nyms.lexicon.LABEL_HEADS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LABEL_HEADS</span></code></a></p></td>
 <td><p>&quot;, &quot;Mobile phone:&quot;, &quot;Cpr-nr.:&quot;): a name wrapped onto the next line stops before such a line, as before &quot;Subject:&quot; (nyms#87).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.NEVER_SURNAMES" title="nyms.lexicon.NEVER_SURNAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NEVER_SURNAMES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.NEVER_SURNAMES" title="nyms.lexicon.NEVER_SURNAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NEVER_SURNAMES</span></code></a></p></td>
 <td><p>letter labels that are never a surname, though some are given names elsewhere (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed piece wherever they stand</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.NOT_NAMES" title="nyms.lexicon.NOT_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOT_NAMES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.NOT_NAMES" title="nyms.lexicon.NOT_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOT_NAMES</span></code></a></p></td>
 <td><p>what a trimmed piece loses at its ends</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.PRONOUNS" title="nyms.lexicon.PRONOUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PRONOUNS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.PRONOUNS" title="nyms.lexicon.PRONOUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PRONOUNS</span></code></a></p></td>
 <td><p>Pronouns and indefinites, English and Danish (&quot;I&quot; is also the Danish plural you).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.ROLE_NOUNS" title="nyms.lexicon.ROLE_NOUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ROLE_NOUNS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.ROLE_NOUNS" title="nyms.lexicon.ROLE_NOUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ROLE_NOUNS</span></code></a></p></td>
 <td><p>Generic role nouns of forms and letters (&quot;Customer&quot;, &quot;IT manager&quot;, &quot;Kunden&quot;).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.JOINING_WORDS" title="nyms.lexicon.JOINING_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JOINING_WORDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.JOINING_WORDS" title="nyms.lexicon.JOINING_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JOINING_WORDS</span></code></a></p></td>
 <td><p>What a model takes for a person though it names no one (nyms#77, measured in docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is dropped by <a class="reference internal" href="nyms.span_detect.html#nyms.span_detect.GlinerDetector" title="nyms.span_detect.GlinerDetector"><code class="xref py py-class docutils literal notranslate"><span class="pre">nyms.span_detect.GlinerDetector</span></code></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS" title="nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS" title="nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></code></a></p></td>
 <td><p>a model's PERSON span made only of these, written in lower case, is noise (nyms#98).</p></td>
 </tr>
 </tbody>
@@ -520,6 +523,24 @@ Tlf”) never makes a lone “CEO” or “Tlf” stand for that person</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>abbreviations and labels that are no one’s name in any case (not COO</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.lexicon.NOT_GIVEN_NAMES">
+<span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">NOT_GIVEN_NAMES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'adjunkt',</span> <span class="pre">'aunt',</span> <span class="pre">'auntie',</span> <span class="pre">'bager',</span> <span class="pre">'bageren',</span> <span class="pre">'bageri',</span> <span class="pre">'bedstefar',</span> <span class="pre">'bedstemor',</span> <span class="pre">'biskop',</span> <span class="pre">'borgmester',</span> <span class="pre">'cafe',</span> <span class="pre">'café',</span> <span class="pre">'captain',</span> <span class="pre">'chef',</span> <span class="pre">'colonel',</span> <span class="pre">'detective',</span> <span class="pre">'doctor',</span> <span class="pre">'doktor',</span> <span class="pre">'dyrlæge',</span> <span class="pre">'enkefru',</span> <span class="pre">'familie',</span> <span class="pre">'familien',</span> <span class="pre">'familierne',</span> <span class="pre">'families',</span> <span class="pre">'family',</span> <span class="pre">'farbror',</span> <span class="pre">'farfar',</span> <span class="pre">'farmor',</span> <span class="pre">'faster',</span> <span class="pre">'fisker',</span> <span class="pre">'fiskeren',</span> <span class="pre">'frisør',</span> <span class="pre">'frisøren',</span> <span class="pre">'fætter',</span> <span class="pre">'gartner',</span> <span class="pre">'gartneren',</span> <span class="pre">'grandfather',</span> <span class="pre">'grandma',</span> <span class="pre">'grandmother',</span> <span class="pre">'grandpa',</span> <span class="pre">'granny',</span> <span class="pre">'grosserer',</span> <span class="pre">'gård',</span> <span class="pre">'gårdejer',</span> <span class="pre">'gården',</span> <span class="pre">'hotel',</span> <span class="pre">'inspector',</span> <span class="pre">'jordemoder',</span> <span class="pre">'kaptajn',</span> <span class="pre">'konsul',</span> <span class="pre">'kro',</span> <span class="pre">'kroen',</span> <span class="pre">'kusine',</span> <span class="pre">'købmand',</span> <span class="pre">'købmanden',</span> <span class="pre">'landmand',</span> <span class="pre">'lektor',</span> <span class="pre">'lieutenant',</span> <span class="pre">'læge',</span> <span class="pre">'lægen',</span> <span class="pre">'løjtnant',</span> <span class="pre">'maler',</span> <span class="pre">'mekaniker',</span> <span class="pre">'morbror',</span> <span class="pre">'morfar',</span> <span class="pre">'mormor',</span> <span class="pre">'moster',</span> <span class="pre">'murer',</span> <span class="pre">'nabo',</span> <span class="pre">'naboen',</span> <span class="pre">'nurse',</span> <span class="pre">'oberst',</span> <span class="pre">'officer',</span> <span class="pre">'oldefar',</span> <span class="pre">'oldemor',</span> <span class="pre">'onkel',</span> <span class="pre">'overlæge',</span> <span class="pre">'provst',</span> <span class="pre">'præst',</span> <span class="pre">'præsten',</span> <span class="pre">'rektor',</span> <span class="pre">'restaurant',</span> <span class="pre">'reverend',</span> <span class="pre">'sergeant',</span> <span class="pre">'skoleinspektør',</span> <span class="pre">'skrædder',</span> <span class="pre">'slagter',</span> <span class="pre">'slagteren',</span> <span class="pre">'smed',</span> <span class="pre">'smeden',</span> <span class="pre">'sygeplejerske',</span> <span class="pre">'tandlæge',</span> <span class="pre">'tante',</span> <span class="pre">'tømrer',</span> <span class="pre">'uncle',</span> <span class="pre">'vognmand'})</span></span><a class="headerlink" href="#nyms.lexicon.NOT_GIVEN_NAMES" title="Link to this definition">#</a></dt>
+<dd><p>a trade, a
+place, a family, a relative, a profession (“Bager Jensen”, “Hotel Christiansen”, “Familien
+Jensen”, “Overlæge Nielsen”). Kept out of the name, as a title is, so only the surname is
+replaced and the word never stands for the person in a later document (nyms#108). Never a
+word that is also a given name (a test checks the bundled lists), nor a common surname
+(Major, Judge, Baker, Smith, Butcher, Constable, Villa, Pastor). A rarer surname here
+(Smed, Bager, Fisker) that opens a two-part surname with no given name before it stays
+outside the name: the trade-off nyms#108 chose. Lower case, compared casefolded.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>capitalised words that stand before a surname and are no one’s given name</p>
 </dd>
 </dl>
 </dd></dl>
@@ -641,6 +662,7 @@ are taken out of them.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.LABEL_HEADS"><code class="docutils literal notranslate"><span class="pre">LABEL_HEADS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NEVER_SURNAMES"><code class="docutils literal notranslate"><span class="pre">NEVER_SURNAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOBODYS_NAMES"><code class="docutils literal notranslate"><span class="pre">NOBODYS_NAMES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOT_GIVEN_NAMES"><code class="docutils literal notranslate"><span class="pre">NOT_GIVEN_NAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOT_NAMES"><code class="docutils literal notranslate"><span class="pre">NOT_NAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS"><code class="docutils literal notranslate"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.PRONOUNS"><code class="docutils literal notranslate"><span class="pre">PRONOUNS</span></code></a></li>
