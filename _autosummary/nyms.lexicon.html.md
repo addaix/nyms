@@ -47,7 +47,7 @@ dropped by [`nyms.span_detect.GlinerDetector`](nyms.span_detect.html.md#nyms.spa
 (“Sir or Madam”, “the customer”), though never alone (`Or` is a given name); not the titles
 of [`BESIDE_NAMES`](#nyms.lexicon.BESIDE_NAMES), some of which are surnames (Herr).
 
-### nyms.lexicon.LABEL_HEADS *= frozenset({'account', 'address', 'adresse', 'arbejde', 'attachment', 'attachments', 'bemærk', 'bilag', 'cpr', 'cpr-nr', 'cvr', 'cvr-nr', 'direct', 'direkte', 'e-mail', 'email', 'emne', 'fax', 'fwd', 'homepage', 'journal', 'journalnr', 'kontonr', 'mail', 'mobil', 'mobile', 'modtaget', 'note', 'phone', 'privat', 'private', 're', 'received', 'ref', 'reference', 'reply', 'sag', 'sagsnr', 'sendt', 'sent', 'subject', 'svar', 'tel', 'telefon', 'tlf', 'vedr', 'web', 'website', 'work'})*
+### nyms.lexicon.LABEL_HEADS *= frozenset({'account', 'address', 'adresse', 'arbejde', 'attachment', 'attachments', 'bemærk', 'bilag', 'cpr', 'cpr-nr', 'cvr', 'cvr-nr', 'direct', 'direkte', 'e-mail', 'email', 'emne', 'fwd', 'homepage', 'journal', 'journalnr', 'kontonr', 'mail', 'mobil', 'mobile', 'modtaget', 'note', 'phone', 'privat', 'private', 're', 'received', 'ref', 'reference', 'reply', 'sag', 'sagsnr', 'sendt', 'sent', 'subject', 'svar', 'telefon', 'tlf', 'vedr', 'web', 'website', 'work'})*
 
 “, “Mobile
 phone:”, “Cpr-nr.:”): a name wrapped onto the next line stops before such a line, as

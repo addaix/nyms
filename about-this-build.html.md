@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-21 14:10 UTC** from commit 6afa9da on branch main, for **nyms 0.0.56** (from pyproject.toml).
+This documentation was built on **2026-12-21 15:24 UTC** from commit 2afef82 on branch main, for **nyms 0.0.56** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,9 +9,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 6afa9da97d9a02212f671f672c17489b00efb902 |
+| Commit              | 2afef82da5acb5ab21d69e892d6876e632567766 |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.56                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/nyms           |
 
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 50818489295                                                                   |
+| Run          | 50833080504                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 17b19eb8f997e18144e6051a1627bb64e2b9e2ef (in the history of the built commit) |
+| Event commit | 2afef82da5acb5ab21d69e892d6876e632567766 (in the history of the built commit) |
 
 ## Tools
 
@@ -53,7 +53,7 @@ Latest release: 0.0.56, the same as the documented version.
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 6afa9da97d9a02212f671f672c17489b00efb902
+git checkout 2afef82da5acb5ab21d69e892d6876e632567766
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

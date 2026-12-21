@@ -4,6 +4,12 @@ nyms.tools
 .. automodule:: nyms.tools
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      TEXT_ENCODING
+   
    .. rubric:: Functions
 
    .. autosummary::

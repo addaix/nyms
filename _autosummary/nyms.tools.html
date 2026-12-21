@@ -421,6 +421,15 @@ reference the same names. Nothing here prints or exits; nothing imports a surfac
 <p>Every verb takes the content as positional <code class="docutils literal notranslate"><span class="pre">text</span></code> or, exclusively, a <code class="docutils literal notranslate"><span class="pre">path</span></code> (a UTF-8 file,
 or <code class="docutils literal notranslate"><span class="pre">-</span></code> for stdin). The two are never guessed from each other: a value that happens to be an
 existing path is still text. The project key is touched only when a verb needs it.</p>
+<p class="rubric">Module Attributes</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tools.TEXT_ENCODING" title="nyms.tools.TEXT_ENCODING"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TEXT_ENCODING</span></code></a></p></td>
+<td><p>what a file or stdin is read as</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
@@ -466,6 +475,12 @@ existing path is still text. The project key is touched only when a verb needs i
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.tools.TEXT_ENCODING">
+<span class="sig-prename descclassname"><span class="pre">nyms.tools.</span></span><span class="sig-name descname"><span class="pre">TEXT_ENCODING</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'utf-8'</span></span><a class="headerlink" href="#nyms.tools.TEXT_ENCODING" title="Link to this definition">#</a></dt>
+<dd><p>what a file or stdin is read as</p>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.tools.check">
 <span class="sig-prename descclassname"><span class="pre">nyms.tools.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">encrypt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/tools.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.tools.check" title="Link to this definition">#</a></dt>
@@ -671,6 +686,7 @@ left out, never copied (<code class="docutils literal notranslate"><span class="
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.TEXT_ENCODING"><code class="docutils literal notranslate"><span class="pre">TEXT_ENCODING</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.check"><code class="docutils literal notranslate"><span class="pre">check()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.configure"><code class="docutils literal notranslate"><span class="pre">configure()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tools.detect"><code class="docutils literal notranslate"><span class="pre">detect()</span></code></a></li>

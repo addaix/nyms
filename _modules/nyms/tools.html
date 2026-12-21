@@ -747,14 +747,36 @@ window.runMermaid = runMermaid;</script>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="s2">"give either text or --path (a file, or - for stdin), not both"</span>
         <span class="p">)</span>
-    <span class="c1"># line ends as written (newline=""): a "\r\n" file comes back with "\r\n" (nyms#87)</span>
+    <span class="c1"># line ends as written (bytes, decoded): a "\r\n" file comes back with "\r\n" (nyms#87)</span>
     <span class="k">if</span> <span class="n">path</span> <span class="o">==</span> <span class="s2">"-"</span><span class="p">:</span>
         <span class="n">raw</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">stdin</span><span class="p">,</span> <span class="s2">"buffer"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>  <span class="c1"># a test's StringIO has none</span>
-        <span class="k">return</span> <span class="n">raw</span><span class="o">.</span><span class="n">read</span><span class="p">()</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">if</span> <span class="n">raw</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sys</span><span class="o">.</span><span class="n">stdin</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">_decode</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">read</span><span class="p">(),</span> <span class="s2">"stdin"</span><span class="p">)</span> <span class="k">if</span> <span class="n">raw</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">sys</span><span class="o">.</span><span class="n">stdin</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
     <span class="k">if</span> <span class="n">path</span><span class="p">:</span>
-        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">newline</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">f</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">_decode</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(),</span> <span class="n">path</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">text</span>
+
+
+<span class="c1">#: what a file or stdin is read as</span>
+<span class="n">TEXT_ENCODING</span> <span class="o">=</span> <span class="s2">"utf-8"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_decode</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">where</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*data* as text, or a ``ValueError`` that names the encoding and where (never the</span>
+<span class="sd">    bytes themselves: they may be part of a name)."""</span>
+    <span class="n">wide</span> <span class="o">=</span> <span class="n">data</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\xff\xfe</span><span class="s2">"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\xfe\xff</span><span class="s2">"</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">data</span>
+    <span class="n">source</span> <span class="o">=</span> <span class="s2">"utf-16 (or utf-32)"</span> <span class="k">if</span> <span class="n">wide</span> <span class="k">else</span> <span class="s2">"latin1"</span>
+    <span class="n">hint</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"convert it first, for example with iconv -f </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> -t </span><span class="si">{</span><span class="n">TEXT_ENCODING</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">if</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>  <span class="c1"># UTF-16 without a byte-order mark decodes, as letters and NULs</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2"> holds NUL bytes, so it is no </span><span class="si">{</span><span class="n">TEXT_ENCODING</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2"> text (it may be "</span>
+            <span class="sa">f</span><span class="s2">"UTF-16 or UTF-32, or binary); </span><span class="si">{</span><span class="n">hint</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">data</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">TEXT_ENCODING</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">UnicodeDecodeError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2"> is not </span><span class="si">{</span><span class="n">TEXT_ENCODING</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2"> text (an invalid byte at offset </span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">start</span><span class="si">}</span><span class="s2">); </span><span class="si">{</span><span class="n">hint</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_split</span><span class="p">(</span><span class="n">csv</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>

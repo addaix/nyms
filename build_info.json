@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-21T14:10:54Z",
+  "built_at": "2026-12-21T15:24:45Z",
   "package": {
     "name": "nyms",
     "version": "0.0.56",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "6afa9da97d9a02212f671f672c17489b00efb902",
-    "short_commit": "6afa9da",
+    "commit": "2afef82da5acb5ab21d69e892d6876e632567766",
+    "short_commit": "2afef82",
     "branch": "main",
-    "tags": [
-      "0.0.56"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/nyms",
-    "commit_url": "https://github.com/addaix/nyms/commit/6afa9da97d9a02212f671f672c17489b00efb902",
+    "commit_url": "https://github.com/addaix/nyms/commit/2afef82da5acb5ab21d69e892d6876e632567766",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/nyms",
-    "sha": "17b19eb8f997e18144e6051a1627bb64e2b9e2ef",
+    "sha": "2afef82da5acb5ab21d69e892d6876e632567766",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50818489295",
-    "run_url": "https://github.com/addaix/nyms/actions/runs/50818489295",
+    "run_id": "50833080504",
+    "run_url": "https://github.com/addaix/nyms/actions/runs/50833080504",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -58,7 +56,7 @@
   },
   "site": {
     "modules_documented": 26,
-    "objects_documented": 304
+    "objects_documented": 305
   },
   "pypi": {
     "checked": true,
@@ -66,7 +64,7 @@
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout 6afa9da97d9a02212f671f672c17489b00efb902\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout 2afef82da5acb5ab21d69e892d6876e632567766\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

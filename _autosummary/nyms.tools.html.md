@@ -10,6 +10,11 @@ Every verb takes the content as positional `text` or, exclusively, a `path` (a U
 or `-` for stdin). The two are never guessed from each other: a value that happens to be an
 existing path is still text. The project key is touched only when a verb needs it.
 
+### Module Attributes
+
+| [`TEXT_ENCODING`](#nyms.tools.TEXT_ENCODING)   | what a file or stdin is read as   |
+|------------------------------------------------------------------|-----------------------------------|
+
 ### Functions
 
 | [`check`](#nyms.tools.check)([text, path, project, encrypt])              | Originals of *project* that occur in the text: what would leak if this text were sent.                                  |
@@ -26,6 +31,10 @@ existing path is still text. The project key is touched only when a verb needs i
 | [`reidentify_text`](#nyms.tools.reidentify_text)([text, path, project])             | The re-identified text alone (stdin to stdout with `--path -`).                                                         |
 | [`reidentify_tree`](#nyms.tools.reidentify_tree)(source, \*, out[, project, ...])   | Put the originals back into the folder *source*, writing the new folder *out*.                                          |
 | [`settings`](#nyms.tools.settings)(\*[, project])                            | A project's settings, defaults filled in.                                                                               |
+
+### nyms.tools.TEXT_ENCODING *= 'utf-8'*
+
+what a file or stdin is read as
 
 ### nyms.tools.check(text='', `*`, path='', project='default', encrypt=False)
 

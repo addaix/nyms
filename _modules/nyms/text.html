@@ -1002,7 +1002,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">group</span><span class="p">,</span> <span class="n">size</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
 
     <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">texts</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">BATCH_SEPARATOR</span> <span class="ow">in</span> <span class="n">t</span><span class="p">:</span>  <span class="c1"># it would make the parts ambiguous: on its own</span>
+        <span class="c1"># on its own: the separator in it would make the parts ambiguous, and a lone "\r"</span>
+        <span class="c1"># at its end would read as one "\r\n" with the separator's line break (nyms#110)</span>
+        <span class="k">if</span> <span class="n">BATCH_SEPARATOR</span> <span class="ow">in</span> <span class="n">t</span> <span class="ow">or</span> <span class="n">t</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">):</span>
             <span class="n">flush</span><span class="p">()</span>
             <span class="n">out</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">_run</span><span class="p">([</span><span class="n">t</span><span class="p">],</span> <span class="n">project</span><span class="p">,</span> <span class="n">learn</span><span class="o">=</span><span class="n">learn</span><span class="p">,</span> <span class="n">detection</span><span class="o">=</span><span class="n">detection</span><span class="p">))</span>
             <span class="k">continue</span>
