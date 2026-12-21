@@ -281,3 +281,27 @@ def test_a_known_lone_value_keeps_the_component_score():
     ps.pseudonymise("Hr. Holm ringede.")
     out = ps.pseudonymise("Anne Holm kom. Senere ringede Holm. Holms bil.").text
     assert "Holm" not in out, out
+
+
+@pytest.mark.parametrize(
+    ("first", "later"),
+    [
+        ("Peter Smed Jensen kom.", "Senere ringede Smed Jensen."),
+        ("Peter Smed Jensen kom.", "Senere ringede SMED JENSEN."),
+        ("John Captain Smith came.", "Later I told Captain I would come."),
+        ("John Captain Smith came.", "We met Captain Monday."),
+        ("Peter Smed Jensen kom.", "Spørg Smed Mandag."),
+    ],
+)
+def test_a_word_of_a_known_name_is_replaced_unless_it_describes_another(first, later):
+    ps = _ps()
+    ps.pseudonymise(first)
+    out = ps.pseudonymise(later).text
+    assert not re.search(r"Smed|SMED|Captain|Jensen|JENSEN", out), out
+
+
+def test_a_word_before_a_particle_and_another_surname_describes_it():
+    ps = _ps()
+    text = "Anne Bager Holm kom. Senere kom Bager von Quorndahl."
+    out = ps.pseudonymise(text).text
+    assert ps.reidentify(out).text == text, out

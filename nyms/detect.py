@@ -870,13 +870,27 @@ def default_detectors(
     return detectors
 
 
-def _not_before_a_name(validate: Validator) -> Validator:
-    """*validate*, refusing a match a capitalised word follows on its line."""
-    after = re.compile(rf"{_HSPACE}+[{_UC}]")
+def _not_before_a_name(
+    validate: Validator, *, value_of: Callable[[str], str | None]
+) -> Validator:
+    """*validate*, refusing a match where it opens a run that ``described_name`` takes
+    ("Smed" in "Smed Hansen": the word describes the surname after it, with the same
+    pattern, particles and line breaks included), unless every word of that surname stands
+    for the same known person as the match (*value_of*: "Smed Jensen" after "Peter Smed
+    Jensen")."""
 
     def refuse_before_a_name(m: re.Match):
-        if after.match(m.string, m.end("name")):
-            return False
+        run = _HEURISTIC_NAME.match(m.string, m.start("name"))
+        if run is not None and run.start("first") == m.start("name"):
+            if _described_name_validate(run) is not False:
+                own = value_of(m.group("name"))
+                words = [
+                    w
+                    for w in run.group("rest").split()
+                    if not re.fullmatch(_PARTICLE, w, re.IGNORECASE)
+                ]
+                if own is None or any(value_of(w) != own for w in words):
+                    return False
         return validate(m)
 
     return refuse_before_a_name
@@ -1007,6 +1021,13 @@ def known_values_detectors(
     # a word that is no given name ("Smed", "Familien") stands for its person only when no
     # capitalised word follows it: before one, it describes that name ("Familien Jensen")
     described = {k: v for k, v in components.items() if k in NOT_GIVEN_NAMES}
+
+    def value_of_component(text: str) -> str | None:
+        return components.get(
+            re.sub(r"(?:'s|’s|s)$", "", text.casefold()),
+            components.get(text.casefold()),
+        )
+
     for part, followed in ((components.keys() - described.keys(), True), (described, False)):
         if not part:
             continue
@@ -1017,13 +1038,12 @@ def known_values_detectors(
             score=0.95,
             surname_tail=False,
             single_word_score=0.95,
-            value_of_name=lambda text: components.get(
-                re.sub(r"(?:'s|’s|s)$", "", text.casefold()),
-                components.get(text.casefold()),
-            ),
+            value_of_name=value_of_component,
         )
         if not followed:
-            d = replace(d, validate=_not_before_a_name(d.validate))
+            d = replace(
+                d, validate=_not_before_a_name(d.validate, value_of=value_of_component)
+            )
         out.append(d)
     surrogates = sorted({r.surrogate for r in recs}, key=len, reverse=True)
     if surrogates:
