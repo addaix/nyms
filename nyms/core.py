@@ -49,6 +49,7 @@ True
 
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
 from collections import Counter as _Counter
@@ -109,6 +110,15 @@ from nyms.lexicon import (
 from nyms.spans import Span, apply_replacements, resolve_overlaps
 from nyms.surrogates import Counter, Strategy
 from nyms.taxonomy import SURROGATE_TYPE, is_special_category, tier_of
+
+#: How many recently pseudonymised texts keep their per-occurrence forms (see
+#: :meth:`Pseudonymiser.reidentify`).
+FORMS_KEPT = 64
+
+
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
 
 CAVEAT = (
     "Pseudonymised, not anonymous: the mapping store and key re-identify everything replaced; "
@@ -224,6 +234,10 @@ class Pseudonymiser:
         self.names = [n for n in names if n and n.strip()]
         # a declared name outranks the word lists: "Anne Mobil" keeps her surname
         self._not_names = NOT_NAMES - name_words(self.names)
+        #: how each recently pseudonymised text wrote each value, per occurrence, keyed by
+        #: a digest of that output (in memory only; see :meth:`_surface_forms`), so a
+        #: text's own round trip gives it back exactly and no other text borrows its forms
+        self._forms: dict[str, dict[str, list[str]]] = {}
         self.detectors = list(
             default_detectors(names=self.names) if detectors is None else detectors
         )
@@ -467,6 +481,16 @@ class Pseudonymiser:
                 for k in post_kept
                 if k.detector not in ("known_values", "surrogates", *container_names)
             ]
+        forms = self._surface_forms([*replacements, *post_replacements])
+        key = _digest(out)
+        prev = self._forms.pop(key, None)
+        if prev is not None and prev != forms:
+            forms = {}  # two texts gave this output: neither's forms, the stored original
+        # every output gets an entry, even with no forms, so a later text with the same
+        # output is seen to collide; (re)inserted last, so eviction drops the oldest
+        self._forms[key] = forms
+        while len(self._forms) > FORMS_KEPT:
+            del self._forms[next(iter(self._forms))]
         return Result(
             out.replace("\n", "\r\n") if crlf else out,
             replaced,
@@ -592,6 +616,34 @@ class Pseudonymiser:
                 out.append((k, new))
         return out, unread, inner
 
+    def _surface_forms(
+        self, replacements: list[tuple[Span, str]]
+    ) -> dict[str, list[str]]:
+        """``{surrogate: [form, ...]}``: how each occurrence of a value was written, in
+        order, for a surrogate whose occurrences were not all written as its stored original
+        (``Mette Holm`` once, ``Mette\nHolm`` later: one value, one surrogate). An occurrence
+        that stands for the value under another name (a surname alone) gets the original,
+        a genitive its form without the suffix. :meth:`reidentify` uses them only when the
+        surrogate occurs as many times as it has forms, so each lines up with its own."""
+        forms: dict[str, list[str]] = {}
+        for s, _ in sorted(replacements, key=lambda r: r[0].start):
+            sur, suffix = self.mapping.resolve(s.entity_type, s.value or s.text)
+            rec = self.mapping.record(sur)
+            if rec is None:
+                continue
+            surface = (
+                s.text[: len(s.text) - len(suffix)]
+                if suffix and not s.value
+                else s.text
+            )
+            same = normalise(s.entity_type, surface) == rec.normalised
+            forms.setdefault(sur, []).append(surface.strip() if same else rec.original)
+        return {
+            sur: fs
+            for sur, fs in forms.items()
+            if any(f != fs[0] for f in fs) or fs[0] != self.mapping.original(sur)
+        }
+
     def _replacements(self, spans: list[Span]) -> list[tuple[Span, str]]:
         out = []
         for s in spans:
@@ -649,8 +701,14 @@ class Pseudonymiser:
         return accepted, kept
 
     def reidentify(self, text: str) -> Reidentified:
+        """Put the originals back in *text* (a model's answer, or the pseudonymised text
+        itself). When *text* is exactly what this pseudonymiser recently returned (the
+        document's own round trip), a value it wrote in more than one way (``Mette Holm``,
+        then ``Mette\nHolm``) comes back as each occurrence was written; any other text
+        gets the stored original."""
         # a value written over two lines comes back with the line ends of the text it goes into
         crlf = uses_crlf(text)
+        own = self._forms.get(_digest(text.replace("\r\n", "\n")), {})
         # dates first: the ones in the model's text are all moved ones (or computed from
         # them); a date a surrogate stands for comes back below, as it was, and stays put
         text, shifted_back = self._unshift(text)
@@ -667,10 +725,38 @@ class Pseudonymiser:
             )
         by_canon = {canon(r.surrogate): r.original for r in records}
         exact = {r.surrogate: r.original for r in records}
+        sur_of = {canon(r.surrogate): r.surrogate for r in records}
+        seen: dict[str, int] = {}
+
+        def as_written(sur: str | None, original: str) -> str:
+            # the document's own round trip: the n-th occurrence gets the n-th form
+            fs = forms.get(sur or "")
+            if not fs:
+                return original
+            i = seen.get(sur, 0)
+            seen[sur] = i + 1
+            return fs[i] if i < len(fs) else fs[0]
+
         parts = _name_part_index(records)
         pattern = _tolerant_pattern([r.surrogate for r in records], parts=parts)
         count = 0
         ambiguous: set[str] = set()
+
+        def surrogate_of(m: re.Match) -> str | None:
+            """The surrogate a whole-token match stands for (``None``: a name part)."""
+            if m.lastgroup in ("titled", "alone"):
+                return None
+            hit = m.group(0)
+            return hit if hit in exact else sur_of.get(canon(hit))
+
+        forms = {}
+        if own:  # each occurrence lines up with its form only when the counts agree
+            counts: dict[str, int] = {}
+            for m in pattern.finditer(text):
+                sur = surrogate_of(m)
+                if sur is not None:
+                    counts[sur] = counts.get(sur, 0) + 1
+            forms = {k: v for k, v in own.items() if counts.get(k) == len(v)}
 
         def sub(m: re.Match) -> str:
             nonlocal count
@@ -695,6 +781,7 @@ class Pseudonymiser:
             if original is None:
                 return hit
             count += 1
+            original = as_written(surrogate_of(m), original)
             return original.replace("\n", "\r\n") if crlf else original
 
         restored = pattern.sub(sub, text)
