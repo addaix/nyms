@@ -374,9 +374,14 @@ def date_spans(text: str) -> list:
     from nyms.detect import default_detectors, detect_raw
     from nyms.spans import resolve_overlaps
 
-    dets = [d for d in default_detectors() if d.entity_type in ("DATE", "URL")]
+    every = default_detectors()
+    dets = [d for d in every if d.entity_type in ("DATE", "URL")]
+    # a date inside a phone the default detectors read is that phone, as in pseudonymise
+    phones = [d for d in every if d.entity_type == "PHONE"]
     return [
-        s for s in resolve_overlaps(detect_raw(text, dets)) if s.entity_type == "DATE"
+        s
+        for s in resolve_overlaps(detect_raw(text, dets, phones=phones))
+        if s.entity_type == "DATE"
     ]
 
 

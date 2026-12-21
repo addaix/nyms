@@ -697,3 +697,42 @@ def test_a_date_beside_other_digits_and_dots_is_still_a_date_under_narrative(tex
     # shifted (or replaced) as on main: no four-pair run is left in clear
     assert r.text != text
     assert not re.search(r"\d{2}[.-]\d{2}[.-]\d{2}[.-]\d{2}", r.text), r.text
+
+
+# --------------------------------------------------------------------------- nyms#133
+
+
+def test_no_text_outlives_the_detection_pass():
+    import importlib
+
+    from nyms import Pseudonymiser
+
+    d = importlib.import_module("nyms.detect")  # the module: ``nyms.detect`` is also a function
+    Pseudonymiser("t", store={}, key=b"k" * 32).pseudonymise("Tlf. 12.03.24.56")
+    assert d._PHONE_PASS.get() is None  # the pass's spans went with it
+    assert not hasattr(d._phone_starts_by_end, "cache_info")  # and nothing caches by text
+
+
+def test_a_set_without_a_phone_detector_keeps_the_date_so_its_digits_go():
+    from nyms import Pseudonymiser
+    from nyms.detect import default_detectors
+    from nyms.policy import Policy
+
+    no_phone = [x for x in default_detectors() if x.entity_type != "PHONE"]
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, detectors=no_phone, policy=Policy.narrative())
+    out = p.pseudonymise("Tlf. 12.03.24.56").text
+    assert "12.03.24" not in out, out  # no phone detector replaces it, so the date is shifted
+
+
+def test_a_phone_detector_of_ones_own_counts_as_a_phone_reader():
+    import re as _re
+
+    from nyms import Pseudonymiser
+    from nyms.detect import Detector, default_detectors
+
+    own = Detector("my_phone", "PHONE", _re.compile(r"\b\d{2}\.\d{2}\.\d{2}\.\d{2}\b"))
+    dets = [x for x in default_detectors() if x.entity_type != "PHONE"] + [own]
+    out = Pseudonymiser("t", store={}, key=b"k" * 32, detectors=dets).pseudonymise(
+        "Tlf. 12.03.24.56"
+    ).text
+    assert "[PHONE_1]" in out and "24.56" not in out, out  # one phone, not a date and ".56"
