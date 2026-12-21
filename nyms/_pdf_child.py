@@ -11,6 +11,8 @@ import os
 import sys
 from pathlib import Path
 
+#: what the reader's output starts with: anything else on stdout is no reader's
+HEADER = b"nyms-pdf-text 1\n"
 #: what the reader may say about a file (never its name or its text)
 REFUSALS = frozenset(
     {
@@ -69,11 +71,16 @@ def main(argv: list[str]) -> int:
     if memory and os.name == "posix":
         import resource
 
-        resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
+        try:  # the soft limit only, never above the hard one (a user may not raise it)
+            _, hard = resource.getrlimit(resource.RLIMIT_AS)
+            cap = memory if hard == resource.RLIM_INFINITY else min(memory, hard)
+            resource.setrlimit(resource.RLIMIT_AS, (cap, hard))
+        except (ValueError, OSError):
+            pass
     try:
         text = read_pdf(path, **limits)
     except ValueError as e:
         sys.stderr.write(f"\n{e}\n")
         return 2
-    sys.stdout.buffer.write(text.encode("utf-8", "surrogatepass"))
+    sys.stdout.buffer.write(HEADER + text.encode("utf-8", "surrogatepass"))
     return 0

@@ -21,6 +21,7 @@ text of a PDF before sharing it**. Without ``pypdf`` installed, ``.pdf`` is not 
 
 from __future__ import annotations
 
+import os
 import re
 import zipfile
 from collections.abc import Callable, Iterator, Mapping
@@ -166,47 +167,58 @@ def pdf_text(path: str | Path, *, isolated: bool = True) -> str:
 
 
 def _read_pdf_in_child(path: Path, limits: dict) -> str:
-    """:func:`nyms._pdf_child.read_pdf` in a child process: the module is loaded by its file
-    path, with this process's ``sys.path`` (less the current directory) and no ``PYTHON*``
-    variable, so no package in the working directory and no environment setting can stand
-    in for it; it imports nothing of nyms, so it starts fast; stdin is closed."""
+    """:func:`nyms._pdf_child.read_pdf` in a child Python process, isolated (``-I``: no
+    current directory on its path, no ``PYTHON*`` variable, no user site), which loads the
+    reader by its file path with this process's ``sys.path``: no file in the working
+    directory and no environment setting can stand in for it or for anything it imports. The
+    PDF's path goes on stdin, never the command line (where ``ps`` shows it); the text comes
+    back after :data:`nyms._pdf_child.HEADER`, so a program that is not the reader (a frozen
+    app's ``sys.executable``) reads as a refusal, never as the file's text."""
     import json
     import subprocess
     import sys
 
     from nyms import _pdf_child
 
+    if getattr(sys, "frozen", False) or not sys.executable:
+        raise ValueError(
+            "no Python to read a PDF in a child process: pdf_text(..., isolated=False)"
+        )
     bootstrap = (
-        "import sys, json, importlib.util as u\n"
-        "sys.path[:] = json.loads(sys.argv[1])\n"
-        "s = u.spec_from_file_location('_nyms_pdf_child', sys.argv[2])\n"
+        "import sys, json\n"
+        "d = json.loads(sys.stdin.buffer.read())\n"
+        "sys.path[:] = d['sys_path']\n"
+        "import importlib.util as u\n"
+        "s = u.spec_from_file_location('_nyms_pdf_child', sys.argv[1])\n"
         "m = u.module_from_spec(s)\n"
         "s.loader.exec_module(m)\n"
-        "sys.exit(m.main(sys.argv[2:]))"
+        "sys.exit(m.main([sys.argv[1], d['path'], sys.argv[2]]))"
     )
-    paths = [p for p in sys.path if p]
+    request = {
+        "sys_path": [p for p in sys.path if p],
+        "path": os.fsdecode(path),
+    }
     child_limits = {**limits, "max_memory_bytes": MAX_PDF_MEMORY_BYTES}
     try:
         done = subprocess.run(
             [
                 sys.executable,
-                "-E",
-                "-s",
+                "-I",
                 "-c",
                 bootstrap,
-                json.dumps(paths),
                 str(Path(_pdf_child.__file__).resolve()),
-                str(path),
                 json.dumps(child_limits),
             ],
-            stdin=subprocess.DEVNULL,
+            input=json.dumps(request).encode("ascii"),
             capture_output=True,
             timeout=MAX_PDF_SECONDS,
         )
     except subprocess.TimeoutExpired:
         raise ValueError("too slow to read") from None
-    if done.returncode == 0:
-        return done.stdout.decode("utf-8", "surrogatepass")
+    except OSError:
+        raise ValueError("no Python to read a PDF in a child process") from None
+    if done.returncode == 0 and done.stdout.startswith(_pdf_child.HEADER):
+        return done.stdout[len(_pdf_child.HEADER) :].decode("utf-8", "surrogatepass")
     said = done.stderr.decode("utf-8", "replace").strip().splitlines()[-1:]
     raise ValueError(
         said[0] if said and said[0] in _PDF_REFUSALS else "not a readable .pdf file"

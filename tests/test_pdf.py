@@ -3,6 +3,7 @@ file and no PDF writer is needed; the reader (``pypdf``, the ``pdf`` extra) is s
 when absent."""
 
 import os
+import sys
 
 import pytest
 
@@ -134,10 +135,40 @@ def test_no_package_in_the_working_directory_or_environment_stands_in_for_the_re
     for name in ("__init__.py", "_pdf_child.py", "pypdf.py"):
         (decoy / name).write_text(shadow)
     (decoy.parent / "pypdf.py").write_text(shadow)
+    (decoy.parent / "json.py").write_text(shadow)  # the bootstrap's first import
+    (decoy.parent / "importlib").mkdir()
+    (decoy.parent / "importlib" / "__init__.py").write_text(shadow)
     monkeypatch.chdir(decoy.parent)
     monkeypatch.setenv("PYTHONPATH", str(decoy.parent))
     monkeypatch.setenv("PYTHONINSPECT", "1")
     assert pdf_text(tmp_path / "a.pdf") == "Hello\n"
+
+
+def test_a_program_that_is_not_the_reader_is_a_refusal_not_text(tmp_path, monkeypatch):
+    _pdf(tmp_path / "a.pdf", ["Hello"])
+    monkeypatch.setattr(sys, "executable", "/bin/echo")
+    with pytest.raises(ValueError, match="^not a readable .pdf file$"):
+        pdf_text(tmp_path / "a.pdf")
+    monkeypatch.setattr(sys, "executable", "")
+    with pytest.raises(ValueError, match="no Python"):
+        pdf_text(tmp_path / "a.pdf")
+
+
+def test_the_file_name_never_reaches_the_command_line(tmp_path, monkeypatch):
+    import subprocess
+
+    path = tmp_path / "Hans Jensen.pdf"
+    _pdf(path, ["Hello"])
+    seen = []
+    real = subprocess.run
+
+    def spy(args, **kw):
+        seen.append(args)
+        return real(args, **kw)
+
+    monkeypatch.setattr(subprocess, "run", spy)
+    assert pdf_text(path) == "Hello\n"
+    assert seen and not any("Hans" in a for a in seen[0]), seen
 
 
 def test_the_child_reads_with_the_memory_cap(tmp_path, monkeypatch):
@@ -146,7 +177,9 @@ def test_the_child_reads_with_the_memory_cap(tmp_path, monkeypatch):
     _pdf(tmp_path / "a.pdf", ["Hello"])
     monkeypatch.setattr(documents, "MAX_PDF_MEMORY_BYTES", 16 * 1024 * 1024)
     # too little memory even to load the reader
-    with pytest.raises(ValueError, match="^(no usable PDF reader|not a readable .pdf file)$"):
+    with pytest.raises(
+        ValueError, match="^(no usable PDF reader|not a readable .pdf file)$"
+    ):
         pdf_text(tmp_path / "a.pdf")
 
 
