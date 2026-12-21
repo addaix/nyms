@@ -50,9 +50,13 @@ def _decode(data: bytes, where: str) -> str:
     """*data* as text, or a ``ValueError`` that names the encoding and where (never the
     bytes themselves: they may be part of a name)."""
     wide = data[:2] in (b"\xff\xfe", b"\xfe\xff") or b"\x00" in data
-    hint = f"convert it first, for example with iconv -f {'utf-16' if wide else 'latin1'} -t {TEXT_ENCODING}"
+    source = "utf-16 (or utf-32)" if wide else "latin1"
+    hint = f"convert it first, for example with iconv -f {source} -t {TEXT_ENCODING}"
     if b"\x00" in data:  # UTF-16 without a byte-order mark decodes, as letters and NULs
-        raise ValueError(f"{where} holds NUL bytes, so it is no {TEXT_ENCODING.upper()} text; {hint}")
+        raise ValueError(
+            f"{where} holds NUL bytes, so it is no {TEXT_ENCODING.upper()} text (it may be "
+            f"UTF-16 or UTF-32, or binary); {hint}"
+        )
     try:
         return data.decode(TEXT_ENCODING)
     except UnicodeDecodeError as e:

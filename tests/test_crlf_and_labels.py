@@ -67,8 +67,9 @@ def test_a_label_with_lower_case_words_is_never_part_of_a_name(text, label):
 
 @pytest.mark.parametrize("surname", ["Tel", "Fax"])
 def test_a_rare_surname_that_is_also_a_label_word_joins_its_name(surname):
-    # nyms#110: Tel and Fax are surnames too (NOBODYS_NAMES); "Tel:" is still a label
-    out = _ps().pseudonymise(f"Vi talte med Mette\n{surname} sagde: ja").text
+    # nyms#110: Tel and Fax are surnames too (NOBODYS_NAMES); "Tel:" and "Tel privat:" are
+    # still labels, so the surname joins its name only where no colon follows
+    out = _ps().pseudonymise(f"Vi talte med Mette\n{surname} og hendes mand").text
     assert not re.search(rf"\b{surname}\b", out), out
     out = _ps().pseudonymise(f"Hilsen Mette Holm\n{surname}: 12 34 56 78").text
     assert f"{surname}:" in out, out
@@ -175,7 +176,18 @@ def test_every_address_of_a_run_is_found(text, addresses):
 
 
 @pytest.mark.parametrize(
-    "label", ["Tel nr.: 12 34 56 78", "Tel. nr.: 12 34 56 78", "Tel no.: +44 20 7946 0000", "Fax nr: 12 34 56 79", "Fax no.: 12 34 56 79"]
+    "label",
+    [
+        "Tel nr.: 12 34 56 78",
+        "Tel. nr.: 12 34 56 78",
+        "Tel no.: +44 20 7946 0000",
+        "Fax nr: 12 34 56 79",
+        "Fax no.: 12 34 56 79",
+        "Tel privat: 12 34 56 78",
+        "Tel. direkte: 12 34 56 78",
+        "Fax kontor: 12 34 56 79",
+        "Tel work: +44 20 7946 0000",
+    ],
 )
 def test_a_phone_label_with_its_number_word_stops_the_name_above_it(label):
     ps = _ps()
@@ -190,3 +202,10 @@ def test_a_phone_label_with_its_number_word_stops_the_name_above_it(label):
 def test_a_lone_surname_after_a_sign_off_above_a_label_line():
     out = _ps().pseudonymise("Venlig hilsen\nQuorndal\nNote that I am away").text
     assert "Quorndal" not in out, out
+
+
+def test_the_left_extended_detector_refuses_what_it_does_not_read():
+    from nyms.detect import LeftExtendedDetector
+
+    with pytest.raises(ValueError, match="reads no validate"):
+        LeftExtendedDetector("e", "EMAIL", re.compile("@x"), validate=lambda m: False)

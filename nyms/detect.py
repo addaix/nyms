@@ -126,6 +126,13 @@ class LeftExtendedDetector(Detector):
 
     left: re.Pattern = re.compile(r"[\w.+-]")
 
+    def __post_init__(self):
+        if self.validate or self.context or self.value_of or self.group:
+            raise ValueError(
+                f"{type(self).__name__} {self.name!r} reads no validate, context, "
+                "value_of or group: its span is the anchor extended to the left"
+            )
+
     def __call__(self, text: str) -> Iterator[Span]:
         prev = 0
         for m in self.pattern.finditer(text):
@@ -304,8 +311,8 @@ _LABEL = (
     rf"(?:{_LABEL_SHAPE}"
     rf"|(?=[{_UC}])(?i:{'|'.join(re.escape(w) for w in sorted(LABEL_HEADS, key=len, reverse=True))})"
     rf"(?![{_UC}{_LC}\d])(?:(?:[ \t.-]+[{_LC}\d][{_LC}\d]*){{0,2}}\.?{_HSPACE}?:|[ \t]+[{_LC}])"
-    # Tel and Fax are surnames too: a label only before a colon ("Tel nr.:", "Fax no:")
-    rf"|(?=[{_UC}])(?i:tel|fax)\.?(?:[ \t.-]+(?i:nr|no|nummer|number)\.?)?{_HSPACE}?:)"
+    # Tel and Fax are surnames too: a label only before a colon ("Tel nr.:", "Fax privat:")
+    rf"|(?=[{_UC}])(?i:tel|fax)(?![{_UC}{_LC}\d])(?:[ \t.-]+[{_LC}\d][{_LC}\d]*){{0,2}}\.?{_HSPACE}?:)"
 )
 _NSEP = rf"(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL}))"
 #: Initials take the same separators as the words: "H.\nC. Andersen", wrapped between them,
