@@ -286,3 +286,25 @@ def test_two_texts_with_one_output_collide_in_either_order():
         original = p.mapping.original("[PERSON_1]")
         expected = f"{original} ringede. {original} igen."
         assert p.reidentify(r1.text).text == expected == p.reidentify(r2.text).text
+
+
+@pytest.mark.parametrize("keyed", [False, True])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Rapport_23 45 67 89",
+        "Rapport_23.45.67.89",
+        "a12.03.24.56",
+        "Se fil_010190-1234",
+    ],
+)
+def test_a_surrogate_glued_to_a_word_round_trips(text, keyed):
+    """nyms#129: a bracketed or hashed surrogate right after a word character comes back
+    whole, not as ``Rapport_[23 45 67 89]``."""
+    from nyms import KeyedHash, Pseudonymiser
+
+    kw = {"strategy": KeyedHash(b"k" * 32)} if keyed else {}
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, **kw)
+    out = p.pseudonymise(text).text
+    assert out != text
+    assert p.reidentify(out).text == text

@@ -1020,13 +1020,16 @@ def _tolerant_pattern(
             # bare ``TYPE_digest`` still identifies it (the digest is unique by construction)
             pieces = [re.escape(p) for p in canon(s).split("_")]
             loose = r"[\s_\-]*".join(pieces)
-            alts.append(rf"#{{1,3}}\s*(?i:{loose})#{{0,2}}|(?i:{loose})(?![\w])")
+            alts.append(
+                rf"#{{1,3}}\s*(?i:{loose})#{{0,2}}|(?<![\w])(?i:{loose})(?![\w])"
+            )
         elif s.startswith("[") and s.endswith("]"):
             pieces = [re.escape(p) for p in canon(s).split("_")]
             loose = r"[\s_\-]*".join(pieces)
-            alts.append(rf"\[\s*(?i:{loose})\s*\]|(?i:{loose})(?![\w])")
+            alts.append(rf"\[\s*(?i:{loose})\s*\]|(?<![\w])(?i:{loose})(?![\w])")
         else:
-            alts.append(r"\s+".join(re.escape(p) for p in s.split()) + r"(?![\w])")
+            words = r"\s+".join(re.escape(p) for p in s.split())
+            alts.append(rf"(?<![\w]){words}(?![\w])")
     body = "|".join(alts)
     if parts:
         words = "|".join(re.escape(w) for w in sorted(parts, key=len, reverse=True))
@@ -1034,10 +1037,12 @@ def _tolerant_pattern(
         full = rf"(?!(?:{body}))"  # "Mr Zodiac Zodiac": the full name wins, not "Mr Zodiac"
         body = (
             rf"(?:{body})"
-            rf"|(?P<titled>(?P<title>(?:{titles})\.?\s+){full}(?P<part>{words})(?![\w]))"
-            rf"|(?P<alone>(?P<apart>{words})(?![\w]))"
+            rf"|(?<![\w])(?P<titled>(?P<title>(?:{titles})\.?\s+){full}(?P<part>{words})(?![\w]))"
+            rf"|(?<![\w])(?P<alone>(?P<apart>{words})(?![\w]))"
         )
-    return re.compile(r"(?<![\w])(?:" + body + r")")
+    # a word boundary before every form that starts with a word character; a bracketed or
+    # hashed token is matched whole even when glued to a word ("Rapport_[PHONE_1]", nyms#129)
+    return re.compile(body)
 
 
 def _new_positions(
