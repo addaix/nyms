@@ -514,8 +514,10 @@ def test_pronouns_that_are_also_names_are_dropped_only_in_lower_case():
 
 
 def test_lower_case_names_of_chat_are_never_dropped():
-    # the review of nyms#79: lower-case chat names people with these ("hej hans", "hi min")
-    for name in ["hans", "han", "vi", "man", "min", "an", "sine", "my", "mine"]:
+    # the reviews of nyms#79 and nyms#98: lower-case chat names people with these ("hej hans",
+    # "hi min", "hej sine")
+    names = ["hans", "han", "vi", "man", "min", "an", "sine", "dine", "my", "mine", "sig", "den"]
+    for name in names:
         got = [s.text for s in _detector(Labelled((name, "person")))(f"hej {name}!")]
         assert got == [name], (name, got)
 

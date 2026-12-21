@@ -106,10 +106,11 @@ PERSON_STOP_WORDS = (
 
 #: Pronouns that are also names, so not in :data:`PRONOUNS`: a model's PERSON span made only
 #: of these, written in lower case, is noise (nyms#98). "you" and "her" in running text are
-#: pronouns; "You" and "Her" may be surnames and are kept (fail closed). Left off, because
-#: lower-case chat names people with them ("hej hans", "hi min", "hej sine", the reviews of
-#: nyms#79 and nyms#98): the given names han, hans, vi, man, min, an, sine, my, mine. Kept on,
-#: as surnames that rarely stand alone in lower case: he, du, din, dine, sin, sit, hun, ham.
+#: pronouns; "You" and "Her" may be surnames and are kept (fail closed). Each word here is
+#: a surname or a name abroad (He, She, Her, You, Du, Sin, Sit, De, Hun, Din, Ham) that
+#: hardly stands alone in lower case. Left off, because lower-case chat names people with
+#: them or their short forms ("hej hans", "hi min", "hej sine": the reviews of nyms#79 and
+#: nyms#98): han, hans, vi, man, min, an, sine, dine, my, mine, sig, den.
 PERSON_LOWER_CASE_STOP_WORDS = frozenset(
-    "he she her you ham sit sin sig din dine de den hun du".split()
+    "he she her you ham sit sin din de hun du".split()
 )
