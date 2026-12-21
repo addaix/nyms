@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c3e19674"></script>
+    <script src="../../_static/documentation_options.js?v=6799126d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.58" />
+  <meta name="docsearch:version" content="0.0.59" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -838,6 +838,38 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">OverlappingDetector</span><span class="p">(</span><span class="n">Detector</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A regex detector whose *pattern* is a lookahead read from every start (its span in</span>
+<span class="sd">    a named group), so candidates may overlap: a number whose first digits another span</span>
+<span class="sd">    takes ("Nørregade 14 23 45 67 89": the house number) is still found from a later</span>
+<span class="sd">    start. A candidate inside another is dropped: it is not a second value but a piece of</span>
+<span class="sd">    the first ("12 34 56 78" of "+45 12 34 56 78", which an allow-list may keep whole).</span>
+
+<span class="sd">    &gt;&gt;&gt; d = next(d for d in default_detectors() if d.name == "dk_phone")</span>
+<span class="sd">    &gt;&gt;&gt; [s.text for s in d("Nørregade 14 23 45 67 89")]</span>
+<span class="sd">    ['14 23 45 67', '23 45 67 89']</span>
+<span class="sd">    &gt;&gt;&gt; [s.text for s in d("+45 12 34 56 78")]</span>
+<span class="sd">    ['+45 12 34 56 78']</span>
+<span class="sd">    """</span>
+
+    <span class="c1">#: The same span read left to right without overlaps (its span in the same named</span>
+    <span class="c1">#: group), whose candidates are merged in: a number right after another one</span>
+    <span class="c1">#: ("23 45 67 89-34 56 78 90") is one the overlapping read may not start inside.</span>
+    <span class="n">plain</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">Span</span><span class="p">]:</span>
+        <span class="n">spans</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__call__</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">plain</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">spans</span> <span class="o">+=</span> <span class="n">Detector</span><span class="o">.</span><span class="fm">__call__</span><span class="p">(</span><span class="n">replace</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pattern</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">plain</span><span class="p">),</span> <span class="n">text</span><span class="p">)</span>
+        <span class="n">reach</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
+        <span class="k">for</span> <span class="n">span</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">spans</span><span class="p">),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="o">-</span><span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="n">span</span><span class="o">.</span><span class="n">end</span> <span class="o">&lt;=</span> <span class="n">reach</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">reach</span> <span class="o">=</span> <span class="n">span</span><span class="o">.</span><span class="n">end</span>
+            <span class="k">yield</span> <span class="n">span</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">LeftExtendedDetector</span><span class="p">(</span><span class="n">Detector</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""A regex detector whose *pattern* finds an anchor (``@example.dk``) and whose span is</span>
 <span class="sd">    extended to the left over the characters *left* matches, never into the previous span:</span>
@@ -978,6 +1010,11 @@ window.runMermaid = runMermaid;</script>
     <span class="n">text</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">cpr_date_ok</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[ \xa0]"</span><span class="p">,</span> <span class="n">text</span><span class="p">):</span>
+        <span class="c1"># the parts spaced apart are also how date-led voucher, invoice and order numbers</span>
+        <span class="c1"># are written ("Bilag 230101 0001"): read only beside a CPR word (the context</span>
+        <span class="c1"># boost), never on the checksum, which one such number in eleven passes (nyms#105)</span>
+        <span class="k">return</span> <span class="mf">0.35</span>
     <span class="n">score</span> <span class="o">=</span> <span class="mf">0.9</span> <span class="k">if</span> <span class="s2">"-"</span> <span class="ow">in</span> <span class="n">text</span> <span class="k">else</span> <span class="mf">0.7</span>
     <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">score</span> <span class="o">+</span> <span class="p">(</span><span class="mf">0.1</span> <span class="k">if</span> <span class="n">cpr_mod11_ok</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">))</span>
 
@@ -989,7 +1026,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_dk_phone_validate</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">):</span>
-    <span class="n">text</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"phone"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"+"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"00"</span><span class="p">):</span>
         <span class="k">return</span> <span class="mf">1.0</span>
     <span class="k">return</span> <span class="mf">0.7</span> <span class="k">if</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\s.-]"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span> <span class="k">else</span> <span class="mf">0.4</span>
@@ -1064,8 +1101,13 @@ window.runMermaid = runMermaid;</script>
 <span class="c1"># pulled into the street.</span>
 <span class="n">_STREET_INITIALS</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">]\.</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">?)</span><span class="se">{{</span><span class="s2">1,3</span><span class="se">}}</span><span class="s2">"</span>
 <span class="n">_DK_STREET</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_STREET_INITIALS</span><span class="si">}</span><span class="s2">)?</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">(?:\s</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">)</span><span class="se">{{</span><span class="s2">0,3</span><span class="se">}}</span><span class="s2">"</span>
-<span class="c1"># A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor).</span>
-<span class="n">_DK_FLOOR</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?:,?\s(?:st|kl|\d{1,2})\.(?:\s?(?:th|tv|mf|sal)\.?)?)?"</span>
+<span class="c1"># A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor),</span>
+<span class="c1"># never the day of a date ("Nørregade 4 3.4.2024", nyms#105); a floor and door ("2.1") stay</span>
+<span class="c1"># one, so a time written "12.30" right after an address is taken into it (over, not under).</span>
+<span class="n">_DK_FLOOR</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"(?:,?\s(?:st|kl|\d{1,2}(?!\.\d{1,3}\.))\.(?:\d{1,3}(?![.\d]))?"</span>
+    <span class="sa">r</span><span class="s2">"(?:\s?(?:th|tv|mf|sal)\.?)?)?"</span>
+<span class="p">)</span>
 <span class="c1"># Danish towns may end in a postal district letter, on the town's line: "København N",</span>
 <span class="c1"># "København SV", "Aarhus C", "Odense M", "Viby J" (C, M and J were missing: "8000 Aarhus C"</span>
 <span class="c1"># left the C beside the address, nyms#86). One of the new letters then ". Capital" may be</span>
@@ -1479,7 +1521,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">Detector</span><span class="p">(</span>
             <span class="s2">"cpr"</span><span class="p">,</span>
             <span class="s2">"CPR"</span><span class="p">,</span>
-            <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;![\d])\d</span><span class="si">{6}</span><span class="s2">-?\d</span><span class="si">{4}</span><span class="s2">(?![\d])"</span><span class="p">),</span>
+            <span class="c1"># a space between the parts too ("CPR 010190 1234", a no-break space in Word and</span>
+            <span class="c1"># PDF text), as the mapping already reads it; scored by _cpr_validate</span>
+            <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;![\d])\d</span><span class="si">{6}</span><span class="s2">(?:-|[ \xa0](?=\d</span><span class="si">{4}</span><span class="s2">(?![\d])))?\d</span><span class="si">{4}</span><span class="s2">(?![\d])"</span><span class="p">),</span>
             <span class="mf">0.9</span><span class="p">,</span>
             <span class="n">_cpr_validate</span><span class="p">,</span>
             <span class="n">context</span><span class="o">=</span><span class="p">(</span>
@@ -1487,7 +1531,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"cpr-nr"</span><span class="p">,</span>
                 <span class="s2">"cpr-nummer"</span><span class="p">,</span>
                 <span class="s2">"personnummer"</span><span class="p">,</span>
+                <span class="s2">"personnr"</span><span class="p">,</span>
                 <span class="s2">"person nr"</span><span class="p">,</span>
+                <span class="s2">"pers.nr"</span><span class="p">,</span>
+                <span class="s2">"pers. nr"</span><span class="p">,</span>
                 <span class="s2">"fødselsnummer"</span><span class="p">,</span>
             <span class="p">),</span>
         <span class="p">),</span>
@@ -1513,14 +1560,22 @@ window.runMermaid = runMermaid;</script>
         <span class="n">LeftExtendedDetector</span><span class="p">(</span>
             <span class="s2">"email"</span><span class="p">,</span> <span class="s2">"EMAIL"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"@[\w-]+(?:\.[\w-]+)+"</span><span class="p">),</span> <span class="mf">1.0</span>
         <span class="p">),</span>
-        <span class="n">Detector</span><span class="p">(</span>
+        <span class="n">OverlappingDetector</span><span class="p">(</span>
             <span class="s2">"dk_phone"</span><span class="p">,</span>
             <span class="s2">"PHONE"</span><span class="p">,</span>
+            <span class="c1"># read from every start, so candidates may overlap: in "Nørregade 14 23 45 67</span>
+            <span class="c1"># 89" the house number takes "14" and "23 45 67 89" is still a phone (nyms#105)</span>
             <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-                <span class="sa">r</span><span class="s2">"(?&lt;![\d+])(?:\+45[\s.-]?|0045[\s.-]?)?(?:\d</span><span class="si">{2}</span><span class="s2">[\s.-]?)</span><span class="si">{3}</span><span class="s2">\d</span><span class="si">{2}</span><span class="s2">(?![\d])"</span>
+                <span class="sa">r</span><span class="s2">"(?=(?P&lt;phone&gt;(?&lt;![\d+])(?&lt;!\d[.-])(?:\+45[\s.-]?|0045[\s.-]?)?"</span>
+                <span class="sa">r</span><span class="s2">"(?:\d</span><span class="si">{2}</span><span class="s2">[\s.-]?)</span><span class="si">{3}</span><span class="s2">\d</span><span class="si">{2}</span><span class="s2">(?![\d])))"</span>
             <span class="p">),</span>
             <span class="mf">0.7</span><span class="p">,</span>
             <span class="n">_dk_phone_validate</span><span class="p">,</span>
+            <span class="n">group</span><span class="o">=</span><span class="s2">"phone"</span><span class="p">,</span>
+            <span class="n">plain</span><span class="o">=</span><span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+                <span class="sa">r</span><span class="s2">"(?P&lt;phone&gt;(?&lt;![\d+])(?:\+45[\s.-]?|0045[\s.-]?)?"</span>
+                <span class="sa">r</span><span class="s2">"(?:\d</span><span class="si">{2}</span><span class="s2">[\s.-]?)</span><span class="si">{3}</span><span class="s2">\d</span><span class="si">{2}</span><span class="s2">(?![\d]))"</span>
+            <span class="p">),</span>
             <span class="n">context</span><span class="o">=</span><span class="p">(</span><span class="s2">"tlf"</span><span class="p">,</span> <span class="s2">"telefon"</span><span class="p">,</span> <span class="s2">"mobil"</span><span class="p">,</span> <span class="s2">"mob"</span><span class="p">,</span> <span class="s2">"phone"</span><span class="p">,</span> <span class="s2">"tel"</span><span class="p">,</span> <span class="s2">"ring"</span><span class="p">),</span>
         <span class="p">),</span>
         <span class="n">Detector</span><span class="p">(</span>
