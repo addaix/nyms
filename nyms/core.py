@@ -119,7 +119,9 @@ CAVEAT = (
 
 @dataclass
 class Result:
-    """What :meth:`Pseudonymiser.pseudonymise` returns. Spans refer to the NFC-normalised input."""
+    """What :meth:`Pseudonymiser.pseudonymise` returns. Spans refer to the normalised input
+    (NFC, line ends ``\\n``); :attr:`text` has ``\\r\\n`` again when the input used them
+    throughout, so slice the normalised input (:func:`nyms.detect.normalise_text`), not it."""
 
     text: str
     replaced: list[Span]

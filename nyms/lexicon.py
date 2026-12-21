@@ -32,12 +32,13 @@ NOBODYS_NAMES = frozenset({"ceo", "cfo", "cto", "tlf", "mobil", "telefon"})
 #: first words of a field label whose later words may be lower case ("Sent from:", "Mobile
 #: phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as
 #: before "Subject:" (nyms#87). Only known first words: "Holm sagde:" is a surname wrapped
-#: into prose, and a shape rule cannot tell the two apart. Lower case, compared casefolded.
+#: into prose, and a shape rule cannot tell the two apart. Never a word that is also a name
+#: (Case, Date, Dato, Reg). Lower case, compared casefolded.
 LABEL_HEADS = frozenset(
     """
-    sent sendt mobile mobil phone tlf telefon tel fax e-mail email mail date dato subject
-    emne vedr re fwd address adresse cpr cpr-nr cvr cvr-nr reg kontonr account web website
-    homepage case sag sagsnr journal journalnr ref reference attachment attachments bilag
+    sent sendt mobile mobil phone tlf telefon tel fax e-mail email mail subject
+    emne vedr re fwd address adresse cpr cpr-nr cvr cvr-nr kontonr account web website
+    homepage sag sagsnr journal journalnr ref reference attachment attachments bilag
     note bemærk received modtaget reply svar private privat work arbejde direct direkte
     """.split()
 )

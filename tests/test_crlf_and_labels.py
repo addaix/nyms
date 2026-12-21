@@ -64,3 +64,48 @@ def test_a_label_with_lower_case_words_is_never_part_of_a_name(text, label):
 def test_a_surname_wrapped_into_prose_still_joins_its_name():
     out = _ps().pseudonymise("Vi talte med Mette\nHolm sagde: ja").text
     assert not re.search(r"\bHolm\b", out), out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Hans\nNote" + "." * 500,
+        "Indhold\nBilag " + "." * 500 + " 5",
+        "Hr.  Bilag" + "." * 500,
+    ],
+)
+def test_a_run_of_dots_after_a_label_word_is_read_in_linear_time(text):
+    import time
+
+    start = time.perf_counter()
+    _ps().pseudonymise(text * 20)
+    assert time.perf_counter() - start < 2.0
+
+
+@pytest.mark.parametrize(
+    "text, name",
+    [
+        ("Vi talte med Steve\nCase sagde: ja", "Case"),
+        ("Hr.  Case skrev: noget", "Case"),
+    ],
+)
+def test_a_surname_that_is_also_a_label_word_is_still_replaced(text, name):
+    out = _ps().pseudonymise(text).text
+    assert not re.search(rf"\b{name}\b", out), out
+
+
+def test_batched_texts_keep_their_own_line_ends(tmp_path, monkeypatch):
+    import nyms.text
+    from nyms.text import pseudonymise_texts
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setenv("NYMS_KEY", "ab" * 32)
+    nyms.text._cache.clear()
+    try:
+        texts = ["Til: Mette Holm\r\nHej\r\n", "Til: Anne Berg\nHej\n"]
+        out = pseudonymise_texts(texts, project="crlf", detection="deterministic")
+    finally:
+        nyms.text._cache.clear()
+    assert out[0].endswith("\r\n") and "\r" not in out[1], out
+    assert "Holm" not in out[0] and "Berg" not in out[1], out

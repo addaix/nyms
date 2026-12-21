@@ -272,12 +272,15 @@ _HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
 #: unless the next line opens a label ("To:", "Subject:"), which a name never swallows
 #: (nyms#80). A blank line, and the other line separators, always end a name. A surname
 #: that wraps onto a line and takes a colon reads as a label: a shape rule cannot tell them apart.
+_LABEL_SHAPE = rf"{_CAP_WORD}(?:[ \t-]{_CAP_WORD}){{0,2}}\.?{_HSPACE}?:"
+#: At a line start, also a known label word, capitalised, then at most one lower-case word or
+#: number ("Sent from:", "Cpr-nr.:", "Mobil 2:"): "From: Hans\nSent from: phone" kept "Sent"
+#: in the name (nyms#87). Separator and word classes are disjoint: a run of dots ("Bilag
+#: .....") is matched one way only, never in polynomially many.
 _LABEL = (
-    rf"(?:{_CAP_WORD}(?:[ \t-]{_CAP_WORD}){{0,2}}"
-    # or a known label word, capitalised, then up to two words in any case ("Sent from:",
-    # "Cpr-nr.:"): "From: Hans\nSent from: phone" kept "Sent" in the name (nyms#87)
+    rf"(?:{_LABEL_SHAPE}"
     rf"|(?=[{_UC}])(?i:{'|'.join(re.escape(w) for w in sorted(LABEL_HEADS, key=len, reverse=True))})"
-    rf"(?![{_UC}{_LC}])(?:[ \t.-]+[\w.]+){{0,2}})\.?{_HSPACE}?:"
+    rf"(?![{_UC}{_LC}\d])(?:[ \t.-]+[{_LC}\d][{_LC}\d]*)?\.?{_HSPACE}?:)"
 )
 _NSEP = rf"(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL}))"
 #: Initials take the same separators as the words: "H.\nC. Andersen", wrapped between them,
@@ -438,7 +441,7 @@ _TITLES = (
 #: one line break with up to three blanks around it but not into a label line.
 _TITLE_SEP = (
     rf"(?:{_HSPACE}(?!{_HSPACE})(?!{_CAP_WORD}\.{_HSPACE}?:)"
-    rf"|{_HSPACE}{{2,3}}(?!{_HSPACE})(?!{_LABEL})"
+    rf"|{_HSPACE}{{2,3}}(?!{_HSPACE})(?!{_LABEL_SHAPE})"
     rf"|{_HSPACE}{{0,3}}(?:\r\n?|\n){_HSPACE}{{0,3}}(?!{_LABEL}))"
 )
 #: The name never starts with a title word that is used as one (abbreviated with a period, or
