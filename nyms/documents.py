@@ -195,7 +195,7 @@ def _read_pdf_in_child(path: Path, limits: dict) -> str:
         "sys.exit(m.main([sys.argv[1], d['path'], sys.argv[2]]))"
     )
     request = {
-        "sys_path": [p for p in sys.path if p],
+        "sys_path": [p for p in sys.path if isinstance(p, str) and p],
         "path": os.fsdecode(path),
     }
     child_limits = {**limits, "max_memory_bytes": MAX_PDF_MEMORY_BYTES}

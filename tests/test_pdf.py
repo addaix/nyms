@@ -154,6 +154,12 @@ def test_a_program_that_is_not_the_reader_is_a_refusal_not_text(tmp_path, monkey
         pdf_text(tmp_path / "a.pdf")
 
 
+def test_a_path_object_on_sys_path_does_not_break_the_reader(tmp_path, monkeypatch):
+    _pdf(tmp_path / "a.pdf", ["Hello"])
+    monkeypatch.setattr(sys, "path", [*sys.path, tmp_path, b"/bytes"])
+    assert pdf_text(tmp_path / "a.pdf") == "Hello\n"
+
+
 def test_the_file_name_never_reaches_the_command_line(tmp_path, monkeypatch):
     import subprocess
 
