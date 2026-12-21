@@ -319,3 +319,12 @@ def test_an_alias_opening_with_a_bracketed_surrogate_still_wins_over_it():
     p.mapping.alias("ORG", "Nordlys Holding ApS", first + " Nord")
     back = p.reidentify(f"{first} Nord betaler; {first} ringer.").text
     assert back == "Nordlys Holding ApS betaler; Acme A/S ringer."
+
+
+def test_an_alias_with_a_leading_space_is_grouped_as_the_word_it_matches():
+    """nyms#129 review r3: ``" Nord"`` matches ``Nord`` at a word start, so it competes
+    with (and loses to) the longer alias ``Nord Holding``, as on main."""
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    p.mapping.alias("ORG", "Acme A/S", " Nord")
+    p.mapping.alias("ORG", "Nordlys Holding ApS", "Nord Holding")
+    assert p.reidentify("Nord Holding betaler.").text == "Nordlys Holding ApS betaler."

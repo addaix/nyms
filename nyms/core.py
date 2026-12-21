@@ -1032,7 +1032,9 @@ def _tolerant_pattern(
             worded.append(rf"(?i:{loose})(?![\w])")
         else:
             exact = r"\s+".join(re.escape(p) for p in s.split()) + r"(?![\w])"
-            if re.match(r"\w", s):
+            if re.match(
+                r"\w", s.lstrip()
+            ):  # the form drops leading space, so must its group
                 worded.append(exact)
             else:  # an alias such as "[ORG_1] Nord": in the group of its first character
                 glued.append(rf"(?<![\w]){exact}")
