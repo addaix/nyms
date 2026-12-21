@@ -479,6 +479,38 @@ _DATE = re.compile(
     rf"|(?<![\w]){_MONTHS_EN}\s\d{{1,2}}(?:st|nd|rd|th)?(?:,?\s\d{{4}})?\b"
 )
 
+_NUMERIC_DATE = re.compile(r"(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})")
+#: A phone written with dots, four pairs: never a date and two more digits.
+_DOTTED_PHONE = re.compile(r"(?<!\d)(?<!\d\.)\d{2}\.\d{2}\.\d{2}\.\d{2}(?!\d|\.\d)")
+
+
+def _date_validate(m: re.Match):
+    """Drop a numeric date that is part of a phone written with dots (``Tlf.
+    12.03.24.56``: four pairs, nothing more on either side), or that no calendar has:
+    neither day-month (``23.04``) nor month-day (``04/23``) fits. Either would beat the
+    phone and leave it in clear (nyms#127). Bounds only (31 days, 12 months): a day the
+    month lacks (``30.02``) is still a date as written.
+
+    >>> ok = lambda t: bool(_date_validate(_DATE.search(t)))
+    >>> [ok(t) for t in ("23.04.24", "04/23/2024", "2024-03-05", "23.45.67", "12.34.56")]
+    [True, True, True, False, False]
+    >>> [ok(t) for t in ("Tlf. 12.03.24.56", "1.2.2024.2.2.2024", "12.03.2024.14.30")]
+    [False, True, True]
+    """
+    num = _NUMERIC_DATE.fullmatch(m.group(0))
+    if num is None:
+        return True  # a date written with a month name
+    for phone in _DOTTED_PHONE.finditer(m.string, max(0, m.start() - 9)):
+        if phone.start() > m.start():
+            break
+        if m.end() <= phone.end():
+            return False
+    a, b, c = (int(x) for x in num.groups())
+    if len(num.group(1)) == 4:  # ISO: year-month-day
+        return 1 <= b <= 12 and 1 <= c <= 31
+    return (1 <= a <= 31 and 1 <= b <= 12) or (1 <= a <= 12 and 1 <= b <= 31)
+
+
 _CASE_ID_CODE = re.compile(r"\b(?:BS|SS|B|S|K|V)-\d{1,6}/\d{4}(?:-[A-Z]{3})?\b")
 _CASE_ID_LABELLED = re.compile(
     r"(?i:(?:sagsnr|sags\s?nr|j\.?\s?nr|journalnr|sag\s?nr|case\s(?:no|number)|ref\.?\s?nr)\.?\s*:?\s*)(?P<id>[A-Z0-9][\w\-/]{3,}(?<![.,;]))"
@@ -894,7 +926,7 @@ def default_detectors(
             0.6,
         ),
         Detector("amount", "AMOUNT", _AMOUNT, 0.95),
-        Detector("date", "DATE", _DATE, 0.9),
+        Detector("date", "DATE", _DATE, 0.9, _date_validate),
         Detector("case_id", "CASE_ID", _CASE_ID_CODE, 0.9),
         Detector("case_id_labelled", "CASE_ID", _CASE_ID_LABELLED, 0.9, None, "id"),
         Detector(
