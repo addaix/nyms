@@ -604,3 +604,25 @@ def test_a_stop_word_name_beside_a_job_word_stays_a_name(text):
 def test_a_company_under_a_same_line_sign_off_is_the_company():
     out = _ps().pseudonymise("Mvh. Zerlinda B. Markovitz\nAcme ApS").text
     assert out == "Mvh. [PERSON_1]\n[ORG_1]", out
+
+
+def test_a_signed_name_over_an_office_line_still_spreads():
+    ps = _ps()
+    ps.pseudonymise("Med venlig hilsen\nAnne Holm\nKontor Aarhus")
+    assert "Holm" not in ps.pseudonymise("Mød Holm i morgen.").text
+
+
+@pytest.mark.parametrize("text", [
+    "Cheers\nAnne Holm\nMarkovitz Quorndal",
+    "Mvh.\nAnne Holm\nJensen",
+])
+def test_the_line_under_a_first_name_signature_stays_a_name(text):
+    out = _ps().pseudonymise(text).text
+    assert not re.search(r"Holm|Markovitz|Quorndal|Jensen", out), out
+
+
+def test_a_declared_name_over_two_lines_round_trips():
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Anne Holm Jensen"])
+    text = "Mvh.\nAnne Holm\nJensen"
+    out = ps.pseudonymise(text).text
+    assert ps.reidentify(out).text == text, out

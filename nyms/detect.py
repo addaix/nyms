@@ -96,6 +96,8 @@ class ReadFrom:
     pos: int
     cap: float = 1.0
     keep_rest: bool = False
+    #: when set, the match's first line (up to *pos*) is a span itself at this score
+    head_score: float | None = None
 
 
 @dataclass(frozen=True)
@@ -131,6 +133,20 @@ class Detector:
                 v = self.validate(m)
                 if isinstance(v, ReadFrom):  # the rest of the match is read again
                     end = m.end(self.group)
+                    if v.head_score is not None:
+                        a = m.start(self.group)
+                        b = v.pos - 1
+                        while b > a and text[b - 1] in " \t\r":
+                            b -= 1
+                        if b > a:
+                            yield Span(
+                                a,
+                                b,
+                                self.entity_type,
+                                text[a:b],
+                                round(min(cap, v.head_score), 3),
+                                self.name,
+                            )
                     if m.start() < v.pos < end:  # always forward
                         found = False
                         for span in self._spans(
@@ -648,15 +664,7 @@ def _heuristic_name_validate(m: re.Match):
         if whole is False:
             return False
         pos = m.string.index("\n", m.start("name")) + 1
-        # nothing read there alone ("Olek", "Maj Hansen", "Olek van Quorndal"): the rest
-        # stays the name main's whole run held, unless it is all role, heading or stop words
-        rest = [w.casefold().strip(".,") for w in m.string[pos : m.end("name")].split()]
-        keep = (
-            not all(w in _NOT_A_REST for w in rest)
-            and not all(w in NAME_STOPWORDS for w in rest)
-            and not _ORG_NAME.match(m.string, pos)  # "Acme ApS": a company's
-        )
-        return ReadFrom(pos, cap=whole, keep_rest=keep)
+        return ReadFrom(pos, cap=whole, keep_rest=_rest_is_a_name(m, pos))
     # a run that opens with a word that is no given name is described_name's (nyms#108)
     return False if _described_name_validate(m) else _prose_score(m)
 
@@ -683,6 +691,19 @@ def _at_sentence_start(text: str, i: int) -> bool:
     while i > 0 and text[i - 1].isspace():
         i -= 1
     return i == 0 or text[i - 1] in ".!?:"
+
+
+def _rest_is_a_name(m: re.Match, pos: int) -> bool:
+    """Whether the lines of *m* from *pos* on, when nothing reads a name there alone
+    ("Olek", "Maj Hansen", "Olek van Quorndal"), stay the name main's whole match held:
+    not when every word is a role, heading or job word, or every word a stop word, or
+    when they open a company ("Acme ApS")."""
+    rest = [w.casefold().strip(".,") for w in m.string[pos : m.end("name")].split()]
+    return (
+        not all(w in _NOT_A_REST for w in rest)
+        and not all(w in NAME_STOPWORDS for w in rest)
+        and not _ORG_NAME.match(m.string, pos)
+    )
 
 
 #: Words that alone are never a name under a labelled one ("Senior Partner", "Summary").
@@ -960,8 +981,14 @@ def gazetteer_detector(
     value_of_name: Callable[[str], str | None] | None = None,
     single_word_score: float = 0.85,
     short_name_letters: int = 0,
+    whole_names: Iterable[str] = (),
 ) -> Detector:
     """A detector for a list of known names (full names or first names), case-insensitive.
+
+    A match that runs over a line break from a name read from its place (under a sign-off
+    or a person label) gives up its next line, which is read on its own, unless the whole
+    match is one of *whole_names* (names declared whole, "Anne Holm\\nJensen") or the
+    detector is one of a project's known names (``known_*``).
 
     A first name followed by capitalised words extends to the full name when *surname_tail*
     is true. A genitive ``s`` on the last word stays in the span; the mapping store decides
@@ -998,13 +1025,30 @@ def gazetteer_detector(
         rf"(?<![{_UC}{_LC}])(?P<name>(?:(?i:{alt}){short_alt})(?:-{_CAP_WORD})?{tail})(?:(?:'s|’s|s)(?![{_UC}{_LC}])|(?![{_UC}{_LC}]))"
     )
 
+    # what a project already knows is matched whole, never cut at a line (nyms#113)
+    known = name.startswith("known_")
+    whole = {" ".join(n.split()).casefold() for n in whole_names}
+
     def validate(m: re.Match):
         name = m.group("name")
         if not name[0].isupper():
             return False
-        if "\n" in name and _labels_its_first_line(m):
-            # the first line is a name read from its place; the next line is its own
-            return ReadFrom(m.string.index("\n", m.start("name")) + 1)
+        if (
+            not known
+            and "\n" in name
+            and " ".join(name.split()).casefold() not in whole
+            and _labels_its_first_line(m)
+        ):
+            # the first line is a name read from its place, and this name; the next line
+            # is read on its own, and stays this name's when nothing reads it alone
+            pos = m.string.index("\n", m.start("name")) + 1
+            head = m.string[m.start("name") : pos].split()
+            return ReadFrom(
+                pos,
+                cap=score,
+                keep_rest=_rest_is_a_name(m, pos),
+                head_score=score if len(head) > 1 else min(score, single_word_score),
+            )
         words = name.split()
         head = words[0]
         # "Ib-Ole", "Bo-Erik": a compound with a capitalised second part is a name
@@ -1167,6 +1211,7 @@ def default_detectors(
         )
         for n, p in _CREDENTIAL_PATTERNS
     )
+    names = [n for n in names if n and n.strip()]
     if languages:
         detectors.append(
             gazetteer_detector(
@@ -1174,9 +1219,9 @@ def default_detectors(
                 name="first_names",
                 score=0.9,
                 short_name_letters=SHORT_NAME_LETTERS,
+                whole_names=names,
             )
         )
-    names = [n for n in names if n and n.strip()]
     if names:
         detectors.append(gazetteer_detector(names, name="known_names", score=1.0))
     return detectors
