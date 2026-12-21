@@ -5,7 +5,7 @@
       "10150817", "Mette Kirstine Holm", "36.000 kr.", "1234 kontonr. 5678901234",
       "DKK 12.500", "Freja Lindqvist", "DK50 0040 0440 1162 43", "150.000 kr.",
       "Nørrebrogade 112, 3. th., 2200 København N", "Vesterbrogade 45, 1620 København V",
-      "BS-4521/2026-KBH", "Mette Holm"
+      "BS-4521/2026-KBH", "Mette Holm", "Quorndahl"
     ],
     "must_detect_kept": ["15. marts 2024", "20.03.2024", "1. juni 2024", "2. september 2025", "https://example.dk/sager/4521"]
   },

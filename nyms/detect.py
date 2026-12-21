@@ -33,12 +33,12 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from importlib import resources
 from typing import Protocol, runtime_checkable
 
-from nyms.lexicon import LABEL_HEADS, NOBODYS_NAMES, name_words
+from nyms.lexicon import LABEL_HEADS, NOBODYS_NAMES, NOT_GIVEN_NAMES, name_words
 from nyms.spans import Span, resolve_overlaps
 from nyms.taxonomy import SURROGATE_TYPE
 
@@ -487,8 +487,10 @@ _TITLE_NAME = re.compile(
     rf"{_TITLES}{_TITLE_SEP}{_NOT_A_TITLE}(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
 )
 
+#: two to four capitalised words; ``first`` and ``rest`` split them for
+#: :func:`_described_name_validate`
 _HEURISTIC_NAME = re.compile(
-    rf"(?<![{_UC}{_LC}\-])(?P<name>(?:{_INITIALS}|{_CAP_WORD})(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}){{1,3}})(?![{_UC}{_LC}])"
+    rf"(?<![{_UC}{_LC}\-])(?P<name>(?P<first>{_INITIALS}|{_CAP_WORD}){_NSEP}(?P<rest>(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}){{0,2}}))(?![{_UC}{_LC}])"
 )
 
 _ORG_SUFFIX = r"(?:ApS|A/S|I/S|IVS|K/S|P/S|Ltd\.?|Limited|Inc\.?|LLC|LLP|PLC|GmbH|AG|SA|S\.A\.|BV|B\.V\.|AB|AS|ASA|Oy|Oyj|Corp\.?|Co\.|Holding|Fonden|Foundation)"
@@ -529,26 +531,81 @@ HEADING_WORDS = frozenset(
 )
 
 
+#: How far either side of a name a line's ends are looked for (characters).
+LINE_WINDOW = 256
+
+
 def _is_heading_or_label(m: re.Match, *, min_words: int = 3) -> bool:
     """The match is a whole line of at least *min_words* words ("Quarterly Review Summary")
     or a label before a colon ("Medical Record Number: 123"): Title Case, but a heading or a
     form field, not a name. A two-word line alone may be a signature, so it stays a name."""
     text, start, end = m.string, m.start("name"), m.end("name")
-    line_start = text.rfind("\n", 0, start) + 1
-    line_end = text.find("\n", end)
-    line_end = len(text) if line_end < 0 else line_end
-    prev = text[:line_start].rstrip()
-    signature = prev.endswith(",")  # "Regards," then the sender's name on its own line
+    if text[end : end + 1] == ":":
+        return True
+    # the line's ends, looked for within LINE_WINDOW only: a name with that much text
+    # beside it on its line is no whole line (and a long line costs no full scan)
+    lo, hi = max(0, start - LINE_WINDOW), min(len(text), end + LINE_WINDOW)
+    nl = text.rfind("\n", lo, start)
+    line_end = text.find("\n", end, hi)
+    if (nl < 0 and lo > 0) or (line_end < 0 and hi < len(text)):
+        return False
+    line_start = nl + 1
+    line_end = hi if line_end < 0 else line_end
+    i = line_start  # the last character before the line, past white space, never copied
+    floor = max(0, line_start - LINE_WINDOW)
+    while i > floor and text[i - 1].isspace():
+        i -= 1
+    if i == floor and floor > 0 and text[i - 1].isspace():
+        return False  # that much white space above: read as no heading, the name stays
+    signature = i > 0 and text[i - 1] == ","  # "Regards," then the sender's name below
     whole_line = (
         not signature
         and len(m.group("name").split()) >= min_words
         and not text[line_start:start].strip(" \t#*-•>")
         and not text[end:line_end].strip()
     )
-    return whole_line or text[end : end + 1] == ":"
+    return whole_line
+
+
+def _described(m: re.Match) -> bool:
+    """The match opens with a word that is no given name and stands before a surname
+    (:data:`~nyms.lexicon.NOT_GIVEN_NAMES`: "Bager Jensen", "Familien Jensen") that is not
+    also one of the name's own words ("Smed Smed Hansen": Smed is a surname too)."""
+    first = m.group("first").casefold()
+    return first in NOT_GIVEN_NAMES and first not in re.split(
+        r"[\s-]+", m.group("rest").casefold()
+    )
 
 
 def _heuristic_name_validate(m: re.Match):
+    """The heuristic's score for a capitalised run, or ``False``; a run that opens with a
+    word that is no given name is :func:`_described_name_validate`'s."""
+    return False if _described_name_validate(m) else _heuristic_score(m)
+
+
+def _described_name_validate(m: re.Match):
+    """"Bager Jensen", "Hotel Christiansen": the surname alone, at the score the whole run
+    would have had, so the word before it never stands for the person (nyms#108)."""
+    if not _described(m):
+        return False
+    # the first capitalised word of the rest (after a particle: "Familien de Quorndahl")
+    rest = [
+        w for w in m.group("rest").split() if not re.fullmatch(_PARTICLE, w, re.IGNORECASE)
+    ]
+    if not rest or rest[0].casefold() in NAME_STOPWORDS:
+        return False
+    return _heuristic_score(m)
+
+
+def _at_sentence_start(text: str, i: int) -> bool:
+    """Only white space between the start of *text* or the end of a sentence (``.!?:``) and
+    position *i*; reads back over the white space only, never copies the text."""
+    while i > 0 and text[i - 1].isspace():
+        i -= 1
+    return i == 0 or text[i - 1] in ".!?:"
+
+
+def _heuristic_score(m: re.Match):
     words = m.group("name").split()
     if (
         words[0].casefold().rstrip(".") in NAME_STOPWORDS
@@ -570,9 +627,7 @@ def _heuristic_name_validate(m: re.Match):
         return False
     if _is_heading_or_label(m, min_words=3) and not first_name:
         return False
-    before = m.string[: m.start()].rstrip()
-    sentence_start = not before or before[-1] in ".!?:\n"
-    return 0.4 if sentence_start else 0.5
+    return 0.4 if _at_sentence_start(m.string, m.start()) else 0.5
 
 
 #: a bundled first name this short ("Ib", "Bo", "Ea") is also a word: it counts only in
@@ -801,6 +856,14 @@ def default_detectors(
             _heuristic_name_validate,
             "name",
         ),
+        Detector(
+            "described_name",
+            "PERSON",
+            _HEURISTIC_NAME,
+            0.5,
+            _described_name_validate,
+            "rest",
+        ),
     ]
     detectors.extend(
         Detector(
@@ -828,6 +891,38 @@ def default_detectors(
     return detectors
 
 
+def _not_before_a_name(
+    validate: Validator, *, value_of: Callable[[str], str | None]
+) -> Validator:
+    """*validate*, refusing a match where it opens a run that ``described_name`` takes
+    ("Smed" in "Smed Hansen": the word describes the surname after it, with the same
+    pattern, particles and line breaks included), unless every word of that surname stands
+    for the same known person as the match (*value_of*: "Smed Jensen" after "Peter Smed
+    Jensen")."""
+
+    def refuse_before_a_name(m: re.Match):
+        run = _HEURISTIC_NAME.match(m.string, m.start("name"))
+        if run is not None and run.start("first") == m.start("name"):
+            if _described_name_validate(run) is not False:
+                own = value_of(m.group("name"))
+                own_words = {w.casefold() for w in (own or "").split()}
+                if not own_words:
+                    return False
+                for w in run.group("rest").split():
+                    if re.fullmatch(_PARTICLE, w, re.IGNORECASE):
+                        continue
+                    key = w.casefold()
+                    if key not in own_words:
+                        key = re.sub(r"(?:'s|’s|s)$", "", key)
+                    # the person's own word, standing for no one else
+                    other = value_of(key)
+                    if key not in own_words or other not in (None, own):
+                        return False
+        return validate(m)
+
+    return refuse_before_a_name
+
+
 def name_components(
     full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_NAMES
 ) -> dict[str, str]:
@@ -842,9 +937,18 @@ def name_components(
     {'rasmus': 'Rasmus Jensen', 'mette': 'Mette Jensen'}
     """
     owners: dict[str, set[str]] = {}
+    full_names = list(full_names)
+    # a name that is the tail of a longer known name ("Smed Jensen" of "Peter Smed Jensen")
+    # is that person's; it owns no word, or the person's own words would have two owners
+    tails = {
+        " ".join(w.casefold() for w in words[i:])
+        for words in (f.split() for f in full_names)
+        for i in range(1, len(words) - 1)
+        if words[i].casefold() in NOT_GIVEN_NAMES  # "Marie Holm" may be someone else
+    }
     for full in full_names:
         words = full.split()
-        if len(words) < 2:
+        if len(words) < 2 or full.casefold() in tails:
             continue
         for w in words:
             key = w.casefold().strip(".,")
@@ -946,19 +1050,54 @@ def known_values_detectors(
     components = name_components(
         persons, nobodys_names=NOBODYS_NAMES - name_words(extra_names)
     )
-    if components:
+    # a word the project holds as a value of its own ("Holm", after "Hr. Holm") stands for
+    # that value, not for a longer name that shares it: the same text, the same token
+    lone = {p.casefold(): p for p in persons if len(p.split()) == 1}
+    components = {k: lone.get(k, v) for k, v in components.items()}
+    # a word that is no given name ("Smed", "Familien") stands for its person only when no
+    # capitalised word follows it: before one, it describes that name ("Familien Jensen")
+    described = {k: v for k, v in components.items() if k in NOT_GIVEN_NAMES}
+
+    def value_of_component(text: str) -> str | None:
+        return components.get(
+            re.sub(r"(?:'s|’s|s)$", "", text.casefold()),
+            components.get(text.casefold()),
+        )
+
+    for part, followed in ((components.keys() - described.keys(), True), (described, False)):
+        if not part:
+            continue
+        d = gazetteer_detector(
+            part,
+            name="known_components",
+            entity_type="PERSON",
+            score=0.95,
+            surname_tail=False,
+            single_word_score=0.95,
+            value_of_name=value_of_component,
+        )
+        if not followed:
+            d = replace(
+                d, validate=_not_before_a_name(d.validate, value_of=value_of_component)
+            )
+        out.append(d)
+    # the tail of a known name that opens with a word that is no given name ("Smed Jensen"
+    # of "Peter Smed Jensen") is matched whole, standing for itself: described_name would
+    # leave the word out and the surname would stand alone
+    tails = {
+        " ".join(words[i:])
+        for words in (p.split() for p in persons)
+        for i in range(1, len(words) - 1)
+        if words[i].casefold() in NOT_GIVEN_NAMES
+    }
+    if tails:
         out.append(
             gazetteer_detector(
-                components,
+                tails,
                 name="known_components",
                 entity_type="PERSON",
                 score=0.95,
                 surname_tail=False,
-                single_word_score=0.95,
-                value_of_name=lambda text: components.get(
-                    re.sub(r"(?:'s|’s|s)$", "", text.casefold()),
-                    components.get(text.casefold()),
-                ),
             )
         )
     surrogates = sorted({r.surrogate for r in recs}, key=len, reverse=True)
