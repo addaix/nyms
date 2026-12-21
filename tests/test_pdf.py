@@ -146,9 +146,10 @@ def test_no_package_in_the_working_directory_or_environment_stands_in_for_the_re
 
 def test_a_program_that_is_not_the_reader_is_a_refusal_not_text(tmp_path, monkeypatch):
     _pdf(tmp_path / "a.pdf", ["Hello"])
-    monkeypatch.setattr(sys, "executable", "/bin/echo")
-    with pytest.raises(ValueError, match="^not a readable .pdf file$"):
-        pdf_text(tmp_path / "a.pdf")
+    if os.name == "posix":  # a program that is not Python, and exits 0
+        monkeypatch.setattr(sys, "executable", "/bin/echo")
+        with pytest.raises(ValueError, match="^not a readable .pdf file$"):
+            pdf_text(tmp_path / "a.pdf")
     monkeypatch.setattr(sys, "executable", "")
     with pytest.raises(ValueError, match="no Python"):
         pdf_text(tmp_path / "a.pdf")
