@@ -491,7 +491,7 @@ def test_words_that_are_also_names_are_never_stop_words():
     names = ["Min", "An", "Sin", "Mine", "Vi", "Hun", "De", "Den", "Sig", "Din", "Dine", "Han",
              "Sine", "My", "Du", "Or", "He", "She", "Her", "You", "Sit", "Person", "Dear",
              "Sender", "A. Min", "Patient Min", "Customer An", "Customer He", "Kunde", "Leder",
-             "Chef", "Herr"]
+             "Chef", "Herr", "Ham"]
     fake = Labelled(*[(n, "person") for n in names])
     text = " | ".join(names)
     got = {s.text for s in _detector(fake)(text)}
@@ -511,6 +511,12 @@ def test_pronouns_that_are_also_names_are_dropped_only_in_lower_case():
     fake = Labelled(*[(w, "person") for w in words])
     got = [s.text for s in _detector(fake)(" | ".join(words))]
     assert got == ["You", "He", "Her", "Du", "YOU", "you and Ada", "Customer He"], got
+
+
+def test_the_lower_case_set_shares_no_word_with_the_stop_words():
+    from nyms.lexicon import PERSON_LOWER_CASE_STOP_WORDS, PERSON_STOP_WORDS
+
+    assert PERSON_LOWER_CASE_STOP_WORDS.isdisjoint(PERSON_STOP_WORDS)
 
 
 def test_lower_case_names_of_chat_are_never_dropped():
