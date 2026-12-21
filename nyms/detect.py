@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from contextvars import ContextVar
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
@@ -206,14 +207,30 @@ def normalise_text(text: str) -> str:
 
 
 def detect_raw(
-    text: str, detectors: Iterable[DetectorLike] | None = None
+    text: str,
+    detectors: Iterable[DetectorLike] | None = None,
+    *,
+    phones: Iterable[DetectorLike] | None = None,
 ) -> list[Span]:
-    """Run *detectors* (default: :func:`default_detectors`); every span, overlaps included."""
-    detectors = default_detectors() if detectors is None else detectors
-    found: list[Span] = []
-    for d in detectors:
-        found.extend(d(text))
-    return found
+    """Run *detectors* (default: :func:`default_detectors`); every span, overlaps included.
+
+    A date inside a four-pair phone shape ("12.03.24.56") gives way when a phone detector
+    of the same pass puts a phone on that shape. *phones* names those detectors (default:
+    the regex ``PHONE`` detectors among *detectors*), so a set without one keeps the date
+    and its digits are still replaced. Their spans are worked out once per pass and
+    forgotten when it ends: no text outlives the call (nyms#133).
+    A context copied during the pass (an asyncio task a detector starts) holds them
+    until it ends."""
+    detectors = list(default_detectors() if detectors is None else detectors)
+    readers = phone_readers(detectors) if phones is None else tuple(phones)
+    token = _PHONE_PASS.set((readers, {}))
+    try:
+        found: list[Span] = []
+        for d in detectors:
+            found.extend(d(text))
+        return found
+    finally:
+        _PHONE_PASS.reset(token)
 
 
 def detect(text: str, detectors: Iterable[DetectorLike] | None = None) -> list[Span]:
@@ -341,15 +358,69 @@ _INTL_PHONE = Detector(
 )
 
 
-@lru_cache(maxsize=8)
+#: The phone detectors of the detection pass under way, and what they found in each text
+#: (set by :func:`detect_raw`, forgotten when it returns).
+_PHONE_PASS: ContextVar[tuple[tuple, dict] | None] = ContextVar(
+    "nyms_phone_pass", default=None
+)
+
+
+def phone_readers(detectors: Iterable[DetectorLike]) -> tuple:
+    """The detectors a date inside a four-pair phone shape gives way to, in a pass of
+    *detectors*: their regex ``PHONE`` detectors, plus the default ones when another of
+    them may put a phone (it declares ``PHONE``, or no single type: a model, a wrapper),
+    which is never run a second time to find out (nyms#133).
+
+    >>> [d.name for d in phone_readers(default_detectors())]
+    ['dk_phone', 'intl_phone']
+    >>> phone_readers([d for d in default_detectors() if d.entity_type == "DATE"])
+    ()
+    """
+    detectors = list(detectors)
+    found = [
+        d for d in detectors if isinstance(d, Detector) and d.entity_type == "PHONE"
+    ]
+    if any(
+        not isinstance(d, Detector) and detector_entity_type(d) in ("PHONE", None)
+        for d in detectors
+    ):
+        found += [d for d in (_DK_PHONE, _INTL_PHONE) if d not in found]
+    return tuple(found)
+
+
+@dataclass(frozen=True)
+class _DateDetector(Detector):
+    """The date detector: called on its own, outside :func:`detect_raw`, it still works
+    the phone spans out once per call (with the default phone detectors)."""
+
+    def __call__(self, text: str) -> Iterator[Span]:
+        if _PHONE_PASS.get() is not None:
+            yield from super().__call__(text)
+            return
+        token = _PHONE_PASS.set(((_DK_PHONE, _INTL_PHONE), {}))
+        try:
+            spans = list(super().__call__(text))
+        finally:
+            _PHONE_PASS.reset(token)
+        yield from spans
+
+
 def _phone_starts_by_end(text: str) -> dict[int, frozenset[int]]:
-    """Where the phone detectors put a phone in *text* (its starts, by its end), worked
-    out once per text (nyms#130)."""
+    """Where the phone detectors put a phone in *text* (its starts, by its end): those of
+    the pass under way, worked out once per text and pass; outside a pass (a detector
+    called on its own) the default ones, every time (nyms#130, nyms#133)."""
+    passing = _PHONE_PASS.get()
+    readers, memo = passing if passing is not None else ((_DK_PHONE, _INTL_PHONE), None)
+    if memo is not None and text in memo:
+        return memo[text]
     starts: dict[int, set[int]] = {}
-    for d in (_DK_PHONE, _INTL_PHONE):
+    for d in readers:
         for span in d(text):
             starts.setdefault(span.end, set()).add(span.start)
-    return {end: frozenset(v) for end, v in starts.items()}
+    found = {end: frozenset(v) for end, v in starts.items()}
+    if memo is not None:
+        memo[text] = found
+    return found
 
 
 def _iban_validate(m: re.Match):
@@ -974,7 +1045,7 @@ def default_detectors(
             0.6,
         ),
         Detector("amount", "AMOUNT", _AMOUNT, 0.95),
-        Detector("date", "DATE", _DATE, 0.9, _date_validate),
+        _DateDetector("date", "DATE", _DATE, 0.9, _date_validate),
         Detector("case_id", "CASE_ID", _CASE_ID_CODE, 0.9),
         Detector("case_id_labelled", "CASE_ID", _CASE_ID_LABELLED, 0.9, None, "id"),
         Detector(
