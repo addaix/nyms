@@ -576,3 +576,43 @@ def test_dry_overlay_reuses_the_base_detectors(tmp_path):
     q.pseudonymise("Mette Holm ringede.")  # a new record on the overlay only
     assert p.mapping.surrogate_of("PERSON", "Mette Holm") is None
     assert p._known(p.names) is base_known
+
+
+def test_cli_a_crlf_file_round_trips_through_path_and_out(tmp_path, monkeypatch):
+    # nyms#110
+    import io
+    import cw
+    from nyms.tools import _dispatch_funcs
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
+    original = "Kære Hans Jensen,\r\nRing på 12 34 56 78.\r\n\r\nMvh\r\n".encode("utf-8")
+    (tmp_path / "in.txt").write_bytes(original)
+    run = lambda *argv: cw.dispatch(_dispatch_funcs, convention=cw.Convention(naming=cw.BY_NAME_IF_KWONLY), argv=[*argv, "--project", "t1"], out=io.StringIO())  # noqa: E731
+    assert run("pseudonymise", "--path", str(tmp_path / "in.txt"), "--out", str(tmp_path / "o.txt")) == 0
+    middle = (tmp_path / "o.txt").read_bytes()
+    assert b"Jensen" not in middle and middle.count(b"\r\n") == original.count(b"\r\n")
+    assert run("reidentify", "--path", str(tmp_path / "o.txt"), "--out", str(tmp_path / "back.txt")) == 0
+    assert (tmp_path / "back.txt").read_bytes() == original
+
+
+def test_text_that_is_not_utf8_is_refused_with_the_encoding_named(tmp_path, monkeypatch):
+    import io
+    import sys
+    from nyms.tools import _read
+
+    latin1 = "Hans Jensen, Århus".encode("latin-1")
+    monkeypatch.setattr(sys, "stdin", type("Stdin", (), {"buffer": io.BytesIO(latin1)})())
+    with pytest.raises(ValueError, match="stdin is not UTF-8 text") as e:
+        _read("", "-")
+    assert "Jensen" not in str(e.value) and "\\xc5" not in str(e.value)
+    (tmp_path / "l1.txt").write_bytes(latin1)
+    with pytest.raises(ValueError, match="UTF-8"):
+        _read("", str(tmp_path / "l1.txt"))
+    # UTF-16 without a byte-order mark would decode as letters and NULs: refused too
+    (tmp_path / "u16.txt").write_bytes("Hans Jensen".encode("utf-16-le"))
+    with pytest.raises(ValueError, match="NUL bytes.*iconv -f utf-16"):
+        _read("", str(tmp_path / "u16.txt"))
+    (tmp_path / "bom.txt").write_bytes("Hans Jensen".encode("utf-16"))
+    with pytest.raises(ValueError, match="iconv -f utf-16"):
+        _read("", str(tmp_path / "bom.txt"))

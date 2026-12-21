@@ -117,6 +117,34 @@ class Detector:
             )
 
 
+@dataclass(frozen=True)
+class LeftExtendedDetector(Detector):
+    """A regex detector whose *pattern* finds an anchor (``@example.dk``) and whose span is
+    extended to the left over the characters *left* matches, never into the previous span:
+    one pass, linear in the text, where a pattern that may start anywhere in a long run of
+    such characters is tried at every position of it (quadratic, nyms#110)."""
+
+    left: re.Pattern = re.compile(r"[\w.+-]")
+
+    def __post_init__(self):
+        if self.validate or self.context or self.value_of or self.group:
+            raise ValueError(
+                f"{type(self).__name__} {self.name!r} reads no validate, context, "
+                "value_of or group: its span is the anchor extended to the left"
+            )
+
+    def __call__(self, text: str) -> Iterator[Span]:
+        prev = 0
+        for m in self.pattern.finditer(text):
+            start = m.start()
+            while start > prev and self.left.match(text, start - 1):
+                start -= 1
+            if start == m.start():  # nothing before the anchor
+                continue
+            prev = m.end()
+            yield Span(start, prev, self.entity_type, text[start:prev], self.score, self.name)
+
+
 @lru_cache(maxsize=None)
 def _context_re(words: tuple[str, ...]) -> re.Pattern:
     return re.compile(
@@ -273,14 +301,18 @@ _HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
 #: (nyms#80). A blank line, and the other line separators, always end a name. A surname
 #: that wraps onto a line and takes a colon reads as a label: a shape rule cannot tell them apart.
 _LABEL_SHAPE = rf"{_CAP_WORD}(?:[ \t-]{_CAP_WORD}){{0,2}}\.?{_HSPACE}?:"
-#: At a line start, also a known label word, capitalised, then at most one lower-case word or
-#: number ("Sent from:", "Cpr-nr.:", "Mobil 2:"): "From: Hans\nSent from: phone" kept "Sent"
-#: in the name (nyms#87). Separator and word classes are disjoint: a run of dots ("Bilag
-#: .....") is matched one way only, never in polynomially many.
+#: At a line start, also a known label word, capitalised (:data:`~nyms.lexicon.LABEL_HEADS`,
+#: never a surname), then up to two lower-case words or numbers and a colon ("Sent from:",
+#: "Cpr-nr.:", "Mobile phone number:"), or a lower-case word without one ("Sent from my
+#: iPhone", "Note that"): "From: Hans\nSent from: phone" kept "Sent" in the name (nyms#87,
+#: nyms#110). Separator and word classes are disjoint: a run of dots ("Bilag .....") is
+#: matched one way only, never in polynomially many.
 _LABEL = (
     rf"(?:{_LABEL_SHAPE}"
     rf"|(?=[{_UC}])(?i:{'|'.join(re.escape(w) for w in sorted(LABEL_HEADS, key=len, reverse=True))})"
-    rf"(?![{_UC}{_LC}\d])(?:[ \t.-]+[{_LC}\d][{_LC}\d]*)?\.?{_HSPACE}?:)"
+    rf"(?![{_UC}{_LC}\d])(?:(?:[ \t.-]+[{_LC}\d][{_LC}\d]*){{0,2}}\.?{_HSPACE}?:|[ \t]+[{_LC}])"
+    # Tel and Fax are surnames too: a label only before a colon ("Tel nr.:", "Fax privat:")
+    rf"|(?=[{_UC}])(?i:tel|fax)(?![{_UC}{_LC}\d])(?:[ \t.-]+[{_LC}\d][{_LC}\d]*){{0,2}}\.?{_HSPACE}?:)"
 )
 _NSEP = rf"(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL}))"
 #: Initials take the same separators as the words: "H.\nC. Andersen", wrapped between them,
@@ -689,7 +721,9 @@ def default_detectors(
             ),
         ),
         Detector("dk_vat", "CVR", re.compile(r"\bDK\s?\d{8}\b"), 0.95),
-        Detector("email", "EMAIL", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), 1.0),
+        # starts only where its run starts: a long run of dots or letters without an "@" is
+        # read once, not once from every character (nyms#110)
+        LeftExtendedDetector("email", "EMAIL", re.compile(r"@[\w-]+(?:\.[\w-]+)+"), 1.0),
         Detector(
             "dk_phone",
             "PHONE",

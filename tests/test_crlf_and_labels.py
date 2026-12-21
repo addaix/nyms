@@ -50,6 +50,10 @@ def test_mixed_line_ends_come_out_as_lf():
         ("Name: Hans\nMobile phone: 12 34 56 78", "Mobile phone:"),
         ("Navn: Hans\nCpr-nr.: 010190-1234", "Cpr-nr.:"),
         ("Fra: Mette Holm\nSendt den: 3. marts 2026", "Sendt den:"),
+        # nyms#110: two lower-case words, or one without a colon
+        ("Name: Hans Jensen\nMobile phone number: 1", "Mobile phone number:"),
+        ("Hilsen Hans\nSent from my iPhone", "Sent from my iPhone"),
+        ("Hilsen Mette Holm\nNote that the meeting moved", "Note that"),
     ],
 )
 def test_a_label_with_lower_case_words_is_never_part_of_a_name(text, label):
@@ -59,6 +63,16 @@ def test_a_label_with_lower_case_words_is_never_part_of_a_name(text, label):
     assert "Hans" not in out and "Mette" not in out, out
     stored = [r.original for r in ps.mapping.records() if r.entity_type == "PERSON"]
     assert not [v for v in stored if "\n" in v], stored
+
+
+@pytest.mark.parametrize("surname", ["Tel", "Fax"])
+def test_a_rare_surname_that_is_also_a_label_word_joins_its_name(surname):
+    # nyms#110: Tel and Fax are surnames too (NOBODYS_NAMES); "Tel:" and "Tel privat:" are
+    # still labels, so the surname joins its name only where no colon follows
+    out = _ps().pseudonymise(f"Vi talte med Mette\n{surname} og hendes mand").text
+    assert not re.search(rf"\b{surname}\b", out), out
+    out = _ps().pseudonymise(f"Hilsen Mette Holm\n{surname}: 12 34 56 78").text
+    assert f"{surname}:" in out, out
 
 
 def test_a_surname_wrapped_into_prose_still_joins_its_name():
@@ -109,3 +123,89 @@ def test_batched_texts_keep_their_own_line_ends(tmp_path, monkeypatch):
         nyms.text._cache.clear()
     assert out[0].endswith("\r\n") and "\r" not in out[1], out
     assert "Holm" not in out[0] and "Berg" not in out[1], out
+
+
+def test_a_batched_text_ending_in_a_lone_cr_keeps_it(tmp_path, monkeypatch):
+    # nyms#110: joined, its "\r" and the separator's line break read as one "\r\n"
+    import nyms.text
+    from nyms.text import pseudonymise_texts
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setenv("NYMS_KEY", "ab" * 32)
+    nyms.text._cache.clear()
+    try:
+        texts = ["Kære Mette Holm,\r", "x\r\n", "Kære Anne Berg,\r"]
+        batched = pseudonymise_texts(texts, project="cr", detection="deterministic")
+        alone = [pseudonymise_texts([t], project="cr", detection="deterministic")[0] for t in texts]
+    finally:
+        nyms.text._cache.clear()
+    assert batched == alone, (batched, alone)
+
+
+def test_the_email_detector_reads_a_long_run_without_an_at_sign_once():
+    # nyms#110: "Hans\nNote" + 200,000 dots took 119 s, every character a new start
+    import time
+
+    from nyms.detect import default_detectors
+
+    (email,) = [d for d in default_detectors() if d.name == "email"]
+    text = "Hans\nNote" + "." * 100_000 + " a.b+c@example.dk, " + "x" * 100_000 + " y@z.org"
+    start = time.perf_counter()
+    found = [s.text for s in email(text)]
+    assert time.perf_counter() - start < 1.0
+    assert found == ["a.b+c@example.dk", "y@z.org"]
+
+
+@pytest.mark.parametrize(
+    "text, addresses",
+    [
+        # a second address right after the first, as main found it
+        ("hans@x.dk..mette@y.dk", ["hans@x.dk", "..mette@y.dk"]),
+        ("a@b.dk+c@d.org", ["a@b.dk", "+c@d.org"]),
+        ("mailto:anne.holm+sag@example.dk>", ["anne.holm+sag@example.dk"]),
+        ("<.ø-æ@eksempel.dk>", [".ø-æ@eksempel.dk"]),
+        ("@example.dk alone, a@b", []),
+    ],
+)
+def test_every_address_of_a_run_is_found(text, addresses):
+    from nyms.detect import default_detectors
+
+    (email,) = [d for d in default_detectors() if d.name == "email"]
+    assert [s.text for s in email(text)] == addresses
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Tel nr.: 12 34 56 78",
+        "Tel. nr.: 12 34 56 78",
+        "Tel no.: +44 20 7946 0000",
+        "Fax nr: 12 34 56 79",
+        "Fax no.: 12 34 56 79",
+        "Tel privat: 12 34 56 78",
+        "Tel. direkte: 12 34 56 78",
+        "Fax kontor: 12 34 56 79",
+        "Tel work: +44 20 7946 0000",
+    ],
+)
+def test_a_phone_label_with_its_number_word_stops_the_name_above_it(label):
+    ps = _ps()
+    text = f"Hilsen Mette Holm\n{label}\nMette Holm ringede."
+    out = ps.pseudonymise(text).text
+    assert out.count("[PERSON_1]") == 2 and "[PERSON_2]" not in out, out
+    assert label.split()[0] in out
+    assert ps.reidentify(out).text == text
+
+
+@pytest.mark.xfail(strict=True, reason="nyms#87 trade-off: a lone surname above a lower-case label line")
+def test_a_lone_surname_after_a_sign_off_above_a_label_line():
+    out = _ps().pseudonymise("Venlig hilsen\nQuorndal\nNote that I am away").text
+    assert "Quorndal" not in out, out
+
+
+def test_the_left_extended_detector_refuses_what_it_does_not_read():
+    from nyms.detect import LeftExtendedDetector
+
+    with pytest.raises(ValueError, match="reads no validate"):
+        LeftExtendedDetector("e", "EMAIL", re.compile("@x"), validate=lambda m: False)
