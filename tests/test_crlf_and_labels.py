@@ -273,3 +273,16 @@ def test_two_texts_with_one_output_use_the_stored_original():
     back = p.reidentify(rc.text).text
     assert back == f"{original} ringede. {original} igen."  # neither text's own forms
     assert back != a
+
+
+def test_two_texts_with_one_output_collide_in_either_order():
+    a, c = (
+        "Mette\nHolm ringede. Mette Holm igen.",
+        "Mette Holm ringede. Mette Holm igen.",
+    )
+    for first, second in ((a, c), (c, a)):
+        p = Pseudonymiser("t", store={}, key=b"k" * 32)
+        r1, r2 = p.pseudonymise(first), p.pseudonymise(second)
+        original = p.mapping.original("[PERSON_1]")
+        expected = f"{original} ringede. {original} igen."
+        assert p.reidentify(r1.text).text == expected == p.reidentify(r2.text).text

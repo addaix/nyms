@@ -486,10 +486,11 @@ class Pseudonymiser:
         prev = self._forms.pop(key, None)
         if prev is not None and prev != forms:
             forms = {}  # two texts gave this output: neither's forms, the stored original
-        if forms or prev is not None:
-            self._forms[key] = forms  # (re)inserted last, so eviction drops the oldest
-            while len(self._forms) > FORMS_KEPT:
-                del self._forms[next(iter(self._forms))]
+        # every output gets an entry, even with no forms, so a later text with the same
+        # output is seen to collide; (re)inserted last, so eviction drops the oldest
+        self._forms[key] = forms
+        while len(self._forms) > FORMS_KEPT:
+            del self._forms[next(iter(self._forms))]
         return Result(
             out.replace("\n", "\r\n") if crlf else out,
             replaced,
