@@ -142,7 +142,9 @@ class LeftExtendedDetector(Detector):
             if start == m.start():  # nothing before the anchor
                 continue
             prev = m.end()
-            yield Span(start, prev, self.entity_type, text[start:prev], self.score, self.name)
+            yield Span(
+                start, prev, self.entity_type, text[start:prev], self.score, self.name
+            )
 
 
 @lru_cache(maxsize=None)
@@ -723,7 +725,9 @@ def default_detectors(
         Detector("dk_vat", "CVR", re.compile(r"\bDK\s?\d{8}\b"), 0.95),
         # starts only where its run starts: a long run of dots or letters without an "@" is
         # read once, not once from every character (nyms#110)
-        LeftExtendedDetector("email", "EMAIL", re.compile(r"@[\w-]+(?:\.[\w-]+)+"), 1.0),
+        LeftExtendedDetector(
+            "email", "EMAIL", re.compile(r"@[\w-]+(?:\.[\w-]+)+"), 1.0
+        ),
         Detector(
             "dk_phone",
             "PHONE",
