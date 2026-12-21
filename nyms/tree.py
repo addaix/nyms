@@ -5,7 +5,12 @@ one token in every file. **Everything else is left out of the output**, never co
 suffix (e-mail and HTML files included, since they hide text in encodings the detectors do
 not read), JSON or YAML with ``\\u`` escapes for the same reason, a file that is not UTF-8
 or not readable, hidden files, links. The output appears only when all of it was written,
-with a manifest (:data:`MANIFEST_NAME`) of each file's path, hash and span count.
+with a manifest (:data:`MANIFEST_NAME`) of each file's path, hash and span count, and of the
+state of the mapping it was written under (:func:`mapping_state`: salted, keyed digests, never
+a value, the key or the project's size). On the way back, a manifest at the top of the folder is compared with the mapping
+as it is then: when records were added or set aside since, or another key is in use, the
+result says so (:data:`MAPPING_CHECKS`) and a :class:`~nyms.errors.MappingChangedWarning` is
+issued.
 
 A Word document, or a PDF with the ``pdf`` extra, is read as text (:mod:`nyms.documents`) and written as ``<name>.docx.txt`` or ``<name>.pdf.txt``;
 the document itself is never copied.
@@ -36,18 +41,21 @@ called twice per file.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import re
 import shutil
 import unicodedata
 import uuid
+import warnings
 from collections.abc import Callable, Collection, Iterator, Mapping
 from pathlib import Path
 from types import MappingProxyType
 
 from nyms.core import NAME_TITLES, Pseudonymiser
 from nyms.documents import EXTRACTORS
+from nyms.errors import MappingChangedWarning
 
 TEXT_SUFFIXES = frozenset(
     {".txt", ".md", ".markdown", ".rst", ".csv", ".tsv", ".json", ".jsonl"}
@@ -61,7 +69,9 @@ _MIN_NAME_PART = 3
 _MAX_NAME_BYTES = 255
 _GENITIVE = r"(?:['’]?s)?"
 MANIFEST_NAME = "nyms-manifest.json"
-MANIFEST_VERSION = 1
+#: 2 adds ``mapping`` (:func:`mapping_state`); a manifest without it (version 1) restores
+#: as before, reported as ``"not recorded"``
+MANIFEST_VERSION = 2
 _NAME_SEPARATORS = re.compile(r"[_\-.]")
 _BRACKET_TOKEN = re.compile(r"\[[A-Z][A-Z_]*_\d+\]")
 
@@ -219,6 +229,102 @@ def _restore_name(stem: str, p: Pseudonymiser) -> str:
     return stem
 
 
+def mapping_state(p: Pseudonymiser, *, nonce: bytes | None = None) -> dict:
+    """``{"nonce": hex, "key": id or None, "digest": hex or None}``: which key and which state
+    of the mapping a tree is written under. Salted with a fresh *nonce*, so two folders cannot
+    be linked to each other or to a project; the digest
+    (:meth:`~nyms.mapping.MappingStore.state_digest`) is keyed with the project's key when it
+    has one (never creating one; one that cannot be read counts as none), else with the
+    project's :meth:`~nyms.core.Pseudonymiser.state_secret`, so nothing in it can be guessed.
+    With neither (a store the caller gave, and no key) the digest is ``None``.
+
+    >>> p = Pseudonymiser("demo", store={}, key=b"k" * 32)
+    >>> before = mapping_state(p, nonce=b"n")
+    >>> _ = p.pseudonymise("Mail ada@example.com")
+    >>> after = mapping_state(p, nonce=b"n")
+    >>> sorted(before), before["key"] == after["key"], before["digest"] == after["digest"]
+    (['digest', 'key', 'nonce'], True, False)
+    """
+    nonce = os.urandom(16) if nonce is None else nonce
+    key = _key_or_none(p)
+    secret = key if key is not None else p.state_secret(create=True)
+    return {
+        "nonce": nonce.hex(),
+        "key": None if key is None else _key_id(key, nonce),
+        "digest": None
+        if secret is None
+        else p.mapping.state_digest(key=secret, nonce=nonce),
+    }
+
+
+def _key_or_none(p: Pseudonymiser) -> bytes | None:
+    try:
+        return p.existing_key()
+    except (ValueError, OSError):  # a key named or kept somewhere that cannot be read
+        return None
+
+
+def _key_id(key: bytes, nonce: bytes) -> str:
+    return hmac.new(key, b"nyms key id\0" + nonce, hashlib.sha256).hexdigest()[:16]
+
+
+#: the largest manifest read on the way back; a larger one is "not recorded"
+MAX_MANIFEST_BYTES = 64 * 1024 * 1024
+#: what :func:`reidentify_tree` reports under ``mapping``, and the warning for each change
+MAPPING_CHECKS = MappingProxyType(
+    {
+        "unchanged": None,
+        "changed": "the mapping changed since this folder was written, or it was written "
+        "in another project: check what came back",
+        "other key": "this folder was written under another key of the project: "
+        "check what came back",
+        "no key": "this folder was written under a key or a mapping this project does not "
+        "have here (or cannot read): check what came back",
+        "not recorded": None,
+    }
+)
+
+
+def _mapping_check(source: Path, p: Pseudonymiser) -> str:
+    """One of :data:`MAPPING_CHECKS`: how the mapping now compares with the one *source*'s
+    manifest was written under (``"not recorded"``: no manifest, an unreadable one, one of
+    version 1, or one written with no digest). Issues the warning for a change; it names no
+    value."""
+    path = source / MANIFEST_NAME
+    try:
+        if path.is_symlink() or not path.is_file():  # a pipe would block for ever
+            return "not recorded"
+        with open(path, "rb") as f:
+            data = f.read(MAX_MANIFEST_BYTES + 1)
+        if len(data) > MAX_MANIFEST_BYTES:
+            return "not recorded"
+        written = json.loads(data.decode("utf-8")).get("mapping")
+        nonce = bytes.fromhex(written["nonce"])
+        was_key, was = written["key"], written["digest"]
+    except Exception:  # whatever the folder holds, a restore goes on as before
+        return "not recorded"
+    if was is None:
+        return "not recorded"
+    if was_key is not None:
+        key = _key_or_none(p)
+        status = (
+            "no key"
+            if key is None
+            else "other key"
+            if was_key != _key_id(key, nonce)
+            else None
+        )
+    else:
+        key = p.state_secret()
+        status = "no key" if key is None else None
+    if status is None:
+        now = p.mapping.state_digest(key=key, nonce=nonce)
+        status = "unchanged" if was == now else "changed"
+    if MAPPING_CHECKS[status]:
+        warnings.warn(MAPPING_CHECKS[status], MappingChangedWarning, stacklevel=3)
+    return status
+
+
 def _span_count(result) -> int:
     return sum(
         map(len, (result.replacements, result.post_replacements, result.transformed))
@@ -345,6 +451,7 @@ def pseudonymise_tree(
             {"path": t, "sha256": hashlib.sha256(d).hexdigest(), "spans": n}
             for t, d, n in planned
         ],
+        "mapping": mapping_state(p),
     }
     listing = (json.dumps(manifest, indent=2) + "\n").encode()
     _write_all(out, [(t, d) for t, d, _ in planned] + [(MANIFEST_NAME, listing)])
@@ -361,10 +468,14 @@ def reidentify_tree(
     """Put the originals back into every text file and name of *source* (edited or new files
     included), writing into the new folder *out*.
 
-    A name whose original would not be one plain path component keeps its token.
+    A name whose original would not be one plain path component keeps its token. ``mapping``
+    in the result compares the mapping with the one *source*'s manifest records (one of
+    :data:`MAPPING_CHECKS`); a change is also issued as a
+    :class:`~nyms.errors.MappingChangedWarning`.
     """
     source, out, p = Path(source), Path(out), pseudonymiser
     _check_folders(source, out)
+    mapping = _mapping_check(source, p)
     files, left_out = _text_files(source, suffixes)
     restored, unmatched, planned = 0, set(), []
     for relative, text in files:
@@ -382,4 +493,5 @@ def reidentify_tree(
         "restored": restored,
         "unmatched": sorted(unmatched),
         "left_out": left_out,
+        "mapping": mapping,
     }

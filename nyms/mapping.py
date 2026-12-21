@@ -37,6 +37,8 @@ True
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import json
 import re
 import threading
@@ -259,6 +261,24 @@ class MappingStore:
             "records",
             lambda: [Record.from_dict(self._store[s]) for s in list(self._store)],
         )
+
+    def state_digest(self, *, key: bytes, nonce: bytes) -> str:
+        """An HMAC under *key* of every surrogate, type and original, salted with *nonce* (so
+        two digests of one table cannot be linked): it changes when a record is added, set
+        aside or pointed at another value, and without *key* nothing in it can be guessed.
+
+        >>> m = MappingStore()
+        >>> a = m.state_digest(key=b"k" * 32, nonce=b"n")
+        >>> _ = m.resolve("EMAIL", "ada@example.com")
+        >>> a == m.state_digest(key=b"k" * 32, nonce=b"n"), a == m.state_digest(key=b"k" * 32, nonce=b"o")
+        (False, False)
+        """
+        mac = hmac.new(key, b"nyms mapping state\0" + nonce, hashlib.sha256)
+        for row in sorted(
+            (r.surrogate, r.entity_type, r.original) for r in self.records()
+        ):
+            mac.update(json.dumps(row).encode() + b"\n")
+        return mac.hexdigest()
 
     # -- the one write path ---------------------------------------------------
     def resolve(self, entity_type: str, text: str) -> tuple[str, str]:
