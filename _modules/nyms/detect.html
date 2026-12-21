@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=440a2162"></script>
+    <script src="../../_static/documentation_options.js?v=d78a2f11"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.51" />
+  <meta name="docsearch:version" content="0.0.53" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1269,6 +1269,19 @@ window.runMermaid = runMermaid;</script>
 <span class="n">SHORT_NAME_LETTERS</span> <span class="o">=</span> <span class="mi">2</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_bundled_names</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">languages</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Every ``{kind}_{lang}.txt`` and ``{kind}_{lang}_&lt;source&gt;.txt`` in ``nyms.data.names``</span>
+<span class="sd">    (sources and licences: its ``NOTICE.md``), casefolded."""</span>
+    <span class="n">folder</span> <span class="o">=</span> <span class="n">resources</span><span class="o">.</span><span class="n">files</span><span class="p">(</span><span class="s2">"nyms.data.names"</span><span class="p">)</span>
+    <span class="n">names</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">lang</span> <span class="ow">in</span> <span class="n">languages</span><span class="p">:</span>
+        <span class="n">pattern</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">lang</span><span class="si">}</span><span class="s2">(?:_[a-z]+)?\.txt"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">folder</span><span class="o">.</span><span class="n">iterdir</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">pattern</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">):</span>
+                <span class="n">names</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">f</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
+
+
 <span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">bundled_first_names</span><span class="p">(</span><span class="o">*</span><span class="n">languages</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The bundled first-name gazetteers (``da``, ``en``), casefolded.</span>
@@ -1276,16 +1289,19 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; 'rasmus' in bundled_first_names('da')</span>
 <span class="sd">    True</span>
 <span class="sd">    """</span>
-    <span class="n">languages</span> <span class="o">=</span> <span class="n">languages</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">"da"</span><span class="p">,</span> <span class="s2">"en"</span><span class="p">)</span>
-    <span class="n">names</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-    <span class="k">for</span> <span class="n">lang</span> <span class="ow">in</span> <span class="n">languages</span><span class="p">:</span>
-        <span class="n">text</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">resources</span><span class="o">.</span><span class="n">files</span><span class="p">(</span><span class="s2">"nyms.data.names"</span><span class="p">)</span>
-            <span class="o">.</span><span class="n">joinpath</span><span class="p">(</span><span class="sa">f</span><span class="s2">"first_names_</span><span class="si">{</span><span class="n">lang</span><span class="si">}</span><span class="s2">.txt"</span><span class="p">)</span>
-            <span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
-        <span class="p">)</span>
-        <span class="n">names</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
-    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_bundled_names</span><span class="p">(</span><span class="s2">"first_names"</span><span class="p">,</span> <span class="n">languages</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">"da"</span><span class="p">,</span> <span class="s2">"en"</span><span class="p">))</span>
+
+
+<span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">bundled_surnames</span><span class="p">(</span><span class="o">*</span><span class="n">languages</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The bundled surnames (``da``: Statistics Denmark's most common), casefolded. Data for</span>
+<span class="sd">    detectors and callers (a ``gazetteer_detector``, a check); no default detector reads them</span>
+<span class="sd">    yet: a capitalised word before one is not yet a name (nyms#109).</span>
+
+<span class="sd">    &gt;&gt;&gt; 'jensen' in bundled_surnames('da')</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">_bundled_names</span><span class="p">(</span><span class="s2">"surnames"</span><span class="p">,</span> <span class="n">languages</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">"da"</span><span class="p">,))</span>
 
 
 <div class="viewcode-block" id="gazetteer_detector">

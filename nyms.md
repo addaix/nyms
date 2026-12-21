@@ -1,4 +1,4 @@
-> built 2026-12-21 00:14 UTC from 8e976a2 (main) · nyms 0.0.51. Details: build_info.json
+> built 2026-12-21 00:18 UTC from 659bdeb (main) · nyms 0.0.53. Details: build_info.json
 
 # index.html.md
 
@@ -42,7 +42,7 @@ Content is positional text or `--path` (a file, or `-` for stdin), never guessed
 
 ## What it finds
 
-Danish: CPR numbers (the date part must be valid; the pre-2007 modulus-11 check only raises confidence, because numbers issued since October 2007 need not pass it), CVR numbers (modulus-11 and context), DK VAT numbers, phone numbers, bank account numbers (registreringsnummer and kontonummer), IBAN (mod-97), street addresses with floor and postcode, postcode and town, amounts (`12.500 kr.`, `DKK 12.500`, `36.000,-`), dates, court and journal numbers. English: addresses, phone numbers, amounts (`£4,250.00`, `$5,000`), dates. Both: e-mail, URLs, IBAN, credentials (API keys, tokens, private keys), organisation names by legal form (`ApS`, `A/S`, `Ltd`, `GmbH`), names after a title (`Hr.`, `advokat`, `Mr`, `Dr`), names from a bundled Danish and English first-name list, names you pass in (`names=`), and a low-confidence heuristic for capitalised sequences.
+Danish: CPR numbers (the date part must be valid; the pre-2007 modulus-11 check only raises confidence, because numbers issued since October 2007 need not pass it), CVR numbers (modulus-11 and context), DK VAT numbers, phone numbers, bank account numbers (registreringsnummer and kontonummer), IBAN (mod-97), street addresses with floor and postcode, postcode and town, amounts (`12.500 kr.`, `DKK 12.500`, `36.000,-`), dates, court and journal numbers. English: addresses, phone numbers, amounts (`£4,250.00`, `$5,000`), dates. Both: e-mail, URLs, IBAN, credentials (API keys, tokens, private keys), organisation names by legal form (`ApS`, `A/S`, `Ltd`, `GmbH`), names after a title (`Hr.`, `advokat`, `Mr`, `Dr`), names from a bundled Danish and English first-name list (with Statistics Denmark’s most common Danish first names; its most common surnames ship as data, `nyms.detect.bundled_surnames()`), names you pass in (`names=`), and a low-confidence heuristic for capitalised sequences.
 
 Once a value has been replaced anywhere in a project, every later occurrence is replaced too, including a Danish genitive (`Rasmus Jensens` becomes `[PERSON_1]s`), ALL-CAPS headings, and a surname or first name alone when it identifies exactly one known person (`Jensen blev` becomes `[PERSON_1] blev`). An identifier inside something the policy keeps (a CPR number in a URL) is still replaced. Pseudonymising already pseudonymised text changes nothing.
 
@@ -3060,7 +3060,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'we', 'brugeren', 'hende', 'dem', 'patients', 'member', 'someone', 'ingen', 'team', 'user', 'chefen', 'madam', 'customers', 'kolleger', 'vores', 'patient', 'him', 'admin', 'kollegaen', 'our', 'og', 'mig', 'landlord', 'them', 'modtageren', 'managers', 'bruger', 'everybody', 'visitors', 'eller', 'kære', 'ansatte', 'users', 'afsender', 'people', 'kollega', 'it', 'mit', 'brugerne', 'name', 'applicants', 'employee', 'me', 'myself', 'staff', 'yourselves', 'department', 'themselves', 'applicant', 'kunder', 'anybody', 'its', 'they', 'nogen', 'alle', 'himself', 'their', 'support', 'herself', 'who', 'ourselves', 'hendes', 'jer', 'brugere', 'client', 'anyone', 'the', 'sir', 'medarbejder', 'your', 'dig', 'nobody', 'ansat', 'visitor', 'navn', 'det', 'os', 'manager', 'medarbejdere', 'and', 'colleagues', 'afsenderen', 'everyone', 'members', 'ours', 'deres', 'kollegaer', 'clients', 'recipient', 'us', 'whom', 'enhver', 'his', 'i', 'somebody', 'kunden', 'lederen', 'a', 'dit', 'or', 'yours', 'tenant', 'medarbejderen', 'colleague', 'et', 'yourself', 'employees', 'kunderne', 'navnet', 'jeres', 'theirs', 'administrator', 'hers', 'jeg', 'medarbejderne', 'en', 'customer', 'modtager'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'ours', 'they', 'it', 'os', 'brugere', 'applicant', 'ansatte', 'yours', 'en', 'hers', 'brugerne', 'mig', 'chefen', 'members', 'medarbejderen', 'their', 'kollegaen', 'manager', 'kolleger', 'customer', 'hende', 'clients', 'dig', 'himself', 'nogen', 'anybody', 'kunder', 'visitor', 'det', 'kollegaer', 'visitors', 'his', 'jeres', 'employee', 'administrator', 'jeg', 'deres', 'navn', 'colleagues', 'applicants', 'theirs', 'kunderne', 'recipient', 'kunden', 'everybody', 'mit', 'patients', 'people', 'kollega', 'someone', 'sir', 'modtager', 'anyone', 'modtageren', 'vores', 'member', 'hendes', 'themselves', 'lederen', 'users', 'client', 'afsenderen', 'user', 'navnet', 'alle', 'a', 'us', 'og', 'admin', 'eller', 'everyone', 'whom', 'landlord', 'kære', 'department', 'managers', 'bruger', 'ingen', 'them', 'ansat', 'ourselves', 'et', 'team', 'we', 'me', 'jer', 'tenant', 'its', 'who', 'dit', 'afsender', 'yourself', 'staff', 'medarbejder', 'enhver', 'i', 'medarbejdere', 'customers', 'dem', 'myself', 'your', 'nobody', 'the', 'and', 'brugeren', 'medarbejderne', 'or', 'colleague', 'somebody', 'name', 'our', 'herself', 'him', 'support', 'patient', 'employees', 'madam', 'yourselves'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4000,18 +4000,20 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 00:14 UTC** from commit 8e976a2 on branch main, for **nyms 0.0.51** (from pyproject.toml).
+This documentation was built on **2026-12-21 00:18 UTC** from commit 659bdeb on branch main, for **nyms 0.0.53** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.53) is ahead of the latest release on PyPI (0.0.52): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 8e976a2fbbf7adc5a4f8a24db614f0c4d9e9d982 |
+| Commit              | 659bdeb449bb9b3357bf20fad1a78822f3ec8fd5 |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.0.53                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/nyms           |
 
@@ -4020,9 +4022,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 50699303748                                                                   |
+| Run          | 50699676308                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 8e976a2fbbf7adc5a4f8a24db614f0c4d9e9d982 (in the history of the built commit) |
+| Event commit | e016b4122f2f57cb342ee58e68ce0eaf529bc499 (in the history of the built commit) |
 
 ## Tools
 
@@ -4047,13 +4049,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.51, the same as the documented version.
+Latest release: 0.0.52, older than the documented version (0.0.53).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 8e976a2fbbf7adc5a4f8a24db614f0c4d9e9d982
+git checkout 659bdeb449bb9b3357bf20fad1a78822f3ec8fd5
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
