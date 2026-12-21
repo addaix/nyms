@@ -609,3 +609,10 @@ def test_text_that_is_not_utf8_is_refused_with_the_encoding_named(tmp_path, monk
     (tmp_path / "l1.txt").write_bytes(latin1)
     with pytest.raises(ValueError, match="UTF-8"):
         _read("", str(tmp_path / "l1.txt"))
+    # UTF-16 without a byte-order mark would decode as letters and NULs: refused too
+    (tmp_path / "u16.txt").write_bytes("Hans Jensen".encode("utf-16-le"))
+    with pytest.raises(ValueError, match="NUL bytes.*iconv -f utf-16"):
+        _read("", str(tmp_path / "u16.txt"))
+    (tmp_path / "bom.txt").write_bytes("Hans Jensen".encode("utf-16"))
+    with pytest.raises(ValueError, match="iconv -f utf-16"):
+        _read("", str(tmp_path / "bom.txt"))

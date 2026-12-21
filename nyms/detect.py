@@ -117,6 +117,27 @@ class Detector:
             )
 
 
+@dataclass(frozen=True)
+class LeftExtendedDetector(Detector):
+    """A regex detector whose *pattern* finds an anchor (``@example.dk``) and whose span is
+    extended to the left over the characters *left* matches, never into the previous span:
+    one pass, linear in the text, where a pattern that may start anywhere in a long run of
+    such characters is tried at every position of it (quadratic, nyms#110)."""
+
+    left: re.Pattern = re.compile(r"[\w.+-]")
+
+    def __call__(self, text: str) -> Iterator[Span]:
+        prev = 0
+        for m in self.pattern.finditer(text):
+            start = m.start()
+            while start > prev and self.left.match(text, start - 1):
+                start -= 1
+            if start == m.start():  # nothing before the anchor
+                continue
+            prev = m.end()
+            yield Span(start, prev, self.entity_type, text[start:prev], self.score, self.name)
+
+
 @lru_cache(maxsize=None)
 def _context_re(words: tuple[str, ...]) -> re.Pattern:
     return re.compile(
@@ -282,7 +303,9 @@ _LABEL_SHAPE = rf"{_CAP_WORD}(?:[ \t-]{_CAP_WORD}){{0,2}}\.?{_HSPACE}?:"
 _LABEL = (
     rf"(?:{_LABEL_SHAPE}"
     rf"|(?=[{_UC}])(?i:{'|'.join(re.escape(w) for w in sorted(LABEL_HEADS, key=len, reverse=True))})"
-    rf"(?![{_UC}{_LC}\d])(?:(?:[ \t.-]+[{_LC}\d][{_LC}\d]*){{0,2}}\.?{_HSPACE}?:|[ \t]+[{_LC}]))"
+    rf"(?![{_UC}{_LC}\d])(?:(?:[ \t.-]+[{_LC}\d][{_LC}\d]*){{0,2}}\.?{_HSPACE}?:|[ \t]+[{_LC}])"
+    # Tel and Fax are surnames too: a label only before a colon ("Tel nr.:", "Fax no:")
+    rf"|(?=[{_UC}])(?i:tel|fax)\.?(?:[ \t.-]+(?i:nr|no|nummer|number)\.?)?{_HSPACE}?:)"
 )
 _NSEP = rf"(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL}))"
 #: Initials take the same separators as the words: "H.\nC. Andersen", wrapped between them,
@@ -693,7 +716,7 @@ def default_detectors(
         Detector("dk_vat", "CVR", re.compile(r"\bDK\s?\d{8}\b"), 0.95),
         # starts only where its run starts: a long run of dots or letters without an "@" is
         # read once, not once from every character (nyms#110)
-        Detector("email", "EMAIL", re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), 1.0),
+        LeftExtendedDetector("email", "EMAIL", re.compile(r"@[\w-]+(?:\.[\w-]+)+"), 1.0),
         Detector(
             "dk_phone",
             "PHONE",

@@ -151,6 +151,42 @@ def test_the_email_detector_reads_a_long_run_without_an_at_sign_once():
     (email,) = [d for d in default_detectors() if d.name == "email"]
     text = "Hans\nNote" + "." * 100_000 + " a.b+c@example.dk, " + "x" * 100_000 + " y@z.org"
     start = time.perf_counter()
-    found = [m.group() for m in email.pattern.finditer(text)]
+    found = [s.text for s in email(text)]
     assert time.perf_counter() - start < 1.0
     assert found == ["a.b+c@example.dk", "y@z.org"]
+
+
+@pytest.mark.parametrize(
+    "text, addresses",
+    [
+        # a second address right after the first, as main found it
+        ("hans@x.dk..mette@y.dk", ["hans@x.dk", "..mette@y.dk"]),
+        ("a@b.dk+c@d.org", ["a@b.dk", "+c@d.org"]),
+        ("mailto:anne.holm+sag@example.dk>", ["anne.holm+sag@example.dk"]),
+        ("<.ø-æ@eksempel.dk>", [".ø-æ@eksempel.dk"]),
+        ("@example.dk alone, a@b", []),
+    ],
+)
+def test_every_address_of_a_run_is_found(text, addresses):
+    from nyms.detect import default_detectors
+
+    (email,) = [d for d in default_detectors() if d.name == "email"]
+    assert [s.text for s in email(text)] == addresses
+
+
+@pytest.mark.parametrize(
+    "label", ["Tel nr.: 12 34 56 78", "Tel. nr.: 12 34 56 78", "Tel no.: +44 20 7946 0000", "Fax nr: 12 34 56 79", "Fax no.: 12 34 56 79"]
+)
+def test_a_phone_label_with_its_number_word_stops_the_name_above_it(label):
+    ps = _ps()
+    text = f"Hilsen Mette Holm\n{label}\nMette Holm ringede."
+    out = ps.pseudonymise(text).text
+    assert out.count("[PERSON_1]") == 2 and "[PERSON_2]" not in out, out
+    assert label.split()[0] in out
+    assert ps.reidentify(out).text == text
+
+
+@pytest.mark.xfail(strict=True, reason="nyms#87 trade-off: a lone surname above a lower-case label line")
+def test_a_lone_surname_after_a_sign_off_above_a_label_line():
+    out = _ps().pseudonymise("Venlig hilsen\nQuorndal\nNote that I am away").text
+    assert "Quorndal" not in out, out
