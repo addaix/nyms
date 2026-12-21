@@ -224,6 +224,9 @@ class Pseudonymiser:
         self.names = [n for n in names if n and n.strip()]
         # a declared name outranks the word lists: "Anne Mobil" keeps her surname
         self._not_names = NOT_NAMES - name_words(self.names)
+        #: how the last pseudonymised text wrote each value, per occurrence (in memory only;
+        #: see :meth:`_surface_forms`), so its own round trip gives the text back exactly
+        self._forms: dict[str, list[str]] = {}
         self.detectors = list(
             default_detectors(names=self.names) if detectors is None else detectors
         )
@@ -467,6 +470,7 @@ class Pseudonymiser:
                 for k in post_kept
                 if k.detector not in ("known_values", "surrogates", *container_names)
             ]
+        self._forms = self._surface_forms([*replacements, *post_replacements], out)
         return Result(
             out.replace("\n", "\r\n") if crlf else out,
             replaced,
@@ -592,6 +596,35 @@ class Pseudonymiser:
                 out.append((k, new))
         return out, unread, inner
 
+    def _surface_forms(
+        self, replacements: list[tuple[Span, str]], out: str
+    ) -> dict[str, list[str]]:
+        """``{surrogate: [form, ...]}``: how each occurrence of a value was written, in
+        order, for a surrogate whose occurrences were not all written as its stored original
+        (``Mette Holm`` once, ``Mette\nHolm`` later: one value, one surrogate). Kept only when
+        the surrogate occurs in *out* exactly as many times as it replaced something, so
+        each occurrence lines up with its form; an occurrence that stands for the value
+        under another name (a surname alone, a genitive) gets the original."""
+        forms: dict[str, list[str]] = {}
+        for s, _ in sorted(replacements, key=lambda r: r[0].start):
+            sur, suffix = self.mapping.resolve(s.entity_type, s.value or s.text)
+            rec = self.mapping.record(sur)
+            if rec is None:
+                continue
+            surface = (
+                s.text[: len(s.text) - len(suffix)]
+                if suffix and not s.value
+                else s.text
+            )
+            same = normalise(s.entity_type, surface) == rec.normalised
+            forms.setdefault(sur, []).append(surface.strip() if same else rec.original)
+        return {
+            sur: fs
+            for sur, fs in forms.items()
+            if any(f != fs[0] for f in fs) or fs[0] != self.mapping.original(sur)
+            if out.count(sur) == len(fs)
+        }
+
     def _replacements(self, spans: list[Span]) -> list[tuple[Span, str]]:
         out = []
         for s in spans:
@@ -649,6 +682,11 @@ class Pseudonymiser:
         return accepted, kept
 
     def reidentify(self, text: str) -> Reidentified:
+        """Put the originals back in *text* (a model's answer, or the pseudonymised text
+        itself). A value written in more than one way in the last text this pseudonymiser
+        pseudonymised (``Mette Holm``, then ``Mette\nHolm``) comes back as each occurrence
+        was written, in order; an occurrence beyond those gets the first form. Otherwise
+        the stored original."""
         # a value written over two lines comes back with the line ends of the text it goes into
         crlf = uses_crlf(text)
         # dates first: the ones in the model's text are all moved ones (or computed from
@@ -667,6 +705,19 @@ class Pseudonymiser:
             )
         by_canon = {canon(r.surrogate): r.original for r in records}
         exact = {r.surrogate: r.original for r in records}
+        sur_of = {canon(r.surrogate): r.surrogate for r in records}
+        forms = self._forms
+        seen: dict[str, int] = {}
+
+        def as_written(sur: str | None, original: str) -> str:
+            # the document's own round trip: the n-th occurrence gets the n-th form
+            fs = forms.get(sur or "")
+            if not fs:
+                return original
+            i = seen.get(sur, 0)
+            seen[sur] = i + 1
+            return fs[i] if i < len(fs) else fs[0]
+
         parts = _name_part_index(records)
         pattern = _tolerant_pattern([r.surrogate for r in records], parts=parts)
         count = 0
@@ -695,6 +746,9 @@ class Pseudonymiser:
             if original is None:
                 return hit
             count += 1
+            original = as_written(
+                hit if hit in exact else sur_of.get(canon(hit)), original
+            )
             return original.replace("\n", "\r\n") if crlf else original
 
         restored = pattern.sub(sub, text)

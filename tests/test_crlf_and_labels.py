@@ -137,7 +137,10 @@ def test_a_batched_text_ending_in_a_lone_cr_keeps_it(tmp_path, monkeypatch):
     try:
         texts = ["Kære Mette Holm,\r", "x\r\n", "Kære Anne Berg,\r"]
         batched = pseudonymise_texts(texts, project="cr", detection="deterministic")
-        alone = [pseudonymise_texts([t], project="cr", detection="deterministic")[0] for t in texts]
+        alone = [
+            pseudonymise_texts([t], project="cr", detection="deterministic")[0]
+            for t in texts
+        ]
     finally:
         nyms.text._cache.clear()
     assert batched == alone, (batched, alone)
@@ -150,7 +153,13 @@ def test_the_email_detector_reads_a_long_run_without_an_at_sign_once():
     from nyms.detect import default_detectors
 
     (email,) = [d for d in default_detectors() if d.name == "email"]
-    text = "Hans\nNote" + "." * 100_000 + " a.b+c@example.dk, " + "x" * 100_000 + " y@z.org"
+    text = (
+        "Hans\nNote"
+        + "." * 100_000
+        + " a.b+c@example.dk, "
+        + "x" * 100_000
+        + " y@z.org"
+    )
     start = time.perf_counter()
     found = [s.text for s in email(text)]
     assert time.perf_counter() - start < 1.0
@@ -198,7 +207,10 @@ def test_a_phone_label_with_its_number_word_stops_the_name_above_it(label):
     assert ps.reidentify(out).text == text
 
 
-@pytest.mark.xfail(strict=True, reason="nyms#87 trade-off: a lone surname above a lower-case label line")
+@pytest.mark.xfail(
+    strict=True,
+    reason="nyms#87 trade-off: a lone surname above a lower-case label line",
+)
 def test_a_lone_surname_after_a_sign_off_above_a_label_line():
     out = _ps().pseudonymise("Venlig hilsen\nQuorndal\nNote that I am away").text
     assert "Quorndal" not in out, out
@@ -209,3 +221,20 @@ def test_the_left_extended_detector_refuses_what_it_does_not_read():
 
     with pytest.raises(ValueError, match="reads no validate"):
         LeftExtendedDetector("e", "EMAIL", re.compile("@x"), validate=lambda m: False)
+
+
+def test_each_occurrence_comes_back_as_it_was_written():
+    """nyms#103: one value, one token; the way back keeps each occurrence's own form."""
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    t = "Mette Holm ringede. Senere skrev Mette\nHolm igen, og METTE HOLM svarede."
+    r = p.pseudonymise(t)
+    assert r.text.count("[PERSON_1]") == 3 and "PERSON_2" not in r.text
+    assert p.reidentify(r.text).text == t
+    # a model answer that repeats the token once gets the first form
+    assert p.reidentify("Svar til [PERSON_1].").text == "Svar til Mette Holm."
+    # with CRLF line ends and a genitive in between, too
+    t2 = "Mette Holm ringede.\r\nSenere skrev Mette Holms advokat til Mette\r\nHolm."
+    r2 = p.pseudonymise(t2)
+    assert p.reidentify(r2.text).text == t2
+    # the stored original stays canonical
+    assert p.mapping.original("[PERSON_1]") == "Mette Holm"
