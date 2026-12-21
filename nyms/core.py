@@ -1013,31 +1013,51 @@ def _tolerant_pattern(
     matches, after a title (``Mr Zodiac``, group ``titled``) or alone (group ``alone``),
     exact case, once no full surrogate fits there.
     """
-    alts = []
+    glued, worded = (
+        [],
+        [],
+    )  # forms that start with "[" or "#", and those that start a word
     for s in sorted(surrogates, key=len, reverse=True):
         if s.startswith("##") and s.endswith("##") and len(s) > 4:
             # a keyed-hash token: one or more hashes may be lost, case may change, and the
             # bare ``TYPE_digest`` still identifies it (the digest is unique by construction)
             pieces = [re.escape(p) for p in canon(s).split("_")]
             loose = r"[\s_\-]*".join(pieces)
-            alts.append(rf"#{{1,3}}\s*(?i:{loose})#{{0,2}}|(?i:{loose})(?![\w])")
+            glued.append(rf"#{{1,3}}\s*(?i:{loose})#{{0,2}}")
+            worded.append(rf"(?i:{loose})(?![\w])")
         elif s.startswith("[") and s.endswith("]"):
             pieces = [re.escape(p) for p in canon(s).split("_")]
             loose = r"[\s_\-]*".join(pieces)
-            alts.append(rf"\[\s*(?i:{loose})\s*\]|(?i:{loose})(?![\w])")
+            glued.append(rf"\[\s*(?i:{loose})\s*\]")
+            worded.append(rf"(?i:{loose})(?![\w])")
         else:
-            alts.append(r"\s+".join(re.escape(p) for p in s.split()) + r"(?![\w])")
-    body = "|".join(alts)
+            exact = r"\s+".join(re.escape(p) for p in s.split()) + r"(?![\w])"
+            if re.match(
+                r"\w", s.lstrip()
+            ):  # the form drops leading space, so must its group
+                worded.append(exact)
+            else:  # an alias such as "[ORG_1] Nord": in the group of its first character
+                glued.append(rf"(?<![\w]){exact}")
+    words_body = "|".join(worded)
     if parts:
         words = "|".join(re.escape(w) for w in sorted(parts, key=len, reverse=True))
         titles = "|".join(re.escape(t) for t in NAME_TITLES)
-        full = rf"(?!(?:{body}))"  # "Mr Zodiac Zodiac": the full name wins, not "Mr Zodiac"
-        body = (
-            rf"(?:{body})"
+        # "Mr Zodiac Zodiac": the full name wins, not "Mr Zodiac"
+        full = rf"(?!(?:{'|'.join(glued + worded)}))"
+        words_body = (
+            rf"(?:{words_body})"
             rf"|(?P<titled>(?P<title>(?:{titles})\.?\s+){full}(?P<part>{words})(?![\w]))"
             rf"|(?P<alone>(?P<apart>{words})(?![\w]))"
         )
-    return re.compile(r"(?<![\w])(?:" + body + r")")
+    # A word boundary before every form that starts with a word character, checked once for
+    # them all; a bracketed or hashed token is matched whole even when glued to a word
+    # ("Rapport_[PHONE_1]", nyms#129). The two groups never start on the same character,
+    # so splitting them keeps each match what one longest-first alternation gave (a form is
+    # placed by its first character, so an alias opening with "[" competes with "[ORG_1]").
+    branches = ([f"(?:{'|'.join(glued)})"] if glued else []) + [
+        rf"(?<![\w])(?:{words_body})"
+    ]
+    return re.compile("|".join(branches))
 
 
 def _new_positions(

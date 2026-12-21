@@ -286,3 +286,45 @@ def test_two_texts_with_one_output_collide_in_either_order():
         original = p.mapping.original("[PERSON_1]")
         expected = f"{original} ringede. {original} igen."
         assert p.reidentify(r1.text).text == expected == p.reidentify(r2.text).text
+
+
+@pytest.mark.parametrize("keyed", [False, True])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Rapport_23 45 67 89",
+        "Rapport_23.45.67.89",
+        "a12.03.24.56",
+        "Se fil_010190-1234",
+    ],
+)
+def test_a_surrogate_glued_to_a_word_round_trips(text, keyed):
+    """nyms#129: a bracketed or hashed surrogate right after a word character comes back
+    whole, not as ``Rapport_[23 45 67 89]``."""
+    from nyms import KeyedHash, Pseudonymiser
+
+    kw = {"strategy": KeyedHash(b"k" * 32)} if keyed else {}
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, **kw)
+    out = p.pseudonymise(text).text
+    assert out != text
+    assert p.reidentify(out).text == text
+
+
+def test_an_alias_opening_with_a_bracketed_surrogate_still_wins_over_it():
+    """nyms#129 review: an alias such as ``[ORG_1] Nord`` is longer than ``[ORG_1]`` and
+    must be restored as itself, not as ``[ORG_1]`` followed by `` Nord``."""
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    p.pseudonymise("Ring til Acme A/S i dag.")
+    first = next(iter(p.mapping.records())).surrogate
+    p.mapping.alias("ORG", "Nordlys Holding ApS", first + " Nord")
+    back = p.reidentify(f"{first} Nord betaler; {first} ringer.").text
+    assert back == "Nordlys Holding ApS betaler; Acme A/S ringer."
+
+
+def test_an_alias_with_a_leading_space_is_grouped_as_the_word_it_matches():
+    """nyms#129 review r3: ``" Nord"`` matches ``Nord`` at a word start, so it competes
+    with (and loses to) the longer alias ``Nord Holding``, as on main."""
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    p.mapping.alias("ORG", "Acme A/S", " Nord")
+    p.mapping.alias("ORG", "Nordlys Holding ApS", "Nord Holding")
+    assert p.reidentify("Nord Holding betaler.").text == "Nordlys Holding ApS betaler."
