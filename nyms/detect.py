@@ -118,6 +118,38 @@ class Detector:
 
 
 @dataclass(frozen=True)
+class OverlappingDetector(Detector):
+    """A regex detector whose *pattern* is a lookahead read from every start (its span in
+    a named group), so candidates may overlap: a number whose first digits another span
+    takes ("Nørregade 14 23 45 67 89": the house number) is still found from a later
+    start. A candidate inside another is dropped: it is not a second value but a piece of
+    the first ("12 34 56 78" of "+45 12 34 56 78", which an allow-list may keep whole).
+
+    >>> d = next(d for d in default_detectors() if d.name == "dk_phone")
+    >>> [s.text for s in d("Nørregade 14 23 45 67 89")]
+    ['14 23 45 67', '23 45 67 89']
+    >>> [s.text for s in d("+45 12 34 56 78")]
+    ['+45 12 34 56 78']
+    """
+
+    #: The same span read left to right without overlaps (its span in the same named
+    #: group), whose candidates are merged in: a number right after another one
+    #: ("23 45 67 89-34 56 78 90") is one the overlapping read may not start inside.
+    plain: re.Pattern | None = None
+
+    def __call__(self, text: str) -> Iterator[Span]:
+        spans = list(super().__call__(text))
+        if self.plain is not None:
+            spans += Detector.__call__(replace(self, pattern=self.plain), text)
+        reach = -1
+        for span in sorted(set(spans), key=lambda s: (s.start, -s.end)):
+            if span.end <= reach:
+                continue
+            reach = span.end
+            yield span
+
+
+@dataclass(frozen=True)
 class LeftExtendedDetector(Detector):
     """A regex detector whose *pattern* finds an anchor (``@example.dk``) and whose span is
     extended to the left over the characters *left* matches, never into the previous span:
@@ -255,6 +287,11 @@ def _cpr_validate(m: re.Match):
     text = m.group(0)
     if not cpr_date_ok(text):
         return False
+    if re.search(r"[ \xa0]", text):
+        # the parts spaced apart are also how date-led voucher, invoice and order numbers
+        # are written ("Bilag 230101 0001"): read only beside a CPR word (the context
+        # boost), never on the checksum, which one such number in eleven passes (nyms#105)
+        return 0.35
     score = 0.9 if "-" in text else 0.7
     return min(1.0, score + (0.1 if cpr_mod11_ok(text) else 0.0))
 
@@ -266,7 +303,7 @@ def _cvr_validate(m: re.Match):
 
 
 def _dk_phone_validate(m: re.Match):
-    text = m.group(0)
+    text = m.group("phone")
     if text.startswith("+") or text.startswith("00"):
         return 1.0
     return 0.7 if re.search(r"[\s.-]", text) else 0.4
@@ -341,8 +378,13 @@ _DK_STREET_SUFFIX = (
 # pulled into the street.
 _STREET_INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
 _DK_STREET = rf"(?:{_STREET_INITIALS})?{_CAP_WORD}(?:\s{_CAP_WORD}){{0,3}}"
-# A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor).
-_DK_FLOOR = r"(?:,?\s(?:st|kl|\d{1,2})\.(?:\s?(?:th|tv|mf|sal)\.?)?)?"
+# A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor),
+# never the day of a date ("Nørregade 4 3.4.2024", nyms#105); a floor and door ("2.1") stay
+# one, so a time written "12.30" right after an address is taken into it (over, not under).
+_DK_FLOOR = (
+    r"(?:,?\s(?:st|kl|\d{1,2}(?!\.\d{1,3}\.))\.(?:\d{1,3}(?![.\d]))?"
+    r"(?:\s?(?:th|tv|mf|sal)\.?)?)?"
+)
 # Danish towns may end in a postal district letter, on the town's line: "København N",
 # "København SV", "Aarhus C", "Odense M", "Viby J" (C, M and J were missing: "8000 Aarhus C"
 # left the C beside the address, nyms#86). One of the new letters then ". Capital" may be
@@ -751,7 +793,9 @@ def default_detectors(
         Detector(
             "cpr",
             "CPR",
-            re.compile(r"(?<![\d])\d{6}-?\d{4}(?![\d])"),
+            # a space between the parts too ("CPR 010190 1234", a no-break space in Word and
+            # PDF text), as the mapping already reads it; scored by _cpr_validate
+            re.compile(r"(?<![\d])\d{6}(?:-|[ \xa0](?=\d{4}(?![\d])))?\d{4}(?![\d])"),
             0.9,
             _cpr_validate,
             context=(
@@ -759,7 +803,10 @@ def default_detectors(
                 "cpr-nr",
                 "cpr-nummer",
                 "personnummer",
+                "personnr",
                 "person nr",
+                "pers.nr",
+                "pers. nr",
                 "fødselsnummer",
             ),
         ),
@@ -785,14 +832,22 @@ def default_detectors(
         LeftExtendedDetector(
             "email", "EMAIL", re.compile(r"@[\w-]+(?:\.[\w-]+)+"), 1.0
         ),
-        Detector(
+        OverlappingDetector(
             "dk_phone",
             "PHONE",
+            # read from every start, so candidates may overlap: in "Nørregade 14 23 45 67
+            # 89" the house number takes "14" and "23 45 67 89" is still a phone (nyms#105)
             re.compile(
-                r"(?<![\d+])(?:\+45[\s.-]?|0045[\s.-]?)?(?:\d{2}[\s.-]?){3}\d{2}(?![\d])"
+                r"(?=(?P<phone>(?<![\d+])(?<!\d[.-])(?:\+45[\s.-]?|0045[\s.-]?)?"
+                r"(?:\d{2}[\s.-]?){3}\d{2}(?![\d])))"
             ),
             0.7,
             _dk_phone_validate,
+            group="phone",
+            plain=re.compile(
+                r"(?P<phone>(?<![\d+])(?:\+45[\s.-]?|0045[\s.-]?)?"
+                r"(?:\d{2}[\s.-]?){3}\d{2}(?![\d]))"
+            ),
             context=("tlf", "telefon", "mobil", "mob", "phone", "tel", "ring"),
         ),
         Detector(

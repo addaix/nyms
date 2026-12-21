@@ -554,7 +554,12 @@ def test_initials_join_a_street_only_on_one_line(text, kept):
 
 
 @pytest.mark.parametrize(
-    "text", ["Bor på H.C. Ørstedsvej 5.", "Bor på H.P. Hansensvej 12.", "Bor på H.C.Ørstedsvej 5."]
+    "text",
+    [
+        "Bor på H.C. Ørstedsvej 5.",
+        "Bor på H.P. Hansensvej 12.",
+        "Bor på H.C.Ørstedsvej 5.",
+    ],
 )
 def test_initials_before_a_one_word_street_compound_stay_in_the_address(text):
     out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
@@ -577,10 +582,59 @@ def test_initials_and_a_street_word_surname_are_never_left_half_hidden(text, gon
 
 @pytest.mark.parametrize(
     "text",
-    ["Kontakt J.\xa0Holm 3 gange.", "Bor på H.C.\xa0Andersens Boulevard 27.", "Bor på H.C.\u202fØrstedsvej 5.", "Bor på A.\tStrandvej 4."],
+    [
+        "Kontakt J.\xa0Holm 3 gange.",
+        "Bor på H.C.\xa0Andersens Boulevard 27.",
+        "Bor på H.C.\u202fØrstedsvej 5.",
+        "Bor på A.\tStrandvej 4.",
+    ],
 )
 def test_initials_join_a_street_after_a_no_break_space_or_tab(text):
     """Word and PDF text often has a no-break space after an initial."""
     out = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(text).text
     before = out.split("[ADDRESS_1]")[0]
     assert "[ADDRESS_1]" in out and "." not in before  # no initial left in front
+
+
+@pytest.mark.parametrize(
+    "text, gone, kept",
+    [
+        # nyms#105 item 1: a floor digit never takes a date's day
+        ("Nørregade 4 3.4.2024", ["Nørregade 4"], ["3.4.2024"]),
+        # item 3: the house number takes "14", the phone after it is still a phone
+        ("Nørregade 14 23 45 67 89", ["23 45 67 89", "Nørregade 14"], []),
+        # item 4: a CPR number written with a space (or a no-break space) beside a CPR word
+        ("Mette Holm, CPR 010190 1234", ["010190 1234", "1234"], []),
+        ("Personnummer: 010190\xa01234", ["010190\xa01234"], []),
+        # ... but never a date-led voucher, invoice or order number
+        ("Bilag 230101 0001 til 230101 0099", [], ["230101 0001", "230101 0099"]),
+        ("Ordrenr. 120523 2024", [], ["120523 2024"]),
+        # a phone read never starts inside a group, so times are never split mid-group
+        # (they read as phones, as on main: "[PHONE_1] [PHONE_2] 16.30")
+        ("Tider: 12.30 13.45 14.00 15.15 16.30", ["14.[", "].30"], ["16.30"]),
+        # ... and a phone right after another one is still read (both, as on main)
+        ("Tlf. 23 45 67 89-34 56 78 90", ["23 45 67 89", "34 56 78 90"], []),
+        ("Tlf. 23456789-34567890", ["23456789", "34567890"], []),
+        ("Tlf. 23 45 67 89.34 56 78 90", ["23 45 67 89", "34 56 78 90"], []),
+        ("Personnr.: 010190 1234", ["010190 1234"], []),
+        ("pers.nr. 010190 1234", ["010190 1234"], []),
+        # a floor and door stay in the address
+        ("Nørregade 4, 2.1", ["2.1"], []),
+    ],
+)
+def test_address_phone_and_cpr_edges(text, gone, kept):
+    from nyms import Pseudonymiser
+
+    out = Pseudonymiser("t", store={}, key=b"k" * 32).pseudonymise(text).text
+    assert not any(g in out for g in gone), out
+    assert all(k in out for k in kept), out
+
+
+def test_an_allowed_phone_with_prefix_is_not_split_by_overlapping_reads():
+    from nyms import Pseudonymiser
+    from nyms.policy import Policy
+
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, policy=Policy(allow={"+45 12 34 56 78"})
+    )
+    assert "+45 12 34 56 78" in p.pseudonymise("Ring på +45 12 34 56 78.").text
