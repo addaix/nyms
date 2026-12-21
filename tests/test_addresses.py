@@ -659,3 +659,21 @@ def test_a_phone_written_with_dots_is_not_a_date(text, gone, kept):
     out = Pseudonymiser("t", store={}, key=b"k" * 32).pseudonymise(text).text
     assert not any(g in out for g in gone), out
     assert all(k in out for k in kept), out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "1.2.2024.2.2.2024",
+        "pkt.3.12.03.24",
+        "betalt 12.03.2024.2. Sagsøgte",
+        "12.03.2024.14.30",
+    ],
+)
+def test_a_date_beside_other_digits_and_dots_is_still_a_date_under_narrative(text):
+    from nyms import Pseudonymiser
+    from nyms.policy import Policy
+
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=Policy.narrative())
+    r = p.pseudonymise(text)
+    assert "PHONE" not in r.text and r.text != text  # shifted, as on main
