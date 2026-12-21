@@ -20,5 +20,6 @@ nyms.keys
       derive_key
       derive_project_key
       key_path
+      private_secret
       resolve_key
    

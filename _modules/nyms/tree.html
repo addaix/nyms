@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1c03bfdc"></script>
+    <script src="../../_static/documentation_options.js?v=8f83b1af"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.54" />
+  <meta name="docsearch:version" content="0.0.56" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -719,7 +719,12 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">suffix (e-mail and HTML files included, since they hide text in encodings the detectors do</span>
 <span class="sd">not read), JSON or YAML with ``\\u`` escapes for the same reason, a file that is not UTF-8</span>
 <span class="sd">or not readable, hidden files, links. The output appears only when all of it was written,</span>
-<span class="sd">with a manifest (:data:`MANIFEST_NAME`) of each file's path, hash and span count.</span>
+<span class="sd">with a manifest (:data:`MANIFEST_NAME`) of each file's path, hash and span count, and of the</span>
+<span class="sd">state of the mapping it was written under (:func:`mapping_state`: salted, keyed digests, never</span>
+<span class="sd">a value, the key or the project's size). On the way back, a manifest at the top of the folder is compared with the mapping</span>
+<span class="sd">as it is then: when records were added or set aside since, or another key is in use, the</span>
+<span class="sd">result says so (:data:`MAPPING_CHECKS`) and a :class:`~nyms.errors.MappingChangedWarning` is</span>
+<span class="sd">issued.</span>
 
 <span class="sd">A Word document, or a PDF with the ``pdf`` extra, is read as text (:mod:`nyms.documents`) and written as ``&lt;name&gt;.docx.txt`` or ``&lt;name&gt;.pdf.txt``;</span>
 <span class="sd">the document itself is never copied.</span>
@@ -750,18 +755,21 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hmac</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">unicodedata</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">MappingProxyType</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">NAME_TITLES</span><span class="p">,</span> <span class="n">Pseudonymiser</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.documents</span><span class="w"> </span><span class="kn">import</span> <span class="n">EXTRACTORS</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">MappingChangedWarning</span>
 
 <span class="n">TEXT_SUFFIXES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span><span class="s2">".txt"</span><span class="p">,</span> <span class="s2">".md"</span><span class="p">,</span> <span class="s2">".markdown"</span><span class="p">,</span> <span class="s2">".rst"</span><span class="p">,</span> <span class="s2">".csv"</span><span class="p">,</span> <span class="s2">".tsv"</span><span class="p">,</span> <span class="s2">".json"</span><span class="p">,</span> <span class="s2">".jsonl"</span><span class="p">}</span>
@@ -775,7 +783,9 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_MAX_NAME_BYTES</span> <span class="o">=</span> <span class="mi">255</span>
 <span class="n">_GENITIVE</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?:['’]?s)?"</span>
 <span class="n">MANIFEST_NAME</span> <span class="o">=</span> <span class="s2">"nyms-manifest.json"</span>
-<span class="n">MANIFEST_VERSION</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="c1">#: 2 adds ``mapping`` (:func:`mapping_state`); a manifest without it (version 1) restores</span>
+<span class="c1">#: as before, reported as ``"not recorded"``</span>
+<span class="n">MANIFEST_VERSION</span> <span class="o">=</span> <span class="mi">2</span>
 <span class="n">_NAME_SEPARATORS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[_\-.]"</span><span class="p">)</span>
 <span class="n">_BRACKET_TOKEN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\[[A-Z][A-Z_]*_\d+\]"</span><span class="p">)</span>
 
@@ -933,6 +943,105 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">stem</span>
 
 
+<div class="viewcode-block" id="mapping_state">
+<a class="viewcode-back" href="../../_autosummary/nyms.tree.html#nyms.tree.mapping_state">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">mapping_state</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="n">Pseudonymiser</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">nonce</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``{"nonce": hex, "key": id or None, "digest": hex or None}``: which key and which state</span>
+<span class="sd">    of the mapping a tree is written under. Salted with a fresh *nonce*, so two folders cannot</span>
+<span class="sd">    be linked to each other or to a project; the digest</span>
+<span class="sd">    (:meth:`~nyms.mapping.MappingStore.state_digest`) is keyed with the project's key when it</span>
+<span class="sd">    has one (never creating one; one that cannot be read counts as none), else with the</span>
+<span class="sd">    project's :meth:`~nyms.core.Pseudonymiser.state_secret`, so nothing in it can be guessed.</span>
+<span class="sd">    With neither (a store the caller gave, and no key) the digest is ``None``.</span>
+
+<span class="sd">    &gt;&gt;&gt; p = Pseudonymiser("demo", store={}, key=b"k" * 32)</span>
+<span class="sd">    &gt;&gt;&gt; before = mapping_state(p, nonce=b"n")</span>
+<span class="sd">    &gt;&gt;&gt; _ = p.pseudonymise("Mail ada@example.com")</span>
+<span class="sd">    &gt;&gt;&gt; after = mapping_state(p, nonce=b"n")</span>
+<span class="sd">    &gt;&gt;&gt; sorted(before), before["key"] == after["key"], before["digest"] == after["digest"]</span>
+<span class="sd">    (['digest', 'key', 'nonce'], True, False)</span>
+<span class="sd">    """</span>
+    <span class="n">nonce</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">urandom</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span> <span class="k">if</span> <span class="n">nonce</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">nonce</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="n">_key_or_none</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+    <span class="n">secret</span> <span class="o">=</span> <span class="n">key</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">p</span><span class="o">.</span><span class="n">state_secret</span><span class="p">(</span><span class="n">create</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"nonce"</span><span class="p">:</span> <span class="n">nonce</span><span class="o">.</span><span class="n">hex</span><span class="p">(),</span>
+        <span class="s2">"key"</span><span class="p">:</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_key_id</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">nonce</span><span class="p">),</span>
+        <span class="s2">"digest"</span><span class="p">:</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">secret</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="n">p</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">state_digest</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="n">secret</span><span class="p">,</span> <span class="n">nonce</span><span class="o">=</span><span class="n">nonce</span><span class="p">),</span>
+    <span class="p">}</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_key_or_none</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="n">Pseudonymiser</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">p</span><span class="o">.</span><span class="n">existing_key</span><span class="p">()</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>  <span class="c1"># a key named or kept somewhere that cannot be read</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_key_id</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">nonce</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">hmac</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"nyms key id</span><span class="se">\0</span><span class="s2">"</span> <span class="o">+</span> <span class="n">nonce</span><span class="p">,</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span>
+
+
+<span class="c1">#: the largest manifest read on the way back; a larger one is "not recorded"</span>
+<span class="n">MAX_MANIFEST_BYTES</span> <span class="o">=</span> <span class="mi">64</span> <span class="o">*</span> <span class="mi">1024</span> <span class="o">*</span> <span class="mi">1024</span>
+<span class="c1">#: what :func:`reidentify_tree` reports under ``mapping``, and the warning for each change</span>
+<span class="n">MAPPING_CHECKS</span> <span class="o">=</span> <span class="n">MappingProxyType</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"unchanged"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"changed"</span><span class="p">:</span> <span class="s2">"the mapping changed since this folder was written, or it was written "</span>
+        <span class="s2">"in another project: check what came back"</span><span class="p">,</span>
+        <span class="s2">"other key"</span><span class="p">:</span> <span class="s2">"this folder was written under another key of the project: "</span>
+        <span class="s2">"check what came back"</span><span class="p">,</span>
+        <span class="s2">"no key"</span><span class="p">:</span> <span class="s2">"this folder was written under a key or a mapping this project does not "</span>
+        <span class="s2">"have here (or cannot read): check what came back"</span><span class="p">,</span>
+        <span class="s2">"not recorded"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_mapping_check</span><span class="p">(</span><span class="n">source</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="n">Pseudonymiser</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One of :data:`MAPPING_CHECKS`: how the mapping now compares with the one *source*'s</span>
+<span class="sd">    manifest was written under (``"not recorded"``: no manifest, an unreadable one, one of</span>
+<span class="sd">    version 1, or one written with no digest). Issues the warning for a change; it names no</span>
+<span class="sd">    value."""</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">source</span> <span class="o">/</span> <span class="n">MANIFEST_NAME</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">is_symlink</span><span class="p">()</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>  <span class="c1"># a pipe would block for ever</span>
+            <span class="k">return</span> <span class="s2">"not recorded"</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">MAX_MANIFEST_BYTES</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_MANIFEST_BYTES</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">"not recorded"</span>
+        <span class="n">written</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mapping"</span><span class="p">)</span>
+        <span class="n">nonce</span> <span class="o">=</span> <span class="nb">bytes</span><span class="o">.</span><span class="n">fromhex</span><span class="p">(</span><span class="n">written</span><span class="p">[</span><span class="s2">"nonce"</span><span class="p">])</span>
+        <span class="n">was_key</span><span class="p">,</span> <span class="n">was</span> <span class="o">=</span> <span class="n">written</span><span class="p">[</span><span class="s2">"key"</span><span class="p">],</span> <span class="n">written</span><span class="p">[</span><span class="s2">"digest"</span><span class="p">]</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># whatever the folder holds, a restore goes on as before</span>
+        <span class="k">return</span> <span class="s2">"not recorded"</span>
+    <span class="k">if</span> <span class="n">was</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"not recorded"</span>
+    <span class="k">if</span> <span class="n">was_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="n">_key_or_none</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+        <span class="n">status</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">"no key"</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="s2">"other key"</span>
+            <span class="k">if</span> <span class="n">was_key</span> <span class="o">!=</span> <span class="n">_key_id</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">nonce</span><span class="p">)</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">state_secret</span><span class="p">()</span>
+        <span class="n">status</span> <span class="o">=</span> <span class="s2">"no key"</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">status</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">now</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">state_digest</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="n">key</span><span class="p">,</span> <span class="n">nonce</span><span class="o">=</span><span class="n">nonce</span><span class="p">)</span>
+        <span class="n">status</span> <span class="o">=</span> <span class="s2">"unchanged"</span> <span class="k">if</span> <span class="n">was</span> <span class="o">==</span> <span class="n">now</span> <span class="k">else</span> <span class="s2">"changed"</span>
+    <span class="k">if</span> <span class="n">MAPPING_CHECKS</span><span class="p">[</span><span class="n">status</span><span class="p">]:</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">MAPPING_CHECKS</span><span class="p">[</span><span class="n">status</span><span class="p">],</span> <span class="n">MappingChangedWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">status</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_span_count</span><span class="p">(</span><span class="n">result</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
     <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span>
         <span class="nb">map</span><span class="p">(</span><span class="nb">len</span><span class="p">,</span> <span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">replacements</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">post_replacements</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">transformed</span><span class="p">))</span>
@@ -1061,6 +1170,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">{</span><span class="s2">"path"</span><span class="p">:</span> <span class="n">t</span><span class="p">,</span> <span class="s2">"sha256"</span><span class="p">:</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">d</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">(),</span> <span class="s2">"spans"</span><span class="p">:</span> <span class="n">n</span><span class="p">}</span>
             <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">d</span><span class="p">,</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">planned</span>
         <span class="p">],</span>
+        <span class="s2">"mapping"</span><span class="p">:</span> <span class="n">mapping_state</span><span class="p">(</span><span class="n">p</span><span class="p">),</span>
     <span class="p">}</span>
     <span class="n">listing</span> <span class="o">=</span> <span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">manifest</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>
     <span class="n">_write_all</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="p">[(</span><span class="n">t</span><span class="p">,</span> <span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span><span class="p">,</span> <span class="n">d</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">planned</span><span class="p">]</span> <span class="o">+</span> <span class="p">[(</span><span class="n">MANIFEST_NAME</span><span class="p">,</span> <span class="n">listing</span><span class="p">)])</span>
@@ -1080,10 +1190,14 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""Put the originals back into every text file and name of *source* (edited or new files</span>
 <span class="sd">    included), writing into the new folder *out*.</span>
 
-<span class="sd">    A name whose original would not be one plain path component keeps its token.</span>
+<span class="sd">    A name whose original would not be one plain path component keeps its token. ``mapping``</span>
+<span class="sd">    in the result compares the mapping with the one *source*'s manifest records (one of</span>
+<span class="sd">    :data:`MAPPING_CHECKS`); a change is also issued as a</span>
+<span class="sd">    :class:`~nyms.errors.MappingChangedWarning`.</span>
 <span class="sd">    """</span>
     <span class="n">source</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">p</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">source</span><span class="p">),</span> <span class="n">Path</span><span class="p">(</span><span class="n">out</span><span class="p">),</span> <span class="n">pseudonymiser</span>
     <span class="n">_check_folders</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">out</span><span class="p">)</span>
+    <span class="n">mapping</span> <span class="o">=</span> <span class="n">_mapping_check</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span>
     <span class="n">files</span><span class="p">,</span> <span class="n">left_out</span> <span class="o">=</span> <span class="n">_text_files</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">suffixes</span><span class="p">)</span>
     <span class="n">restored</span><span class="p">,</span> <span class="n">unmatched</span><span class="p">,</span> <span class="n">planned</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="nb">set</span><span class="p">(),</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">relative</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">files</span><span class="p">:</span>
@@ -1101,6 +1215,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"restored"</span><span class="p">:</span> <span class="n">restored</span><span class="p">,</span>
         <span class="s2">"unmatched"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">unmatched</span><span class="p">),</span>
         <span class="s2">"left_out"</span><span class="p">:</span> <span class="n">left_out</span><span class="p">,</span>
+        <span class="s2">"mapping"</span><span class="p">:</span> <span class="n">mapping</span><span class="p">,</span>
     <span class="p">}</span></div>
 
 </pre></div>

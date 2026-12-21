@@ -4,10 +4,19 @@ nyms.tree
 .. automodule:: nyms.tree
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MANIFEST_VERSION
+      MAX_MANIFEST_BYTES
+      MAPPING_CHECKS
+   
    .. rubric:: Functions
 
    .. autosummary::
    
+      mapping_state
       pseudonymise_tree
       reidentify_tree
    

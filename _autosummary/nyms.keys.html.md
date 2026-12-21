@@ -39,14 +39,15 @@ True
 
 ### Functions
 
-| [`config_dir`](#nyms.keys.config_dir)()                               | `$XDG_CONFIG_HOME/nyms` or `~/.config/nyms`.                                                                                                                        |
-|---------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`data_dir`](#nyms.keys.data_dir)()                                 | `$XDG_DATA_HOME/nyms` or `~/.local/share/nyms`: where mapping stores live by default.                                                                               |
-| [`decode_key`](#nyms.keys.decode_key)(text)                           | A key from its hex or base64 text form.                                                                                                                             |
-| [`derive_key`](#nyms.keys.derive_key)(passphrase, \*, salt[, length]) | scrypt key derivation (stdlib).                                                                                                                                     |
-| [`derive_project_key`](#nyms.keys.derive_project_key)(root, project)          | The key of *project* under the root key *root*: HKDF-SHA256 (RFC 5869) with the project name as context, so no project's key reveals the root or another project's. |
-| `key_path`(project, \*[, key_dir])                                                          |                                                                                                                                                                     |
-| [`resolve_key`](#nyms.keys.resolve_key)([project, env_var, ...])       | The project's key, by the resolution order in the module docstring.                                                                                                 |
+| [`config_dir`](#nyms.keys.config_dir)()                               | `$XDG_CONFIG_HOME/nyms` or `~/.config/nyms`.                                                                                                                                                                                                                 |
+|---------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`data_dir`](#nyms.keys.data_dir)()                                 | `$XDG_DATA_HOME/nyms` or `~/.local/share/nyms`: where mapping stores live by default.                                                                                                                                                                        |
+| [`decode_key`](#nyms.keys.decode_key)(text)                           | A key from its hex or base64 text form.                                                                                                                                                                                                                      |
+| [`derive_key`](#nyms.keys.derive_key)(passphrase, \*, salt[, length]) | scrypt key derivation (stdlib).                                                                                                                                                                                                                              |
+| [`derive_project_key`](#nyms.keys.derive_project_key)(root, project)          | The key of *project* under the root key *root*: HKDF-SHA256 (RFC 5869) with the project name as context, so no project's key reveals the root or another project's.                                                                                          |
+| `key_path`(project, \*[, key_dir])                                                          |                                                                                                                                                                                                                                                              |
+| [`private_secret`](#nyms.keys.private_secret)(path, \*[, create])         | The random secret in the file *path*, made (32 bytes, readable by its owner only, as a key file is) when it is missing and *create* is true; `None` when it is missing and *create* is false, or when it cannot be read, written, or is too short to be one. |
+| [`resolve_key`](#nyms.keys.resolve_key)([project, env_var, ...])       | The project's key, by the resolution order in the module docstring.                                                                                                                                                                                          |
 
 ### nyms.keys.MIN_ROOT_KEY_BYTES *= 16*
 
@@ -100,6 +101,24 @@ are one store.
 
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
+
+### nyms.keys.private_secret(path, `*`, create=False)
+
+The random secret in the file *path*, made (32 bytes, readable by its owner only, as a
+key file is) when it is missing and *create* is true; `None` when it is missing and
+*create* is false, or when it cannot be read, written, or is too short to be one. Never
+raises: a caller that cannot have it goes on without it.
+
+```pycon
+>>> from tempfile import TemporaryDirectory
+>>> with TemporaryDirectory() as d:
+...     a = private_secret(Path(d) / "s", create=True)
+...     (len(a), private_secret(Path(d) / "s") == a, private_secret(Path(d) / "t"))
+(32, True, None)
+```
+
+* **Return type:**
+  [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### nyms.keys.resolve_key(project='default', `*`, env_var='NYMS_KEY', root_env_var='NYMS_ROOT_KEY', key_dir=None, passphrase=None, create=True)
 

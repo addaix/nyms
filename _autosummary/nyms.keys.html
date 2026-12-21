@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=1c03bfdc"></script>
+    <script src="../_static/documentation_options.js?v=8f83b1af"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.54" />
+  <meta name="docsearch:version" content="0.0.56" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -473,7 +473,10 @@ counter surrogates survive it, since they live in the store).</p>
 <tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">key_path</span></code>(project, *[, key_dir])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.keys.resolve_key" title="nyms.keys.resolve_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_key</span></code></a>([project, env_var, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.keys.private_secret" title="nyms.keys.private_secret"><code class="xref py py-obj docutils literal notranslate"><span class="pre">private_secret</span></code></a>(path, *[, create])</p></td>
+<td><p>The random secret in the file <em>path</em>, made (32 bytes, readable by its owner only, as a key file is) when it is missing and <em>create</em> is true; <code class="docutils literal notranslate"><span class="pre">None</span></code> when it is missing and <em>create</em> is false, or when it cannot be read, written, or is too short to be one.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.keys.resolve_key" title="nyms.keys.resolve_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_key</span></code></a>([project, env_var, ...])</p></td>
 <td><p>The project's key, by the resolution order in the module docstring.</p></td>
 </tr>
 </tbody>
@@ -553,6 +556,27 @@ are one store.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="nyms.keys.private_secret">
+<span class="sig-prename descclassname"><span class="pre">nyms.keys.</span></span><span class="sig-name descname"><span class="pre">private_secret</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">create</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/keys.html#private_secret"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.keys.private_secret" title="Link to this definition">#</a></dt>
+<dd><p>The random secret in the file <em>path</em>, made (32 bytes, readable by its owner only, as a
+key file is) when it is missing and <em>create</em> is true; <code class="docutils literal notranslate"><span class="pre">None</span></code> when it is missing and
+<em>create</em> is false, or when it cannot be read, written, or is too short to be one. Never
+raises: a caller that cannot have it goes on without it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">tempfile</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemporaryDirectory</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">d</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">a</span> <span class="o">=</span> <span class="n">private_secret</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"s"</span><span class="p">,</span> <span class="n">create</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">a</span><span class="p">),</span> <span class="n">private_secret</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"s"</span><span class="p">)</span> <span class="o">==</span> <span class="n">a</span><span class="p">,</span> <span class="n">private_secret</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"t"</span><span class="p">))</span>
+<span class="go">(32, True, None)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="nyms.keys.resolve_key">
 <span class="sig-prename descclassname"><span class="pre">nyms.keys.</span></span><span class="sig-name descname"><span class="pre">resolve_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">env_var</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'NYMS_KEY'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root_env_var</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'NYMS_ROOT_KEY'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">passphrase</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">create</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/keys.html#resolve_key"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.keys.resolve_key" title="Link to this definition">#</a></dt>
 <dd><p>The project’s key, by the resolution order in the module docstring.</p>
@@ -623,6 +647,7 @@ keyed by a passphrase.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.decode_key"><code class="docutils literal notranslate"><span class="pre">decode_key()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.derive_key"><code class="docutils literal notranslate"><span class="pre">derive_key()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.derive_project_key"><code class="docutils literal notranslate"><span class="pre">derive_project_key()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.private_secret"><code class="docutils literal notranslate"><span class="pre">private_secret()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.resolve_key"><code class="docutils literal notranslate"><span class="pre">resolve_key()</span></code></a></li>
 </ul>
   </nav></div>

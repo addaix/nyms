@@ -7,7 +7,12 @@ one token in every file. **Everything else is left out of the output**, never co
 suffix (e-mail and HTML files included, since they hide text in encodings the detectors do
 not read), JSON or YAML with `\u` escapes for the same reason, a file that is not UTF-8
 or not readable, hidden files, links. The output appears only when all of it was written,
-with a manifest (`MANIFEST_NAME`) of each file’s path, hash and span count.
+with a manifest (`MANIFEST_NAME`) of each file’s path, hash and span count, and of the
+state of the mapping it was written under ([`mapping_state()`](#nyms.tree.mapping_state): salted, keyed digests, never
+a value, the key or the project’s size). On the way back, a manifest at the top of the folder is compared with the mapping
+as it is then: when records were added or set aside since, or another key is in use, the
+result says so ([`MAPPING_CHECKS`](#nyms.tree.MAPPING_CHECKS)) and a [`MappingChangedWarning`](nyms.errors.html.md#nyms.errors.MappingChangedWarning) is
+issued.
 
 A Word document, or a PDF with the `pdf` extra, is read as text ([`nyms.documents`](nyms.documents.html.md#module-nyms.documents)) and written as `<name>.docx.txt` or `<name>.pdf.txt`;
 the document itself is never copied.
@@ -36,11 +41,54 @@ called twice per file.
 [('[PERSON_1].md', '[PERSON_1] called.')]
 ```
 
+### Module Attributes
+
+| [`MANIFEST_VERSION`](#nyms.tree.MANIFEST_VERSION)   | 2 adds `mapping` ([`mapping_state()`](#nyms.tree.mapping_state)); a manifest without it (version 1) restores as before, reported as `"not recorded"`   |
+|---------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`MAX_MANIFEST_BYTES`](#nyms.tree.MAX_MANIFEST_BYTES) | the largest manifest read on the way back; a larger one is "not recorded"                                                                                                 |
+| [`MAPPING_CHECKS`](#nyms.tree.MAPPING_CHECKS)     | what [`reidentify_tree()`](#nyms.tree.reidentify_tree) reports under `mapping`, and the warning for each change                                          |
+
 ### Functions
 
-| [`pseudonymise_tree`](#nyms.tree.pseudonymise_tree)(source, out, \*, pseudonymiser)   | Write the pseudonymised copy of *source* into the new folder *out*; return the manifest with `left_out`, the number of entries that were not copied.   |
-|------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`reidentify_tree`](#nyms.tree.reidentify_tree)(source, out, \*, pseudonymiser)     | Put the originals back into every text file and name of *source* (edited or new files included), writing into the new folder *out*.                    |
+| [`mapping_state`](#nyms.tree.mapping_state)(p, \*[, nonce])                     | `{"nonce": hex, "key": id or None, "digest": hex or None}`: which key and which state of the mapping a tree is written under.                        |
+|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`pseudonymise_tree`](#nyms.tree.pseudonymise_tree)(source, out, \*, pseudonymiser) | Write the pseudonymised copy of *source* into the new folder *out*; return the manifest with `left_out`, the number of entries that were not copied. |
+| [`reidentify_tree`](#nyms.tree.reidentify_tree)(source, out, \*, pseudonymiser)   | Put the originals back into every text file and name of *source* (edited or new files included), writing into the new folder *out*.                  |
+
+### nyms.tree.MANIFEST_VERSION *= 2*
+
+2 adds `mapping` ([`mapping_state()`](#nyms.tree.mapping_state)); a manifest without it (version 1) restores
+as before, reported as `"not recorded"`
+
+### nyms.tree.MAPPING_CHECKS *= mappingproxy({'unchanged': None, 'changed': 'the mapping changed since this folder was written, or it was written in another project: check what came back', 'other key': 'this folder was written under another key of the project: check what came back', 'no key': 'this folder was written under a key or a mapping this project does not have here (or cannot read): check what came back', 'not recorded': None})*
+
+what [`reidentify_tree()`](#nyms.tree.reidentify_tree) reports under `mapping`, and the warning for each change
+
+### nyms.tree.MAX_MANIFEST_BYTES *= 67108864*
+
+the largest manifest read on the way back; a larger one is “not recorded”
+
+### nyms.tree.mapping_state(p, `*`, nonce=None)
+
+`{"nonce": hex, "key": id or None, "digest": hex or None}`: which key and which state
+of the mapping a tree is written under. Salted with a fresh *nonce*, so two folders cannot
+be linked to each other or to a project; the digest
+([`state_digest()`](nyms.mapping.html.md#nyms.mapping.MappingStore.state_digest)) is keyed with the project’s key when it
+has one (never creating one; one that cannot be read counts as none), else with the
+project’s [`state_secret()`](nyms.core.html.md#nyms.core.Pseudonymiser.state_secret), so nothing in it can be guessed.
+With neither (a store the caller gave, and no key) the digest is `None`.
+
+```pycon
+>>> p = Pseudonymiser("demo", store={}, key=b"k" * 32)
+>>> before = mapping_state(p, nonce=b"n")
+>>> _ = p.pseudonymise("Mail ada@example.com")
+>>> after = mapping_state(p, nonce=b"n")
+>>> sorted(before), before["key"] == after["key"], before["digest"] == after["digest"]
+(['digest', 'key', 'nonce'], True, False)
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### nyms.tree.pseudonymise_tree(source, out, \*, pseudonymiser, suffixes=frozenset({'.csv', '.json', '.jsonl', '.log', '.markdown', '.md', '.rst', '.tsv', '.txt', '.yaml', '.yml'}), extractors=mappingproxy({'.docx': <function docx_text>}))
 
@@ -58,7 +106,10 @@ extractor raises `ValueError` for a file it cannot read, which is then left out.
 Put the originals back into every text file and name of *source* (edited or new files
 included), writing into the new folder *out*.
 
-A name whose original would not be one plain path component keeps its token.
+A name whose original would not be one plain path component keeps its token. `mapping`
+in the result compares the mapping with the one *source*’s manifest records (one of
+[`MAPPING_CHECKS`](#nyms.tree.MAPPING_CHECKS)); a change is also issued as a
+[`MappingChangedWarning`](nyms.errors.html.md#nyms.errors.MappingChangedWarning).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

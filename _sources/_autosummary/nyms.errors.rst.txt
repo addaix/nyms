@@ -9,4 +9,5 @@ nyms.errors
    .. autosummary::
    
       DeidentificationError
+      MappingChangedWarning
    

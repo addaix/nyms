@@ -220,6 +220,23 @@ shows) and a counter of this store’s own writes (an alias or a relink keeps th
 * **Type:**
   Changes whenever the table does
 
+#### state_digest(`*`, key, nonce)
+
+An HMAC under *key* of every surrogate, type and original, salted with *nonce* (so
+two digests of one table cannot be linked): it changes when a record is added, set
+aside or pointed at another value, and without *key* nothing in it can be guessed.
+
+```pycon
+>>> m = MappingStore()
+>>> a = m.state_digest(key=b"k" * 32, nonce=b"n")
+>>> _ = m.resolve("EMAIL", "ada@example.com")
+>>> a == m.state_digest(key=b"k" * 32, nonce=b"n"), a == m.state_digest(key=b"k" * 32, nonce=b"o")
+(False, False)
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 #### to_dict()
 
 `{surrogate: original}`. This is the sensitive artefact; handle it as such.
@@ -319,6 +336,26 @@ Originals from the mapping that occur in *text*: what would leak if it were sent
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### existing_key()
+
+The project’s key when it has one, else `None`; unlike `key`, never
+creates one. Raises `ValueError` as [`resolve_key()`](nyms.keys.html.md#nyms.keys.resolve_key) does (an
+environment variable set but empty, say).
+
+* **Return type:**
+  [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### state_secret(`*`, create=False)
+
+A random secret of the project, kept beside its local mapping and never in what is
+shared: what a digest of the mapping is keyed with when the project has no key (see
+[`nyms.tree.mapping_state()`](nyms.tree.html.md#nyms.tree.mapping_state)). It is not a key, so making it pins nothing.
+`None` for a store the caller gave (there is no folder to keep it in), when there is
+none yet and *create* is false, or when it cannot be read or written; never raises.
+
+* **Return type:**
+  [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 #### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
 

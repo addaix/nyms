@@ -9,11 +9,19 @@ store nor send it, and retry later. The message never quotes the text being proc
 
 ### Exceptions
 
-| [`DeidentificationError`](#nyms.errors.DeidentificationError)   | Pseudonymisation failed as a whole; no partial result exists.   |
-|--------------------------------------------------------------------------|-----------------------------------------------------------------|
+| [`DeidentificationError`](#nyms.errors.DeidentificationError)   | Pseudonymisation failed as a whole; no partial result exists.                                                                                  |
+|--------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`MappingChangedWarning`](#nyms.errors.MappingChangedWarning)   | What is being restored was written under another state of the mapping (records added or set aside since) or another key: check what came back. |
 
 ### *exception* nyms.errors.DeidentificationError
 
 Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
 
 Pseudonymisation failed as a whole; no partial result exists.
+
+### *exception* nyms.errors.MappingChangedWarning
+
+Bases: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+What is being restored was written under another state of the mapping (records added
+or set aside since) or another key: check what came back.

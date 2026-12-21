@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1c03bfdc"></script>
+    <script src="../../_static/documentation_options.js?v=8f83b1af"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.54" />
+  <meta name="docsearch:version" content="0.0.56" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -751,6 +751,8 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">base64</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hmac</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
@@ -995,6 +997,27 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"records"</span><span class="p">,</span>
             <span class="k">lambda</span><span class="p">:</span> <span class="p">[</span><span class="n">Record</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">[</span><span class="n">s</span><span class="p">])</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">)],</span>
         <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="MappingStore.state_digest">
+<a class="viewcode-back" href="../../_autosummary/nyms.mapping.html#nyms.MappingStore.state_digest">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">state_digest</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">nonce</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""An HMAC under *key* of every surrogate, type and original, salted with *nonce* (so</span>
+<span class="sd">        two digests of one table cannot be linked): it changes when a record is added, set</span>
+<span class="sd">        aside or pointed at another value, and without *key* nothing in it can be guessed.</span>
+
+<span class="sd">        &gt;&gt;&gt; m = MappingStore()</span>
+<span class="sd">        &gt;&gt;&gt; a = m.state_digest(key=b"k" * 32, nonce=b"n")</span>
+<span class="sd">        &gt;&gt;&gt; _ = m.resolve("EMAIL", "ada@example.com")</span>
+<span class="sd">        &gt;&gt;&gt; a == m.state_digest(key=b"k" * 32, nonce=b"n"), a == m.state_digest(key=b"k" * 32, nonce=b"o")</span>
+<span class="sd">        (False, False)</span>
+<span class="sd">        """</span>
+        <span class="n">mac</span> <span class="o">=</span> <span class="n">hmac</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"nyms mapping state</span><span class="se">\0</span><span class="s2">"</span> <span class="o">+</span> <span class="n">nonce</span><span class="p">,</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">surrogate</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">original</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">records</span><span class="p">()</span>
+        <span class="p">):</span>
+            <span class="n">mac</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">row</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span> <span class="o">+</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">mac</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span></div>
 
 
     <span class="c1"># -- the one write path ---------------------------------------------------</span>

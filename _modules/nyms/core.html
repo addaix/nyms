@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1c03bfdc"></script>
+    <script src="../../_static/documentation_options.js?v=8f83b1af"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.54" />
+  <meta name="docsearch:version" content="0.0.56" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -783,7 +783,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">uses_crlf</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.addresses</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_has_postcode</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.keys</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_key</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.keys</span><span class="w"> </span><span class="kn">import</span> <span class="n">private_secret</span><span class="p">,</span> <span class="n">resolve_key</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.mapping</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">MappingStore</span><span class="p">,</span>
     <span class="n">canon</span><span class="p">,</span>
@@ -970,7 +970,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="bp">self</span><span class="o">.</span><span class="n">detectors</span> <span class="o">+=</span> <span class="p">[</span>
                     <span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">default_detectors</span><span class="p">()</span> <span class="k">if</span> <span class="n">detector_name</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="o">==</span> <span class="n">name</span>
                 <span class="p">]</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_amount_check</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_amount_check</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_state_secret</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_key_ok</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
         <span class="n">lock</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="n">generation</span> <span class="o">=</span> <span class="kc">None</span>
@@ -985,6 +985,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">store</span> <span class="o">=</span> <span class="n">local_mapping_store</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">rootdir</span><span class="o">=</span><span class="n">rootdir</span><span class="p">,</span> <span class="n">codec</span><span class="o">=</span><span class="n">codec</span><span class="p">)</span>
             <span class="n">lock</span> <span class="o">=</span> <span class="n">file_lock</span><span class="p">(</span><span class="n">project_dir</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">rootdir</span><span class="o">=</span><span class="n">rootdir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">".lock"</span><span class="p">)</span>
             <span class="n">generation</span> <span class="o">=</span> <span class="n">project_dir</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">rootdir</span><span class="o">=</span><span class="n">rootdir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"generation"</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_state_secret</span> <span class="o">=</span> <span class="n">project_dir</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">rootdir</span><span class="o">=</span><span class="n">rootdir</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"state.secret"</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span> <span class="o">=</span> <span class="n">MappingStore</span><span class="p">(</span>
             <span class="n">store</span><span class="p">,</span>
             <span class="n">strategy</span><span class="o">=</span><span class="n">Counter</span><span class="p">()</span> <span class="k">if</span> <span class="n">strategy</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">strategy</span><span class="p">,</span>
@@ -1061,6 +1062,33 @@ window.runMermaid = runMermaid;</script>
     <span class="nd">@cached_property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_key</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">resolve_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Pseudonymiser.state_secret">
+<a class="viewcode-back" href="../../_autosummary/nyms.core.html#nyms.Pseudonymiser.state_secret">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">state_secret</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">create</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""A random secret of the project, kept beside its local mapping and never in what is</span>
+<span class="sd">        shared: what a digest of the mapping is keyed with when the project has no key (see</span>
+<span class="sd">        :func:`nyms.tree.mapping_state`). It is not a key, so making it pins nothing.</span>
+<span class="sd">        ``None`` for a store the caller gave (there is no folder to keep it in), when there is</span>
+<span class="sd">        none yet and *create* is false, or when it cannot be read or written; never raises."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_state_secret</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">private_secret</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_state_secret</span><span class="p">,</span> <span class="n">create</span><span class="o">=</span><span class="n">create</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Pseudonymiser.existing_key">
+<a class="viewcode-back" href="../../_autosummary/nyms.core.html#nyms.Pseudonymiser.existing_key">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">existing_key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The project's key when it has one, else ``None``; unlike :attr:`key`, never</span>
+<span class="sd">        creates one. Raises ``ValueError`` as :func:`~nyms.keys.resolve_key` does (an</span>
+<span class="sd">        environment variable set but empty, say)."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_key</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">resolve_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="p">,</span> <span class="n">create</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span></div>
+
 
     <span class="c1"># -- the four verbs -------------------------------------------------------</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">detect</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]:</span>
