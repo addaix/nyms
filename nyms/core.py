@@ -58,6 +58,7 @@ from dataclasses import dataclass, field, is_dataclass, replace
 from functools import cached_property
 
 from nyms.detect import (
+    phone_readers,
     HASH_TOKEN_RE,
     DetectorLike,
     default_detectors,
@@ -435,7 +436,9 @@ class Pseudonymiser:
 
             moved = transformed or unread
             regex_found = {
-                "DATE": date_spans(out) if moved else [],
+                "DATE": date_spans(out, phones=phone_readers(self.detectors))
+                if moved
+                else [],
                 "AMOUNT": amount_spans(out) if moved else [],
             }
 
@@ -816,7 +819,7 @@ class Pseudonymiser:
             return text, 0
         spans = [  # an allow-listed date was sent as it is
             s
-            for s in date_spans(text)
+            for s in date_spans(text, phones=phone_readers(self.detectors))
             if s.text.casefold().strip() not in self.policy.allow
         ]
         return shift_dates(text, -self._date_offset(action), spans=spans)

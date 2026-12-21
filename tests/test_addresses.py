@@ -736,3 +736,54 @@ def test_a_phone_detector_of_ones_own_counts_as_a_phone_reader():
         "Tlf. 12.03.24.56"
     ).text
     assert "[PHONE_1]" in out and "24.56" not in out, out  # one phone, not a date and ".56"
+
+
+def test_a_set_without_a_phone_detector_round_trips_its_shifted_date():
+    from nyms import Pseudonymiser
+    from nyms.detect import default_detectors
+    from nyms.policy import Policy
+
+    no_phone = [x for x in default_detectors() if x.entity_type != "PHONE"]
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, detectors=no_phone, policy=Policy.narrative())
+    text = "Tlf. 12.03.24.56"
+    out = p.pseudonymise(text).text
+    assert p.reidentify(out).text == text, out  # both directions read the same date
+
+
+@pytest.mark.parametrize("policy", ["default", "narrative"])
+def test_a_phone_from_a_detector_that_is_not_a_regex_still_wins_over_the_date(policy):
+    import re as _re
+
+    from nyms import Pseudonymiser
+    from nyms.detect import default_detectors
+    from nyms.policy import Policy
+    from nyms.spans import Span
+
+    def wrapped(text):  # a model or a wrapper: no single declared type
+        for m in _re.finditer(r"\b\d{2}\.\d{2}\.\d{2}\.\d{2}\b", text):
+            yield Span(m.start(), m.end(), "PHONE", m.group(0), 0.9, "wrapped")
+
+    dets = [x for x in default_detectors() if x.entity_type != "PHONE"] + [wrapped]
+    pol = Policy.narrative() if policy == "narrative" else Policy()
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, detectors=dets, policy=pol)
+    out = p.pseudonymise("Tlf. 12.03.24.56").text
+    assert "[PHONE_1]" in out and not _re.search(r"\d{2}\.\d{2}", out), out
+    assert p.reidentify(out).text == "Tlf. 12.03.24.56"
+
+
+def test_the_date_detector_on_its_own_reads_the_phones_once_per_call(monkeypatch):
+    import importlib
+
+    d = importlib.import_module("nyms.detect")
+    calls = []
+    real = d._DK_PHONE.__class__.__call__
+
+    def counted(self, text):
+        calls.append(1)
+        return real(self, text)
+
+    monkeypatch.setattr(d._DK_PHONE.__class__, "__call__", counted)
+    date = next(x for x in d.default_detectors() if x.name == "date")
+    text = " ".join(["Tlf. 12.03.24.56"] * 50)
+    assert [s.text for s in date(text)] == []  # every one a phone
+    assert len(calls) == 1 and d._PHONE_PASS.get() is None

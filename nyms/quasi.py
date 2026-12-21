@@ -368,16 +368,18 @@ def range_parts(text: str, start: int, end: int) -> list[tuple[int, int]]:
     return out
 
 
-def date_spans(text: str) -> list:
+def date_spans(text: str, *, phones=None) -> list:
     """The DATE spans the deterministic date detector finds in *text*, minus those inside a
-    URL (a link keeps its date)."""
-    from nyms.detect import default_detectors, detect_raw
+    URL (a link keeps its date). A date inside a four-pair phone shape that one of *phones*
+    reads is that phone (default: the default phone detectors); pass the phone readers of
+    the pass that found the dates (:func:`nyms.detect.phone_readers`), so both directions
+    see the same dates."""
+    from nyms.detect import default_detectors, detect_raw, phone_readers
     from nyms.spans import resolve_overlaps
 
     every = default_detectors()
     dets = [d for d in every if d.entity_type in ("DATE", "URL")]
-    # a date inside a phone the default detectors read is that phone, as in pseudonymise
-    phones = [d for d in every if d.entity_type == "PHONE"]
+    phones = phone_readers(every) if phones is None else phones
     return [
         s
         for s in resolve_overlaps(detect_raw(text, dets, phones=phones))
