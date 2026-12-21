@@ -29,6 +29,20 @@ BESIDE_NAMES = frozenset(
 #: Tlf") never makes a lone "CEO" or "Tlf" stand for that person
 NOBODYS_NAMES = frozenset({"ceo", "cfo", "cto", "tlf", "mobil", "telefon"})
 
+#: first words of a field label whose later words may be lower case ("Sent from:", "Mobile
+#: phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as
+#: before "Subject:" (nyms#87). Only known first words: "Holm sagde:" is a surname wrapped
+#: into prose, and a shape rule cannot tell the two apart. Never a word that is also a name
+#: (Case, Date, Dato, Reg). Lower case, compared casefolded.
+LABEL_HEADS = frozenset(
+    """
+    sent sendt mobile mobil phone tlf telefon tel fax e-mail email mail subject
+    emne vedr re fwd address adresse cpr cpr-nr cvr cvr-nr kontonr account web website
+    homepage sag sagsnr journal journalnr ref reference attachment attachments bilag
+    note bemærk received modtaget reply svar private privat work arbejde direct direkte
+    """.split()
+)
+
 #: letter labels that are never a surname, though some are given names elsewhere (not Dato
 #: or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed
 #: piece wherever they stand

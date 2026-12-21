@@ -24,7 +24,9 @@ key             :func:`nyms.keys.resolve_key` (env var, key file)      ``keyring
 Not seams, written directly on purpose: the span data model, the report's shape, the
 tolerant re-identification matcher, the order of the stages.
 
-How a run works. The text is NFC-normalised. Stage 1: every detector's spans, overlap
+How a run works. The text is NFC-normalised and its line ends made ``\\n`` (a text with
+``\\r\\n`` throughout gets them back in the output, and re-identified values follow the
+line ends of the text they go into). Stage 1: every detector's spans, overlap
 resolution (strong spans before weak, longer before shorter), the policy's split into
 replaced and kept; an accepted span nested inside a kept one (a CPR number inside a URL the
 policy keeps) is still replaced. New values enter the mapping, and a second pass adds
@@ -64,6 +66,7 @@ from nyms.detect import (
     detector_name,
     known_values_detectors,
     normalise_text,
+    uses_crlf,
 )
 from nyms.addresses import make_has_postcode
 from nyms.keys import resolve_key
@@ -116,7 +119,9 @@ CAVEAT = (
 
 @dataclass
 class Result:
-    """What :meth:`Pseudonymiser.pseudonymise` returns. Spans refer to the NFC-normalised input."""
+    """What :meth:`Pseudonymiser.pseudonymise` returns. Spans refer to the normalised input
+    (NFC, line ends ``\\n``); :attr:`text` has ``\\r\\n`` again when the input used them
+    throughout, so slice the normalised input (:func:`nyms.detect.normalise_text`), not it."""
 
     text: str
     replaced: list[Span]
@@ -343,6 +348,9 @@ class Pseudonymiser:
         )
 
     def pseudonymise(self, text: str) -> Result:
+        crlf = uses_crlf(
+            text
+        )  # the output keeps "\r\n" line ends (spans refer to "\n")
         text = normalise_text(text)
         # The detectors run once per text (a model detector costs a call): their spans are
         # reused by both passes; only the known-value detectors are rebuilt between passes.
@@ -438,7 +446,7 @@ class Pseudonymiser:
                 if k.detector not in ("known_values", "surrogates", *container_names)
             ]
         return Result(
-            out,
+            out.replace("\n", "\r\n") if crlf else out,
             replaced,
             kept,
             replacements,
@@ -619,6 +627,8 @@ class Pseudonymiser:
         return accepted, kept
 
     def reidentify(self, text: str) -> Reidentified:
+        # a value written over two lines comes back with the line ends of the text it goes into
+        crlf = uses_crlf(text)
         # dates first: the ones in the model's text are all moved ones (or computed from
         # them); a date a surrogate stands for comes back below, as it was, and stays put
         text, shifted_back = self._unshift(text)
@@ -651,6 +661,8 @@ class Pseudonymiser:
                     ambiguous.add(hit)
                     return hit
                 count += 1
+                if crlf:
+                    original = original.replace("\n", "\r\n")
                 return (m.group("title") if titled else "") + original
             loose = hit.startswith(("[", "#"))
             original = exact.get(hit) if not loose else by_canon.get(canon(hit))
@@ -661,7 +673,7 @@ class Pseudonymiser:
             if original is None:
                 return hit
             count += 1
-            return original
+            return original.replace("\n", "\r\n") if crlf else original
 
         restored = pattern.sub(sub, text)
         return Reidentified(

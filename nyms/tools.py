@@ -33,10 +33,13 @@ def _read(text: str, path: str) -> str:
         raise ValueError(
             "give either text or --path (a file, or - for stdin), not both"
         )
+    # line ends as written (newline=""): a "\r\n" file comes back with "\r\n" (nyms#87)
     if path == "-":
-        return sys.stdin.read()
+        raw = getattr(sys.stdin, "buffer", None)  # a test's StringIO has none
+        return raw.read().decode("utf-8") if raw is not None else sys.stdin.read()
     if path:
-        return Path(path).read_text("utf-8")
+        with open(path, encoding="utf-8", newline="") as f:
+            return f.read()
     return text
 
 
@@ -78,7 +81,7 @@ def _pseudonymiser(
 
 def _emit(text: str, out: str | None) -> dict:
     if out:
-        Path(out).write_text(text, "utf-8")
+        Path(out).write_text(text, "utf-8", newline="")
         return {"out": out, "chars": len(text)}
     return {"text": text}
 

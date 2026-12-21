@@ -205,6 +205,13 @@ def _run_joined(group: Sequence[str], project: str, *, learn: bool, detection):
             )
             if len(parts) != len(group):
                 return None
+            # the joined text has mixed line ends: each part gets its own back
+            from nyms.detect import uses_crlf
+
+            parts = [
+                part.replace("\n", "\r\n") if uses_crlf(given) else part
+                for part, given in zip(parts, group)
+            ]
             if learn and overlay.new and not p.mapping.merge(overlay.new):
                 return None
             return parts

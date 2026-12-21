@@ -18,7 +18,7 @@ name comes back spelt as the mapping knows it. Encodings inside an accepted file
 entities, percent escapes) are not decoded, so what they hide is not seen. Text already shaped like a token in the source
 is taken for one, and is filled in on the way back.
 
-Line endings and Unicode form are normalised, as for any text. The tree is read twice, so
+Unicode form is normalised, as for any text, and so are mixed line ends; a file written with "\\r\\n" throughout keeps them. The tree is read twice, so
 that a value first seen in the last file is also replaced in the first: a model detector is
 called twice per file.
 
