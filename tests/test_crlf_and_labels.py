@@ -50,6 +50,10 @@ def test_mixed_line_ends_come_out_as_lf():
         ("Name: Hans\nMobile phone: 12 34 56 78", "Mobile phone:"),
         ("Navn: Hans\nCpr-nr.: 010190-1234", "Cpr-nr.:"),
         ("Fra: Mette Holm\nSendt den: 3. marts 2026", "Sendt den:"),
+        # nyms#110: two lower-case words, or one without a colon
+        ("Name: Hans Jensen\nMobile phone number: 1", "Mobile phone number:"),
+        ("Hilsen Hans\nSent from my iPhone", "Sent from my iPhone"),
+        ("Hilsen Mette Holm\nNote that the meeting moved", "Note that"),
     ],
 )
 def test_a_label_with_lower_case_words_is_never_part_of_a_name(text, label):
@@ -59,6 +63,15 @@ def test_a_label_with_lower_case_words_is_never_part_of_a_name(text, label):
     assert "Hans" not in out and "Mette" not in out, out
     stored = [r.original for r in ps.mapping.records() if r.entity_type == "PERSON"]
     assert not [v for v in stored if "\n" in v], stored
+
+
+@pytest.mark.parametrize("surname", ["Tel", "Fax"])
+def test_a_rare_surname_that_is_also_a_label_word_joins_its_name(surname):
+    # nyms#110: Tel and Fax are surnames too (NOBODYS_NAMES); "Tel:" is still a label
+    out = _ps().pseudonymise(f"Vi talte med Mette\n{surname} sagde: ja").text
+    assert not re.search(rf"\b{surname}\b", out), out
+    out = _ps().pseudonymise(f"Hilsen Mette Holm\n{surname}: 12 34 56 78").text
+    assert f"{surname}:" in out, out
 
 
 def test_a_surname_wrapped_into_prose_still_joins_its_name():
@@ -109,3 +122,35 @@ def test_batched_texts_keep_their_own_line_ends(tmp_path, monkeypatch):
         nyms.text._cache.clear()
     assert out[0].endswith("\r\n") and "\r" not in out[1], out
     assert "Holm" not in out[0] and "Berg" not in out[1], out
+
+
+def test_a_batched_text_ending_in_a_lone_cr_keeps_it(tmp_path, monkeypatch):
+    # nyms#110: joined, its "\r" and the separator's line break read as one "\r\n"
+    import nyms.text
+    from nyms.text import pseudonymise_texts
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setenv("NYMS_KEY", "ab" * 32)
+    nyms.text._cache.clear()
+    try:
+        texts = ["Kære Mette Holm,\r", "x\r\n", "Kære Anne Berg,\r"]
+        batched = pseudonymise_texts(texts, project="cr", detection="deterministic")
+        alone = [pseudonymise_texts([t], project="cr", detection="deterministic")[0] for t in texts]
+    finally:
+        nyms.text._cache.clear()
+    assert batched == alone, (batched, alone)
+
+
+def test_the_email_detector_reads_a_long_run_without_an_at_sign_once():
+    # nyms#110: "Hans\nNote" + 200,000 dots took 119 s, every character a new start
+    import time
+
+    from nyms.detect import default_detectors
+
+    (email,) = [d for d in default_detectors() if d.name == "email"]
+    text = "Hans\nNote" + "." * 100_000 + " a.b+c@example.dk, " + "x" * 100_000 + " y@z.org"
+    start = time.perf_counter()
+    found = [m.group() for m in email.pattern.finditer(text)]
+    assert time.perf_counter() - start < 1.0
+    assert found == ["a.b+c@example.dk", "y@z.org"]

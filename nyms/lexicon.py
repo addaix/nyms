@@ -36,7 +36,7 @@ NOBODYS_NAMES = frozenset({"ceo", "cfo", "cto", "tlf", "mobil", "telefon"})
 #: (Case, Date, Dato, Reg). Lower case, compared casefolded.
 LABEL_HEADS = frozenset(
     """
-    sent sendt mobile mobil phone tlf telefon tel fax e-mail email mail subject
+    sent sendt mobile mobil phone tlf telefon e-mail email mail subject
     emne vedr re fwd address adresse cpr cpr-nr cvr cvr-nr kontonr account web website
     homepage sag sagsnr journal journalnr ref reference attachment attachments bilag
     note bemærk received modtaget reply svar private privat work arbejde direct direkte

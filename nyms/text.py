@@ -283,7 +283,9 @@ def pseudonymise_texts(
         group, size = [], 0
 
     for t in texts:
-        if BATCH_SEPARATOR in t:  # it would make the parts ambiguous: on its own
+        # on its own: the separator in it would make the parts ambiguous, and a lone "\r"
+        # at its end would read as one "\r\n" with the separator's line break (nyms#110)
+        if BATCH_SEPARATOR in t or t.endswith("\r"):
             flush()
             out.extend(_run([t], project, learn=learn, detection=detection))
             continue

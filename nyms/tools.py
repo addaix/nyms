@@ -33,14 +33,29 @@ def _read(text: str, path: str) -> str:
         raise ValueError(
             "give either text or --path (a file, or - for stdin), not both"
         )
-    # line ends as written (newline=""): a "\r\n" file comes back with "\r\n" (nyms#87)
+    # line ends as written (bytes, decoded): a "\r\n" file comes back with "\r\n" (nyms#87)
     if path == "-":
         raw = getattr(sys.stdin, "buffer", None)  # a test's StringIO has none
-        return raw.read().decode("utf-8") if raw is not None else sys.stdin.read()
+        return _decode(raw.read(), "stdin") if raw is not None else sys.stdin.read()
     if path:
-        with open(path, encoding="utf-8", newline="") as f:
-            return f.read()
+        return _decode(Path(path).read_bytes(), path)
     return text
+
+
+#: what a file or stdin is read as
+TEXT_ENCODING = "utf-8"
+
+
+def _decode(data: bytes, where: str) -> str:
+    """*data* as text, or a ``ValueError`` that names the encoding and where (never the
+    bytes themselves: they may be part of a name)."""
+    try:
+        return data.decode(TEXT_ENCODING)
+    except UnicodeDecodeError as e:
+        raise ValueError(
+            f"{where} is not {TEXT_ENCODING.upper()} text (an invalid byte at offset {e.start}); "
+            f"convert it first, for example with iconv -f latin1 -t {TEXT_ENCODING}"
+        ) from None
 
 
 def _split(csv: str) -> list[str]:
