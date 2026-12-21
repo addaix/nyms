@@ -546,6 +546,19 @@ def _heuristic_name_validate(m: re.Match):
 SHORT_NAME_LETTERS = 2
 
 
+def _bundled_names(kind: str, languages: tuple[str, ...]) -> frozenset[str]:
+    """Every ``{kind}_{lang}.txt`` and ``{kind}_{lang}_<source>.txt`` in ``nyms.data.names``
+    (sources and licences: its ``NOTICE.md``), casefolded."""
+    folder = resources.files("nyms.data.names")
+    names: set[str] = set()
+    for lang in languages:
+        pattern = re.compile(rf"{kind}_{lang}(?:_[a-z]+)?\.txt")
+        for f in folder.iterdir():
+            if pattern.fullmatch(f.name):
+                names.update(w.casefold() for w in f.read_text("utf-8").split())
+    return frozenset(names)
+
+
 @lru_cache(maxsize=None)
 def bundled_first_names(*languages: str) -> frozenset[str]:
     """The bundled first-name gazetteers (``da``, ``en``), casefolded.
@@ -553,16 +566,19 @@ def bundled_first_names(*languages: str) -> frozenset[str]:
     >>> 'rasmus' in bundled_first_names('da')
     True
     """
-    languages = languages or ("da", "en")
-    names: set[str] = set()
-    for lang in languages:
-        text = (
-            resources.files("nyms.data.names")
-            .joinpath(f"first_names_{lang}.txt")
-            .read_text("utf-8")
-        )
-        names.update(w.casefold() for w in text.split())
-    return frozenset(names)
+    return _bundled_names("first_names", languages or ("da", "en"))
+
+
+@lru_cache(maxsize=None)
+def bundled_surnames(*languages: str) -> frozenset[str]:
+    """The bundled surnames (``da``: Statistics Denmark's most common), casefolded. Data for
+    detectors and callers (a ``gazetteer_detector``, a check); no default detector reads them
+    yet: a capitalised word before one is not yet a name (nyms#109).
+
+    >>> 'jensen' in bundled_surnames('da')
+    True
+    """
+    return _bundled_names("surnames", languages or ("da",))
 
 
 def gazetteer_detector(

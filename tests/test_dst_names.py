@@ -1,0 +1,176 @@
+"""Danish names from Statistics Denmark (nyms#5): the lists load and carry their source, the
+new first names are replaced where main left them in clear, and no name that is mainly a word,
+a place or a thing is bundled. The surnames ship as data; no detector reads them yet, so the
+pair cases below guard main's behaviour (a rule that used them is a follow-up)."""
+
+import re
+from importlib import resources
+
+import pytest
+
+from nyms import Pseudonymiser
+from nyms.detect import bundled_first_names, bundled_surnames
+
+NAMES = resources.files("nyms.data.names")
+EVERYDAY_WORDS = {"per", "atlas", "liv", "mynte", "silke", "anker", "birk"}
+EVERYDAY_WORDS |= {"vilde", "ebbe", "søs", "viola", "luna", "amaile"}
+EVERYDAY_WORDS |= {"sander", "merle", "augusta", "alba", "carina", "elmer"}
+
+
+#: a capitalised pair in running prose scores 0.5 on main already (nyms#108): these cases
+#: are not made by the surname lists, which must not make them worse
+PRE = "pre-existing on main: a capitalised pair mid-sentence is a person (nyms#108)"
+
+
+def _ps():
+    return Pseudonymiser("t", store={}, key=b"k" * 32)
+
+
+def test_the_lists_load_with_the_hand_written_ones():
+    assert {"alma", "frida", "rasmus"} <= bundled_first_names("da")
+    assert {"jensen", "nielsen", "møller"} <= bundled_surnames("da")
+    assert "jensen" not in bundled_first_names()
+
+
+def test_every_bundled_list_names_its_source():
+    notice = NAMES.joinpath("NOTICE.md").read_text("utf-8")
+    for f in NAMES.iterdir():
+        if f.name.endswith(".txt"):
+            assert f"`{f.name}`" in notice, f.name
+    assert "Source: Statistics Denmark" in notice
+
+
+def test_no_everyday_word_is_bundled_as_a_name():
+    assert not EVERYDAY_WORDS & (bundled_first_names() | bundled_surnames())
+
+
+@pytest.mark.parametrize(
+    "text, words",
+    [
+        # an unknown first name before a known surname, in running prose
+        ("I går ringede Zerlinda Hansen igen.", ["Zerlinda", "Hansen"]),
+        ("Mødet med Per Hansen er kl. 10.", ["Per", "Hansen"]),
+        ("Vi skrev til Zerlinda Møller, som svarede.", ["Zerlinda", "Møller"]),
+        ("Det er Zerlinda Jensens bil.", ["Zerlinda", "Jensens"]),
+        ("Alma og Frida kommer.", ["Alma", "Frida"]),
+    ],
+)
+def test_a_name_with_a_known_part_is_replaced(text, words):
+    ps = _ps()
+    out = ps.pseudonymise(text).text
+    for w in words:
+        assert not re.search(rf"(?<!\w){w}(?!\w)", out), (w, out)
+    assert ps.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Per-project settings are stored.", "Liv og død.", "Atlas Copco 3"],
+)
+def test_an_everyday_word_is_no_person(text):
+    assert "PERSON" not in _ps().pseudonymise(text).text, text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Vilde dyr lever i skoven.",
+        "VILDE DYR OG TAMME",
+        "Ebbe og flod.",
+        "Viola and cello.",
+        "Luna Park er åben hele sommeren.",
+    ],
+)
+def test_a_new_name_that_is_also_a_word_is_left_out(text):
+    assert "PERSON" not in _ps().pseudonymise(text).text, text
+
+
+@pytest.mark.parametrize(
+    "first, later",
+    [
+        # a surname pair the rule must not make: its first word would then stand for the
+        # person in a later document of the project
+        ("Ifølge Hansen var det forkert.", "Ifølge loven er det ulovligt."),
+        ("Tak Hansen!", "Tak for i dag."),
+        ("Store Møller kom forbi.", "Store dele af taget faldt."),
+        pytest.param(
+            "Vi ringede til Bager Jensen i går.",
+            "Bager i byen har lukket.",
+            marks=pytest.mark.xfail(strict=True, reason=PRE),
+        ),
+        pytest.param(
+            "De bor på Hotel Christiansen i Vejle.",
+            "Hotel d'Angleterre er dyrt.",
+            marks=pytest.mark.xfail(strict=True, reason=PRE),
+        ),
+        pytest.param(
+            "Brevet kom fra Familien Jensen i Aarhus.",
+            "Familien flyttede.",
+            marks=pytest.mark.xfail(strict=True, reason=PRE),
+        ),
+        ("Aftalen med Møller Holding A/S er klar.", "Holding er et ord."),
+        ("Smith Jensen & Co svarede.", "Smith kom ikke."),
+    ],
+)
+def test_a_firm_place_or_common_word_before_a_surname_spreads_nowhere(first, later):
+    ps = _ps()
+    ps.pseudonymise(first)
+    out = ps.pseudonymise(later).text
+    assert "PERSON" not in out, (first, out)
+
+
+@pytest.mark.parametrize(
+    "first, later",
+    [
+        ("Dear Ms Larsen, thank you.", "Ms Larsen replied."),
+        ("Advokat Hansen skrev.", "Advokat Mette Holm skrev."),
+        ("Mr Hansen called.", "Hansen wrote."),
+    ],
+)
+def test_a_title_stays_outside_the_name_in_every_document(first, later):
+    ps = _ps()
+    a = ps.pseudonymise(first).text
+    b = ps.pseudonymise(later).text
+    assert re.search(r"(Ms|Advokat|Mr) \[PERSON_1\]", a), a
+    assert ps.reidentify(b).text == later, b
+
+
+@pytest.mark.xfail(strict=True, reason=PRE)
+def test_a_lower_case_occurrence_marks_the_word_as_no_name():
+    out = (
+        _ps().pseudonymise("Hun talte med Overlæge Nielsen; en overlæge ved det.").text
+    )
+    assert "Overlæge" in out, out
+
+
+@pytest.mark.parametrize(
+    "text, name",
+    [
+        ("Hjalte kommer i morgen.", "Hjalte"),
+        ("Vi har talt med Vigga.", "Vigga"),
+        ("Villum ringede.", "Villum"),
+        ("Mohamed skrev igen.", "Mohamed"),
+        ("Svar til Kaja om sagen.", "Kaja"),
+        ("Hilsen Laurits", "Laurits"),
+    ],
+)
+def test_a_first_name_main_left_in_clear_is_replaced(text, name):
+    ps = _ps()
+    out = ps.pseudonymise(text).text
+    assert name not in out, out
+    assert ps.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "we flew to Augusta",
+        "the constellation Carina",
+        "Sander the boards",
+        "Merle is a coat pattern",
+        "Elmer's glue",
+        "the Duke of Alba",
+    ],
+)
+def test_a_name_that_is_mainly_a_place_or_a_thing_is_left_out(text):
+    assert "PERSON" not in _ps().pseudonymise(text).text, text
