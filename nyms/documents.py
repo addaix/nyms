@@ -1,4 +1,5 @@
-"""The text of a document file, for reading only: a ``.docx`` with the standard library.
+"""The text of a document file, for reading only: a ``.docx`` with the standard library, a
+``.pdf`` with ``pypdf`` (the ``pdf`` extra).
 
 What comes out is the text of the body, headers, footers, footnotes, endnotes and comments,
 one paragraph a line, table cells included. Nothing else of the file is carried over:
@@ -8,19 +9,31 @@ original layout; a re-identified answer is text. Ruby readings are dropped. Text
 capitals by its style is stored as typed, so a name typed in lower case comes out in lower
 case, where detectors see it less well.
 
-:data:`EXTRACTORS` maps a suffix to such a function; another format (PDF, say) is one more
+:data:`EXTRACTORS` maps a suffix to such a function; another format is one more
 ``path -> str`` entry, given to :func:`nyms.tree.pseudonymise_tree`.
+
+A PDF is read the same way, one way only (nyms#6): the text layer of its pages, in the order
+``pypdf`` finds it. A scan has no text layer and comes out empty; letters a PDF places one
+by one may come out spaced (``H a n s``), where no detector reads a name, so **check the
+text of a PDF before sharing it**. Without ``pypdf`` installed, ``.pdf`` is not in
+:data:`EXTRACTORS`, and a folder run leaves PDF files out, as it does any unknown file.
 """
 
 from __future__ import annotations
 
+import os
 import re
 import zipfile
 from collections.abc import Callable, Iterator, Mapping
+from importlib import metadata
+from importlib.util import find_spec
 from pathlib import Path
 from types import MappingProxyType
 from xml.etree import ElementTree
 from xml.parsers import expat
+
+from nyms._pdf_child import REFUSALS as _PDF_REFUSALS
+from nyms._pdf_child import read_pdf as _read_pdf
 
 #: the parts of a .docx that hold running text, in reading order
 _DOCX_PARTS = re.compile(
@@ -115,5 +128,122 @@ def docx_text(path: str | Path) -> str:
     return "".join(f"{line}\n" for line in lines)
 
 
-#: suffix -> ``path -> text``, for files whose text is not the file itself
-EXTRACTORS: Mapping[str, Callable[[Path], str]] = MappingProxyType({".docx": docx_text})
+#: limits on a PDF: pages read, characters of text kept, bytes of page content (summed over
+#: pages, so one stream shared by every page counts once per page), and the seconds and bytes
+#: of memory the child process reading it may use. A small file can hold forms drawn
+#: thousands of times or fonts that take gigabytes; only a process that can be killed bounds
+#: them all.
+MAX_PDF_PAGES = 2_000
+MAX_PDF_CHARS = 20_000_000
+MAX_PDF_CONTENT_BYTES = 64 * 1024 * 1024
+MAX_PDF_SECONDS = 60.0
+MAX_PDF_MEMORY_BYTES = 2 * 1024 * 1024 * 1024
+#: the oldest pypdf used: 6.0 bounds what a compressed stream may expand to
+_MIN_PYPDF = 6
+
+
+def pdf_text(path: str | Path, *, isolated: bool = True) -> str:
+    """The text layer of the ``.pdf`` file at *path*, page by page (needs ``pypdf``).
+
+    Read in a child process (*isolated*, the default) that is killed past
+    :data:`MAX_PDF_SECONDS` and may use :data:`MAX_PDF_MEMORY_BYTES` (on POSIX); starting it
+    costs about 0.15 s a file (``isolated=False`` reads in this process, for trusted files). Raises
+    ``ValueError`` (naming no file) for anything that is not a readable PDF, an encrypted one
+    or one beyond the limits included, and ``ImportError`` when ``pypdf`` is not installed (a
+    broken install is a ``ValueError``, so a folder run leaves the file out).
+    """
+    if find_spec("pypdf") is None:
+        raise ImportError(
+            "reading a PDF needs the optional dependency: pip install 'nyms[pdf]'"
+        )
+    limits = {
+        "max_pages": MAX_PDF_PAGES,
+        "max_chars": MAX_PDF_CHARS,
+        "max_content_bytes": MAX_PDF_CONTENT_BYTES,
+    }
+    if not isolated:
+        return _read_pdf(path, **limits)
+    return _read_pdf_in_child(Path(path), limits)
+
+
+def _read_pdf_in_child(path: Path, limits: dict) -> str:
+    """:func:`nyms._pdf_child.read_pdf` in a child Python process, isolated (``-I``: no
+    current directory on its path, no ``PYTHON*`` variable, no user site), which loads the
+    reader by its file path with this process's ``sys.path``: no file in the working
+    directory and no environment setting can stand in for it or for anything it imports. The
+    PDF's path goes on stdin, never the command line (where ``ps`` shows it); the text comes
+    back after :data:`nyms._pdf_child.HEADER`, so a program that is not the reader (a frozen
+    app's ``sys.executable``) reads as a refusal, never as the file's text."""
+    import json
+    import subprocess
+    import sys
+
+    from nyms import _pdf_child
+
+    if getattr(sys, "frozen", False) or not sys.executable:
+        raise ValueError(
+            "no Python to read a PDF in a child process: pdf_text(..., isolated=False)"
+        )
+    bootstrap = (
+        "import sys, json\n"
+        "d = json.loads(sys.stdin.buffer.read())\n"
+        "sys.path[:] = d['sys_path']\n"
+        "import importlib.util as u\n"
+        "s = u.spec_from_file_location('_nyms_pdf_child', sys.argv[1])\n"
+        "m = u.module_from_spec(s)\n"
+        "s.loader.exec_module(m)\n"
+        "sys.exit(m.main([sys.argv[1], d['path'], sys.argv[2]]))"
+    )
+    request = {
+        "sys_path": [p for p in sys.path if isinstance(p, str) and p],
+        "path": os.fsdecode(path),
+    }
+    child_limits = {**limits, "max_memory_bytes": MAX_PDF_MEMORY_BYTES}
+    try:
+        done = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-c",
+                bootstrap,
+                str(Path(_pdf_child.__file__).resolve()),
+                json.dumps(child_limits),
+            ],
+            input=json.dumps(request).encode("ascii"),
+            capture_output=True,
+            timeout=MAX_PDF_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        raise ValueError("too slow to read") from None
+    except OSError:
+        raise ValueError("no Python to read a PDF in a child process") from None
+    if done.returncode == 0 and done.stdout.startswith(_pdf_child.HEADER):
+        return done.stdout[len(_pdf_child.HEADER) :].decode("utf-8", "surrogatepass")
+    said = done.stderr.decode("utf-8", "replace").strip().splitlines()[-1:]
+    raise ValueError(
+        said[0] if said and said[0] in _PDF_REFUSALS else "not a readable .pdf file"
+    )
+
+
+def _pypdf_usable() -> bool:
+    """``pypdf`` is installed, at version :data:`_MIN_PYPDF` or later (read from its
+    metadata: importing it here would slow every import of nyms)."""
+    if find_spec("pypdf") is None:
+        return False
+    try:
+        major = int(metadata.version("pypdf").split(".")[0])
+    except (metadata.PackageNotFoundError, ValueError):
+        return False
+    return major >= _MIN_PYPDF
+
+
+def _extractors() -> Mapping[str, Callable[[Path], str]]:
+    found: dict[str, Callable[[Path], str]] = {".docx": docx_text}
+    if _pypdf_usable():
+        found[".pdf"] = pdf_text
+    return MappingProxyType(found)
+
+
+#: suffix -> ``path -> text``, for files whose text is not the file itself (``.pdf`` only
+#: when ``pypdf`` 6 or later is installed)
+EXTRACTORS: Mapping[str, Callable[[Path], str]] = _extractors()
