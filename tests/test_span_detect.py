@@ -515,7 +515,7 @@ def test_pronouns_that_are_also_names_are_dropped_only_in_lower_case():
 
 def test_lower_case_names_of_chat_are_never_dropped():
     # the review of nyms#79: lower-case chat names people with these ("hej hans", "hi min")
-    for name in ["hans", "han", "vi", "man", "min", "an"]:
+    for name in ["hans", "han", "vi", "man", "min", "an", "sine", "my", "mine"]:
         got = [s.text for s in _detector(Labelled((name, "person")))(f"hej {name}!")]
         assert got == [name], (name, got)
 
@@ -526,6 +526,8 @@ def test_lower_case_stop_words_can_be_turned_off_or_replaced():
     assert [s.text for s in _detector(fake, lower_case_stop_words={})(text)] == ["you", "zed"]
     custom = _detector(fake, lower_case_stop_words={"PERSON": frozenset({"Zed"})})
     assert [s.text for s in custom(text)] == ["you"]
+    # stop_words={} alone still drops a lower-case pronoun: the two sets are separate seams
+    assert [s.text for s in _detector(fake, stop_words={})(text)] == ["zed"]
     # both off keeps every span the model reports
     off = _detector(Labelled(("Customer", "person"), ("you", "person")), stop_words={},
                     lower_case_stop_words={})

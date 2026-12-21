@@ -267,12 +267,12 @@ class GlinerDetector:
     #: ``model -> (word -> subwords)``, or ``None`` where the model gives no tokenizer
     subwords: Callable[[Any], Callable[[str], int] | None] = subword_counter
     #: entity type -> words a span of it may not be made of only (pronouns, role nouns);
-    #: pass ``{}`` to keep every span the model reports
+    #: pass ``{}`` here and to ``lower_case_stop_words`` to keep every span the model reports
     stop_words: Mapping[str, frozenset[str]] = field(
         default_factory=lambda: DEFAULT_STOP_WORDS
     )
     #: entity type -> words that are stop words only when written in lower case ("you", not
-    #: "You", which may be a surname); pass ``{}`` too to keep every span
+    #: "You", which may be a surname); pass ``{}`` here and to ``stop_words`` to keep every span
     lower_case_stop_words: Mapping[str, frozenset[str]] = field(
         default_factory=lambda: DEFAULT_LOWER_CASE_STOP_WORDS
     )
