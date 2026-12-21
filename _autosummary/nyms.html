@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=e072a57b"></script>
+    <script src="../_static/documentation_options.js?v=440a2162"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.50" />
+  <meta name="docsearch:version" content="0.0.51" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -1004,7 +1004,9 @@ replaced value, or a stage-2 detector rewrote inside it): listing them would lea
 <dt class="sig sig-object py" id="nyms.Result">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">Result</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">replaced</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kept</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">replacements</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">report</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">post_replacements</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">transformed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Result"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.Result" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
-<p>What <code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.pseudonymise()</span></code> returns. Spans refer to the NFC-normalised input.</p>
+<p>What <code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.pseudonymise()</span></code> returns. Spans refer to the normalised input
+(NFC, line ends <code class="docutils literal notranslate"><span class="pre">\n</span></code>); <a class="reference internal" href="nyms.text.html#module-nyms.text" title="nyms.text"><code class="xref py py-attr docutils literal notranslate"><span class="pre">text</span></code></a> has <code class="docutils literal notranslate"><span class="pre">\r\n</span></code> again when the input used them
+throughout, so slice the normalised input (<code class="xref py py-func docutils literal notranslate"><span class="pre">nyms.detect.normalise_text()</span></code>), not it.</p>
 <dl class="field-list simple">
 </dl>
 <dl class="py property">

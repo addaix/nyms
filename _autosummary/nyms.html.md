@@ -397,7 +397,9 @@ dates moved back by the project’s offset (policies that shift dates)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-What `Pseudonymiser.pseudonymise()` returns. Spans refer to the NFC-normalised input.
+What `Pseudonymiser.pseudonymise()` returns. Spans refer to the normalised input
+(NFC, line ends `\n`); [`text`](nyms.text.html.md#module-nyms.text) has `\r\n` again when the input used them
+throughout, so slice the normalised input (`nyms.detect.normalise_text()`), not it.
 
 #### *property* mapping *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 

@@ -15,7 +15,9 @@ The seams, each one keyword argument of [`Pseudonymiser`](#nyms.core.Pseudonymis
 Not seams, written directly on purpose: the span data model, the report’s shape, the
 tolerant re-identification matcher, the order of the stages.
 
-How a run works. The text is NFC-normalised. Stage 1: every detector’s spans, overlap
+How a run works. The text is NFC-normalised and its line ends made `\n` (a text with
+`\r\n` throughout gets them back in the output, and re-identified values follow the
+line ends of the text they go into). Stage 1: every detector’s spans, overlap
 resolution (strong spans before weak, longer before shorter), the policy’s split into
 replaced and kept; an accepted span nested inside a kept one (a CPR number inside a URL the
 policy keeps) is still replaced. New values enter the mapping, and a second pass adds
@@ -119,7 +121,9 @@ dates moved back by the project’s offset (policies that shift dates)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-What `Pseudonymiser.pseudonymise()` returns. Spans refer to the NFC-normalised input.
+What `Pseudonymiser.pseudonymise()` returns. Spans refer to the normalised input
+(NFC, line ends `\n`); `text` has `\r\n` again when the input used them
+throughout, so slice the normalised input (`nyms.detect.normalise_text()`), not it.
 
 #### *property* mapping *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 

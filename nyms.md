@@ -1,4 +1,4 @@
-> built 2026-12-20 23:43 UTC from a4eed23 (main) · nyms 0.0.50. Details: build_info.json
+> built 2026-12-21 00:14 UTC from 8e976a2 (main) · nyms 0.0.51. Details: build_info.json
 
 # index.html.md
 
@@ -596,7 +596,9 @@ dates moved back by the project’s offset (policies that shift dates)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-What `Pseudonymiser.pseudonymise()` returns. Spans refer to the NFC-normalised input.
+What `Pseudonymiser.pseudonymise()` returns. Spans refer to the normalised input
+(NFC, line ends `\n`); [`text`](_autosummary/nyms.text.html.md#module-nyms.text) has `\r\n` again when the input used them
+throughout, so slice the normalised input (`nyms.detect.normalise_text()`), not it.
 
 #### *property* mapping *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
@@ -1031,7 +1033,9 @@ The seams, each one keyword argument of [`Pseudonymiser`](_autosummary/nyms.core
 Not seams, written directly on purpose: the span data model, the report’s shape, the
 tolerant re-identification matcher, the order of the stages.
 
-How a run works. The text is NFC-normalised. Stage 1: every detector’s spans, overlap
+How a run works. The text is NFC-normalised and its line ends made `\n` (a text with
+`\r\n` throughout gets them back in the output, and re-identified values follow the
+line ends of the text they go into). Stage 1: every detector’s spans, overlap
 resolution (strong spans before weak, longer before shorter), the policy’s split into
 replaced and kept; an accepted span nested inside a kept one (a CPR number inside a URL the
 policy keeps) is still replaced. New values enter the mapping, and a second pass adds
@@ -1135,7 +1139,9 @@ dates moved back by the project’s offset (policies that shift dates)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-What `Pseudonymiser.pseudonymise()` returns. Spans refer to the NFC-normalised input.
+What `Pseudonymiser.pseudonymise()` returns. Spans refer to the normalised input
+(NFC, line ends `\n`); `text` has `\r\n` again when the input used them
+throughout, so slice the normalised input (`nyms.detect.normalise_text()`), not it.
 
 #### *property* mapping *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
@@ -1468,6 +1474,7 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 | [`BESIDE_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.BESIDE_NAMES)   | stored as a value, such a word would be replaced everywhere in the project from then on; stripped from a trimmed piece, and never stored as a leftover name part                                                                                                                                  |
 |-----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`NOBODYS_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NOBODYS_NAMES)  | Coo is a surname; not Tel, Fax: rare surnames): a value a detector stored with one ("Jensen CEO", "Brown Tlf") never makes a lone "CEO" or "Tlf" stand for that person                                                                                                                            |
+| [`LABEL_HEADS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.LABEL_HEADS)    | ", "Mobile phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as before "Subject:" (nyms#87).                                                                                                                                                                      |
 | [`NEVER_SURNAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NEVER_SURNAMES) | letter labels that are never a surname, though some are given names elsewhere (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed piece wherever they stand                                                                                        |
 | [`NOT_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NOT_NAMES)      | what a trimmed piece loses at its ends                                                                                                                                                                                                                                                            |
 | [`PRONOUNS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.PRONOUNS)       | Pronouns and indefinites, English and Danish ("I" is also the Danish plural you).                                                                                                                                                                                                                 |
@@ -1494,6 +1501,17 @@ docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these w
 dropped by [`nyms.span_detect.GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector). Joining words come with them
 (“Sir or Madam”, “the customer”), though never alone (`Or` is a given name); not the titles
 of [`BESIDE_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.BESIDE_NAMES), some of which are surnames (Herr).
+
+### nyms.lexicon.LABEL_HEADS *= frozenset({'account', 'address', 'adresse', 'arbejde', 'attachment', 'attachments', 'bemærk', 'bilag', 'cpr', 'cpr-nr', 'cvr', 'cvr-nr', 'direct', 'direkte', 'e-mail', 'email', 'emne', 'fax', 'fwd', 'homepage', 'journal', 'journalnr', 'kontonr', 'mail', 'mobil', 'mobile', 'modtaget', 'note', 'phone', 'privat', 'private', 're', 'received', 'ref', 'reference', 'reply', 'sag', 'sagsnr', 'sendt', 'sent', 'subject', 'svar', 'tel', 'telefon', 'tlf', 'vedr', 'web', 'website', 'work'})*
+
+“, “Mobile
+phone:”, “Cpr-nr.:”): a name wrapped onto the next line stops before such a line, as
+before “Subject:” (nyms#87). Only known first words: “Holm sagde:” is a surname wrapped
+into prose, and a shape rule cannot tell the two apart. Never a word that is also a name
+(Case, Date, Dato, Reg). Lower case, compared casefolded.
+
+* **Type:**
+  first words of a field label whose later words may be lower case (”Sent from
 
 ### nyms.lexicon.NEVER_SURNAMES *= frozenset({'att', 'attn', 'ceo', 'cfo', 'cto', 'emne', 'mobil', 'mvh', 'subject', 'telefon', 'tlf', 'vedr', 'vedrørende'})*
 
@@ -3042,7 +3060,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'visitor', 'himself', 'ingen', 'hendes', 'employee', 'jeres', 'them', 'everybody', 'mig', 'kollegaen', 'the', 'kunderne', 'someone', 'et', 'patients', 'madam', 'jer', 'it', 'hende', 'our', 'tenant', 'bruger', 'him', 'everyone', 'support', 'recipient', 'eller', 'who', 'en', 'yourself', 'users', 'and', 'admin', 'navn', 'yourselves', 'clients', 'brugeren', 'customer', 'applicant', 'anybody', 'nogen', 'os', 'dit', 'medarbejderen', 'navnet', 'user', 'name', 'people', 'brugerne', 'landlord', 'whom', 'me', 'somebody', 'ansat', 'i', 'manager', 'its', 'brugere', 'hers', 'anyone', 'visitors', 'chefen', 'dem', 'deres', 'colleague', 'medarbejdere', 'jeg', 'we', 'applicants', 'or', 'medarbejderne', 'theirs', 'lederen', 'kunder', 'nobody', 'customers', 'members', 'modtageren', 'your', 'themselves', 'yours', 'vores', 'myself', 'they', 'administrator', 'mit', 'client', 'medarbejder', 'their', 'kollega', 'team', 'department', 'det', 'kollegaer', 'us', 'member', 'kunden', 'afsender', 'staff', 'kolleger', 'enhver', 'colleagues', 'afsenderen', 'employees', 'ours', 'patient', 'dig', 'modtager', 'sir', 'alle', 'ansatte', 'a', 'herself', 'og', 'managers', 'ourselves', 'his', 'kære'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'we', 'brugeren', 'hende', 'dem', 'patients', 'member', 'someone', 'ingen', 'team', 'user', 'chefen', 'madam', 'customers', 'kolleger', 'vores', 'patient', 'him', 'admin', 'kollegaen', 'our', 'og', 'mig', 'landlord', 'them', 'modtageren', 'managers', 'bruger', 'everybody', 'visitors', 'eller', 'kære', 'ansatte', 'users', 'afsender', 'people', 'kollega', 'it', 'mit', 'brugerne', 'name', 'applicants', 'employee', 'me', 'myself', 'staff', 'yourselves', 'department', 'themselves', 'applicant', 'kunder', 'anybody', 'its', 'they', 'nogen', 'alle', 'himself', 'their', 'support', 'herself', 'who', 'ourselves', 'hendes', 'jer', 'brugere', 'client', 'anyone', 'the', 'sir', 'medarbejder', 'your', 'dig', 'nobody', 'ansat', 'visitor', 'navn', 'det', 'os', 'manager', 'medarbejdere', 'and', 'colleagues', 'afsenderen', 'everyone', 'members', 'ours', 'deres', 'kollegaer', 'clients', 'recipient', 'us', 'whom', 'enhver', 'his', 'i', 'somebody', 'kunden', 'lederen', 'a', 'dit', 'or', 'yours', 'tenant', 'medarbejderen', 'colleague', 'et', 'yourself', 'employees', 'kunderne', 'navnet', 'jeres', 'theirs', 'administrator', 'hers', 'jeg', 'medarbejderne', 'en', 'customer', 'modtager'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -3884,7 +3902,7 @@ name comes back spelt as the mapping knows it. Encodings inside an accepted file
 entities, percent escapes) are not decoded, so what they hide is not seen. Text already shaped like a token in the source
 is taken for one, and is filled in on the way back.
 
-Line endings and Unicode form are normalised, as for any text. The tree is read twice, so
+Unicode form is normalised, as for any text, and so are mixed line ends; a file written with “rn” throughout keeps them. The tree is read twice, so
 that a value first seen in the last file is also replaced in the first: a model detector is
 called twice per file.
 
@@ -3982,18 +4000,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-20 23:43 UTC** from commit a4eed23 on branch main, for **nyms 0.0.50** (from pyproject.toml).
+This documentation was built on **2026-12-21 00:14 UTC** from commit 8e976a2 on branch main, for **nyms 0.0.51** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.50) is behind the latest release on PyPI (0.0.51): `pip install nyms` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | a4eed237d636d05a813449a60c9ebf00ce5949c3 |
+| Commit              | 8e976a2fbbf7adc5a4f8a24db614f0c4d9e9d982 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4004,9 +4020,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 50696078278                                                                   |
+| Run          | 50699303748                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | a4eed237d636d05a813449a60c9ebf00ce5949c3 (in the history of the built commit) |
+| Event commit | 8e976a2fbbf7adc5a4f8a24db614f0c4d9e9d982 (in the history of the built commit) |
 
 ## Tools
 
@@ -4031,13 +4047,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.51, newer than the documented version (0.0.50).
+Latest release: 0.0.51, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout a4eed237d636d05a813449a60c9ebf00ce5949c3
+git checkout 8e976a2fbbf7adc5a4f8a24db614f0c4d9e9d982
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

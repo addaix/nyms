@@ -10,6 +10,7 @@ nyms.lexicon
    
       BESIDE_NAMES
       NOBODYS_NAMES
+      LABEL_HEADS
       NEVER_SURNAMES
       NOT_NAMES
       PRONOUNS

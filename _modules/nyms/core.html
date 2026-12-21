@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e072a57b"></script>
+    <script src="../../_static/documentation_options.js?v=440a2162"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.50" />
+  <meta name="docsearch:version" content="0.0.51" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -738,7 +738,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">Not seams, written directly on purpose: the span data model, the report's shape, the</span>
 <span class="sd">tolerant re-identification matcher, the order of the stages.</span>
 
-<span class="sd">How a run works. The text is NFC-normalised. Stage 1: every detector's spans, overlap</span>
+<span class="sd">How a run works. The text is NFC-normalised and its line ends made ``\\n`` (a text with</span>
+<span class="sd">``\\r\\n`` throughout gets them back in the output, and re-identified values follow the</span>
+<span class="sd">line ends of the text they go into). Stage 1: every detector's spans, overlap</span>
 <span class="sd">resolution (strong spans before weak, longer before shorter), the policy's split into</span>
 <span class="sd">replaced and kept; an accepted span nested inside a kept one (a CPR number inside a URL the</span>
 <span class="sd">policy keeps) is still replaced. New values enter the mapping, and a second pass adds</span>
@@ -778,6 +780,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">detector_name</span><span class="p">,</span>
     <span class="n">known_values_detectors</span><span class="p">,</span>
     <span class="n">normalise_text</span><span class="p">,</span>
+    <span class="n">uses_crlf</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.addresses</span><span class="w"> </span><span class="kn">import</span> <span class="n">make_has_postcode</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.keys</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_key</span>
@@ -832,7 +835,9 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../_autosummary/nyms.core.html#nyms.Result">[docs]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Result</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""What :meth:`Pseudonymiser.pseudonymise` returns. Spans refer to the NFC-normalised input."""</span>
+<span class="w">    </span><span class="sd">"""What :meth:`Pseudonymiser.pseudonymise` returns. Spans refer to the normalised input</span>
+<span class="sd">    (NFC, line ends ``\\n``); :attr:`text` has ``\\r\\n`` again when the input used them</span>
+<span class="sd">    throughout, so slice the normalised input (:func:`nyms.detect.normalise_text`), not it."""</span>
 
     <span class="n">text</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">replaced</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]</span>
@@ -1065,6 +1070,9 @@ window.runMermaid = runMermaid;</script>
         <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">pseudonymise</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="p">:</span>
+        <span class="n">crlf</span> <span class="o">=</span> <span class="n">uses_crlf</span><span class="p">(</span>
+            <span class="n">text</span>
+        <span class="p">)</span>  <span class="c1"># the output keeps "\r\n" line ends (spans refer to "\n")</span>
         <span class="n">text</span> <span class="o">=</span> <span class="n">normalise_text</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
         <span class="c1"># The detectors run once per text (a model detector costs a call): their spans are</span>
         <span class="c1"># reused by both passes; only the known-value detectors are rebuilt between passes.</span>
@@ -1160,7 +1168,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">detector</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"known_values"</span><span class="p">,</span> <span class="s2">"surrogates"</span><span class="p">,</span> <span class="o">*</span><span class="n">container_names</span><span class="p">)</span>
             <span class="p">]</span>
         <span class="k">return</span> <span class="n">Result</span><span class="p">(</span>
-            <span class="n">out</span><span class="p">,</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">crlf</span> <span class="k">else</span> <span class="n">out</span><span class="p">,</span>
             <span class="n">replaced</span><span class="p">,</span>
             <span class="n">kept</span><span class="p">,</span>
             <span class="n">replacements</span><span class="p">,</span>
@@ -1341,6 +1349,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="n">accepted</span><span class="p">,</span> <span class="n">kept</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">reidentify</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Reidentified</span><span class="p">:</span>
+        <span class="c1"># a value written over two lines comes back with the line ends of the text it goes into</span>
+        <span class="n">crlf</span> <span class="o">=</span> <span class="n">uses_crlf</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
         <span class="c1"># dates first: the ones in the model's text are all moved ones (or computed from</span>
         <span class="c1"># them); a date a surrogate stands for comes back below, as it was, and stays put</span>
         <span class="n">text</span><span class="p">,</span> <span class="n">shifted_back</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unshift</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
@@ -1373,6 +1383,8 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">ambiguous</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span>
                     <span class="k">return</span> <span class="n">hit</span>
                 <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">if</span> <span class="n">crlf</span><span class="p">:</span>
+                    <span class="n">original</span> <span class="o">=</span> <span class="n">original</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">)</span>
                 <span class="k">return</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="k">if</span> <span class="n">titled</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="n">original</span>
             <span class="n">loose</span> <span class="o">=</span> <span class="n">hit</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"["</span><span class="p">,</span> <span class="s2">"#"</span><span class="p">))</span>
             <span class="n">original</span> <span class="o">=</span> <span class="n">exact</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">loose</span> <span class="k">else</span> <span class="n">by_canon</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">canon</span><span class="p">(</span><span class="n">hit</span><span class="p">))</span>
@@ -1383,7 +1395,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">if</span> <span class="n">original</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="k">return</span> <span class="n">hit</span>
             <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
-            <span class="k">return</span> <span class="n">original</span>
+            <span class="k">return</span> <span class="n">original</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">crlf</span> <span class="k">else</span> <span class="n">original</span>
 
         <span class="n">restored</span> <span class="o">=</span> <span class="n">pattern</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">sub</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">Reidentified</span><span class="p">(</span>

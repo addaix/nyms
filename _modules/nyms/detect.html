@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e072a57b"></script>
+    <script src="../../_static/documentation_options.js?v=440a2162"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.50" />
+  <meta name="docsearch:version" content="0.0.51" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -752,7 +752,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">importlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">resources</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">runtime_checkable</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.lexicon</span><span class="w"> </span><span class="kn">import</span> <span class="n">NOBODYS_NAMES</span><span class="p">,</span> <span class="n">name_words</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.lexicon</span><span class="w"> </span><span class="kn">import</span> <span class="n">LABEL_HEADS</span><span class="p">,</span> <span class="n">NOBODYS_NAMES</span><span class="p">,</span> <span class="n">name_words</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.spans</span><span class="w"> </span><span class="kn">import</span> <span class="n">Span</span><span class="p">,</span> <span class="n">resolve_overlaps</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.taxonomy</span><span class="w"> </span><span class="kn">import</span> <span class="n">SURROGATE_TYPE</span>
 
@@ -842,6 +842,16 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
         <span class="sa">r</span><span class="s2">"(?i)(?&lt;![\w])(?:"</span> <span class="o">+</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">w</span><span class="p">)</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span><span class="p">)</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">")"</span>
     <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">uses_crlf</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Every line break of *text* is ``\\r\\n`` (and there is one): the output is given the</span>
+<span class="sd">    same line ends (nyms#87). Mixed line ends are not restored: the output has ``\\n``.</span>
+
+<span class="sd">    &gt;&gt;&gt; uses_crlf("a\\r\\nb\\r\\n"), uses_crlf("a\\nb"), uses_crlf("a\\r\\nb\\nc"), uses_crlf("ab")</span>
+<span class="sd">    (True, False, False, False)</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">text</span> <span class="ow">and</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">normalise_text</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -985,7 +995,16 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: unless the next line opens a label ("To:", "Subject:"), which a name never swallows</span>
 <span class="c1">#: (nyms#80). A blank line, and the other line separators, always end a name. A surname</span>
 <span class="c1">#: that wraps onto a line and takes a colon reads as a label: a shape rule cannot tell them apart.</span>
-<span class="n">_LABEL</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">(?:[ \t-]</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">)</span><span class="se">{{</span><span class="s2">0,2</span><span class="se">}}</span><span class="s2">\.?</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">?:"</span>
+<span class="n">_LABEL_SHAPE</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">(?:[ \t-]</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">)</span><span class="se">{{</span><span class="s2">0,2</span><span class="se">}}</span><span class="s2">\.?</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">?:"</span>
+<span class="c1">#: At a line start, also a known label word, capitalised, then at most one lower-case word or</span>
+<span class="c1">#: number ("Sent from:", "Cpr-nr.:", "Mobil 2:"): "From: Hans\nSent from: phone" kept "Sent"</span>
+<span class="c1">#: in the name (nyms#87). Separator and word classes are disjoint: a run of dots ("Bilag</span>
+<span class="c1">#: .....") is matched one way only, never in polynomially many.</span>
+<span class="n">_LABEL</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_LABEL_SHAPE</span><span class="si">}</span><span class="s2">"</span>
+    <span class="sa">rf</span><span class="s2">"|(?=[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">])(?i:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">w</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="nb">sorted</span><span class="p">(</span><span class="n">LABEL_HEADS</span><span class="p">,</span><span class="w"> </span><span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span><span class="w"> </span><span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="sa">rf</span><span class="s2">"(?![</span><span class="si">{</span><span class="n">_UC</span><span class="si">}{</span><span class="n">_LC</span><span class="si">}</span><span class="s2">\d])(?:[ \t.-]+[</span><span class="si">{</span><span class="n">_LC</span><span class="si">}</span><span class="s2">\d][</span><span class="si">{</span><span class="n">_LC</span><span class="si">}</span><span class="s2">\d]*)?\.?</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">?:)"</span>
+<span class="p">)</span>
 <span class="n">_NSEP</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">|(?:\r\n?|\n)(?!</span><span class="si">{</span><span class="n">_LABEL</span><span class="si">}</span><span class="s2">))"</span>
 <span class="c1">#: Initials take the same separators as the words: "H.\nC. Andersen", wrapped between them,</span>
 <span class="c1">#: is one name (a line break there left the whole name in clear).</span>
@@ -1145,7 +1164,7 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: one line break with up to three blanks around it but not into a label line.</span>
 <span class="n">_TITLE_SEP</span> <span class="o">=</span> <span class="p">(</span>
     <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">(?!</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">)(?!</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">\.</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">?:)"</span>
-    <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="se">{{</span><span class="s2">2,3</span><span class="se">}}</span><span class="s2">(?!</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">)(?!</span><span class="si">{</span><span class="n">_LABEL</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="se">{{</span><span class="s2">2,3</span><span class="se">}}</span><span class="s2">(?!</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">)(?!</span><span class="si">{</span><span class="n">_LABEL_SHAPE</span><span class="si">}</span><span class="s2">)"</span>
     <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="se">{{</span><span class="s2">0,3</span><span class="se">}}</span><span class="s2">(?:\r\n?|\n)</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="se">{{</span><span class="s2">0,3</span><span class="se">}}</span><span class="s2">(?!</span><span class="si">{</span><span class="n">_LABEL</span><span class="si">}</span><span class="s2">))"</span>
 <span class="p">)</span>
 <span class="c1">#: The name never starts with a title word that is used as one (abbreviated with a period, or</span>

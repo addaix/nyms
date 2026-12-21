@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=e072a57b"></script>
+    <script src="../_static/documentation_options.js?v=440a2162"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.50" />
+  <meta name="docsearch:version" content="0.0.51" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -425,7 +425,9 @@
 <p>The seams, each one keyword argument of <a class="reference internal" href="#nyms.core.Pseudonymiser" title="nyms.core.Pseudonymiser"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pseudonymiser</span></code></a>:</p>
 <p>Not seams, written directly on purpose: the span data model, the report’s shape, the
 tolerant re-identification matcher, the order of the stages.</p>
-<p>How a run works. The text is NFC-normalised. Stage 1: every detector’s spans, overlap
+<p>How a run works. The text is NFC-normalised and its line ends made <code class="docutils literal notranslate"><span class="pre">\n</span></code> (a text with
+<code class="docutils literal notranslate"><span class="pre">\r\n</span></code> throughout gets them back in the output, and re-identified values follow the
+line ends of the text they go into). Stage 1: every detector’s spans, overlap
 resolution (strong spans before weak, longer before shorter), the policy’s split into
 replaced and kept; an accepted span nested inside a kept one (a CPR number inside a URL the
 policy keeps) is still replaced. New values enter the mapping, and a second pass adds
@@ -577,7 +579,9 @@ words) falls back to the keyed-hash shape.</p>
 <dt class="sig sig-object py" id="nyms.core.Result">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.core.</span></span><span class="sig-name descname"><span class="pre">Result</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">replaced</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kept</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">replacements</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">report</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">dict()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">post_replacements</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">transformed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">list()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Result"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.core.Result" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
-<p>What <code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.pseudonymise()</span></code> returns. Spans refer to the NFC-normalised input.</p>
+<p>What <code class="xref py py-meth docutils literal notranslate"><span class="pre">Pseudonymiser.pseudonymise()</span></code> returns. Spans refer to the normalised input
+(NFC, line ends <code class="docutils literal notranslate"><span class="pre">\n</span></code>); <code class="xref py py-attr docutils literal notranslate"><span class="pre">text</span></code> has <code class="docutils literal notranslate"><span class="pre">\r\n</span></code> again when the input used them
+throughout, so slice the normalised input (<code class="xref py py-func docutils literal notranslate"><span class="pre">nyms.detect.normalise_text()</span></code>), not it.</p>
 <dl class="field-list simple">
 </dl>
 <dl class="py property">

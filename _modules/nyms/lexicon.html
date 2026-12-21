@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=e072a57b"></script>
+    <script src="../../_static/documentation_options.js?v=440a2162"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.50" />
+  <meta name="docsearch:version" content="0.0.51" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -742,6 +742,20 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: not Tel, Fax: rare surnames): a value a detector stored with one ("Jensen CEO", "Brown</span>
 <span class="c1">#: Tlf") never makes a lone "CEO" or "Tlf" stand for that person</span>
 <span class="n">NOBODYS_NAMES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ceo"</span><span class="p">,</span> <span class="s2">"cfo"</span><span class="p">,</span> <span class="s2">"cto"</span><span class="p">,</span> <span class="s2">"tlf"</span><span class="p">,</span> <span class="s2">"mobil"</span><span class="p">,</span> <span class="s2">"telefon"</span><span class="p">})</span>
+
+<span class="c1">#: first words of a field label whose later words may be lower case ("Sent from:", "Mobile</span>
+<span class="c1">#: phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as</span>
+<span class="c1">#: before "Subject:" (nyms#87). Only known first words: "Holm sagde:" is a surname wrapped</span>
+<span class="c1">#: into prose, and a shape rule cannot tell the two apart. Never a word that is also a name</span>
+<span class="c1">#: (Case, Date, Dato, Reg). Lower case, compared casefolded.</span>
+<span class="n">LABEL_HEADS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    sent sendt mobile mobil phone tlf telefon tel fax e-mail email mail subject</span>
+<span class="sd">    emne vedr re fwd address adresse cpr cpr-nr cvr cvr-nr kontonr account web website</span>
+<span class="sd">    homepage sag sagsnr journal journalnr ref reference attachment attachments bilag</span>
+<span class="sd">    note bemærk received modtaget reply svar private privat work arbejde direct direkte</span>
+<span class="sd">    """</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<span class="p">)</span>
 
 <span class="c1">#: letter labels that are never a surname, though some are given names elsewhere (not Dato</span>
 <span class="c1">#: or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed</span>

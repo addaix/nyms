@@ -18,6 +18,7 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 | [`BESIDE_NAMES`](#nyms.lexicon.BESIDE_NAMES)   | stored as a value, such a word would be replaced everywhere in the project from then on; stripped from a trimmed piece, and never stored as a leftover name part                                                                                                                                  |
 |-----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`NOBODYS_NAMES`](#nyms.lexicon.NOBODYS_NAMES)  | Coo is a surname; not Tel, Fax: rare surnames): a value a detector stored with one ("Jensen CEO", "Brown Tlf") never makes a lone "CEO" or "Tlf" stand for that person                                                                                                                            |
+| [`LABEL_HEADS`](#nyms.lexicon.LABEL_HEADS)    | ", "Mobile phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as before "Subject:" (nyms#87).                                                                                                                                                                      |
 | [`NEVER_SURNAMES`](#nyms.lexicon.NEVER_SURNAMES) | letter labels that are never a surname, though some are given names elsewhere (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed piece wherever they stand                                                                                        |
 | [`NOT_NAMES`](#nyms.lexicon.NOT_NAMES)      | what a trimmed piece loses at its ends                                                                                                                                                                                                                                                            |
 | [`PRONOUNS`](#nyms.lexicon.PRONOUNS)       | Pronouns and indefinites, English and Danish ("I" is also the Danish plural you).                                                                                                                                                                                                                 |
@@ -44,6 +45,17 @@ docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these w
 dropped by [`nyms.span_detect.GlinerDetector`](nyms.span_detect.html.md#nyms.span_detect.GlinerDetector). Joining words come with them
 (“Sir or Madam”, “the customer”), though never alone (`Or` is a given name); not the titles
 of [`BESIDE_NAMES`](#nyms.lexicon.BESIDE_NAMES), some of which are surnames (Herr).
+
+### nyms.lexicon.LABEL_HEADS *= frozenset({'account', 'address', 'adresse', 'arbejde', 'attachment', 'attachments', 'bemærk', 'bilag', 'cpr', 'cpr-nr', 'cvr', 'cvr-nr', 'direct', 'direkte', 'e-mail', 'email', 'emne', 'fax', 'fwd', 'homepage', 'journal', 'journalnr', 'kontonr', 'mail', 'mobil', 'mobile', 'modtaget', 'note', 'phone', 'privat', 'private', 're', 'received', 'ref', 'reference', 'reply', 'sag', 'sagsnr', 'sendt', 'sent', 'subject', 'svar', 'tel', 'telefon', 'tlf', 'vedr', 'web', 'website', 'work'})*
+
+“, “Mobile
+phone:”, “Cpr-nr.:”): a name wrapped onto the next line stops before such a line, as
+before “Subject:” (nyms#87). Only known first words: “Holm sagde:” is a surname wrapped
+into prose, and a shape rule cannot tell the two apart. Never a word that is also a name
+(Case, Date, Dato, Reg). Lower case, compared casefolded.
+
+* **Type:**
+  first words of a field label whose later words may be lower case (”Sent from
 
 ### nyms.lexicon.NEVER_SURNAMES *= frozenset({'att', 'attn', 'ceo', 'cfo', 'cto', 'emne', 'mobil', 'mvh', 'subject', 'telefon', 'tlf', 'vedr', 'vedrørende'})*
 
