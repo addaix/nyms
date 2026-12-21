@@ -259,3 +259,17 @@ def test_a_token_the_author_wrote_does_not_shift_the_forms():
     assert (
         "Mette\nHolm ringede" not in out
     )  # never a form moved onto another occurrence
+
+
+def test_two_texts_with_one_output_use_the_stored_original():
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    a, c = (
+        "Mette\nHolm ringede. Mette Holm igen.",
+        "Mette Holm ringede. Mette Holm igen.",
+    )
+    ra, rc = p.pseudonymise(a), p.pseudonymise(c)
+    assert ra.text == rc.text
+    original = p.mapping.original("[PERSON_1]")  # stored from a, line break included
+    back = p.reidentify(rc.text).text
+    assert back == f"{original} ringede. {original} igen."  # neither text's own forms
+    assert back != a

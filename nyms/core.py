@@ -482,9 +482,13 @@ class Pseudonymiser:
                 if k.detector not in ("known_values", "surrogates", *container_names)
             ]
         forms = self._surface_forms([*replacements, *post_replacements])
-        if forms:
-            self._forms[_digest(out)] = forms
-            while len(self._forms) > FORMS_KEPT:  # oldest first
+        key = _digest(out)
+        prev = self._forms.pop(key, None)
+        if prev is not None and prev != forms:
+            forms = {}  # two texts gave this output: neither's forms, the stored original
+        if forms or prev is not None:
+            self._forms[key] = forms  # (re)inserted last, so eviction drops the oldest
+            while len(self._forms) > FORMS_KEPT:
                 del self._forms[next(iter(self._forms))]
         return Result(
             out.replace("\n", "\r\n") if crlf else out,
