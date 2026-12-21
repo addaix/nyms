@@ -44,7 +44,7 @@ import re
 import threading
 import time
 from collections.abc import Mapping, Iterator, MutableMapping
-from dataclasses import dataclass, asdict, field
+from dataclasses import dataclass, asdict, field, replace
 from functools import partial
 from pathlib import Path
 
@@ -97,10 +97,17 @@ class Record:
     strategy: str = ""
     created: float = 0.0
     aliases: tuple[str, ...] = field(default_factory=tuple)
+    #: replaced only as the whole value, its words never on their own: a person found only
+    #: by where it stands (after "Navn:"), which may be a phrase ("See Attached") whose words
+    #: would otherwise stand for it in every later document (nyms#106); a detection that
+    #: does not depend on context clears it
+    whole: bool = False
 
     def to_dict(self) -> dict:
         d = asdict(self)
         d["aliases"] = list(self.aliases)
+        if not self.whole:  # a table without such a record is written as before
+            del d["whole"]
         return d
 
     @classmethod
@@ -118,6 +125,7 @@ class Record:
             },
             created=float(d.get("created", 0.0)),
             aliases=tuple(d.get("aliases", ())),
+            whole=bool(d.get("whole", False)),
         )
 
 
@@ -281,13 +289,17 @@ class MappingStore:
         return mac.hexdigest()
 
     # -- the one write path ---------------------------------------------------
-    def resolve(self, entity_type: str, text: str) -> tuple[str, str]:
+    def resolve(
+        self, entity_type: str, text: str, *, whole: bool | None = None
+    ) -> tuple[str, str]:
         """``(surrogate, suffix)`` for *text*, creating the surrogate if the value is new.
 
         *suffix* is a genitive ending found on an already known value, to be re-attached
         after the surrogate (``[PERSON_1]`` + ``s``). It is empty for a new value: nyms does
         not guess that an unknown ``...s`` is a genitive; if the base form appears later the
-        record is relinked to it.
+        record is relinked to it. *whole*: ``True`` makes a new record :attr:`Record.whole`;
+        ``False`` (a detection that does not depend on context) clears it on a known one;
+        ``None`` leaves it as it is.
         """
         norm = normalise(entity_type, text)
         existing = self._by_value.get((entity_type, norm))
@@ -295,18 +307,32 @@ class MappingStore:
             self._refresh_if_changed()
             existing = self._by_value.get((entity_type, norm))
         if existing is not None:
+            if whole is False:
+                self._confirm(existing)
             return existing, ""
         if entity_type in _NAME_TYPES:
             for suffix in _GENITIVE_SUFFIXES:
                 if norm.endswith(suffix) and len(norm) > len(suffix) + 1:
                     base = self._by_value.get((entity_type, norm[: -len(suffix)]))
                     if base is not None:
+                        if whole is False:
+                            self._confirm(base)
                         return base, text[-len(suffix) :]
                 genitive = self._by_value.get((entity_type, norm + suffix))
                 if genitive is not None:
                     self._relink(genitive, entity_type, text.strip(), norm)
+                    if whole is False:
+                        self._confirm(genitive)
                     return genitive, ""
-        return self.add(entity_type, text), ""
+        return self.add(entity_type, text, whole=bool(whole)), ""
+
+    def _confirm(self, surrogate: str) -> None:
+        """Clear :attr:`Record.whole`: the value was found again without its context."""
+        with self._lock:
+            rec = self.record(surrogate)
+            if rec is not None and rec.whole:
+                self._store[surrogate] = replace(rec, whole=False).to_dict()
+                self._touch()
 
     def _relink(
         self, surrogate: str, entity_type: str, original: str, norm: str
@@ -323,13 +349,22 @@ class MappingStore:
             rec.strategy,
             rec.created,
             tuple(sorted({*rec.aliases, rec.normalised})),
+            rec.whole,
         )
         self._store[surrogate] = new.to_dict()
         self._by_value[(entity_type, norm)] = surrogate
         self._touch()
 
-    def add(self, entity_type: str, text: str, *, surrogate: str | None = None) -> str:
-        """Create a record for a new value (with a given *surrogate*, or one from the strategy)."""
+    def add(
+        self,
+        entity_type: str,
+        text: str,
+        *,
+        surrogate: str | None = None,
+        whole: bool = False,
+    ) -> str:
+        """Create a record for a new value (with a given *surrogate*, or one from the strategy;
+        *whole*: see :attr:`Record.whole`)."""
         norm = normalise(entity_type, text)
         with self._lock:
             self._refresh_if_changed()
@@ -348,6 +383,7 @@ class MappingStore:
                 norm,
                 type(self.strategy).__name__,
                 time.time(),
+                whole=whole,
             )
             self._store[surrogate] = rec.to_dict()
             self._index(rec)
@@ -371,6 +407,13 @@ class MappingStore:
                 ):
                     return False
             for surrogate, d in records.items():
+                if surrogate in self._store:  # keep what another writer added meanwhile
+                    held, new = Record.from_dict(self._store[surrogate]), Record.from_dict(d)
+                    d = replace(
+                        new,
+                        aliases=tuple(sorted({*held.aliases, *new.aliases})),
+                        whole=held.whole and new.whole,
+                    ).to_dict()
                 self._store[surrogate] = d
             self._touch()
             self._reload()
@@ -394,6 +437,7 @@ class MappingStore:
             rec.strategy,
             rec.created,
             tuple(sorted({*rec.aliases, norm})),
+            rec.whole,
         )
         self._store[surrogate] = new.to_dict()
         self._by_value[(entity_type, norm)] = surrogate

@@ -147,11 +147,14 @@ def _spaced(stem: str) -> str:
 def _known_values(p: Pseudonymiser) -> list[tuple[str, str, str]]:
     """``(what to look for, type, value it stands for)`` from what the project knows. A part
     of a person's name stands for the whole name when only one person has it, as in text."""
-    known = [(r.original, r.entity_type) for r in p.mapping.records()]
+    records = list(p.mapping.records())
+    known = [(r.original, r.entity_type) for r in records]
     known += [(name, "PERSON") for name in p.names]
+    # a person stored whole (found only by its label) is never found by one of its words
+    whole = {r.original for r in records if getattr(r, "whole", False)}
     people: dict[str, set[str]] = {}
     for value, entity_type in known:
-        if entity_type == "PERSON":
+        if entity_type == "PERSON" and value not in whole:
             for part in re.split(r"[\s\-]+", value):
                 if len(part) >= _MIN_NAME_PART and part not in NAME_TITLES:
                     people.setdefault(part.casefold(), set()).add(value)

@@ -66,6 +66,104 @@ LABEL_HEADS = frozenset(
     """.split()
 )
 
+
+def _phrases(listing: str) -> frozenset[str]:
+    """The ``|``-separated phrases of *listing*, blanks collapsed, casefolded."""
+    return frozenset(
+        " ".join(p.split()).casefold() for p in listing.split("|") if p.strip()
+    )
+
+
+#: Labels only a person's name follows ("Navn: Zerlinda Markovitz", a "Deltagere:" list): a
+#: name alone on its line after one is a name (nyms#106). Not the labels that often take an
+#: organisation (From, Til, Kunde, Client, Owner, Udlejer, Signed, Applicant, Chair, Author,
+#: Prepared by): a firm stored as a
+#: person spreads through the project. Lower case, blanks collapsed; the colon is not part
+#: of it.
+PERSON_LABELS = _phrases(
+    """
+    navn|fulde navn|fornavn|efternavn|fornavn og efternavn|navn og adresse|kontaktperson|
+    deltagere|deltager|til stede|tilstede|fraværende|afbud|referent|mødeleder|ordstyrer|
+    underskrevet af|sagsbehandler|vidne|vidner|
+    pårørende|nærmeste pårørende|ægtefælle|værge|patientens navn|
+    name|full name|first name|last name|surname|given name|name and address|contact person|
+    attendees|attendee|participants|participant|apologies|signed by|caseworker|witness|
+    witnesses|next of kin|spouse|guardian|
+    patient name
+    """
+)
+
+#: Closing lines a sender's name follows ("Med venlig hilsen" then the name on the next line,
+#: or on the same one after a comma or a stop): that name is a name (nyms#106). Lower case,
+#: compared casefolded with a trailing comma or stop dropped.
+SIGN_OFFS = _phrases(
+    """
+    med venlig hilsen|venlig hilsen|venlige hilsner|med venlige hilsner|de bedste hilsner|
+    bedste hilsner|bedste hilsen|mange hilsner|kærlig hilsen|kærlige hilsner|hilsen|hilsner|
+    mvh|vh|kh|tak|mange tak|best regards|kind regards|warm regards|warmest regards|regards|
+    best wishes|sincerely|yours sincerely|sincerely yours|yours faithfully|yours truly|
+    cheers|best|thanks|thank you|many thanks|cordialement|bien cordialement
+    """
+)
+
+#: Job titles a list under a person label may hold instead of names ("Attendees:\nSales
+#: Director"): a line with one is no name. Not the titles that are also surnames (Leder,
+#: Chef, Partner, Kasserer, Dommer).
+ROLE_TITLES = frozenset(
+    """
+    director directors lead manager owner officer head chief president secretary assistant
+    coordinator consultant engineer developer designer analyst specialist advisor adviser
+    associate intern representative administrator supervisor executive founder
+    direktør direktøren konsulent sekretær formand næstformand rådgiver medlem medlemmer
+    koordinator udvikler ingeniør praktikant repræsentant
+    """.split()
+)
+
+#: What a signature puts on the line under the name, never a name alone ("Lawyer",
+#: "Senior Partner", "Advokat"): professions and grades, with :data:`ROLE_TITLES`.
+SIGNATURE_LINE_WORDS = frozenset(
+    """
+    senior junior partner partners principal lawyer attorney counsel solicitor barrister
+    paralegal accountant auditor doctor nurse professor teacher architect editor journalist
+    advokat advokaten advokatfuldmægtig jurist revisor læge overlæge sygeplejerske lærer
+    arkitekt redaktør journalist ejer indehaver partneren
+    """.split()
+)
+
+#: What a form writes where no name is given ("Name: Not Applicable", "Navn: Ikke Oplyst")
+NOT_GIVEN = _phrases(
+    """
+    not applicable|not available|not given|not provided|not known|unknown|none|see below|
+    see above|ikke oplyst|ikke relevant|ikke angivet|ukendt|ingen|se nedenfor|se ovenfor|
+    first last|first name last name|full name|your name|name surname|john doe|jane doe|
+    fornavn efternavn|fornavn mellemnavn efternavn|fulde navn|dit navn|navn efternavn
+    """
+)
+
+#: A first word that makes the phrase no name ("Name: Not Required", "Deltagere: Hele
+#: Bestyrelsen", "Navn: Ikke Udfyldt")
+NOT_A_NAME_START = frozenset(
+    "not no none any all every each ikke ingen intet alle hele hver enhver".split()
+)
+
+#: Word endings of a team, a body or a firm ("Kundeservice Teamet", "Økonomi Afdelingen",
+#: "Acme Holdings", "Board Meeting"): a phrase with one is no person
+ORGANISATION_ENDINGS = tuple(
+    """
+    team teamet teams afdeling afdelingen department dept service services office kontor
+    kontoret sekretariat sekretariatet gruppe gruppen group board bestyrelse bestyrelsen
+    udvalg udvalget committee forening foreningen selskab selskabet holding holdings
+    meeting møde mødet
+    """.split()
+)
+
+#: Sign-offs that are also ordinary words ("Thanks. Action Items"): with the name on the same
+#: line they sign off only with a comma or "!" after them
+COMMA_SIGN_OFFS = frozenset("best thanks tak cheers regards hilsen hilsner".split())
+#: Sign-offs that need a comma or "!" even above the name ("Best\nPractice Guide"); the
+#: others need none there, as Danish writes "Hilsen" then the name
+PUNCTUATED_SIGN_OFFS = frozenset({"best"})
+
 #: letter labels that are never a surname, though some are given names elsewhere (not Dato
 #: or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed
 #: piece wherever they stand

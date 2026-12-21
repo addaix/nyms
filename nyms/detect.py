@@ -38,11 +38,27 @@ from functools import lru_cache
 from importlib import resources
 from typing import Protocol, runtime_checkable
 
-from nyms.lexicon import LABEL_HEADS, NOBODYS_NAMES, NOT_GIVEN_NAMES, name_words
-from nyms.spans import Span, resolve_overlaps
+from nyms.lexicon import (
+    LABEL_HEADS,
+    NOBODYS_NAMES,
+    COMMA_SIGN_OFFS,
+    PUNCTUATED_SIGN_OFFS,
+    NOT_A_NAME_START,
+    NOT_GIVEN,
+    NOT_GIVEN_NAMES,
+    ORGANISATION_ENDINGS,
+    PERSON_LABELS,
+    PERSON_STOP_WORDS,
+    ROLE_NOUNS,
+    ROLE_TITLES,
+    SIGNATURE_LINE_WORDS,
+    SIGN_OFFS,
+    name_words,
+)
+from nyms.spans import WEAK_SCORE, Span, resolve_overlaps
 from nyms.taxonomy import SURROGATE_TYPE
 
-Validator = Callable[[re.Match], "float | bool | None"]
+Validator = Callable[[re.Match], "float | bool | ReadFrom | None"]
 
 CONTEXT_WINDOW = 40  # characters before the match in which a context word counts
 CONTEXT_BOOST = 0.3
@@ -70,11 +86,25 @@ def detector_entity_type(detector) -> str | None:
 
 
 @dataclass(frozen=True)
+class ReadFrom:
+    """What a validator returns to drop a match and read its text again from *pos* to the
+    match's end (a run whose first line belongs to another detector, the rest of it a
+    name of its own), scoring what it finds there at most *cap*: what the whole match would
+    have scored. *keep_rest*: when the second reading finds nothing, the rest of the match
+    is one span itself, at *cap* (as the whole match was)."""
+
+    pos: int
+    cap: float = 1.0
+    keep_rest: bool = False
+
+
+@dataclass(frozen=True)
 class Detector:
     """A regex detector with an optional validator and context words.
 
     ``validate(match)`` may return ``False`` (drop), ``True``/``None`` (keep the base
-    score) or a float (use it as the score). ``group`` picks the capture group that is
+    score), a float (use it as the score) or :class:`ReadFrom` (drop it, and read the
+    match's text again from a later position). ``group`` picks the capture group that is
     the span (the whole match by default). ``value_of(match)`` may name the canonical value
     the span stands for when it differs from the matched text.
     """
@@ -90,10 +120,34 @@ class Detector:
 
     def __call__(self, text: str) -> Iterator[Span]:
         ctx = _context_re(self.context) if self.context else None
-        for m in self.pattern.finditer(text):
+        yield from self._spans(text, ctx, 0, len(text))
+
+    def _spans(
+        self, text: str, ctx, pos: int, endpos: int, cap: float = 1.0
+    ) -> Iterator[Span]:
+        for m in self.pattern.finditer(text, pos, endpos):
             score = self.score
             if self.validate is not None:
                 v = self.validate(m)
+                if isinstance(v, ReadFrom):  # the rest of the match is read again
+                    end = m.end(self.group)
+                    if m.start() < v.pos < end:  # always forward
+                        found = False
+                        for span in self._spans(
+                            text, ctx, v.pos, m.end(), min(cap, v.cap)
+                        ):
+                            found = True
+                            yield span
+                        if not found and v.keep_rest:
+                            yield Span(
+                                v.pos,
+                                end,
+                                self.entity_type,
+                                text[v.pos : end],
+                                round(min(cap, v.cap), 3),
+                                self.name,
+                            )
+                    continue
                 if v is False:
                     continue
                 if isinstance(v, (int, float)) and not isinstance(v, bool):
@@ -105,6 +159,7 @@ class Detector:
                 text[max(0, start - CONTEXT_WINDOW) : start]
             ):
                 score = min(1.0, score + CONTEXT_BOOST)
+            score = min(score, cap)
             value = self.value_of(m) if self.value_of is not None else None
             yield Span(
                 start,
@@ -578,9 +633,32 @@ def _described(m: re.Match) -> bool:
 
 
 def _heuristic_name_validate(m: re.Match):
-    """The heuristic's score for a capitalised run, or ``False``; a run that opens with a
-    word that is no given name is :func:`_described_name_validate`'s."""
-    return False if _described_name_validate(m) else _heuristic_score(m)
+    """The heuristic's score for a capitalised run, or ``False``; a run whose first line is
+    a name read from its place (:func:`_labels_its_first_line`) is that name's, a run of
+    job words only ("Senior Partner") is no name, and a run that opens with a word that is
+    no given name is :func:`_described_name_validate`'s."""
+    if all(
+        w.casefold().strip(".,") in _JOB_WORDS for w in m.group("name").split()
+    ):
+        return False
+    if "\n" in m.group("name") and _labels_its_first_line(m):
+        # the first line is that name's; the lines under it are read on their own, scored
+        # at most as the whole run was (never replaced where the run was not)
+        whole = _prose_score(m)
+        if whole is False:
+            return False
+        pos = m.string.index("\n", m.start("name")) + 1
+        # nothing read there alone ("Olek", "Maj Hansen", "Olek van Quorndal"): the rest
+        # stays the name main's whole run held, unless it is all role, heading or stop words
+        rest = [w.casefold().strip(".,") for w in m.string[pos : m.end("name")].split()]
+        keep = (
+            not all(w in _NOT_A_REST for w in rest)
+            and not all(w in NAME_STOPWORDS for w in rest)
+            and not _ORG_NAME.match(m.string, pos)  # "Acme ApS": a company's
+        )
+        return ReadFrom(pos, cap=whole, keep_rest=keep)
+    # a run that opens with a word that is no given name is described_name's (nyms#108)
+    return False if _described_name_validate(m) else _prose_score(m)
 
 
 def _described_name_validate(m: re.Match):
@@ -596,7 +674,7 @@ def _described_name_validate(m: re.Match):
     ]
     if not rest or rest[0].casefold() in NAME_STOPWORDS:
         return False
-    return _heuristic_score(m)
+    return _prose_score(m)
 
 
 def _at_sentence_start(text: str, i: int) -> bool:
@@ -607,7 +685,18 @@ def _at_sentence_start(text: str, i: int) -> bool:
     return i == 0 or text[i - 1] in ".!?:"
 
 
-def _heuristic_score(m: re.Match):
+#: Words that alone are never a name under a labelled one ("Senior Partner", "Summary").
+_JOB_WORDS = ROLE_TITLES | SIGNATURE_LINE_WORDS
+_NOT_A_REST = HEADING_WORDS | ROLE_TITLES | ROLE_NOUNS | SIGNATURE_LINE_WORDS
+
+
+#: the heuristic's score for a run that does not open a sentence (one that does scores less)
+PROSE_NAME_SCORE = 0.5
+
+
+def _prose_score(m: re.Match):
+    """The heuristic's own reading of a capitalised run, as it was before names were read
+    from their place: ``False``, 0.4 at a sentence start, :data:`PROSE_NAME_SCORE` else."""
     words = m.group("name").split()
     if (
         words[0].casefold().rstrip(".") in NAME_STOPWORDS
@@ -629,7 +718,196 @@ def _heuristic_score(m: re.Match):
         return False
     if _is_heading_or_label(m, min_words=3) and not first_name:
         return False
-    return 0.4 if _at_sentence_start(m.string, m.start()) else 0.5
+    return 0.4 if _at_sentence_start(m.string, m.start()) else PROSE_NAME_SCORE
+
+
+def prose_shadows(text: str) -> list[Span]:
+    """The runs the heuristic reads over a line break and gives up because their first line
+    is a name read from its place ("Mvh.\\nZerlinda Markovitz\\nTlf. ..."), with the score
+    it would have given them: not spans to replace, but evidence that the name in them is a
+    name like any other, whose words spread (:attr:`nyms.mapping.Record.whole`). The caller
+    tests them against its policy."""
+    out = []
+    for m in _HEURISTIC_NAME.finditer(text):
+        if "\n" in m.group("name") and _labels_its_first_line(m):
+            score = _prose_score(m)
+            if score is not False:
+                a, b = m.span("name")
+                out.append(Span(a, b, "PERSON", text[a:b], score, "heuristic_name"))
+    return out
+
+
+def _labels_its_first_line(m: re.Match) -> bool:
+    """The first line of a heuristic match that runs over a line break is a name the
+    ``labelled_name`` detector reads ("Best regards,\\nZerlinda Markovitz\\nLawyer"): the
+    rest of the match is the next line (a title, an address), never part of that name."""
+    text, start = m.string, m.start("name")
+    first = _LABELLED_NAME.match(text, start)
+    if first and _name_context(first):
+        return True
+    # the match opens inside that name ("B. Markovitz\nAcme" under "Zerlinda B. Markovitz")
+    line_start = text.rfind("\n", max(0, start - LABEL_LINE_WINDOW), start) + 1
+    head = _LINE_HEAD.match(text, line_start).end()
+    if not line_start and start > LABEL_LINE_WINDOW or head >= start:
+        return False
+    line_end = text.find("\n", start)
+    for first in _LABELLED_NAME.finditer(text, head, len(text) if line_end < 0 else line_end):
+        if first.start() < start < first.end() and _name_context(first):
+            return True
+    return False
+
+
+def _org_name_validate(m: re.Match):
+    """A company name that runs over a line break from a name read from its place
+    ("Zerlinda B. Markovitz\nAcme ApS" under a sign-off) is read again from its next line:
+    the name above is a person's, the company is the line below."""
+    if "\n" in m.group("name") and _labels_its_first_line(m):
+        return ReadFrom(m.string.index("\n", m.start("name")) + 1)
+    return None
+
+
+#: How far back the start of a name's line is looked for (characters).
+LABEL_LINE_WINDOW = 256
+
+
+#: what a line may hold before its words: blanks, list bullets, quote marks, a list number
+_LINE_HEAD = re.compile(r"[ \t#*•>-]*(?:\d{1,3}[.)](?:[ \t]+|$))?")
+#: a name word, an initial, or a particle between them ("Zerlinda B. van Markovitz")
+_NAME_TOKEN = rf"(?:{_CAP_WORD}|[{_UC}]\.)"
+_ONE_LINE_NAME = (
+    rf"{_NAME_TOKEN}(?:{_HSPACE}+(?:{_PARTICLE}{_HSPACE}+){{0,2}}{_NAME_TOKEN}){{1,3}}"
+)
+#: what may follow a name on its line: a comma or a stop, a role or an address in brackets,
+#: a role after a comma ("Ada Quorndal, formand"); each blank run is read once
+#: a job title after a comma ("Ada Holm, formand"); any other lower-case word after one
+#: ("Budget Godkendt, men …") is a sentence, not a name line
+_ROLE_TAIL = rf"[ \t]*,[ \t]*(?i:{'|'.join(map(re.escape, sorted(ROLE_TITLES, key=len, reverse=True)))})(?![{_LC}])"
+_NAME_LINE_END = rf"(?=[ \t]*(?:[,;.][ \t]*)?(?:\r?\n|\Z)|[ \t]+[(<]|{_ROLE_TAIL})"
+#: a line of a list of names under a person label ("Zerlinda Markovitz (formand)")
+_NAME_LINE = re.compile(
+    rf"{_ONE_LINE_NAME}(?:[ \t]*[,;.])?(?:[ \t]+[(<].*|{_ROLE_TAIL}.*)?"
+)
+#: the most lines of names a list under a person label is read through
+MAX_LIST_LINES = 30
+#: the most capitalised words a name alone on its line has ("Referat Godkendt Uden
+#: Bemærkninger" is a heading)
+MAX_LINE_NAME_WORDS = 3
+
+
+def _phrase(s: str) -> str:
+    return " ".join(s.split()).casefold()
+
+
+def _is_sign_off(line: str, *, same_line: bool = False) -> bool:
+    """A closing line ("Med venlig hilsen", "Mvh.", "Hilsen", "Thanks!"). Before a name on the
+    same line, a sign-off that is also an ordinary word (:data:`~nyms.lexicon.COMMA_SIGN_OFFS`)
+    needs a comma or "!" after it; above the name only
+    :data:`~nyms.lexicon.PUNCTUATED_SIGN_OFFS` do."""
+    phrase = _phrase(line.rstrip(",.!"))
+    needs = COMMA_SIGN_OFFS if same_line else PUNCTUATED_SIGN_OFFS
+    return phrase in SIGN_OFFS and (phrase not in needs or line[-1:] in ",!")
+
+
+def _under_person_label(text: str, line_start: int) -> str | None:
+    """``"sign-off"`` when the line opening at *line_start* follows a sign-off
+    (:data:`~nyms.lexicon.SIGN_OFFS`), ``"label"`` when it follows a person label alone on its
+    line ("Deltagere:"), with blank lines allowed only right after it and at most
+    :data:`MAX_LIST_LINES` lines of names between; else ``None``. Reads back line by line,
+    never the whole text.
+
+    >>> _under_person_label("Med venlig hilsen\\n\\nZerlinda Markovitz", 19)
+    'sign-off'
+    >>> _under_person_label("Deltagere:\\nAda Holm\\nZerlinda Markovitz", 20)
+    'label'
+    >>> [_under_person_label(t, t.rindex("\\n") + 1) for t in ("Referat\\nVigtig Besked", "Deltagere:\\nAda Holm\\n\\nNæste Møde")]
+    [None, None]
+    """
+    end, names, blank = (
+        line_start - 1,
+        0,
+        False,
+    )  # end: the break before the next line read
+    while end >= 0 and names <= MAX_LIST_LINES:
+        begin = text.rfind("\n", 0, end) + 1
+        raw = text[begin:end].strip(" \t\r")
+        line = raw[_LINE_HEAD.match(raw).end() :]
+        end = begin - 1
+        if raw and not line:  # a list number alone ("12."): no name, no blank
+            return None
+        if not line:  # blank lines only between the label or sign-off and the names
+            blank = True
+            continue
+        if line.endswith(":") and _phrase(line[:-1]) in PERSON_LABELS:
+            return "label"
+        if not names and _is_sign_off(line):
+            # a closing word that is also a word ("Tak", "Thanks" without a comma) may be
+            # a heading's neighbour: what follows it is read from its place only
+            bare = _phrase(line.rstrip(",.!")) in COMMA_SIGN_OFFS and line[-1:] not in ",!"
+            return "bare sign-off" if bare else "sign-off"
+        if blank or not _NAME_LINE.fullmatch(line):
+            return None
+        names += 1
+    return None
+
+
+def _labelled_name_validate(m: re.Match) -> bool:
+    """A name read from its place (see :func:`_name_context`): stored whole unless another
+    detector, or the heuristic's run over it (:func:`prose_shadows`), finds it too."""
+    return _name_context(m) is not None
+
+
+def _name_context(m: re.Match) -> str | None:
+    """``"label"``, ``"sign-off"``, ``"bare sign-off"`` or ``None``: what makes the match a
+    name alone on its line (2 to 4 words, at most :data:`MAX_LINE_NAME_WORDS` of them
+    capitalised) after a person label on that line ("Navn: "), a sign-off on that line
+    ("Mvh. "), or under a sign-off or a person label line: never a stop word, a heading
+    word, a job title, a title (:data:`_TITLE_NAME` reads "Advokat Zerlinda Markovitz"),
+    or what a form writes for no name."""
+    text, start = m.string, m.start("name")
+    name = m.group("name")
+    words = [w for w in name.split() if not re.fullmatch(_PARTICLE, w)]
+    folded = [w.casefold().rstrip(".") for w in words]
+    caps = [w for w in words if not w.endswith(".")]
+    if not caps or len(caps) > MAX_LINE_NAME_WORDS or _phrase(name) in NOT_GIVEN:
+        return None
+    if folded[0] in NOT_A_NAME_START or any(
+        f.endswith(ORGANISATION_ENDINGS) for f in folded
+    ):
+        return None
+    if any(
+        f in NAME_STOPWORDS
+        or f in PERSON_STOP_WORDS
+        or f in HEADING_WORDS
+        or f in ROLE_TITLES
+        for f in folded
+    ) or re.match(_TITLES, name):
+        return None
+    line_start = text.rfind("\n", 0, start) + 1
+    raw = text[line_start:start].strip(" \t\r")
+    head = raw[_LINE_HEAD.match(raw).end() :]
+    if (
+        not head
+    ):  # a list marker before the name only under a person label, never a sign-off
+        above = _under_person_label(text, line_start)
+        return above if above == "label" or (above and not raw) else None
+    if head.endswith(":"):
+        return "label" if _phrase(head[:-1]) in PERSON_LABELS else None
+    if head[-1:] in ",.!" and _is_sign_off(head, same_line=True):
+        return "sign-off"
+    return None
+
+
+#: two to four name words, the rest of their line (validated by :func:`_labelled_name_validate`)
+_LABELLED_NAME = re.compile(
+    rf"(?<![{_UC}{_LC}\-.])(?P<name>{_ONE_LINE_NAME}){_NAME_LINE_END}"
+)
+#: detectors that read a value from where it stands only: what they store is replaced as the
+#: whole value, its words never on their own (:attr:`nyms.mapping.Record.whole`)
+WHOLE_ONLY_DETECTORS = frozenset({"labelled_name"})
+#: strong (at :data:`nyms.spans.WEAK_SCORE`), so the name wins over a weak heuristic match
+#: that runs on to the next line ("Zerlinda Markovitz\nAdvokat"), which keeps only its
+#: weak leftover
+LABELLED_NAME_SCORE = WEAK_SCORE
 
 
 #: a bundled first name this short ("Ib", "Bo", "Ea") is also a word: it counts only in
@@ -724,6 +1002,9 @@ def gazetteer_detector(
         name = m.group("name")
         if not name[0].isupper():
             return False
+        if "\n" in name and _labels_its_first_line(m):
+            # the first line is a name read from its place; the next line is its own
+            return ReadFrom(m.string.index("\n", m.start("name")) + 1)
         words = name.split()
         head = words[0]
         # "Ib-Ole", "Bo-Erik": a compound with a capitalised second part is a name
@@ -848,8 +1129,16 @@ def default_detectors(
             re.compile(r"\bhttps?://[^\s<>\"')\]]+|\bwww\.[^\s<>\"')\]]+"),
             1.0,
         ),
-        Detector("org_name", "ORG", _ORG_NAME, 0.9, None, "name"),
+        Detector("org_name", "ORG", _ORG_NAME, 0.9, _org_name_validate, "name"),
         Detector("title_name", "PERSON", _TITLE_NAME, 0.9, None, "name"),
+        Detector(
+            "labelled_name",
+            "PERSON",
+            _LABELLED_NAME,
+            LABELLED_NAME_SCORE,
+            _labelled_name_validate,
+            "name",
+        ),
         Detector(
             "heuristic_name",
             "PERSON",
@@ -1047,7 +1336,12 @@ def known_values_detectors(
                     score,
                 )
             )
-    persons = by_type.get("PERSON", set()) | {n for n in extra_names if n and n.strip()}
+    # a person stored whole (nyms#106) is matched as itself above, never by its words alone
+    persons = {
+        r.original
+        for r in recs
+        if r.entity_type == "PERSON" and not getattr(r, "whole", False)
+    } | {n for n in extra_names if n and n.strip()}
     # a name someone declared is a name, whatever the lists say ("Anne Mobil")
     components = name_components(
         persons, nobodys_names=NOBODYS_NAMES - name_words(extra_names)

@@ -49,6 +49,7 @@ True
 
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 import re
 import unicodedata
 from collections import Counter as _Counter
@@ -58,6 +59,7 @@ from functools import cached_property
 
 from nyms.detect import (
     HASH_TOKEN_RE,
+    WHOLE_ONLY_DETECTORS,
     DetectorLike,
     default_detectors,
     detect,
@@ -65,6 +67,7 @@ from nyms.detect import (
     detector_entity_type,
     detector_name,
     known_values_detectors,
+    prose_shadows,
     normalise_text,
     uses_crlf,
 )
@@ -282,6 +285,10 @@ class Pseudonymiser:
             for d in (*self.detectors, *self.post_detectors)
             if getattr(d, "is_model", False)
         }
+        # the heuristic among the detectors: what it gives up to a name read from its place
+        # still tells that the name is one like any other (nyms.detect.prose_shadows)
+        names = {detector_name(d) for d in self.detectors}
+        self._reads_prose = {"heuristic_name", "labelled_name"} <= names
 
     @property
     def token_re(self) -> re.Pattern:
@@ -381,8 +388,17 @@ class Pseudonymiser:
         # components of the known parties, its own surrogates); new values enter the mapping.
         known = self._known(self.names)
         replaced, _ = self._decide(text, known, raw=raw)
+        # a value found by its label that a detector of its own also finds here (a span
+        # that overlaps it, even one that lost to it) is a name like any other: not whole
+        plain = [s for s in raw if _whole(s) is False]
+        if self._reads_prose:  # what the heuristic gave up to a name read from its place
+            plain += prose_shadows(text)
+        overlaps_plain = _overlap_test([s for s in plain if self.policy.accepts(s)])
         for s in replaced:
-            self.mapping.resolve(s.entity_type, s.value or s.text)
+            whole = _whole(s)
+            if whole is not False and overlaps_plain(s):
+                whole = False
+            self.mapping.resolve(s.entity_type, s.value or s.text, whole=whole)
         # Pass 2: the same, now knowing this document's new values, so every occurrence is
         # consistent; a span pass 1 attributed to a real detector keeps that attribution.
         first = {(s.start, s.end): s for s in replaced}
@@ -458,7 +474,7 @@ class Pseudonymiser:
 
             post_replaced, _ = decide_post()
             for s in post_replaced:
-                self.mapping.resolve(s.entity_type, s.value or s.text)
+                self.mapping.resolve(s.entity_type, s.value or s.text, whole=_whole(s))
             post_replaced, post_kept = decide_post()
             post_replacements = self._replacements(post_replaced)
             out = apply_replacements(out, post_replacements)
@@ -597,7 +613,9 @@ class Pseudonymiser:
         for s in spans:
             # A span with a value stands for a known name; its text excludes any genitive by
             # construction (the gazetteer leaves the "s" outside the span), so no suffix.
-            surrogate, suffix = self.mapping.resolve(s.entity_type, s.value or s.text)
+            surrogate, suffix = self.mapping.resolve(
+                s.entity_type, s.value or s.text, whole=_whole(s)
+            )
             out.append((s, surrogate + ("" if s.value else suffix)))
         return out
 
@@ -623,10 +641,14 @@ class Pseudonymiser:
         accepted, rejected = self.policy.split(
             w for w in winners if w.entity_type != SURROGATE_TYPE
         )
+        raw.sort(key=lambda s: s.start)
+        raw_starts = [s.start for s in raw]
         for k in rejected:
+            # only the spans that start inside k can lie inside it
+            inside = raw[bisect_left(raw_starts, k.start) : bisect_left(raw_starts, k.end)]
             inner = [
                 s
-                for s in raw
+                for s in inside
                 if (
                     _promotable(s)
                     or s.detector in self._model_names
@@ -645,7 +667,8 @@ class Pseudonymiser:
             ]  # a masked type inside a kept container is replaced by a surrogate (fail closed)
             accepted.extend(resolve_overlaps(inner, not_names=self._not_names))
         accepted = resolve_overlaps(accepted, not_names=self._not_names)
-        kept = [k for k in rejected if not any(a.contains(k) for a in accepted)]
+        contained = _contained_test(accepted)
+        kept = [k for k in rejected if not contained(k)]
         return accepted, kept
 
     def reidentify(self, text: str) -> Reidentified:
@@ -803,6 +826,37 @@ class Pseudonymiser:
 #: inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.
 KNOWN_NAME_DETECTORS = frozenset({"known_names", "known_values", "known_components"})
 
+
+def _overlap_test(spans: list[Span]):
+    """``span -> bool``: whether *span* overlaps one of *spans* of its entity type; sorted
+    once, then a binary search per span (never every pair)."""
+    by_type: dict[str, tuple[list[int], list[int]]] = {}
+    for s in sorted(spans, key=lambda s: s.start):
+        starts, max_ends = by_type.setdefault(s.entity_type, ([], []))
+        starts.append(s.start)
+        max_ends.append(max(s.end, max_ends[-1] if max_ends else s.end))
+
+    def overlaps(span: Span) -> bool:
+        if span.entity_type not in by_type:
+            return False
+        starts, max_ends = by_type[span.entity_type]
+        k = bisect_left(starts, span.end)  # the spans that start before *span* ends
+        return k > 0 and max_ends[k - 1] > span.start
+
+    return overlaps
+
+
+def _whole(span: Span) -> bool | None:
+    """What a replaced span says of :attr:`nyms.mapping.Record.whole`: ``True`` from a
+    detector that reads a value from where it stands only (:data:`WHOLE_ONLY_DETECTORS`),
+    ``None`` from one that matches what the project already knows, ``False`` otherwise."""
+    if span.detector in WHOLE_ONLY_DETECTORS:
+        return True
+    if span.detector in KNOWN_NAME_DETECTORS or span.detector == "surrogates":
+        return None
+    return False
+
+
 #: Types a date beats outright when they overlap it (the date detector is the more specific).
 DATE_YIELDING_TYPES = frozenset({"POSTCODE_CITY", "PHONE"})
 
@@ -847,6 +901,26 @@ class _Same:
 
     span: Span
     origin: Span
+
+
+def _contained_test(spans: list[Span]):
+    """A test of whether a span lies inside one of *spans*, in logarithmic time.
+
+    >>> t = _contained_test([Span(0, 10, "X", "", 1.0, "d"), Span(20, 25, "X", "", 1.0, "d")])
+    >>> t(Span(2, 5, "X", "", 1.0, "d")), t(Span(8, 22, "X", "", 1.0, "d"))
+    (True, False)
+    """
+    ordered = sorted(spans, key=lambda s: s.start)
+    starts = [s.start for s in ordered]
+    max_ends: list[int] = []
+    for s in ordered:
+        max_ends.append(max(s.end, max_ends[-1]) if max_ends else s.end)
+
+    def contained(span: Span) -> bool:
+        i = bisect_right(starts, span.start)
+        return i > 0 and max_ends[i - 1] >= span.end
+
+    return contained
 
 
 def _promotable(span: Span) -> bool:

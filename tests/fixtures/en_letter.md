@@ -13,3 +13,5 @@ Your company, Harrison & Sons Ltd, acknowledged the debt in an email from James 
 Yours sincerely,
 
 Dr Samuel Okafor
+
+Contact person: Thessaly Quorncroft
