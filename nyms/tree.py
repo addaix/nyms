@@ -260,7 +260,7 @@ def mapping_state(p: Pseudonymiser, *, nonce: bytes | None = None) -> dict:
 def _key_or_none(p: Pseudonymiser) -> bytes | None:
     try:
         return p.existing_key()
-    except ValueError:  # a key the environment names but that cannot be read
+    except (ValueError, OSError):  # a key named or kept somewhere that cannot be read
         return None
 
 
@@ -268,6 +268,8 @@ def _key_id(key: bytes, nonce: bytes) -> str:
     return hmac.new(key, b"nyms key id\0" + nonce, hashlib.sha256).hexdigest()[:16]
 
 
+#: the largest manifest read on the way back; a larger one is "not recorded"
+MAX_MANIFEST_BYTES = 64 * 1024 * 1024
 #: what :func:`reidentify_tree` reports under ``mapping``, and the warning for each change
 MAPPING_CHECKS = MappingProxyType(
     {
@@ -288,8 +290,15 @@ def _mapping_check(source: Path, p: Pseudonymiser) -> str:
     manifest was written under (``"not recorded"``: no manifest, an unreadable one, one of
     version 1, or one written with no digest). Issues the warning for a change; it names no
     value."""
+    path = source / MANIFEST_NAME
     try:
-        written = json.loads((source / MANIFEST_NAME).read_text("utf-8")).get("mapping")
+        if path.is_symlink() or not path.is_file():  # a pipe would block for ever
+            return "not recorded"
+        with open(path, "rb") as f:
+            data = f.read(MAX_MANIFEST_BYTES + 1)
+        if len(data) > MAX_MANIFEST_BYTES:
+            return "not recorded"
+        written = json.loads(data.decode("utf-8")).get("mapping")
         nonce = bytes.fromhex(written["nonce"])
         was_key, was = written["key"], written["digest"]
     except Exception:  # whatever the folder holds, a restore goes on as before

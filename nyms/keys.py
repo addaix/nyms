@@ -180,6 +180,31 @@ def _read_secret(path: Path) -> bytes:
     return data
 
 
+def private_secret(path: str | os.PathLike, *, create: bool = False) -> bytes | None:
+    """The random secret in the file *path*, made (32 bytes, readable by its owner only, as a
+    key file is) when it is missing and *create* is true; ``None`` when it is missing and
+    *create* is false, or when it cannot be read, written, or is too short to be one. Never
+    raises: a caller that cannot have it goes on without it.
+
+    >>> from tempfile import TemporaryDirectory
+    >>> with TemporaryDirectory() as d:
+    ...     a = private_secret(Path(d) / "s", create=True)
+    ...     (len(a), private_secret(Path(d) / "s") == a, private_secret(Path(d) / "t"))
+    (32, True, None)
+    """
+    path = Path(path)
+    try:
+        if not path.exists():
+            if not create:
+                return None
+            _create_private(path, secrets.token_bytes(32))
+        if not path.is_file():
+            return None
+        return _read_secret(path)
+    except (OSError, ValueError):
+        return None
+
+
 def resolve_key(
     project: str = "default",
     *,

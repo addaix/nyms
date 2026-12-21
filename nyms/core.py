@@ -49,10 +49,8 @@ True
 
 from __future__ import annotations
 
-import os
 import re
 import unicodedata
-import uuid
 from collections import Counter as _Counter
 from collections.abc import Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, is_dataclass, replace
@@ -71,7 +69,7 @@ from nyms.detect import (
     uses_crlf,
 )
 from nyms.addresses import make_has_postcode
-from nyms.keys import resolve_key
+from nyms.keys import private_secret, resolve_key
 from nyms.mapping import (
     MappingStore,
     canon,
@@ -349,29 +347,9 @@ class Pseudonymiser:
         :func:`nyms.tree.mapping_state`). It is not a key, so making it pins nothing.
         ``None`` for a store the caller gave (there is no folder to keep it in), when there is
         none yet and *create* is false, or when it cannot be read or written; never raises."""
-        path = self._state_secret
-        if path is None:
+        if self._state_secret is None:
             return None
-        try:
-            if not path.exists():
-                if not create:
-                    return None
-                path.parent.mkdir(parents=True, exist_ok=True)
-                staging = path.with_name(f".{path.name}.{uuid.uuid4().hex}")
-                try:
-                    staging.write_text(os.urandom(32).hex(), "utf-8")
-                    os.chmod(staging, 0o600)
-                    try:
-                        os.link(
-                            staging, path
-                        )  # the first writer wins, never half a file
-                    except FileExistsError:
-                        pass
-                finally:
-                    staging.unlink(missing_ok=True)
-            return bytes.fromhex(path.read_text("utf-8").strip()) or None
-        except (OSError, ValueError):  # unreadable or unwritable: there is none
-            return None
+        return private_secret(self._state_secret, create=create)
 
     def existing_key(self) -> bytes | None:
         """The project's key when it has one, else ``None``; unlike :attr:`key`, never

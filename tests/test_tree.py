@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 
 import pytest
 
@@ -300,8 +301,23 @@ def test_a_folder_restored_in_another_project_without_keys_says_so(tmp_path, no_
     _written(tmp_path, nym)
     other = _local(tmp_path, "b")
     other.pseudonymise("Mail hans@example.com")  # the same token, another project
+    with pytest.warns(MappingChangedWarning, match="have here"):
+        assert _restore(tmp_path, other)["mapping"] == "no key"  # b has no secret yet
+    other.state_secret(create=True)
+    with pytest.warns(MappingChangedWarning, match="another project"):
+        assert _restore(tmp_path, other, "back2")["mapping"] == "changed"
+
+
+def test_an_unreadable_key_or_secret_never_stops_a_write_or_a_restore(tmp_path, no_key_env):
+    (no_key_env / "nyms" / "keys" / "t.key").mkdir(parents=True)  # a folder where the key file goes
+    nym = _local(tmp_path)
+    assert _written(tmp_path, nym)["mapping"]["key"] is None
+    assert _restore(tmp_path, nym)["mapping"] == "unchanged"
+    secret = next((tmp_path / "data").rglob("state.secret"))
+    secret.write_bytes(b"\x00")  # damaged: too short to be one
     with pytest.warns(MappingChangedWarning):
-        assert _restore(tmp_path, other)["mapping"] in ("changed", "no key")
+        assert _restore(tmp_path, _local(tmp_path), "back2")["mapping"] == "no key"
+    assert _read(tmp_path / "back2") == {"a.txt": "Mail hans@example.com"}
 
 
 def test_a_restore_under_another_key_or_none_says_so(tmp_path, no_key_env):
@@ -350,12 +366,13 @@ def test_a_key_the_environment_cannot_give_never_stops_a_write_or_a_restore(tmp_
 
 @pytest.mark.parametrize(
     "mapping",
-    ["absent", "not json", "deep", [1, 2], "x", {"nonce": "zz", "key": None, "digest": "d"},
+    ["absent", "not json", "deep", "link", pytest.param("pipe", marks=pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="POSIX")), [1, 2], "x", {"nonce": "zz", "key": None, "digest": "d"},
      {"nonce": "00", "key": None}, {"nonce": "00", "key": None, "digest": None},
      {"nonce": "00", "key": None, "digest": "\u00e6\x1b[2J"}, {"nonce": "00", "key": [1], "digest": "d"}],
 )
-def test_a_folder_without_a_readable_mapping_is_restored_as_before(tmp_path, mapping, recwarn):
-    nym = _nym()
+@pytest.mark.parametrize("local", [False, True])
+def test_a_folder_without_a_readable_mapping_is_restored_as_before(tmp_path, no_key_env, mapping, local, recwarn):
+    nym = _local(tmp_path) if local else _nym()
     written = _written(tmp_path, nym)
     nym.pseudonymise("Mail ada@example.org")  # a change that would otherwise be reported
     path = tmp_path / "out" / MANIFEST_NAME
@@ -365,6 +382,13 @@ def test_a_folder_without_a_readable_mapping_is_restored_as_before(tmp_path, map
         path.write_text("not json")
     elif mapping == "deep":
         path.write_text('{"mapping": ' + "[" * 200_000 + "]" * 200_000 + "}")
+    elif mapping == "link":
+        (tmp_path / "elsewhere.json").write_text(json.dumps(written))
+        path.unlink()
+        path.symlink_to(tmp_path / "elsewhere.json")
+    elif mapping == "pipe":
+        path.unlink()
+        os.mkfifo(path)  # read, it would block the restore for ever
     else:
         path.write_text(json.dumps({**written, "mapping": mapping}))
     done = _restore(tmp_path, nym)
@@ -386,6 +410,8 @@ def test_the_recorded_mapping_holds_no_value_no_count_and_links_nothing(tmp_path
     # salted: a second folder of the same project and mapping shares no field with the first
     again = pseudonymise_tree(tmp_path / "in", tmp_path / "out2", pseudonymiser=nym)["mapping"]
     assert all(again[k] != written["mapping"][k] for k in ("nonce", "digest"))
-    # keyed: without the project's key or secret, the digest cannot be recomputed
+    # keyed with the project's key, or else its secret, which stays beside the mapping
     nonce = bytes.fromhex(written["mapping"]["nonce"])
-    assert nym.mapping.state_digest(key=b"guess" * 8, nonce=nonce) != written["mapping"]["digest"]
+    secret = key if key is not None else nym.state_secret()
+    assert nym.mapping.state_digest(key=secret, nonce=nonce) == written["mapping"]["digest"]
+    assert secret.hex() not in text and not any((tmp_path / "out").rglob("state.secret"))
