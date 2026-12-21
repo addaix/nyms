@@ -502,3 +502,31 @@ def test_words_that_are_also_names_are_never_stop_words():
 def test_a_callers_stop_words_are_matched_regardless_of_case():
     fake = Labelled(("Customer", "person"))
     assert _detector(fake, stop_words={"PERSON": frozenset({"Customer"})})("Customer") == []
+
+
+def test_pronouns_that_are_also_names_are_dropped_only_in_lower_case():
+    # nyms#98: "you" and "he" in running text are pronouns; "You" and "He" may be surnames
+    words = ["you", "he", "her", "du", "hun", "the customer he", "You", "He", "Her", "Du",
+             "YOU", "you and Ada", "Customer He"]
+    fake = Labelled(*[(w, "person") for w in words])
+    got = [s.text for s in _detector(fake)(" | ".join(words))]
+    assert got == ["You", "He", "Her", "Du", "YOU", "you and Ada", "Customer He"], got
+
+
+def test_lower_case_names_of_chat_are_never_dropped():
+    # the review of nyms#79: lower-case chat names people with these ("hej hans", "hi min")
+    for name in ["hans", "han", "vi", "man", "min", "an"]:
+        got = [s.text for s in _detector(Labelled((name, "person")))(f"hej {name}!")]
+        assert got == [name], (name, got)
+
+
+def test_lower_case_stop_words_can_be_turned_off_or_replaced():
+    fake = Labelled(("you", "person"), ("zed", "person"))
+    text = "you | zed"
+    assert [s.text for s in _detector(fake, lower_case_stop_words={})(text)] == ["you", "zed"]
+    custom = _detector(fake, lower_case_stop_words={"PERSON": frozenset({"Zed"})})
+    assert [s.text for s in custom(text)] == ["you"]
+    # both off keeps every span the model reports
+    off = _detector(Labelled(("Customer", "person"), ("you", "person")), stop_words={},
+                    lower_case_stop_words={})
+    assert [s.text for s in off("Customer you")] == ["Customer", "you"]

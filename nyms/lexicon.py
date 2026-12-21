@@ -103,3 +103,13 @@ JOINING_WORDS = frozenset("the a and or og eller det en et".split())
 PERSON_STOP_WORDS = (
     PRONOUNS | ROLE_NOUNS | JOINING_WORDS | frozenset("sir madam kære".split())
 )
+
+#: Pronouns that are also names, so not in :data:`PRONOUNS`, and that a model takes for a
+#: person only when written in lower case is noise (nyms#98): "you" and "her" in running text
+#: are pronouns, while "You" and "Her" may be surnames and are kept (fail closed). Still left
+#: out, because lower-case chat names people with them ("hej hans", "hi min", the review of
+#: nyms#79): han, hans, vi, man, min, an.
+LOWER_CASE_PRONOUNS = frozenset(
+    "he she her you my ham sit sin sine sig din dine mine de den hun du".split()
+)
+PERSON_LOWER_CASE_STOP_WORDS = LOWER_CASE_PRONOUNS
