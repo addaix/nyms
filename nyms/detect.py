@@ -529,23 +529,37 @@ HEADING_WORDS = frozenset(
 )
 
 
+#: How far either side of a name a line's ends are looked for (characters).
+LINE_WINDOW = 256
+
+
 def _is_heading_or_label(m: re.Match, *, min_words: int = 3) -> bool:
     """The match is a whole line of at least *min_words* words ("Quarterly Review Summary")
     or a label before a colon ("Medical Record Number: 123"): Title Case, but a heading or a
     form field, not a name. A two-word line alone may be a signature, so it stays a name."""
     text, start, end = m.string, m.start("name"), m.end("name")
-    line_start = text.rfind("\n", 0, start) + 1
-    line_end = text.find("\n", end)
-    line_end = len(text) if line_end < 0 else line_end
-    prev = text[:line_start].rstrip()
-    signature = prev.endswith(",")  # "Regards," then the sender's name on its own line
+    if text[end : end + 1] == ":":
+        return True
+    # the line's ends, looked for within LINE_WINDOW only: a name with that much text
+    # beside it on its line is no whole line (and a long line costs no full scan)
+    lo, hi = max(0, start - LINE_WINDOW), min(len(text), end + LINE_WINDOW)
+    nl = text.rfind("\n", lo, start)
+    line_end = text.find("\n", end, hi)
+    if (nl < 0 and lo > 0) or (line_end < 0 and hi < len(text)):
+        return False
+    line_start = nl + 1
+    line_end = hi if line_end < 0 else line_end
+    i = line_start  # the last character before the line, past white space, never copied
+    while i > 0 and text[i - 1].isspace():
+        i -= 1
+    signature = i > 0 and text[i - 1] == ","  # "Regards," then the sender's name below
     whole_line = (
         not signature
         and len(m.group("name").split()) >= min_words
         and not text[line_start:start].strip(" \t#*-•>")
         and not text[end:line_end].strip()
     )
-    return whole_line or text[end : end + 1] == ":"
+    return whole_line
 
 
 def _described(m: re.Match) -> bool:
@@ -884,12 +898,15 @@ def _not_before_a_name(
         if run is not None and run.start("first") == m.start("name"):
             if _described_name_validate(run) is not False:
                 own = value_of(m.group("name"))
+                own_words = {w.casefold() for w in (own or "").split()}
                 words = [
-                    w
+                    re.sub(r"(?:'s|’s|s)$", "", w.casefold())
+                    if w.casefold() not in own_words
+                    else w.casefold()
                     for w in run.group("rest").split()
                     if not re.fullmatch(_PARTICLE, w, re.IGNORECASE)
                 ]
-                if own is None or any(value_of(w) != own for w in words):
+                if not own_words or any(w not in own_words for w in words):
                     return False
         return validate(m)
 
@@ -1045,6 +1062,25 @@ def known_values_detectors(
                 d, validate=_not_before_a_name(d.validate, value_of=value_of_component)
             )
         out.append(d)
+    # the tail of a known name that opens with a word that is no given name ("Smed Jensen"
+    # of "Peter Smed Jensen") is matched whole, standing for itself: described_name would
+    # leave the word out and the surname would stand alone
+    tails = {
+        " ".join(words[i:])
+        for words in (p.split() for p in persons)
+        for i in range(1, len(words) - 1)
+        if words[i].casefold() in NOT_GIVEN_NAMES
+    }
+    if tails:
+        out.append(
+            gazetteer_detector(
+                tails,
+                name="known_components",
+                entity_type="PERSON",
+                score=0.95,
+                surname_tail=False,
+            )
+        )
     surrogates = sorted({r.surrogate for r in recs}, key=len, reverse=True)
     if surrogates:
         alt = "|".join(re.escape(s) for s in surrogates)

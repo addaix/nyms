@@ -305,3 +305,22 @@ def test_a_word_before_a_particle_and_another_surname_describes_it():
     text = "Anne Bager Holm kom. Senere kom Bager von Quorndahl."
     out = ps.pseudonymise(text).text
     assert ps.reidentify(out).text == text, out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Peter Smed Jensen kom. Vi ringede til Smed Jensen.",
+        "Peter Smed Jensen kom. Vi så Smed Jensens bil.",
+        "Anne Bager Holm kom. Senere kom Bager Holm igen.",
+    ],
+)
+@pytest.mark.parametrize("strict", [False, True])
+def test_the_tail_of_a_name_in_the_same_document_is_replaced_whole(text, strict):
+    from nyms.policy import Policy
+
+    policy = Policy.strict() if strict else Policy.default()
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, policy=policy)
+    out = ps.pseudonymise(text).text
+    assert not re.search(r"Smed|Bager|Jensen|Holm", out), out
+    assert ps.reidentify(out).text == text, out
