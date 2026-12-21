@@ -342,3 +342,16 @@ def test_a_list_word_before_another_persons_surname_is_no_component():
     text = "Brev fra Hotel Quorndahl til HOTEL The Zorbeth Quorndahl i går."
     out = ps.pseudonymise(text).text
     assert ps.reidentify(out).text == text, out
+
+
+def test_a_name_that_is_the_tail_of_another_without_a_list_word_is_its_own_person():
+    ps = _ps()
+    for text in ("Anne Marie Holm kom.", "Marie Holm ringede.", "Marie kom."):
+        out = ps.pseudonymise(text).text
+        assert ps.reidentify(out).text == text, out
+
+
+def test_a_name_under_a_sign_off_after_much_white_space_is_replaced():
+    ps = _ps()
+    out = ps.pseudonymise("Best regards," + " " * 300 + "\nZorbeth Quorndahl Jensen").text
+    assert "Quorndahl" not in out, out

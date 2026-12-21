@@ -553,6 +553,8 @@ def _is_heading_or_label(m: re.Match, *, min_words: int = 3) -> bool:
     floor = max(0, line_start - LINE_WINDOW)
     while i > floor and text[i - 1].isspace():
         i -= 1
+    if i == floor and floor > 0 and text[i - 1].isspace():
+        return False  # that much white space above: read as no heading, the name stays
     signature = i > 0 and text[i - 1] == ","  # "Regards," then the sender's name below
     whole_line = (
         not signature
@@ -938,6 +940,7 @@ def name_components(
         " ".join(w.casefold() for w in words[i:])
         for words in (f.split() for f in full_names)
         for i in range(1, len(words) - 1)
+        if words[i].casefold() in NOT_GIVEN_NAMES  # "Marie Holm" may be someone else
     }
     for full in full_names:
         words = full.split()
