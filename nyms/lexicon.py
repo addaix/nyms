@@ -68,7 +68,8 @@ def name_words(names) -> frozenset[str]:
 #: Pronouns and indefinites, English and Danish ("I" is also the Danish plural you). Left out
 #: because they are also names (a name left in clear is a leak, a pronoun replaced is only
 #: noise): han, ham, man, min, mine, din, dine, sin, sine, sig, sit, de, den, vi, hun, an, du,
-#: my, he, she, her, you (He, She, You, Sit and Her are Chinese and Hmong surnames).
+#: my, he, she, her, you (He, She, You, Sit and Her are Chinese and Hmong surnames); some come
+#: back in lower case through :data:`PERSON_LOWER_CASE_STOP_WORDS`.
 PRONOUNS = frozenset(
     (
         "i me myself your yours yourself yourselves him his himself hers "
@@ -102,4 +103,15 @@ ROLE_NOUNS = frozenset(
 JOINING_WORDS = frozenset("the a and or og eller det en et".split())
 PERSON_STOP_WORDS = (
     PRONOUNS | ROLE_NOUNS | JOINING_WORDS | frozenset("sir madam kære".split())
+)
+
+#: Pronouns that are also names, so not in :data:`PRONOUNS`: a model's PERSON span made only
+#: of these, written in lower case, is noise (nyms#98). "you" and "her" in running text are
+#: pronouns; "You" and "Her" may be surnames and are kept (fail closed). Each word here is
+#: a surname or a name abroad (He, She, Her, You, Du, Sin, Sit, De, Hun, Din, Ham) that
+#: hardly stands alone in lower case. Left off, because lower-case chat names people with
+#: them or their short forms ("hej hans", "hi min", "hej sine": the reviews of nyms#79 and
+#: nyms#111): han, hans, vi, man, min, an, sine, dine, my, mine, sig, den.
+PERSON_LOWER_CASE_STOP_WORDS = frozenset(
+    "he she her you ham sit sin din de hun du".split()
 )
