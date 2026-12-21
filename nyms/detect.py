@@ -132,9 +132,17 @@ class OverlappingDetector(Detector):
     ['+45 12 34 56 78']
     """
 
+    #: The same span read left to right without overlaps (its span in the same named
+    #: group), whose candidates are merged in: a number right after another one
+    #: ("23 45 67 89-34 56 78 90") is one the overlapping read may not start inside.
+    plain: re.Pattern | None = None
+
     def __call__(self, text: str) -> Iterator[Span]:
+        spans = list(super().__call__(text))
+        if self.plain is not None:
+            spans += Detector.__call__(replace(self, pattern=self.plain), text)
         reach = -1
-        for span in super().__call__(text):  # in order of start
+        for span in sorted(set(spans), key=lambda s: (s.start, -s.end)):
             if span.end <= reach:
                 continue
             reach = span.end
@@ -795,7 +803,10 @@ def default_detectors(
                 "cpr-nr",
                 "cpr-nummer",
                 "personnummer",
+                "personnr",
                 "person nr",
+                "pers.nr",
+                "pers. nr",
                 "fødselsnummer",
             ),
         ),
@@ -833,6 +844,10 @@ def default_detectors(
             0.7,
             _dk_phone_validate,
             group="phone",
+            plain=re.compile(
+                r"(?P<phone>(?<![\d+])(?:\+45[\s.-]?|0045[\s.-]?)?"
+                r"(?:\d{2}[\s.-]?){3}\d{2}(?![\d]))"
+            ),
             context=("tlf", "telefon", "mobil", "mob", "phone", "tel", "ring"),
         ),
         Detector(

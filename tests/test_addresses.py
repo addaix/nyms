@@ -612,6 +612,12 @@ def test_initials_join_a_street_after_a_no_break_space_or_tab(text):
         # a phone read never starts inside a group, so times are never split mid-group
         # (they read as phones, as on main: "[PHONE_1] [PHONE_2] 16.30")
         ("Tider: 12.30 13.45 14.00 15.15 16.30", ["14.[", "].30"], ["16.30"]),
+        # ... and a phone right after another one is still read (both, as on main)
+        ("Tlf. 23 45 67 89-34 56 78 90", ["23 45 67 89", "34 56 78 90"], []),
+        ("Tlf. 23456789-34567890", ["23456789", "34567890"], []),
+        ("Tlf. 23 45 67 89.34 56 78 90", ["23 45 67 89", "34 56 78 90"], []),
+        ("Personnr.: 010190 1234", ["010190 1234"], []),
+        ("pers.nr. 010190 1234", ["010190 1234"], []),
         # a floor and door stay in the address
         ("Nørregade 4, 2.1", ["2.1"], []),
     ],
