@@ -302,11 +302,54 @@ def _cvr_validate(m: re.Match):
     return 0.4 if cvr_ok(m.group(0)) else False
 
 
+#: The Danish phone read from every start (candidates may overlap), and left to right.
+_DK_PHONE_READ = re.compile(
+    r"(?=(?P<phone>(?<![\d+])(?<!\d[.-])(?:\+45[\s.-]?|0045[\s.-]?)?"
+    r"(?:\d{2}[\s.-]?){3}\d{2}(?![\d])))"
+)
+_DK_PHONE_PLAIN = re.compile(
+    r"(?P<phone>(?<![\d+])(?:\+45[\s.-]?|0045[\s.-]?)?(?:\d{2}[\s.-]?){3}\d{2}(?![\d]))"
+)
+
+
 def _dk_phone_validate(m: re.Match):
     text = m.group("phone")
     if text.startswith("+") or text.startswith("00"):
         return 1.0
     return 0.7 if re.search(r"[\s.-]", text) else 0.4
+
+
+_DK_PHONE = OverlappingDetector(
+    "dk_phone",
+    "PHONE",
+    # read from every start, so candidates may overlap: in "Nørregade 14 23 45 67
+    # 89" the house number takes "14" and "23 45 67 89" is still a phone (nyms#105)
+    _DK_PHONE_READ,
+    0.7,
+    _dk_phone_validate,
+    group="phone",
+    plain=_DK_PHONE_PLAIN,
+    context=("tlf", "telefon", "mobil", "mob", "phone", "tel", "ring"),
+)
+_INTL_PHONE = Detector(
+    "intl_phone",
+    "PHONE",
+    re.compile(
+        r"(?<![\d])\+(?!45)\d{1,3}[\s.-]?\(?\d{1,4}\)?(?:[\s.-]?\d{2,4}){2,4}(?![\d])"
+    ),
+    0.9,
+)
+
+
+@lru_cache(maxsize=8)
+def _phone_starts_by_end(text: str) -> dict[int, frozenset[int]]:
+    """Where the phone detectors put a phone in *text* (its starts, by its end), worked
+    out once per text (nyms#130)."""
+    starts: dict[int, set[int]] = {}
+    for d in (_DK_PHONE, _INTL_PHONE):
+        for span in d(text):
+            starts.setdefault(span.end, set()).add(span.start)
+    return {end: frozenset(v) for end, v in starts.items()}
 
 
 def _iban_validate(m: re.Match):
@@ -510,15 +553,34 @@ def _date_validate(m: re.Match):
     num = _NUMERIC_DATE.fullmatch(m.group(0))
     if num is None:
         return True  # a date written with a month name
-    for phone in _DOTTED_PHONE.finditer(m.string, max(0, m.start() - 9)):
-        if phone.start() > m.start():
-            break
-        if m.end() <= phone.end():
-            return False
+    if _inside_dotted_phone(m):
+        return False
     a, b, c = (int(x) for x in num.groups())
     if len(num.group(1)) == 4:  # ISO: year-month-day
         return 1 <= b <= 12 and 1 <= c <= 31
     return (1 <= a <= 31 and 1 <= b <= 12) or (1 <= a <= 12 and 1 <= b <= 31)
+
+
+_PLUS_CODE = re.compile(r"\+\d{0,3}[\s.-]?")
+
+
+def _inside_dotted_phone(m: re.Match) -> bool:
+    """The date *m* lies inside a four-pair phone shape that a phone detector itself puts a
+    phone on, so the phone is replaced in its place. Where none does ("Tlf.
+    23456789+12-03-24-56"), the date stays, or nothing would replace the digits."""
+    start = max(0, m.start() - 9)
+    for shape in _DOTTED_PHONE.finditer(m.string, start):
+        if shape.start() > m.start():
+            return False
+        if m.end() > shape.end():
+            continue
+        # a phone detector puts a phone exactly on the shape, or on it after a "+" country
+        # code: one starting earlier ("Den 12/03/24.12-03-24-56" reads "24.12-03-24") may
+        # lose to a date beside it, and then nothing would replace these digits
+        for a in _phone_starts_by_end(m.string).get(shape.end(), ()):
+            if a == shape.start() or _PLUS_CODE.fullmatch(m.string, a, shape.start()):
+                return True
+    return False
 
 
 _CASE_ID_CODE = re.compile(r"\b(?:BS|SS|B|S|K|V)-\d{1,6}/\d{4}(?:-[A-Z]{3})?\b")
@@ -874,32 +936,8 @@ def default_detectors(
         LeftExtendedDetector(
             "email", "EMAIL", re.compile(r"@[\w-]+(?:\.[\w-]+)+"), 1.0
         ),
-        OverlappingDetector(
-            "dk_phone",
-            "PHONE",
-            # read from every start, so candidates may overlap: in "Nørregade 14 23 45 67
-            # 89" the house number takes "14" and "23 45 67 89" is still a phone (nyms#105)
-            re.compile(
-                r"(?=(?P<phone>(?<![\d+])(?<!\d[.-])(?:\+45[\s.-]?|0045[\s.-]?)?"
-                r"(?:\d{2}[\s.-]?){3}\d{2}(?![\d])))"
-            ),
-            0.7,
-            _dk_phone_validate,
-            group="phone",
-            plain=re.compile(
-                r"(?P<phone>(?<![\d+])(?:\+45[\s.-]?|0045[\s.-]?)?"
-                r"(?:\d{2}[\s.-]?){3}\d{2}(?![\d]))"
-            ),
-            context=("tlf", "telefon", "mobil", "mob", "phone", "tel", "ring"),
-        ),
-        Detector(
-            "intl_phone",
-            "PHONE",
-            re.compile(
-                r"(?<![\d])\+(?!45)\d{1,3}[\s.-]?\(?\d{1,4}\)?(?:[\s.-]?\d{2,4}){2,4}(?![\d])"
-            ),
-            0.9,
-        ),
+        _DK_PHONE,
+        _INTL_PHONE,
         Detector(
             "iban",
             "IBAN",

@@ -4,6 +4,8 @@ import json
 import sys
 from pathlib import Path
 
+import re
+
 import pytest
 
 from nyms.addresses import address_candidates, has_postcode
@@ -679,6 +681,11 @@ def test_a_phone_written_with_dots_is_not_a_date(text, gone, kept):
         "pkt.3.12.03.24",
         "betalt 12.03.2024.2. Sagsøgte",
         "12.03.2024.14.30",
+        # nyms#130 review: a four-pair run that dk_phone does not read stays a date
+        "Den 1.2.2024.12-03-24-56",
+        "Den 12/03/24.12-03-24-56",
+        "Tlf. 23456789+12-03-24-56",
+        "Den 12/03/24-0045-12-03-24-56",
     ],
 )
 def test_a_date_beside_other_digits_and_dots_is_still_a_date_under_narrative(text):
@@ -687,4 +694,6 @@ def test_a_date_beside_other_digits_and_dots_is_still_a_date_under_narrative(tex
 
     p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=Policy.narrative())
     r = p.pseudonymise(text)
-    assert "PHONE" not in r.text and r.text != text  # shifted, as on main
+    # shifted (or replaced) as on main: no four-pair run is left in clear
+    assert r.text != text
+    assert not re.search(r"\d{2}[.-]\d{2}[.-]\d{2}[.-]\d{2}", r.text), r.text
