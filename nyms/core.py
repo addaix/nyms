@@ -342,9 +342,10 @@ class Pseudonymiser:
 
     def existing_key(self) -> bytes | None:
         """The project's key when it has one, else ``None``; unlike :attr:`key`, never
-        creates one."""
-        if self._key is not None or "key" in self.__dict__:
-            return self.key
+        creates one. Raises ``ValueError`` as :func:`~nyms.keys.resolve_key` does (an
+        environment variable set but empty, say)."""
+        if self._key is not None:
+            return self._key
         try:
             return resolve_key(self.project, create=False)
         except FileNotFoundError:

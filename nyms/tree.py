@@ -6,10 +6,11 @@ suffix (e-mail and HTML files included, since they hide text in encodings the de
 not read), JSON or YAML with ``\\u`` escapes for the same reason, a file that is not UTF-8
 or not readable, hidden files, links. The output appears only when all of it was written,
 with a manifest (:data:`MANIFEST_NAME`) of each file's path, hash and span count, and of the
-state of the mapping it was written under (:func:`mapping_state`: keyed digests, never a value
-or the key). On the way back, a manifest at the top of the folder is compared with the mapping
+state of the mapping it was written under (:func:`mapping_state`: salted, keyed digests, never
+a value, the key or the project's size). On the way back, a manifest at the top of the folder is compared with the mapping
 as it is then: when records were added or set aside since, or another key is in use, the
-result says so and a :class:`~nyms.errors.MappingChangedWarning` is issued.
+result says so (:data:`MAPPING_CHECKS`) and a :class:`~nyms.errors.MappingChangedWarning` is
+issued.
 
 A Word document, or a PDF with the ``pdf`` extra, is read as text (:mod:`nyms.documents`) and written as ``<name>.docx.txt`` or ``<name>.pdf.txt``;
 the document itself is never copied.
@@ -68,7 +69,8 @@ _MIN_NAME_PART = 3
 _MAX_NAME_BYTES = 255
 _GENITIVE = r"(?:['’]?s)?"
 MANIFEST_NAME = "nyms-manifest.json"
-#: 2 adds ``mapping`` (:func:`mapping_state`); a version 1 manifest is read as before
+#: 2 adds ``mapping`` (:func:`mapping_state`); a manifest without it (version 1) restores
+#: as before, reported as ``"not recorded"``
 MANIFEST_VERSION = 2
 _NAME_SEPARATORS = re.compile(r"[_\-.]")
 _BRACKET_TOKEN = re.compile(r"\[[A-Z][A-Z_]*_\d+\]")
@@ -227,59 +229,74 @@ def _restore_name(stem: str, p: Pseudonymiser) -> str:
     return stem
 
 
-def mapping_state(p: Pseudonymiser, *, key: bytes | None = None) -> dict:
-    """``{"key": id, "records": n, "digest": hex}``: which key and which state of the mapping
-    a tree is written under. Both are keyed with the project's key (*key*, default
-    ``p.key``), so neither a value nor the key can be read back or guessed from them; a
-    record added, set aside or pointed at another value changes the digest.
+def mapping_state(p: Pseudonymiser, *, nonce: bytes | None = None) -> dict:
+    """``{"nonce": hex, "key": id or None, "digest": hex}``: which key and which state of the
+    mapping a tree is written under. Salted with a fresh *nonce*, so two folders cannot be
+    linked to each other or to a project; keyed with the project's key when it has one
+    (never creating one), so no value can be guessed from it (see
+    :meth:`~nyms.mapping.MappingStore.state_digest`). A key that cannot be read counts as
+    none.
 
     >>> p = Pseudonymiser("demo", store={}, key=b"k" * 32)
-    >>> before = mapping_state(p)
+    >>> before = mapping_state(p, nonce=b"n")
     >>> _ = p.pseudonymise("Mail ada@example.com")
-    >>> after = mapping_state(p)
-    >>> before["records"], after["records"], before["key"] == after["key"], before["digest"] == after["digest"]
-    (0, 1, True, False)
+    >>> after = mapping_state(p, nonce=b"n")
+    >>> sorted(before), before["key"] == after["key"], before["digest"] == after["digest"]
+    (['digest', 'key', 'nonce'], True, False)
     """
-    key = p.key if key is None else key
-    rows = sorted((r.surrogate, r.entity_type, r.original) for r in p.mapping.records())
-    mac = hmac.new(key, b"nyms mapping state", hashlib.sha256)
-    for row in rows:
-        mac.update(json.dumps(row).encode() + b"\n")
+    nonce = os.urandom(16) if nonce is None else nonce
+    key = _key_or_none(p)
     return {
-        "key": hmac.new(key, b"nyms key id", hashlib.sha256).hexdigest()[:16],
-        "records": len(rows),
-        "digest": mac.hexdigest(),
+        "nonce": nonce.hex(),
+        "key": None if key is None else _key_id(key, nonce),
+        "digest": p.mapping.state_digest(nonce=nonce, key=key),
     }
 
 
+def _key_or_none(p: Pseudonymiser) -> bytes | None:
+    try:
+        return p.existing_key()
+    except ValueError:  # a key the environment names but that cannot be read
+        return None
+
+
+def _key_id(key: bytes, nonce: bytes) -> str:
+    return hmac.new(key, b"nyms key id\0" + nonce, hashlib.sha256).hexdigest()[:16]
+
+
+#: what :func:`reidentify_tree` reports under ``mapping``, and the warning for each change
+MAPPING_CHECKS = MappingProxyType(
+    {
+        "unchanged": None,
+        "changed": "the mapping changed since this folder was written: check what came back",
+        "other key": "this folder was written under another key of the project: check what came back",
+        "no key": "this folder was written under a key the project does not have here: check what came back",
+        "not recorded": None,
+    }
+)
+
+
 def _mapping_check(source: Path, p: Pseudonymiser) -> str:
-    """How the mapping now compares with the one *source*'s manifest was written under:
-    ``"unchanged"``, ``"changed"``, ``"other key"``, or ``"not recorded"`` (no manifest, an
-    unreadable one, or version 1). Warns on a change; the message names no value."""
+    """One of :data:`MAPPING_CHECKS`: how the mapping now compares with the one *source*'s
+    manifest was written under (``"not recorded"``: no manifest, an unreadable one, or one
+    of version 1). Issues the warning for a change; it names no value."""
     try:
         written = json.loads((source / MANIFEST_NAME).read_text("utf-8")).get("mapping")
-    except (OSError, ValueError, AttributeError):
+        nonce = bytes.fromhex(written["nonce"])
+        was_key, was = written["key"], written["digest"]
+    except (OSError, ValueError, AttributeError, TypeError, KeyError):
         return "not recorded"
-    if not isinstance(written, dict):
-        return "not recorded"
-    key = p.existing_key()
-    now = mapping_state(p, key=key) if key is not None else None
-    if now is None or now["key"] != written.get("key"):
-        warnings.warn(
-            "this folder was written under another key of the project: check what came back",
-            MappingChangedWarning,
-            stacklevel=3,
-        )
-        return "other key"
-    if now["digest"] != written.get("digest"):
-        warnings.warn(
-            f"the mapping changed since this folder was written ({written.get('records')} "
-            f"records then, {now['records']} now): check what came back",
-            MappingChangedWarning,
-            stacklevel=3,
-        )
-        return "changed"
-    return "unchanged"
+    key = _key_or_none(p)
+    if was_key is not None and key is None:
+        status = "no key"
+    elif was_key is not None and was_key != _key_id(key, nonce):
+        status = "other key"
+    else:
+        now = p.mapping.state_digest(nonce=nonce, key=key if was_key else None)
+        status = "unchanged" if was == now else "changed"
+    if MAPPING_CHECKS[status]:
+        warnings.warn(MAPPING_CHECKS[status], MappingChangedWarning, stacklevel=3)
+    return status
 
 
 def _span_count(result) -> int:
