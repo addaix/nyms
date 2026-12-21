@@ -230,7 +230,7 @@ def test_each_occurrence_comes_back_as_it_was_written():
     r = p.pseudonymise(t)
     assert r.text.count("[PERSON_1]") == 3 and "PERSON_2" not in r.text
     assert p.reidentify(r.text).text == t
-    # a model answer that repeats the token once gets the first form
+    # any other text (a model's answer) gets the stored original
     assert p.reidentify("Svar til [PERSON_1].").text == "Svar til Mette Holm."
     # with CRLF line ends and a genitive in between, too
     t2 = "Mette Holm ringede.\r\nSenere skrev Mette Holms advokat til Mette\r\nHolm."
@@ -238,3 +238,24 @@ def test_each_occurrence_comes_back_as_it_was_written():
     assert p.reidentify(r2.text).text == t2
     # the stored original stays canonical
     assert p.mapping.original("[PERSON_1]") == "Mette Holm"
+
+
+def test_a_text_does_not_borrow_another_documents_forms():
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    a = "Mette Holm ringede.\nMette Holm igen."
+    ra = p.pseudonymise(a)
+    rb = p.pseudonymise("Brev:\nMETTE\nHOLM og Mette Holm.")
+    assert p.reidentify(ra.text).text == a
+    assert p.reidentify(rb.text).text == "Brev:\nMETTE\nHOLM og Mette Holm."
+
+
+def test_a_token_the_author_wrote_does_not_shift_the_forms():
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    t = "Skrev [person 1] her. Mette Holm ringede. Senere Mette\nHolm."
+    out = p.reidentify(p.pseudonymise(t).text).text
+    assert out.endswith("Mette Holm ringede. Senere Mette\nHolm.") or out.endswith(
+        "Mette Holm ringede. Senere Mette Holm."
+    )
+    assert (
+        "Mette\nHolm ringede" not in out
+    )  # never a form moved onto another occurrence
