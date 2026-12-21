@@ -888,8 +888,10 @@ def name_components(
         words = full.split()
         if len(words) < 2:
             continue
-        for w in words:
+        for i, w in enumerate(words):
             key = w.casefold().strip(".,")
+            if key in NOT_GIVEN_NAMES and i < len(words) - 1:
+                continue  # "Familien" in "Hej Familien Jensen" (nyms#108); a surname last
             if (
                 len(key) < 3
                 or key in NAME_STOPWORDS
@@ -988,6 +990,10 @@ def known_values_detectors(
     components = name_components(
         persons, nobodys_names=NOBODYS_NAMES - name_words(extra_names)
     )
+    # a word the project holds as a value of its own ("Holm", after "Hr. Holm") stands for
+    # that value, not for a longer name that shares it: the same text, the same token
+    lone = {p.casefold() for p in persons if len(p.split()) == 1}
+    components = {k: v for k, v in components.items() if k not in lone}
     if components:
         out.append(
             gazetteer_detector(

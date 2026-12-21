@@ -224,3 +224,21 @@ def test_a_surname_kept_apart_round_trips_beside_a_full_name(text):
     out = ps.pseudonymise(text).text
     assert "Quorndahl" not in out and "Jensen" not in out and "Holm" not in out, out
     assert ps.reidentify(out).text == text
+
+
+
+def test_a_word_kept_apart_is_no_component_of_a_longer_name():
+    from nyms.policy import Policy
+
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, policy=Policy.strict())
+    text = "Hej Familien Jensen. Vi har talt med Familien Jensen om sagen."
+    out = ps.pseudonymise(text).text
+    assert ps.reidentify(out).text == text, out
+
+
+def test_the_same_document_gives_the_same_output_again():
+    ps = _ps()
+    text = "Hr. Holm sagde ja. Anne Holm kommer i morgen."
+    first = ps.pseudonymise(text).text
+    again = ps.pseudonymise(text).text
+    assert first == again and ps.reidentify(again).text == text, (first, again)
