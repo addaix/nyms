@@ -44,6 +44,14 @@ Once a value has been replaced anywhere in a project, every later occurrence is 
 
 It does not find: names it has never seen and the heuristic misses, roles and rare facts that identify without an identifier, inflected compounds, OCR-damaged identifiers. The report's `kept` list and the `check` command exist so a reader sees what stayed.
 
+Known limits, each pinned by a test (`tests/test_leftover_dates_and_names.py`):
+
+- A first name of two letters is not found alone (`Bo`), nor a full name whose first name is in no list when the policy keeps weak guesses (`Bo van der Quist` under `default` and `narrative`; `strict` replaces it). Pass such names in `names=`.
+- An unknown first name before a known surname: with `Mette Vexholt` known, `Then Zorb Vexholt came` becomes `Then Zorb [PERSON_1] came`, so `Zorb` stays and the text comes back with `Zorb Mette Vexholt`.
+- A firm without a legal form or a firm word (`Nordlys Tandklinik`), above an address and greeted in the letter, is replaced as a person.
+- Counts right after a day and month without a year read as more days: `On 3 March, 12 and 14 year olds came` becomes `On [DATE_1] year olds came`. It comes back exactly.
+- A known surname that is a month is a month only after a word dates open with and before a year (`In May 2024`, `3 May 2024`); elsewhere it is replaced as the name (`On 12 May` under `default`, when `Hans May` is known).
+
 ## Choosing what is sensitive
 
 A `Policy` decides after detection, so the report can say what it saw and kept. `Policy.default()` replaces credentials, persons, CPR, e-mail, phone, addresses, IBAN, bank accounts, case numbers, CVR, organisations and amounts; `Policy.identifiers()` leaves amounts and organisations; `Policy.strict()` replaces everything detected, dates and postcodes included. `include`, `exclude`, per-type `min_score`, `allow` (never replace) and `deny` (always replace) lists refine any of them. The taxonomy behind the types, with tiers and the equivalent Presidio, Google DLP and HIPAA names, is `nyms.taxonomy.ENTITY_TYPES`.

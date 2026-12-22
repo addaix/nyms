@@ -1321,7 +1321,10 @@ _NSEP = rf"(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL}))"
 _INITIALS = (  # a blank, or one line break not into a label and never a blank line
     rf"(?:[{_UC}]\.(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL})(?!{_HSPACE}*[\r\n]))?){{1,3}}"
 )
-_PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
+#: What stands before a surname in small letters; two together are one ("van der Quist").
+_PARTICLE = (
+    rf"(?:v[ao]n{_HSPACE}de[rn]?|de{_HSPACE}la|von|van|de|der|den|af|la|le|du|di|da)"
+)
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
 _NAME_STEP = rf"{_NSEP}(?:{_PARTICLE}{_NSEP})?(?:{_CAP_WORD}|[{_UC}]\.)"
@@ -2430,6 +2433,32 @@ def _not_before_a_name(
     return refuse_before_a_name
 
 
+#: A month with its year, and what dates open with before one ("In May 2024", "3 May 2024"):
+#: together no surname, unlike "Zorb May 2024".
+_MONTH_AND_YEAR = re.compile(rf"{_MONTHS_EN}\s(?:19|20)\d\d(?!\w|[ -]?\d)")
+_OPENS_A_DATE = re.compile(
+    r"(?<!\w)(?:(?i:in|since|until|till|during|early|late|mid|of|from|to|by|before|after)"
+    r"|\d{1,2}(?:st|nd|rd|th|\.)?)\s\Z"
+)
+#: the longest text _OPENS_A_DATE reads ("during "), and the character before it
+_OPENS_A_DATE_REACH = 8
+
+
+def _not_in_a_date(validate: Validator) -> Validator:
+    """*validate*, refusing a word that is a month there ("May" of a known "Hans May" in "In
+    May 2024"): replaced, it would come back as "In Hans May 2024" (nyms#177)."""
+
+    def refuse_a_month(m: re.Match):
+        start = m.start("name")
+        if _MONTH_AND_YEAR.match(m.string, start) and _OPENS_A_DATE.search(
+            m.string[max(0, start - _OPENS_A_DATE_REACH) : start]
+        ):
+            return False
+        return validate(m)
+
+    return refuse_a_month
+
+
 def name_components(
     full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_COMPONENTS
 ) -> dict[str, str]:
@@ -2709,6 +2738,8 @@ def known_values_detectors(
                     d.validate, value_of=value_of_component, is_person=is_person
                 ),
             )
+        if detector == "known_components":
+            d = replace(d, validate=_not_in_a_date(d.validate))
         out.append(d)
     # the tail of a known name that opens with a word that is no given name ("Smed Jensen"
     # of "Peter Smed Jensen") is matched whole, standing for itself: described_name would

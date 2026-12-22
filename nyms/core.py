@@ -619,6 +619,7 @@ class Pseudonymiser:
         undone = self.policy.action_for("DATE") in _UNDONE_ON_REIDENTIFY
         seen = {(s.start, s.end) for s in raw if s.entity_type == "DATE"}
         lost: set[tuple[int, int]] = set()
+        raw = self._with_ranges(text, raw)
         while True:
             found = self._stage_one_once(text, raw, lost)
             _, _, transformed, _, replacements, out = found
@@ -640,6 +641,26 @@ class Pseudonymiser:
             seen.update((s.start, s.end) for s in new)
             lost |= missed
             raw = raw + new
+
+    def _with_ranges(self, text: str, raw: list[Span]) -> list[Span]:
+        """*raw* with every date the policy replaces widened to the range or list it ends
+        ("3-5, 7 March"): its other days are the same kind of value (nyms#177). A day that
+        any other span holds stays that one's. What is moved is widened in
+        :meth:`_transform`."""
+        near = _touching(raw)
+        out, end = [], 0  # where the last widened date ended: two never share a day
+        for s in sorted(raw, key=lambda s: s.start):
+            if s.entity_type == "DATE" and self.policy.accepts(s):
+                a, b = _with_free_parts(
+                    s,
+                    range_parts(text, s.start, s.end),
+                    lambda part: part[0] >= end and all(o is s for o in near(*part)),
+                )
+                if (a, b) != (s.start, s.end):
+                    end = b
+                    s = replace(s, start=a, end=b, text=text[a:b])
+            out.append(s)
+        return out
 
     def _stage_one_once(
         self, text: str, raw: list[Span], lost: Collection[tuple[int, int]]
@@ -766,17 +787,9 @@ class Pseudonymiser:
             def is_free(part):
                 return all(o is k for o in near(*part)) and not is_widened(*part)
 
-            free = [  # on each side, up to the first one that is taken
-                part
-                for side in (
-                    [x for x in parts or () if x[1] <= k.start],
-                    [x for x in parts or () if x[0] >= k.end],
-                )
-                for part in takewhile(is_free, side)
-            ]
-            if free:  # the whole range or list becomes one span, replaced
-                start = min(k.start, *(a for a, _ in free))
-                end = max(k.end, *(b for _, b in free))
+            start, end = _with_free_parts(k, parts or (), is_free)
+            if (start, end) != (k.start, k.end):
+                # the whole range or list becomes one span, replaced
                 wide = Span(
                     start, end, k.entity_type, text[start:end], k.score, k.detector
                 )
@@ -1763,6 +1776,18 @@ def _dates_in_phones(phones: list[Span], dates: list[Span], text: str) -> set[in
 def _is_day(span: Span) -> bool:
     """Whether a date names no year ("12 May"): in "Room 12 May" it may be a name."""
     return span.entity_type == "DATE" and not _A_YEAR.search(span.text)
+
+
+def _with_free_parts(
+    s: Span,
+    parts: Iterable[tuple[int, int]],
+    is_free: Callable[[tuple[int, int]], bool],
+) -> tuple[int, int]:
+    """Where the date *s* starts and ends with the *parts* of its range or list
+    (:func:`~nyms.quasi.range_parts`), on each side up to the first one that is not free."""
+    sides = [x for x in parts if x[1] <= s.start], [x for x in parts if x[0] >= s.end]
+    free = [part for side in sides for part in takewhile(is_free, side)]
+    return min([s.start, *(a for a, _ in free)]), max([s.end, *(b for _, b in free)])
 
 
 def _is_dated(span: Span) -> bool:
