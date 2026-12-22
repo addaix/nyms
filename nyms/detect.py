@@ -492,9 +492,7 @@ _NAME_TAIL = rf"(?:{_NAME_STEP}){{0,3}}"
 #: In capitals a word between two names looks like one of them ("ANNE HOLM OG PETER BERG",
 #: "FRA PETER BERG TIL METTE HOLM"). Where a name's tail stops at one of these it must stop at
 #: all of them, or the next name's tail swallows the first name of the third.
-_BETWEEN_NAMES = (
-    r"(?i:og|and|samt|eller|or|til|to|fra|from|mod|vs|v|ved|med|with|om|about|for|af|by)"
-)
+_BETWEEN_NAMES = r"(?i:og|and|samt|eller|or|til|to|fra|from|mod|vs|v|ved|med|with|om|about|for|af|by)"
 
 # --------------------------------------------------------------------------- patterns
 
