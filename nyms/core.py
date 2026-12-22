@@ -81,13 +81,18 @@ from nyms.detect import (
     detect_raw,
     detector_entity_type,
     detector_name,
+    is_joined_name,
     is_listed_surname,
+    JOINED_NAME_DETECTOR,
+    NAME_STOPWORDS,
     PLACED_NAME_YIELDS_TO,
     known_values_detectors,
     lone_surnames_last,
     normalise_text,
     split_name_above,
     SHARED_NAME_DETECTOR,
+    _CAP_WORD,
+    _HSPACE,
     _MONTHS_EN,
     uses_crlf,
 )
@@ -130,9 +135,11 @@ from nyms.lexicon import (
     BESIDE_VALUES_AND_NAMES as _BESIDE_VALUES_AND_NAMES,
     CONJUNCTIONS as _CONJUNCTIONS,
     FORM_WORDS,
+    JOB_WORDS,
     LISTED_SURNAME_DETECTOR,
     NAME_TITLES,
     NOBODYS_COMPONENTS,
+    NOT_GIVEN_NAMES,
     NOT_NAMES,
     name_words,
 )
@@ -371,14 +378,17 @@ class Pseudonymiser:
         )
         return sorted(found)
 
-    def _known(self, extra_names=()) -> list:
+    def _known(self, extra_names=(), *, trades_before_tokens: bool = True) -> list:
         """The known-value detectors, compiled once per table state (the mapping's
         :attr:`signature`), not once per pass: rebuilt only when a record is added or changed."""
         names = tuple(extra_names)
         return self.mapping.memo(
-            ("known", names, self.token_re.pattern),
+            ("known", names, self.token_re.pattern, trades_before_tokens),
             lambda: known_values_detectors(
-                self.mapping, extra_names=names, token_re=self.token_re
+                self.mapping,
+                extra_names=names,
+                token_re=self.token_re,
+                trades_before_tokens=trades_before_tokens,
             ),
         )
 
@@ -436,7 +446,8 @@ class Pseudonymiser:
             # a name read over a wide gap gives way to what is no person (_decide), and the
             # model pass may still find that: "Anne  Holm & Lund" is held for stage 2
             # so is a surname read alone: a model may know the first name before it
-            later = ("spaced_name", LISTED_SURNAME_DETECTOR)
+            # and "Bager-Lund", which it may know as the end of "Price Bager-Lund"
+            later = ("spaced_name", LISTED_SURNAME_DETECTOR, JOINED_NAME_DETECTOR)
             held = [s for s in raw if s.detector in later]
             raw = [s for s in raw if s.detector not in later]
 
@@ -474,7 +485,12 @@ class Pseudonymiser:
                     Span.overlaps,
                 )
                 applied = replacements + transformed
-                # what stage 1 left of each: "Holm" of "Anne  Holm"
+                cut = _meeting([s for s, _ in applied], Span.overlaps)
+                # what stage 1 left of each: "Holm" of "Anne  Holm"; never of "Advokat-Holm",
+                # where Holm is known: a trade alone would stand for a person
+                held = [
+                    s for s in held if s.detector != JOINED_NAME_DETECTOR or not cut(s)
+                ]
                 left = _outside_tokens(
                     [s for s in held if not met(s)],
                     text,
@@ -514,7 +530,10 @@ class Pseudonymiser:
             def decide_post():
                 found, kept_here = self._decide(
                     out,
-                    self._known(self.names) + self._containers,
+                    # a token here may be one stage 1 just wrote: a known "Bager" before it
+                    # is replaced
+                    self._known(self.names, trades_before_tokens=False)
+                    + self._containers,
                     raw=post_raw,
                     closed=closed,
                     dated=dated,
@@ -1061,6 +1080,15 @@ class Pseudonymiser:
         if others:
             met = _meeting(others, Span.overlaps)
             raw = [s for s in raw if s.detector != "spaced_name" or not met(s)]
+        # nor is a trade a person where the surname joined to it is known ("Smed-Holm")
+        joined = [s for s in raw if s.detector == JOINED_NAME_DETECTOR]
+        if joined:
+            knows = _meeting(
+                [s for s in raw if s.detector in KNOWN_NAME_DETECTORS],
+                lambda s, k: s.contains(k) and s.length > k.length,
+            )
+            gone = {id(s) for s in joined if knows(s)}
+            raw = [s for s in raw if id(s) not in gone]
         # a run too weak to be replaced never cuts "O'Hara Smith" in two
         elided = [s for s in raw if s.detector == "elided_name"]
         if elided:
@@ -1098,7 +1126,7 @@ class Pseudonymiser:
             if s.detector in ("known_values", "known_components")
             and s.entity_type == "PERSON"
             and (s.value or s.text).casefold() == s.text.casefold()
-            and s.text.casefold() in bundled_surnames()
+            and (s.text.casefold() in bundled_surnames() or is_joined_name(s.text))
             and any(
                 n.length > s.length and n.contains(s) for n in in_name(s.start, s.end)
             )
@@ -1248,6 +1276,8 @@ class Pseudonymiser:
                 whole_ones=with_shared,
             )
         accepted = _parts_before_their_name(accepted, text)
+        if not with_shared:
+            accepted = _without_parts_beside_a_name(accepted, rejected, text)
         inside = _contained_by(accepted)
         return accepted, [k for k in rejected if not inside(k)]
 
@@ -1540,6 +1570,45 @@ def _parts_before_their_name(accepted: list[Span], text: str) -> list[Span]:
         ):
             out[i] = replace(s, value=None)
     return out
+
+
+#: A capitalised word right before or right after a place, on its line.
+_WORD_BEFORE = re.compile(rf"(?<![\w\-'\u2019.])(?P<word>{_CAP_WORD}){_HSPACE}\Z")
+_WORD_AFTER = re.compile(rf"{_HSPACE}(?P<word>{_CAP_WORD})(?![\w\-'\u2019])")
+_WORD_WINDOW = 40
+#: Capitalised words that say nothing of a first name beside a surname.
+_BESIDE_A_NAME = NAME_STOPWORDS | JOB_WORDS | NOT_NAMES | NOT_GIVEN_NAMES | FORM_WORDS
+
+
+def _without_parts_beside_a_name(
+    accepted: list[Span], rejected: list[Span], text: str
+) -> list[Span]:
+    """*accepted* without the lone words of known people that a capitalised word stands beside
+    which nothing covers: in "Zorb Vexholt", beside a known Mette Vexholt, a model has to see
+    both words to read the name (nyms#148). The model pass replaces what it leaves."""
+    # a run too weak to be a name covers nothing
+    taken = _touching([*accepted, *(s for s in rejected if s.entity_type != "PERSON")])
+
+    def is_free_name(m: re.Match | None) -> bool:
+        return (
+            m is not None
+            and not taken(*m.span("word"))
+            and m["word"].casefold() not in _BESIDE_A_NAME
+        )
+
+    return [
+        s
+        for s in accepted
+        if s.entity_type != "PERSON"
+        or s.detector not in ("known_components", "known_values")
+        or " " in s.text
+        or not (
+            is_free_name(
+                _WORD_BEFORE.search(text, max(0, s.start - _WORD_WINDOW), s.start)
+            )
+            or is_free_name(_WORD_AFTER.match(text, s.end, s.end + _WORD_WINDOW))
+        )
+    ]
 
 
 def _names_to_their_surname(
