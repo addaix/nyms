@@ -69,6 +69,9 @@ from nyms.detect import (
     detector_name,
     known_values_detectors,
     normalise_text,
+    SHARED_NAME_DETECTOR,
+    _PARTICLE,
+    _UC,
     uses_crlf,
 )
 from nyms.addresses import make_has_postcode
@@ -393,20 +396,22 @@ class Pseudonymiser:
         # The detectors run once per text (a model detector costs a call): their spans are
         # reused by both passes; only the known-value detectors are rebuilt between passes.
         raw = detect_raw(text, self.detectors)
+
         # Pass 1: the detectors plus what the project already knows (its values, the name
         # components of the known parties, its own surrogates); new values enter the mapping.
-        known = self._known(self.names)
-        replaced, _ = self._decide(text, known, raw=raw)
+        def decide():
+            found, kept = self._decide(text, self._known(self.names), raw=raw)
+            if self.post_detectors:  # stage 2 knows the shared words too
+                found = _without_open_shared_names(text, found)
+            return found, kept
+
+        replaced, _ = decide()
         for s in replaced:
             self.mapping.resolve(s.entity_type, s.value or s.text)
         # Pass 2: the same, now knowing this document's new values, so every occurrence is
         # consistent; a span pass 1 attributed to a real detector keeps that attribution.
         first = {(s.start, s.end): s for s in replaced}
-        replaced, kept = self._decide(
-            text,
-            self._known(self.names),
-            raw=raw,
-        )
+        replaced, kept = decide()
         replaced = [
             _settled(first.get((s.start, s.end), s), s)
             if s.detector in KNOWN_NAME_DETECTORS
@@ -470,7 +475,7 @@ class Pseudonymiser:
             def decide_post():
                 found, kept_here = self._decide(
                     out,
-                    self._known() + self._containers,
+                    self._known(self.names) + self._containers,
                     raw=post_raw,
                 )
                 found = [s for s in found if s.detector not in container_names]
@@ -511,7 +516,13 @@ class Pseudonymiser:
             kept = kept + [
                 k
                 for k in post_kept
-                if k.detector not in ("known_values", "surrogates", *container_names)
+                if k.detector
+                not in (
+                    "known_values",
+                    SHARED_NAME_DETECTOR,
+                    "surrogates",
+                    *container_names,
+                )
             ]
         forms = self._surface_forms([*replacements, *post_replacements])
         key = _digest(out)
@@ -742,6 +753,15 @@ class Pseudonymiser:
                 s
                 for s in (promotable[i] for i in within)
                 if s.length < k.length
+                # a word several known people share may be no name of theirs here: a month
+                # ("3 May 2024"), or part of a name the allow list keeps whole
+                and not (
+                    s.detector == SHARED_NAME_DETECTOR
+                    and (
+                        k.entity_type == "DATE"
+                        or k.text.casefold().strip() in self.policy.allow
+                    )
+                )
                 and (
                     self.policy.accepts(s)
                     or (
@@ -753,6 +773,11 @@ class Pseudonymiser:
             ]  # a masked type inside a kept container is replaced by a surrogate (fail closed)
             accepted.extend(resolve_overlaps(inner, not_names=self._not_names))
         accepted = resolve_overlaps(accepted, not_names=self._not_names)
+        accepted = _whole_names(
+            accepted,
+            [s for s in raw if s.entity_type == "PERSON" and self.policy.accepts(s)],
+            kept=[k for k in rejected if k.entity_type != "PERSON"],
+        )
         inside = _contained_by(accepted)
         return accepted, [k for k in rejected if not inside(k)]
 
@@ -944,7 +969,9 @@ class Pseudonymiser:
 
 #: Detectors of names the project knows (the parties, its table): exact, so a known name
 #: inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.
-KNOWN_NAME_DETECTORS = frozenset({"known_names", "known_values", "known_components"})
+KNOWN_NAME_DETECTORS = frozenset(
+    {"known_names", "known_values", "known_components", SHARED_NAME_DETECTOR}
+)
 
 #: Types a date beats outright when they overlap it (the date detector is the more specific).
 DATE_YIELDING_TYPES = frozenset({"POSTCODE_CITY", "PHONE"})
@@ -996,8 +1023,76 @@ def _settled(first: Span, again: Span) -> Span:
     """Pass 1's span *first*, or pass 2's reading *again* of the same characters: pass 1's,
     unless it read a word as one known person's ("Holm" for "Mette Holm") and, now that the
     whole document is known, the word stands for itself ("Hans Holm" is in it too, nyms#119)."""
-    for_itself = again.value is None or again.value.casefold() == again.text.casefold()
-    return again if first.value is not None and for_itself else first
+    return again if first.value is not None and again.value is None else first
+
+
+def _whole_names(
+    accepted: list[Span], names: list[Span], *, kept: list[Span]
+) -> list[Span]:
+    """*accepted* (disjoint, in text order), where a shared word that is part of a longer
+    name (one of *names*) gives way to it: "Z. Holm" is an unknown person's name, not "Z."
+    and a Holm. So does what was left of that name beside the word ("Quorn de" of "Quorn de
+    Holm"). A longer name that overlaps anything else accepted, or something of another
+    type the policy keeps (*kept*, disjoint: a company, a date), is left out."""
+
+    def gives_way(s: Span, name: Span) -> bool:
+        return (
+            name.contains(s)
+            and s.length < name.length
+            and (
+                s.detector == SHARED_NAME_DETECTOR
+                or (s.detector == name.detector and s.score <= name.score)
+            )
+        )
+
+    if all(s.detector != SHARED_NAME_DETECTOR for s in accepted):
+        return accepted
+    starts = [s.start for s in accepted]
+    kept = sorted(kept, key=lambda k: k.start)
+    kept_starts = [k.start for k in kept]
+
+    def runs_into_kept(name: Span) -> bool:
+        i = bisect_left(kept_starts, name.end)
+        return i > 0 and kept[i - 1].end > name.start
+
+    holder = list(accepted)  # what covers each accepted span: itself, or a longer name
+    for name in sorted(names, key=lambda n: -n.length):
+        first, after = bisect_left(starts, name.start), bisect_left(starts, name.end)
+        if (
+            any(h.detector == SHARED_NAME_DETECTOR for h in holder[first:after])
+            and all(gives_way(h, name) for h in holder[first:after])
+            and (first == 0 or holder[first - 1].end <= name.start)
+            and (after == len(holder) or holder[after].start >= name.end)
+            and not runs_into_kept(name)
+        ):
+            holder[first:after] = [name] * (after - first)
+    return [h for i, h in enumerate(holder) if i == 0 or h is not holder[i - 1]]
+
+
+#: A capitalised word or an initial right before, or right after, a place in the text, with
+#: any particles between ("Quorn de |", "| , Zorb").
+_NAME_BEFORE = re.compile(rf"[{_UC}][\w.'’-]*(?:[\s,]+{_PARTICLE})*[\s,]+$")
+_NAME_AFTER = re.compile(rf"(?:['’]?s)?[\s,]+(?:{_PARTICLE}[\s,]+)*[{_UC}]")
+_NAME_REACH = 80
+
+
+def _without_open_shared_names(text: str, found: list[Span]) -> list[Span]:
+    """*found* (disjoint, in text order) without the shared words that stand next to a
+    capitalised word nothing replaces ("Zorb Holm"): the model pass is shown the name whole,
+    so that it can find it, and what it does not find is replaced after it."""
+
+    def is_open(i: int) -> bool:
+        s = found[i]
+        floor = max(found[i - 1].end if i else 0, s.start - _NAME_REACH)
+        ceiling = found[i + 1].start if i + 1 < len(found) else len(text)
+        after = _NAME_AFTER.match(text[s.end : min(ceiling, s.end + _NAME_REACH)])
+        return bool(_NAME_BEFORE.search(text[floor : s.start]) or after)
+
+    return [
+        s
+        for i, s in enumerate(found)
+        if s.detector != SHARED_NAME_DETECTOR or not is_open(i)
+    ]
 
 
 def _contained_by(spans: list[Span]) -> Callable[[Span], bool]:

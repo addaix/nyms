@@ -1158,32 +1158,24 @@ def name_components(
     return {k: next(iter(v)) for k, v in owners.items() if len(v) == 1}
 
 
+#: The detector of :func:`shared_components`.
+SHARED_NAME_DETECTOR = "shared_components"
+
+
 def shared_components(
     full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_NAMES
-) -> dict[str, str]:
-    """``{component: the word itself}`` for the tokens that several of *full_names* share.
+) -> frozenset[str]:
+    """The words (casefolded) that several of *full_names* share.
 
     Such a word alone says which name but not which person: it stands for itself, as a
     value of its own, never for one of them and never left in clear (nyms#119, nyms#122).
-    The same words are left out as by :func:`name_components`. Of several spellings, one
-    that is not all capitals is given.
+    The same words are left out as by :func:`name_components`.
 
-    >>> shared_components(['Rasmus Jensen', 'Mette Jensen', 'Så JENSEN'])
-    {'jensen': 'Jensen'}
+    >>> sorted(shared_components(['Rasmus Jensen', 'Mette JENSEN', 'Mette Holm']))
+    ['jensen', 'mette']
     """
     owners = _component_owners(full_names, nobodys_names=nobodys_names)
-    return {
-        k: min(
-            (w for full in v for w in _name_tokens(full) if w.casefold() == k),
-            key=lambda w: (w.isupper(), w),
-        )
-        for k, v in owners.items()
-        if len(v) > 1
-    }
-
-
-def _name_tokens(full: str) -> list[str]:
-    return [w.strip(".,") for w in full.split()]
+    return frozenset(k for k, v in owners.items() if len(v) > 1)
 
 
 def _component_owners(
@@ -1204,8 +1196,8 @@ def _component_owners(
         words = full.split()
         if len(words) < 2 or full.casefold() in tails:
             continue
-        for w in _name_tokens(full):
-            key = w.casefold()
+        for w in words:
+            key = w.casefold().strip(".,")
             if (
                 len(key) < 3
                 or key in NAME_STOPWORDS
@@ -1252,7 +1244,8 @@ def known_values_detectors(
     - for persons, each component (first name or surname) that identifies exactly one known
       person, standing for the full name (``Span.value``), scored above a lone first name from
       the bundled list so the known person wins; a component several known persons share
-      stands for itself (:func:`shared_components`);
+      stands for itself (:func:`shared_components`, under a detector name of its own,
+      :data:`SHARED_NAME_DETECTOR`: it may be part of an unknown person's name);
     - every surrogate already issued, as :data:`SURROGATE_TYPE`, so the project's own
       surrogates are never re-detected as names when pseudonymised text is processed again.
       *token_re* is the shape of the tokens the project's strategy issues
@@ -1262,12 +1255,19 @@ def known_values_detectors(
     by_type: dict[str, set[str]] = {}
     for rec in recs:
         by_type.setdefault(rec.entity_type, set()).add(rec.original)
+    persons = by_type.get("PERSON", set()) | {n for n in extra_names if n and n.strip()}
+    # a name someone declared is a name, whatever the lists say ("Anne Mobil")
+    nobodys = NOBODYS_NAMES - name_words(extra_names)
+    shared = shared_components(persons, nobodys_names=nobodys)
     out: list[Detector] = []
     for entity_type, values in sorted(by_type.items()):
         if entity_type in ("PERSON", "ORG"):
             out.append(
                 gazetteer_detector(
-                    values,
+                    # a shared word stays one when it has been a value of its own
+                    values
+                    if entity_type == "ORG"
+                    else {v for v in values if v.strip().casefold() not in shared},
                     name="known_values",
                     entity_type=entity_type,
                     score=score,
@@ -1300,43 +1300,42 @@ def known_values_detectors(
                     score,
                 )
             )
-    persons = by_type.get("PERSON", set()) | {n for n in extra_names if n and n.strip()}
-    # a name someone declared is a name, whatever the lists say ("Anne Mobil")
-    nobodys = NOBODYS_NAMES - name_words(extra_names)
     components = name_components(persons, nobodys_names=nobodys)
     # a word the project holds as a value of its own ("Holm", after "Hr. Holm") stands for
     # that value, not for a longer name that shares it: the same text, the same token
     lone = {p.casefold(): p for p in persons if len(p.split()) == 1}
-    owned = {k: lone.get(k, v) for k, v in components.items()}
-    # a word several known persons share stands for itself
-    components = shared_components(persons, nobodys_names=nobodys) | owned
+    components = {k: lone.get(k, v) for k, v in components.items()}
+
+    def value_of_component(text: str) -> str | None:
+        word = text.casefold()  # a name may itself end in "s": the word as it is first
+        if word in shared:
+            return None  # it stands for itself
+        return components.get(word, components.get(re.sub(r"(?:'s|’s|s)$", "", word)))
+
     # a word that is no given name ("Smed", "Familien") stands for its person only when no
-    # capitalised word follows it: before one, it describes that name ("Familien Jensen")
-    described = {k: v for k, v in components.items() if k in NOT_GIVEN_NAMES}
-
-    def value_in(words: dict[str, str]) -> Callable[[str], str | None]:
-        return lambda text: words.get(
-            re.sub(r"(?:'s|’s|s)$", "", text.casefold()), words.get(text.casefold())
-        )
-
-    for part, followed in (
-        (components.keys() - described.keys(), True),
-        (described, False),
+    # capitalised word follows it: before one, it describes that name ("Familien Jensen").
+    # A shared one the project holds as a value of its own is a name there too ("Smed CEO")
+    describing = shared & NOT_GIVEN_NAMES - lone.keys()
+    for detector, part, followed in (
+        ("known_components", components.keys() - NOT_GIVEN_NAMES, True),
+        ("known_components", components.keys() & NOT_GIVEN_NAMES, False),
+        (SHARED_NAME_DETECTOR, shared - describing, True),
+        (SHARED_NAME_DETECTOR, describing, False),
     ):
         if not part:
             continue
         d = gazetteer_detector(
             part,
-            name="known_components",
+            name=detector,
             entity_type="PERSON",
             score=0.95,
             surname_tail=False,
             single_word_score=0.95,
-            value_of_name=value_in(components),
+            value_of_name=value_of_component,
         )
         if not followed:
             d = replace(
-                d, validate=_not_before_a_name(d.validate, value_of=value_in(owned))
+                d, validate=_not_before_a_name(d.validate, value_of=value_of_component)
             )
         out.append(d)
     # the tail of a known name that opens with a word that is no given name ("Smed Jensen"
