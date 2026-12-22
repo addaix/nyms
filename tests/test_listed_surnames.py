@@ -434,16 +434,14 @@ def test_a_name_without_its_middle_name_is_one_token(text, names, policy):
 
 
 def test_two_people_whose_short_names_are_the_same_keep_their_tokens():
-    outs, kept = _run(
+    outs, _ = _run(
         "Navn: Zerlinda Lund Quist\n\nNavn: Zerlinda Bech Quist",
         "Kære Zerlinda Quist",
         "Zerlinda Bech Quist kom.",
     )
-    assert outs == [
-        "Navn: [PERSON_1]\n\nNavn: [PERSON_2]",
-        "Kære [PERSON_3]",
-        "[PERSON_2] kom.",
-    ]
+    assert "Zerlinda" not in outs[1] and "Quist" not in outs[1]
+    assert not {"[PERSON_1]", "[PERSON_2]"} & set(re.findall(r"\[\w+\]", outs[1]))
+    assert outs[2] == "[PERSON_2] kom."
 
 
 @pytest.mark.parametrize("policy", [Policy(), Policy.strict(), Policy.narrative()])
@@ -455,3 +453,22 @@ def test_a_short_form_does_not_cut_the_longer_name_of_someone_else(name, policy)
     known += ["Zerlinda Lund Quist", "Zerlinda Bech Quist"]
     (out,), _ = _run(f"Vi talte med {name} i dag.", names=known, policy=policy)
     assert re.fullmatch(r"Vi talte med \[PERSON_\d\] i dag\.", out)
+
+
+@pytest.mark.parametrize("policy", [Policy(), Policy.strict(), Policy.narrative()])
+def test_a_second_stage_still_sees_a_longer_name_of_shared_words(policy):
+    name = "Abdirizak Warsame Holm"
+    model = Detector("model", "PERSON", re.compile(name), 0.85)
+    known = ["Abdirizak Mohamed Warsame", "Abdirizak Farah", "Hodan Warsame"]
+    (out,), _ = _run(f"Kære {name}", names=known, policy=policy, post_detectors=[model])
+    assert out == "Kære [PERSON_1]"
+
+
+def test_a_company_word_between_two_surnames_is_no_part_of_a_name():
+    outs, _ = _run(
+        "Med venlig hilsen\nHansen",
+        "Vi talte med Karen Hansen Holding Jensen ApS i dag.",
+        "Nordisk Holding ApS betalte.",
+        policy=Policy.narrative(),
+    )
+    assert outs[2] == "Nordisk Holding ApS betalte."

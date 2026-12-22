@@ -73,7 +73,6 @@ from nyms.detect import (
     detector_name,
     is_listed_surname,
     PLACED_NAME_YIELDS_TO,
-    SHORT_NAME_DETECTOR,
     known_values_detectors,
     lone_surnames_last,
     normalise_text,
@@ -927,7 +926,6 @@ class Pseudonymiser:
             and s.detector not in KNOWN_NAME_DETECTORS
             and self.policy.accepts(s)
         ]
-        raw = _without_cutting_shorts(raw, read)
         as_read = {id(s) for s in read}
         raw = lone_surnames_last(raw, lambda s: id(s) in as_read)
         # and one an earlier text had alone does not cut that name ("Zerlinda Hansen" once
@@ -1287,12 +1285,7 @@ class Pseudonymiser:
             "distinct_values_in_project": len(self.mapping),
             "detectors_run": sorted(
                 {detector_name(d) for d in self.detectors}
-                | {
-                    "known_values",
-                    "known_components",
-                    SHORT_NAME_DETECTOR,
-                    SHARED_NAME_DETECTOR,
-                }
+                | {"known_values", "known_components", SHARED_NAME_DETECTOR}
             ),
             "post_detectors_run": sorted(detector_name(d) for d in self.post_detectors),
             "caveat": CAVEAT,
@@ -1302,13 +1295,7 @@ class Pseudonymiser:
 #: Detectors of names the project knows (the parties, its table): exact, so a known name
 #: inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.
 KNOWN_NAME_DETECTORS = frozenset(
-    {
-        "known_names",
-        "known_values",
-        "known_components",
-        SHORT_NAME_DETECTOR,
-        SHARED_NAME_DETECTOR,
-    }
+    {"known_names", "known_values", "known_components", SHARED_NAME_DETECTOR}
 )
 
 #: Types a date beats outright when they overlap it (the date detector is the more specific).
@@ -1382,34 +1369,14 @@ def _parts_before_their_name(accepted: list[Span], text: str) -> list[Span]:
     return out
 
 
-def _without_cutting_shorts(raw: list[Span], read: list[Span]) -> list[Span]:
-    """*raw* without the short forms of known names ("Zerlinda Quist") inside a longer name of
-    *read* ("Zerlinda Quist Holm"), someone else, unless what is known cuts that name anyway."""
-    shorts = [s for s in raw if s.detector == SHORT_NAME_DETECTOR]
-    if not shorts:
-        return raw
-    around = _touching(read)
-    cuts = _touching(
-        [s for s in raw if s.detector in ("known_values", "known_components")]
-    )
-    inside = {
-        id(s)
-        for s in shorts
-        if any(
-            n.length > s.length and n.contains(s) and not cuts(n.start, n.end)
-            for n in around(s.start, s.end)
-        )
-    }
-    return [s for s in raw if id(s) not in inside]
-
-
 def _names_to_their_surname(
     surnames: list[Span],
     names_around: Callable[[int, int], Iterable[Span]],
     raw: list[Span],
 ) -> dict[tuple[int, int], Span]:
-    """The sure names around *surnames*, by place, each ended at its last surname: "Karen
-    Hansen" of "Karen Hansen Holding ApS", whose "Holding" is no one's name."""
+    """The sure names around *surnames*, by place, each ended after the surnames that
+    follow each other in it: "Karen Hansen" of "Karen Hansen Holding ApS", whose "Holding" is
+    no one's name."""
     if not surnames:
         return {}
     listed = bundled_surnames()
@@ -1424,7 +1391,12 @@ def _names_to_their_surname(
         for n in names_around(s.start, s.end):
             sure = n.score >= WEAK_SCORE or n.detector == "elided_name"
             if sure and n.contains(s):
-                end = max(e.end for e in ends(n.start, n.end) if n.contains(e))
+                inside = [e for e in ends(n.start, n.end) if n.contains(e)]
+                end = 0
+                for e in sorted(inside, key=lambda e: e.start):
+                    if end and n.text[end - n.start : e.start - n.start].strip(" -"):
+                        break
+                    end = max(end, e.end)
                 out[n.start, end] = replace(
                     n,
                     end=end,

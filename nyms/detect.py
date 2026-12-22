@@ -2302,9 +2302,6 @@ def _may_be_component(word: str, nobodys_names: frozenset[str]) -> bool:
 #: The detector of :func:`shared_components`.
 SHARED_NAME_DETECTOR = "shared_components"
 
-#: The detector of a known name without its middle names (:func:`known_values_detectors`).
-SHORT_NAME_DETECTOR = "known_short_names"
-
 
 def shared_components(
     full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_COMPONENTS
@@ -2511,30 +2508,31 @@ def known_values_detectors(
     }
     # so is a known name without its middle names ("Zerlinda Quist" of "Zerlinda Lund
     # Quist"): read word by word, one person would be two. It may be someone else, so it
-    # stands for itself, as "Anders Jensen" beside "Anders Lund Jensen" does (nyms#167)
-    short_forms = {
-        f"{words[0]} {words[-1]}"
-        for words in (p.split() for p in persons)
-        if len(words) > 2
-        and all(
-            _may_be_component(fold_apostrophes(w.casefold()).strip(".,"), nobodys)
-            for w in (words[0], words[-1])
-        )
-    }
-    for detector, part in (
-        ("known_components", tails),
-        (SHORT_NAME_DETECTOR, short_forms - tails),
-    ):
-        if part:
-            out.append(
-                gazetteer_detector(
-                    part,
-                    name=detector,
-                    entity_type="PERSON",
-                    score=0.95,
-                    surname_tail=False,
-                )
+    # stands for itself, as "Anders Jensen" beside "Anders Lund Jensen" does (nyms#167). Not
+    # where several known people share both words: those cut no name, and a longer name with
+    # both ("Zerlinda Quist Holm") may be someone else's
+    short_forms = set()
+    for words in (p.split() for p in persons):
+        if len(words) < 3:
+            continue
+        ends = [
+            fold_apostrophes(w.casefold()).strip(".,") for w in (words[0], words[-1])
+        ]
+        if (
+            all(_may_be_component(w, nobodys) for w in ends)
+            and not shared.issuperset(ends)
+        ):
+            short_forms.add(f"{words[0]} {words[-1]}")
+    if tails | short_forms:
+        out.append(
+            gazetteer_detector(
+                tails | short_forms,
+                name="known_components",
+                entity_type="PERSON",
+                score=0.95,
+                surname_tail=False,
             )
+        )
     surrogates = sorted({r.surrogate for r in recs}, key=len, reverse=True)
     if surrogates:
         alt = "|".join(re.escape(s) for s in surrogates)
