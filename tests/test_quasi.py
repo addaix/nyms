@@ -468,8 +468,19 @@ def test_generalise_applies_to_places_only():
 # --------------------------------------------------------------------------- nyms#135
 
 
-@pytest.mark.parametrize("text", ["Mødet 12.03.2024", "Tlf. 12.03.24.56"])
-def test_a_shifted_date_a_stage_2_detector_reads_as_a_phone_round_trips(text):
+@pytest.mark.parametrize(
+    "text, reads",
+    [
+        (
+            "Mødet 12.03.2024",
+            r"\d{2}\.\d{2}\.\d{2,4}",
+        ),  # a model reads the moved date alone
+        ("Tlf. 12.03.24.56", r"\d{2}\.\d{2}\.\d{2,4}"),
+        ("Tlf. 12.03.24.56", r"\d{2}\.\d{2}\.\d{2}\.\d{2}"),  # the whole phone, past it
+        ("Tlf. 12.03.24.56 og 56 deltagere", r"\d{2}\.\d{2}\.\d{2}\.\d{2}"),
+    ],
+)
+def test_a_shifted_date_a_stage_2_detector_reads_as_a_phone_round_trips(text, reads):
     import re as _re
 
     from nyms import Pseudonymiser
@@ -477,15 +488,20 @@ def test_a_shifted_date_a_stage_2_detector_reads_as_a_phone_round_trips(text):
     from nyms.policy import Policy
     from nyms.spans import Span
 
-    def phones_everywhere(t):  # a model that takes any dotted number for a phone
-        for m in _re.finditer(r"\d{2}\.\d{2}\.\d{2,4}", t):
+    def model(t):  # a stub stage-2 detector that takes dotted numbers for phones
+        for m in _re.finditer(reads, t):
             yield Span(m.start(), m.end(), "PHONE", m.group(0), 0.9, "stub")
 
     no_phone = [d for d in default_detectors() if d.entity_type != "PHONE"]
     p = Pseudonymiser(
         "t", store={}, key=b"k" * 32, policy=Policy.narrative(),
-        detectors=no_phone, post_detectors=[phones_everywhere],
+        detectors=no_phone, post_detectors=[model],
     )  # fmt: skip
     out = p.pseudonymise(text).text
-    assert "12.03.2" not in out, out  # still moved
+    assert "12.03.2" not in out, out  # moved, or hidden
     assert p.reidentify(out).text == text, out
+    stored = [r.original for r in p.mapping.records()]
+    assert all(len(v) >= 8 for v in stored), stored  # never a fragment ("56")
+    if reads.count("d{2}") == 4:  # the model's whole phone is hidden, not left shifted
+        assert not _re.search(r"\d{2}\.\d{2}", out), out
+        assert "56 deltagere" in out or "deltagere" not in text  # a later "56" stays

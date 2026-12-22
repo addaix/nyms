@@ -425,15 +425,19 @@ class Pseudonymiser:
         post_replacements: list[tuple[Span, str]] = []
         if self.post_detectors:
             # a span that runs over a token of stage 1 keeps only what is outside it, so no
-            # token is ever stored as part of a value (it would not come back); a value
-            # stage 1 moved (a shifted date) is shielded the same way: replaced, it would
-            # come back as moved, never as it was (#135)
+            # token is ever stored as part of a value (it would not come back)
             # only tokens nyms issued: a bracketed label the author wrote may hold a name
-            post_raw = _outside_tokens(
-                detect_raw(out, self.post_detectors),
+            # a value stage 1 moved (a shifted date) is never stored as moved: it would come
+            # back moved, not as it was (#135); see _over_moved
+            post_raw = _over_moved(
+                _outside_tokens(
+                    detect_raw(out, self.post_detectors),
+                    out,
+                    _new_positions(replacements, transformed)
+                    + self._issued_positions(out),
+                ),
                 out,
-                _new_positions(replacements + transformed, [])
-                + self._issued_positions(out),
+                _moved_positions(replacements, transformed),
             )
             container_names = {detector_name(d) for d in self._containers}
 
@@ -1069,8 +1073,7 @@ def _tolerant_pattern(
 def _new_positions(
     replacements: list[tuple[Span, str]], transformed: list[tuple[Span, str]]
 ) -> list[tuple[int, int]]:
-    """Where the new text of *replacements* sits once both lists have been applied (pass
-    every change as *replacements* for the place of each)."""
+    """Where the surrogates of *replacements* sit once both lists have been applied."""
     surrogates = {id(span) for span, _ in replacements}
     out, shift = [], 0
     for span, new in sorted(replacements + transformed, key=lambda r: r[0].start):
@@ -1095,6 +1098,62 @@ def _trimmed(text: str, start: int, end: int) -> tuple[int, int]:
     while end > start and edge(text[end - 1]):
         end -= 1
     return start, end
+
+
+def _moved_positions(
+    replacements: list[tuple[Span, str]], transformed: list[tuple[Span, str]]
+) -> list[tuple[int, int, str]]:
+    """``(start, end, original)`` of each value of *transformed* once both lists have been
+    applied: where its moved text sits, and the text it stood for."""
+    moved = {id(span) for span, _ in transformed}
+    out, shift = [], 0
+    for span, new in sorted(replacements + transformed, key=lambda r: r[0].start):
+        if id(span) in moved:
+            out.append((span.start + shift, span.start + shift + len(new), span.text))
+        shift += len(new) - span.length
+    return out
+
+
+def _over_moved(
+    spans: list[Span], text: str, moved: list[tuple[int, int, str]]
+) -> list[Span]:
+    """*spans* of stage 2 against the values stage 1 moved (``moved``, see
+    :func:`_moved_positions`). One with nothing but a moved value is dropped: that value is
+    already moved, and replaced it would come back moved. One that runs past a moved value
+    ("12.05.23" of a shifted date, then ".56") covers the moved values it touches whole and
+    stands for its text as it was before the move, so it is hidden and comes back as written
+    (never cut down to a fragment, which would leave the rest in clear, #135).
+
+    >>> s = Span(5, 16, "PHONE", "12.05.23.56", 0.9, "model")
+    >>> [(x.text, x.value) for x in _over_moved([s], "Tlf. 12.05.23.56", [(5, 13, "12.03.24")])]
+    [('12.05.23.56', '12.03.24.56')]
+    >>> _over_moved([Span(0, 10, "PHONE", "12.05.2023")], "12.05.2023", [(0, 10, "12.03.2024")])
+    []
+    """
+    out = []
+    for s in spans:
+        hit = sorted((a, b, o) for a, b, o in moved if a < s.end and s.start < b)
+        if not hit:
+            out.append(s)
+            continue
+        if all(
+            any(a <= i < b for a, b, _ in hit)
+            for i in range(s.start, s.end)
+            if text[i].isalnum()
+        ):
+            continue  # only the moved value: it stays moved
+        start, end = min(s.start, hit[0][0]), max(s.end, hit[-1][1])
+        original, pos = [], start
+        for a, b, o in hit:
+            original += [text[pos:a], o]
+            pos = b
+        original.append(text[pos:end])
+        out.append(
+            replace(
+                s, start=start, end=end, text=text[start:end], value="".join(original)
+            )
+        )
+    return out
 
 
 def _outside_tokens(
