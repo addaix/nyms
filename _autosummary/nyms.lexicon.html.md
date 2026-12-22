@@ -34,6 +34,7 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 | [`JOINING_WORDS`](#nyms.lexicon.JOINING_WORDS)                | What a model takes for a person though it names no one (nyms#77, measured in docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is dropped by [`nyms.span_detect.GlinerDetector`](nyms.span_detect.html.md#nyms.span_detect.GlinerDetector). |
 | [`PERSON_LOWER_CASE_STOP_WORDS`](#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS) | a model's PERSON span made only of these, written in lower case, is noise (nyms#98).                                                                                                                                                                                                              |
 | [`LABELLED_NAME_DETECTOR`](#nyms.lexicon.LABELLED_NAME_DETECTOR)       | The name of the detector in [`nyms.labelled`](nyms.labelled.html.md#module-nyms.labelled).                                                                                                                                                                                  |
+| [`LISTED_SURNAME_DETECTOR`](#nyms.lexicon.LISTED_SURNAME_DETECTOR)      | The detector of a common surname alone (`nyms.detect._listed_surname()`).                                                                                                                                                                                                                         |
 | [`PEOPLE_LABELS`](#nyms.lexicon.PEOPLE_LABELS)                | Labels a list of people follows.                                                                                                                                                                                                                                                                  |
 | [`PERSON_LABELS`](#nyms.lexicon.PERSON_LABELS)                | Labels only a person follows (nyms#106).                                                                                                                                                                                                                                                          |
 | [`SIGN_OFFS`](#nyms.lexicon.SIGN_OFFS)                    | Closing lines a sender's name follows, on the next line or after them.                                                                                                                                                                                                                            |
@@ -106,6 +107,10 @@ into prose, and a shape rule cannot tell the two apart. Never a word that is als
 
 * **Type:**
   first words of a field label whose later words may be lower case (”Sent from
+
+### nyms.lexicon.LISTED_SURNAME_DETECTOR *= 'listed_surname'*
+
+The detector of a common surname alone (`nyms.detect._listed_surname()`).
 
 ### nyms.lexicon.NEVER_SURNAMES *= frozenset({'att', 'attn', 'ceo', 'cfo', 'cto', 'emne', 'mobil', 'mvh', 'subject', 'telefon', 'tlf', 'vedr', 'vedrørende'})*
 

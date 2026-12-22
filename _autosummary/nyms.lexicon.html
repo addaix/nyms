@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=ae06b2e5"></script>
+    <script src="../_static/documentation_options.js?v=5c6fbccc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.79" />
+  <meta name="docsearch:version" content="0.0.80" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -483,22 +483,25 @@ on purpose: rejecting them would leave a real name in clear, which is worse.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.LABELLED_NAME_DETECTOR" title="nyms.lexicon.LABELLED_NAME_DETECTOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LABELLED_NAME_DETECTOR</span></code></a></p></td>
 <td><p>The name of the detector in <a class="reference internal" href="nyms.labelled.html#module-nyms.labelled" title="nyms.labelled"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nyms.labelled</span></code></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.PEOPLE_LABELS" title="nyms.lexicon.PEOPLE_LABELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PEOPLE_LABELS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.LISTED_SURNAME_DETECTOR" title="nyms.lexicon.LISTED_SURNAME_DETECTOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LISTED_SURNAME_DETECTOR</span></code></a></p></td>
+<td><p>The detector of a common surname alone (<code class="xref py py-func docutils literal notranslate"><span class="pre">nyms.detect._listed_surname()</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.PEOPLE_LABELS" title="nyms.lexicon.PEOPLE_LABELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PEOPLE_LABELS</span></code></a></p></td>
 <td><p>Labels a list of people follows.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.PERSON_LABELS" title="nyms.lexicon.PERSON_LABELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PERSON_LABELS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.PERSON_LABELS" title="nyms.lexicon.PERSON_LABELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PERSON_LABELS</span></code></a></p></td>
 <td><p>Labels only a person follows (nyms#106).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.SIGN_OFFS" title="nyms.lexicon.SIGN_OFFS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SIGN_OFFS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.SIGN_OFFS" title="nyms.lexicon.SIGN_OFFS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SIGN_OFFS</span></code></a></p></td>
 <td><p>Closing lines a sender's name follows, on the next line or after them.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.WORDY_SIGN_OFFS" title="nyms.lexicon.WORDY_SIGN_OFFS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WORDY_SIGN_OFFS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.WORDY_SIGN_OFFS" title="nyms.lexicon.WORDY_SIGN_OFFS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WORDY_SIGN_OFFS</span></code></a></p></td>
 <td><p>with the name on the same line, only before a comma or &quot;!&quot;.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.ORGANISATION_ENDINGS" title="nyms.lexicon.ORGANISATION_ENDINGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ORGANISATION_ENDINGS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.ORGANISATION_ENDINGS" title="nyms.lexicon.ORGANISATION_ENDINGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ORGANISATION_ENDINGS</span></code></a></p></td>
 <td><p>Word endings of a team, a body or a firm (&quot;Kundeservice Teamet&quot;, &quot;Acme Holdings&quot;).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.FORM_WORDS" title="nyms.lexicon.FORM_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FORM_WORDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.FORM_WORDS" title="nyms.lexicon.FORM_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FORM_WORDS</span></code></a></p></td>
 <td><p>Ikke oplyst&quot;, &quot;Signed by: Both Parties&quot;), or a line under a sign-off (&quot;See Attached&quot;), written by hand for nyms.</p></td>
 </tr>
 </tbody>
@@ -598,6 +601,12 @@ into prose, and a shape rule cannot tell the two apart. Never a word that is als
 <dd class="field-odd"><p>first words of a field label whose later words may be lower case (”Sent from</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.lexicon.LISTED_SURNAME_DETECTOR">
+<span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">LISTED_SURNAME_DETECTOR</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'listed_surname'</span></span><a class="headerlink" href="#nyms.lexicon.LISTED_SURNAME_DETECTOR" title="Link to this definition">#</a></dt>
+<dd><p>The detector of a common surname alone (<code class="xref py py-func docutils literal notranslate"><span class="pre">nyms.detect._listed_surname()</span></code>).</p>
 </dd></dl>
 
 <dl class="py data">
@@ -856,6 +865,7 @@ are taken out of them.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.JOINING_WORDS"><code class="docutils literal notranslate"><span class="pre">JOINING_WORDS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.LABELLED_NAME_DETECTOR"><code class="docutils literal notranslate"><span class="pre">LABELLED_NAME_DETECTOR</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.LABEL_HEADS"><code class="docutils literal notranslate"><span class="pre">LABEL_HEADS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.LISTED_SURNAME_DETECTOR"><code class="docutils literal notranslate"><span class="pre">LISTED_SURNAME_DETECTOR</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NEVER_SURNAMES"><code class="docutils literal notranslate"><span class="pre">NEVER_SURNAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOBODYS_COMPONENTS"><code class="docutils literal notranslate"><span class="pre">NOBODYS_COMPONENTS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOBODYS_NAMES"><code class="docutils literal notranslate"><span class="pre">NOBODYS_NAMES</span></code></a></li>

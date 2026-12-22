@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=ae06b2e5"></script>
+    <script src="../../_static/documentation_options.js?v=5c6fbccc"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.79" />
+  <meta name="docsearch:version" content="0.0.80" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -934,6 +934,8 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: The name of the detector in :mod:`nyms.labelled`.</span>
 <span class="n">LABELLED_NAME_DETECTOR</span> <span class="o">=</span> <span class="s2">"labelled_name"</span>
+<span class="c1">#: The detector of a common surname alone (:func:`nyms.detect._listed_surname`).</span>
+<span class="n">LISTED_SURNAME_DETECTOR</span> <span class="o">=</span> <span class="s2">"listed_surname"</span>
 
 <span class="c1">#: Labels a list of people follows.</span>
 <span class="n">PEOPLE_LABELS</span> <span class="o">=</span> <span class="n">_phrases</span><span class="p">(</span>
@@ -944,14 +946,11 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: Labels only a person follows (nyms#106). Not the labels that often take an organisation</span>
 <span class="c1">#: (From, Til, Kunde, Client, Owner, Udlejer, Applicant, Chair, Author, Prepared by): a firm</span>
 <span class="c1">#: stored as a person spreads through the project.</span>
-<span class="n">PERSON_LABELS</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="n">PEOPLE_LABELS</span>
-    <span class="o">|</span> <span class="n">_phrases</span><span class="p">(</span>
-<span class="w">        </span><span class="sd">"""navn|fulde navn|fornavn og efternavn|navn og adresse|kontaktperson|referent|mødeleder|</span>
+<span class="n">PERSON_LABELS</span> <span class="o">=</span> <span class="n">PEOPLE_LABELS</span> <span class="o">|</span> <span class="n">_phrases</span><span class="p">(</span>
+<span class="w">    </span><span class="sd">"""navn|fulde navn|fornavn og efternavn|navn og adresse|kontaktperson|referent|mødeleder|</span>
 <span class="sd">        ordstyrer|underskrevet af|sagsbehandler|vidne|pårørende|nærmeste pårørende|ægtefælle|</span>
 <span class="sd">        værge|patientens navn|name|full name|name and address|contact person|attendee|</span>
 <span class="sd">        participant|signed by|caseworker|witness|next of kin|spouse|guardian|patient name"""</span>
-    <span class="p">)</span>
 <span class="p">)</span>
 
 <span class="c1">#: Closing lines a sender's name follows, on the next line or after them.</span>
@@ -964,7 +963,9 @@ window.runMermaid = runMermaid;</script>
 <span class="p">)</span>
 <span class="c1">#: Sign-offs that are ordinary words too ("Thanks. Action Items"): with the name on the same</span>
 <span class="c1">#: line, only before a comma or "!".</span>
-<span class="n">WORDY_SIGN_OFFS</span> <span class="o">=</span> <span class="n">_phrases</span><span class="p">(</span><span class="s2">"best|thanks|thank you|tak|cheers|regards|hilsen|hilsner|vh|kh"</span><span class="p">)</span>
+<span class="n">WORDY_SIGN_OFFS</span> <span class="o">=</span> <span class="n">_phrases</span><span class="p">(</span>
+    <span class="s2">"best|thanks|thank you|tak|cheers|regards|hilsen|hilsner|vh|kh"</span>
+<span class="p">)</span>
 
 <span class="c1">#: Word endings of a team, a body or a firm ("Kundeservice Teamet", "Acme Holdings").</span>
 <span class="n">ORGANISATION_ENDINGS</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
