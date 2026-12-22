@@ -455,3 +455,47 @@ def test_a_month_in_a_double_name_is_no_date(policy, text, first, post):
     out = p.pseudonymise(text).text
     assert not re.search("Lund|May|Britt", out), out
     assert p.reidentify(out).text == text
+
+
+@MODEL
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+@pytest.mark.parametrize(
+    "names, texts, words",
+    [
+        # "May 12" is no date here, and "12. juni 2024" must not go out unmoved
+        (
+            ["Kim Lund-May", "Ea Lund-May"],
+            ["Hilsen\nLund-May\n12. juni 2024"],
+            "Lund|May",
+        ),
+        (["Kim Lund-May", "Ea Lund-May"], ["Signed: Lund-May 12, 2024"], "Lund|May"),
+        (
+            ["May-Li Jensen", "May-Li Holm"],
+            ["Fru May-Li ringede.", "Vi ses kl. 12 May-Li kommer også."],
+            "May|Li",
+        ),
+        (["Kim May", "Ea May"], ["May kom. Kl. 12 May gik."], "May"),
+    ],
+)
+def test_a_name_that_runs_into_a_date_goes_whole(names, texts, words, policy, post):
+    p = Pseudonymiser(
+        "t",
+        store={},
+        key=b"k" * 32,
+        names=names,
+        policy=getattr(Policy, policy)(),
+        post_detectors=post,
+    )
+    for text in texts:
+        out = p.pseudonymise(text).text
+        assert not re.search(rf"\b(?:{words})\b", out), out
+        assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "text", ["In mid-May 2024 he left.", "April-May 2024 was wet."]
+)
+def test_a_month_with_its_year_stays_a_date_after_a_hyphen(text):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Kim May", "Ea May"])
+    p.pseudonymise("May called.")
+    assert "May 2024" in p.pseudonymise(text).text
