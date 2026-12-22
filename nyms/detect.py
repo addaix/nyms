@@ -256,7 +256,8 @@ def detect_raw(
             found.extend(d(text))
         found.extend(_unclaimed_phones(text, detectors, readers, found))
         ended = _number_after_name(_end_names(found, text), text)
-        return lone_surnames_last(_placed_names_last(ended))
+        placed = _placed_names_last([_without_genitive(s) for s in ended])
+        return lone_surnames_last(placed)
     finally:
         _PHONE_PASS.reset(token)
 
@@ -345,8 +346,8 @@ def lone_surnames_last(
         and accepts(s)
     ]
     given: dict[str, list[list[str]]] = {}  # {surname: the names before it, per person}
-    for s in names:
-        words = [w for w in re.split(r"[\s\-]+", (s.value or s.text).casefold()) if w]
+    for name in {(s.value or s.text).casefold() for s in names}:
+        words = [w for w in re.split(r"[\s\-]+", name) if w]
         for i, word in enumerate(words[1:], 1):
             given.setdefault(word, []).append(words[:i])
 
@@ -358,6 +359,29 @@ def lone_surnames_last(
     return [
         s for s in found if s.detector != LISTED_SURNAME_DETECTOR or not is_theirs(s)
     ]
+
+
+def _without_genitive(span: Span) -> Span:
+    """*span* without the genitive of a listed surname alone ("Hr. Jensens bil"): stored with
+    it, the name would lose it when "Jensen" is read later."""
+    if (
+        span.entity_type != "PERSON"
+        or span.value
+        or " " in span.text
+        or span.text[-1:] not in ("s", "S")
+    ):
+        return span
+    stem = span.text[:-1].rstrip("'\u2019")
+    if re.split(r"[\s\-.]+", stem)[-1].casefold() not in bundled_surnames():
+        return span
+    return replace(span, end=span.start + len(stem), text=stem)
+
+
+def of_same_initials(lettered: str, name: str) -> bool:
+    """Whether "M. Jensen" can be the person *name*."""
+    *initials, _ = re.findall(r"[^\W_]+", lettered.casefold())
+    given = [w for w in re.split(r"[\s\-.]+", name.casefold())[:-1] if w]
+    return bool(given) and _initials_of(initials, given)
 
 
 def _initials_of(initials: list[str], given: list[str]) -> bool:
@@ -1885,7 +1909,8 @@ def _listed_surname(*languages: str) -> Detector:
         LISTED_SURNAME_DETECTOR,
         "PERSON",
         re.compile(
-            rf"(?<![\w\-'\u2019&@/.])(?P<name>(?:(?:[{_UC}]\.{_HSPACE}?){{1,3}})?(?:{alt}))"
+            rf"(?<![\w\-'\u2019&@/.])(?P<name>(?:(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
+            rf"(?=(?:{alt})(?!{_HSPACE}+[{_UC}][{_LC}])))?(?:{alt}))"
             rf"(?=(?:['\u2019]?[sS](?!{_HSPACE}+[{_UC}])|['\u2019](?![{_UC}{_LC}]))?"
             rf"(?![\w\-'\u2019@/]|\.\w|{_HSPACE}*&|{_HSPACE}+{_ORG_SUFFIX}(?!\w)))"
         ),

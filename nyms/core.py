@@ -73,6 +73,7 @@ from nyms.detect import (
     detector_name,
     known_values_detectors,
     lone_surnames_last,
+    of_same_initials,
     normalise_text,
     split_name_above,
     SHARED_NAME_DETECTOR,
@@ -436,6 +437,7 @@ class Pseudonymiser:
                 self._known(self.names),
                 raw=raw,
                 with_shared=not self.post_detectors,
+                held=held,
             )
 
         replaced, _ = decide()
@@ -861,6 +863,54 @@ class Pseudonymiser:
         covered = _contained_by(free)
         return sorted([s for s in rest if not covered(s)] + free, key=lambda s: s.start)
 
+    def _without_lent_surnames(
+        self, raw: list[Span], held: Iterable[Span], text: str
+    ) -> list[Span]:
+        """*raw* without the listed surnames that a known person would lend to someone else:
+        "Jensen" of "P. Jensen" beside a known "M. Jensen", and "Hansen" of "Zerlinda Hansen"
+        where all that is known is an "M. Hansen" of another text. Only where another reading
+        that the policy accepts (or one of *held*, for the second stage) hides the word."""
+        lent = [
+            s
+            for s in raw
+            if s.detector == "known_components"
+            and s.value
+            and s.text.casefold() in bundled_surnames()
+        ]
+        if not lent:
+            return raw
+        readings = _touching(
+            [
+                s
+                for s in [*raw, *held]
+                if s.entity_type == "PERSON"
+                and s.detector not in KNOWN_NAME_DETECTORS
+                and self.policy.accepts(s)
+            ]
+        )
+        folded = text.casefold()
+
+        def is_someone_else(s: Span) -> bool:
+            over = [n for n in readings(s.start, s.end) if n.contains(s)]
+            if any(
+                n.detector == LISTED_SURNAME_DETECTOR
+                and "." in n.text
+                and not of_same_initials(n.text, s.value)
+                for n in over
+            ):
+                return True
+            if not over or not _LETTERED_NAME.fullmatch(s.value):
+                return False
+            before = _WORD_BEFORE.search(text, max(0, s.start - 40), s.start)
+            return (
+                before is not None
+                and before[1].casefold() not in _BESIDE_NAMES
+                and s.value.casefold() not in folded
+            )
+
+        others = {id(s) for s in lent if is_someone_else(s)}
+        return [s for s in raw if id(s) not in others]
+
     def _decide(
         self,
         text: str,
@@ -872,6 +922,7 @@ class Pseudonymiser:
         dated: Iterable[tuple[int, int]] = (),
         days: Iterable[tuple[int, int]] = (),
         moved: Iterable[tuple[int, int]] = (),
+        held: Iterable[Span] = (),
     ) -> tuple[list[Span], list[Span]]:
         """Resolve overlaps over every detector's spans (plus *raw*, spans already found), let
         the policy split them, then promote accepted spans nested inside kept ones (an
@@ -904,6 +955,7 @@ class Pseudonymiser:
                 for s in raw
                 if s.entity_type != "PERSON" or self.policy.accepts(s) or not cuts(s)
             ]
+        raw = self._without_lent_surnames(raw, held, text)
         # a surname this policy reads in a longer name is that person's
         read = [
             s
@@ -920,10 +972,13 @@ class Pseudonymiser:
         raw = [
             s
             for s in raw
-            if s.detector != "known_values"
+            if s.detector not in ("known_values", "known_components")
             or s.entity_type != "PERSON"
+            or (s.value or s.text).casefold() != s.text.casefold()
             or s.text.casefold() not in bundled_surnames()
-            or not any(n.length > s.length and n.contains(s) for n in in_name(s.start, s.end))
+            or not any(
+                n.length > s.length and n.contains(s) for n in in_name(s.start, s.end)
+            )
         ]
         # nor does a run too weak hide a surname that is one by itself ("Zerlinda Hansen"
         # at the start of a sentence is too weak, "Hansen" is not)
@@ -1337,6 +1392,10 @@ def _parts_before_their_name(accepted: list[Span], text: str) -> list[Span]:
     return out
 
 
+#: The capitalised word right before a position: "Zerlinda " before "Hansen".
+_WORD_BEFORE = re.compile(r"(?<!\w)([A-ZÆØÅ][\w\-]+)[ \t\xa0]\Z")
+#: A name that is only initials and a surname: "M. Jensen".
+_LETTERED_NAME = re.compile(r"(?:\w\.[ \t\xa0]?)+\w[\w\-]*")
 #: A month where a date says so: with its year ("In May 2024", "3.-5. May 2024"), or after a
 #: day ("12 May"), which may be a name after a number too ("Room 12 May").
 _MONTH_WITH_YEAR = re.compile(rf"(?<!\w){_MONTHS_EN},?\s(?:19|20)\d\d(?!\w|[ -]?\d)")

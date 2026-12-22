@@ -5,12 +5,19 @@ after a trade, a firm or a place, nothing says it is a given name, and it would 
 person from then on. All text here is synthetic."""
 
 import re
+import time
 
 import pytest
 
 from nyms.core import Pseudonymiser
-from nyms.detect import Detector, bundled_surnames, default_detectors
+from nyms.detect import (
+    Detector,
+    bundled_surnames,
+    default_detectors,
+    lone_surnames_last,
+)
 from nyms.policy import Policy
+from nyms.spans import Span
 
 
 def _run(*texts, names=(), policy=None, exact=True, **kwargs):
@@ -241,3 +248,57 @@ def test_a_surname_stored_alone_does_not_cut_a_later_full_name():
 def test_a_company_with_a_surname_is_no_person_where_companies_stay():
     text = "Jensen ApS ringede. Hansen Holding A/S svarede."
     assert _run(text, policy=Policy.narrative()) == ([text], [])
+
+
+@pytest.mark.parametrize("second_stage", [[], [NOTHING]])
+@pytest.mark.parametrize(
+    "texts",
+    [
+        ["M. Jensen ringede.", "P. Jensen kom."],
+        ["M. Hansen ringede.", "Vi så Zerlinda Hansen i dag."],
+        ["P. Hansen ringede.", "Per Hansen ringede. Vi så Per Hansen."],
+        ["Vi har modtaget Hr. Hansens klage. Hansen bor i Aarhus."],
+        ["Hr. Jensens bil holder her.", "Jensen kom."],
+        ["Vi så Hansen Møller i går. M. Hansen Møller gik."],
+    ],
+)
+def test_no_one_gets_the_surname_or_the_genitive_of_another(texts, second_stage):
+    _run(*texts, post_detectors=second_stage)
+
+
+def test_a_surname_stored_beside_its_initials_does_not_cut_a_later_full_name():
+    outs, kept = _run("K. Hansen kom. Hansen gik.", "Vi så Zerlinda Hansen i dag.")
+    assert re.fullmatch(r"Vi så \[PERSON_\d\] i dag\.", outs[1])
+    assert "Zerlinda Hansen" in kept
+
+
+def test_a_known_surname_stays_hidden_where_no_other_reading_is_accepted():
+    (out,), _ = _run(
+        "P. Jensen kom.",
+        names=["Mette Jensen"],
+        exact=False,
+        policy=Policy(min_score=0.8),
+    )
+    assert "Jensen" not in out
+
+
+def test_the_names_of_a_long_transcript_are_read_once():
+    turn = "Mette Jensen: Jeg er enig i det.\nP. Jensen: Det er jeg ikke.\n"
+    scans = 0
+
+    def accepts(span):
+        nonlocal scans
+        scans += 1
+        return True
+
+    names = [
+        Span(m.start(), m.end(), "PERSON", m[0], 0.9, "heuristic_name")
+        for m in re.finditer("Mette Jensen", turn * 2000)
+    ]
+    lone = [
+        Span(m.start(), m.end(), "PERSON", m[0], 0.5, "listed_surname")
+        for m in re.finditer(r"P\. Jensen", turn * 2000)
+    ]
+    start = time.perf_counter()
+    assert len(lone_surnames_last(names + lone, accepts)) == 4000
+    assert scans == 2000 and time.perf_counter() - start < 2
