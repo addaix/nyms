@@ -408,7 +408,9 @@ class Pseudonymiser:
             raw=raw,
         )
         replaced = [
-            first.get((s.start, s.end), s) if s.detector in KNOWN_NAME_DETECTORS else s
+            _settled(first.get((s.start, s.end), s), s)
+            if s.detector in KNOWN_NAME_DETECTORS
+            else s
             for s in replaced
         ]
         # Quasi-identifier actions (a date shifted, generalised) on the spans the policy
@@ -988,6 +990,14 @@ class _Same:
 
     span: Span
     origin: Span
+
+
+def _settled(first: Span, again: Span) -> Span:
+    """Pass 1's span *first*, or pass 2's reading *again* of the same characters: pass 1's,
+    unless it read a word as one known person's ("Holm" for "Mette Holm") and, now that the
+    whole document is known, the word stands for itself ("Hans Holm" is in it too, nyms#119)."""
+    for_itself = again.value is None or again.value.casefold() == again.text.casefold()
+    return again if first.value is not None and for_itself else first
 
 
 def _contained_by(spans: list[Span]) -> Callable[[Span], bool]:

@@ -1154,6 +1154,42 @@ def name_components(
     >>> name_components(['Rasmus Jensen', 'Mette Jensen'])
     {'rasmus': 'Rasmus Jensen', 'mette': 'Mette Jensen'}
     """
+    owners = _component_owners(full_names, nobodys_names=nobodys_names)
+    return {k: next(iter(v)) for k, v in owners.items() if len(v) == 1}
+
+
+def shared_components(
+    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_NAMES
+) -> dict[str, str]:
+    """``{component: the word itself}`` for the tokens that several of *full_names* share.
+
+    Such a word alone says which name but not which person: it stands for itself, as a
+    value of its own, never for one of them and never left in clear (nyms#119, nyms#122).
+    The same words are left out as by :func:`name_components`. Of several spellings, one
+    that is not all capitals is given.
+
+    >>> shared_components(['Rasmus Jensen', 'Mette Jensen', 'Så JENSEN'])
+    {'jensen': 'Jensen'}
+    """
+    owners = _component_owners(full_names, nobodys_names=nobodys_names)
+    return {
+        k: min(
+            (w for full in v for w in _name_tokens(full) if w.casefold() == k),
+            key=lambda w: (w.isupper(), w),
+        )
+        for k, v in owners.items()
+        if len(v) > 1
+    }
+
+
+def _name_tokens(full: str) -> list[str]:
+    return [w.strip(".,") for w in full.split()]
+
+
+def _component_owners(
+    full_names: Iterable[str], *, nobodys_names: frozenset[str]
+) -> dict[str, set[str]]:
+    """``{component: the full names it is a word of}``."""
     owners: dict[str, set[str]] = {}
     full_names = list(full_names)
     # a name that is the tail of a longer known name ("Smed Jensen" of "Peter Smed Jensen")
@@ -1168,8 +1204,8 @@ def name_components(
         words = full.split()
         if len(words) < 2 or full.casefold() in tails:
             continue
-        for w in words:
-            key = w.casefold().strip(".,")
+        for w in _name_tokens(full):
+            key = w.casefold()
             if (
                 len(key) < 3
                 or key in NAME_STOPWORDS
@@ -1178,7 +1214,7 @@ def name_components(
             ):
                 continue
             owners.setdefault(key, set()).add(full)
-    return {k: next(iter(v)) for k, v in owners.items() if len(v) == 1}
+    return owners
 
 
 #: The shape of a :class:`nyms.surrogates.KeyedHash` token (default template).
@@ -1215,7 +1251,8 @@ def known_values_detectors(
       boundaries, genitive), everything else literally;
     - for persons, each component (first name or surname) that identifies exactly one known
       person, standing for the full name (``Span.value``), scored above a lone first name from
-      the bundled list so the known person wins;
+      the bundled list so the known person wins; a component several known persons share
+      stands for itself (:func:`shared_components`);
     - every surrogate already issued, as :data:`SURROGATE_TYPE`, so the project's own
       surrogates are never re-detected as names when pseudonymised text is processed again.
       *token_re* is the shape of the tokens the project's strategy issues
@@ -1265,21 +1302,21 @@ def known_values_detectors(
             )
     persons = by_type.get("PERSON", set()) | {n for n in extra_names if n and n.strip()}
     # a name someone declared is a name, whatever the lists say ("Anne Mobil")
-    components = name_components(
-        persons, nobodys_names=NOBODYS_NAMES - name_words(extra_names)
-    )
+    nobodys = NOBODYS_NAMES - name_words(extra_names)
+    components = name_components(persons, nobodys_names=nobodys)
     # a word the project holds as a value of its own ("Holm", after "Hr. Holm") stands for
     # that value, not for a longer name that shares it: the same text, the same token
     lone = {p.casefold(): p for p in persons if len(p.split()) == 1}
-    components = {k: lone.get(k, v) for k, v in components.items()}
+    owned = {k: lone.get(k, v) for k, v in components.items()}
+    # a word several known persons share stands for itself
+    components = shared_components(persons, nobodys_names=nobodys) | owned
     # a word that is no given name ("Smed", "Familien") stands for its person only when no
     # capitalised word follows it: before one, it describes that name ("Familien Jensen")
     described = {k: v for k, v in components.items() if k in NOT_GIVEN_NAMES}
 
-    def value_of_component(text: str) -> str | None:
-        return components.get(
-            re.sub(r"(?:'s|’s|s)$", "", text.casefold()),
-            components.get(text.casefold()),
+    def value_in(words: dict[str, str]) -> Callable[[str], str | None]:
+        return lambda text: words.get(
+            re.sub(r"(?:'s|’s|s)$", "", text.casefold()), words.get(text.casefold())
         )
 
     for part, followed in (
@@ -1295,11 +1332,11 @@ def known_values_detectors(
             score=0.95,
             surname_tail=False,
             single_word_score=0.95,
-            value_of_name=value_of_component,
+            value_of_name=value_in(components),
         )
         if not followed:
             d = replace(
-                d, validate=_not_before_a_name(d.validate, value_of=value_of_component)
+                d, validate=_not_before_a_name(d.validate, value_of=value_in(owned))
             )
         out.append(d)
     # the tail of a known name that opens with a word that is no given name ("Smed Jensen"
