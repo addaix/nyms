@@ -1344,7 +1344,10 @@ _DK_STREET_SUFFIX = (
 # tab): across a line break, a stray capital ("Bilag A." above the address) would be
 # pulled into the street.
 _STREET_INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
-_DK_STREET = rf"(?:{_STREET_INITIALS})?{_CAP_WORD}(?:\s{_CAP_WORD}){{0,3}}"
+#: No street word starts with "Mc" or "Mac" and a second capital: "Zorb McQuist" on the line above
+#: a street is a name, and in the address the model pass would never see it.
+_STREET_WORD = rf"(?!Ma?c[{_UC}]){_CAP_WORD}"
+_DK_STREET = rf"(?:{_STREET_INITIALS})?{_STREET_WORD}(?:\s{_STREET_WORD}){{0,3}}"
 # A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor),
 # never the day of a date ("Nørregade 4 3.4.2024", nyms#105); a floor and door ("2.1") stay
 # one, so a time written "12.30" right after an address is taken into it (over, not under).
@@ -1597,7 +1600,13 @@ _JOINED_NO_NAMES = frozenset(
     " general practitioner midwife assistant aide arbejde kok uddannelse gerning".split()
 )
 #: Danish nouns in the definite form ("Advokat-Sagen", "Direktør-Kontrakten"), never "-sen".
-_DEFINITE = re.compile(r"(?:erne|et|(?<![se])en)\Z")
+_DEFINITE = re.compile(r"(?:erne|et|(?<![sez])en)\Z")
+#: Surnames that end like one, and the words before a hyphen that are titles, never the first part
+#: of such a noun ("Mrs-Hayden", "Nurse-Bennet").
+_LIKE_DEFINITE = frozenset(
+    "allen bowen bennet cohen cullen dalen hayden holten nguyen owen warren".split()
+)
+_ONLY_TITLES = BESIDE_NAMES | {"doktor", "doctor", "nurse"}
 
 
 def _joined_name_validate(m: re.Match) -> bool:
@@ -1608,7 +1617,11 @@ def _joined_name_validate(m: re.Match) -> bool:
         before in (NOT_GIVEN_NAMES | JOB_WORDS | BESIDE_NAMES) - CONJUNCTIONS
         and before not in _JOINED_TO_THINGS
         and not after.endswith(ORGANISATION_ENDINGS)
-        and not _DEFINITE.search(after)
+        and not (
+            _DEFINITE.search(after)
+            and before not in _ONLY_TITLES
+            and after not in _LIKE_DEFINITE
+        )
         and not any(
             after in words
             for words in (

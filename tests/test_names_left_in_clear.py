@@ -362,3 +362,24 @@ def test_a_greeting_before_many_blanks_is_read_in_linear_time():
     began = time.process_time()
     _project().pseudonymise("Kære Peter" + " " * 40_000 + "x")
     assert time.process_time() - began < 5
+
+
+@POLICIES
+@pytest.mark.parametrize("name", ["McQuist", "MacQuist"])
+def test_a_mc_name_above_a_street_is_shown_to_the_model(name, policy):
+    p = _project(policy, post_detectors=[_model(f"Zorb {name}")])
+    texts = [f"Zorb {name}\nVestergade 12\n\n{name} ringede.", f"Kære {name}, tak."]
+    outs = [p.pseudonymise(t).text for t in texts]
+    assert outs[0] == "[PERSON_1]\n[ADDRESS_1]\n\n[PERSON_1] ringede."
+    assert outs[1] == "Kære [PERSON_1], tak."
+
+
+@POLICIES
+@pytest.mark.parametrize(
+    "name",
+    ["Nurse-Allen", "Advokat-Cohen", "Smed-Dalen", "Mrs-Hayden", "Fru-Skovhuset"],
+)
+def test_a_joined_surname_that_ends_like_a_definite_noun_is_replaced(name, policy):
+    assert _project(policy).pseudonymise(f"Vi så {name} i går.").text == (
+        "Vi så [PERSON_1] i går."
+    )
