@@ -139,7 +139,8 @@ class Record:
 
 
 _UNSET = object()
-#: What reading a record raises when its JSON is cut short or is not a record's.
+#: What reading a record raises when its JSON is cut short or is not a record's (one a
+#: codec cannot decode raises :class:`StoreError`).
 _BROKEN_RECORD = (ValueError, KeyError, TypeError, AttributeError)
 
 
@@ -613,7 +614,17 @@ def local_mapping_store(
     if codec is None:
         encode, decode = (lambda b: b), (lambda b: b)
     else:
-        encode, decode = codec
+        encode, codec_decode = codec
+
+        def decode(data: bytes) -> bytes:
+            try:
+                return codec_decode(data)
+            except Exception as e:  # whatever a caller's codec raises
+                raise StoreError(
+                    "a record cannot be decoded: this is not the key it was written under, "
+                    "or the record is damaged"
+                ) from e
+
     return dol.wrap_kvs(
         files,
         key_encoder=_safe_id,

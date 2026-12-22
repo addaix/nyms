@@ -470,14 +470,28 @@ def test_a_changed_spelling_in_the_manifest_is_ignored(tmp_path, spelling):
     assert list(_read(tmp_path / "back")) == ["Hans Jensen.md"]
 
 
-@pytest.mark.parametrize("date", ["20240305", "2024_03_05", "2024.03.05"])
+@pytest.mark.parametrize(
+    "date",
+    [
+        "20240305",
+        "2024_03_05",
+        "2024.03.05",
+        "2024_3_5",
+        "5_3_2024",
+        "05032024",
+        "240305",
+        "scan20240305101112",
+        "20240305T1011",
+    ],
+)
 def test_a_date_in_a_name_does_not_give_the_offset_away(tmp_path, date):
     from nyms.policy import Policy
 
     nym = Pseudonymiser("t", policy=Policy.narrative(), store={}, key=b"k" * 32)
     files = {f"{date} minutes.md": "Seen on 5 March 2024."}
     out, back = _there_and_back(tmp_path, nym, files)
-    assert "2024" not in " ".join(out).replace("_", "") and list(back) == list(files)
+    assert list(back) == list(files)
+    assert not any(d in " ".join(out) for d in ("2024", "0305", "0503", "3_5", "5_3"))
 
 
 def test_a_manifest_of_the_users_own_is_counted_as_left_out(tmp_path):
@@ -525,3 +539,46 @@ def test_what_a_killed_run_left_is_removed_and_nothing_else(tmp_path):
         p.name for p in tmp_path.glob(".nyms-partial-*.lock")
     }
     assert left == {f"{running.name}.lock"}
+
+
+def test_two_sources_under_one_name_are_told_apart_by_their_place(tmp_path):
+    _make(tmp_path / "in", {"Hans Jensen.md": "a", "Jensen.md": "b", "a.md": "c"})
+    with pytest.raises(ValueError, match="file 1 of the 3.*file 2 of the 3") as e:
+        pseudonymise_tree(
+            tmp_path / "in", tmp_path / "out", pseudonymiser=_nym("Hans Jensen")
+        )
+    assert "Jensen" not in str(e.value)
+
+
+def test_a_disk_without_locks_is_written_all_the_same(tmp_path, monkeypatch):
+    import nyms.tree
+
+    class NoLocks:
+        def __init__(self, *_, **__):
+            pass
+
+        def __enter__(self):
+            raise OSError(37, "No locks available")
+
+    monkeypatch.setattr(nyms.tree, "file_lock", NoLocks)
+    files = {"a.md": "Hans Jensen"}
+    assert _there_and_back(tmp_path, _nym("Hans Jensen"), files)[1] == files
+    assert not list(tmp_path.glob(".nyms-partial-*"))
+
+
+def test_a_folder_that_cannot_be_written_is_reported_without_its_path(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    real = Path.mkdir
+
+    def mkdir(self, *args, **kw):
+        if self.name.startswith(".nyms-partial-"):
+            raise OSError(30, "Read-only file system", str(self))
+        return real(self, *args, **kw)
+
+    _make(tmp_path / "in", {"a.md": "x"})
+    monkeypatch.setattr(Path, "mkdir", mkdir)
+    with pytest.raises(OSError, match="errno 30") as e:
+        pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=_nym())
+    assert str(tmp_path) not in str(e.value)
+    assert not list(tmp_path.glob(".nyms-partial-*"))
