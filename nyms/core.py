@@ -1755,9 +1755,18 @@ def _over_moved(
         return low in _BESIDE_NAMES and (word == low or low not in _CONJUNCTIONS)
 
     def is_name(part):
-        # a small word alone, stored, would be replaced everywhere in the project
-        low = part.casefold()
-        return low not in _BESIDE_NAMES and low not in _BESIDE_VALUES
+        # small words alone, stored, would be replaced everywhere in the project
+        words = re.findall(r"[^\W_]+", part.casefold())
+        return any(w not in _BESIDE_NAMES and w not in _BESIDE_VALUES for w in words)
+
+    def may_be_name(s, hit):
+        """Whether *s*, small words and moved values, holds more than a value ("from April",
+        the month left of a date): the words it covers may be a name."""
+        return s.entity_type != "DATE" and any(
+            (s.start < x or y < s.end)
+            and _is_words(text[max(x, s.start) : min(y, s.end)])
+            for x, y, _ in hit
+        )
 
     read_on = _meeting(spans, lambda s, o: s.overlaps(o) and not s.contains(o))
 
@@ -1784,6 +1793,8 @@ def _over_moved(
             continue
         left = pieces(s, hit)
         if not left:
+            if may_be_name(s, hit):
+                wide.append(widen(s, s.start, s.end))
             continue  # nothing but the moved value: it stays moved
         a, b = left[0]
         if (

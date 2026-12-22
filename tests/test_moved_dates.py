@@ -174,6 +174,30 @@ def test_a_known_name_read_as_a_date_and_reduced_to_a_month_is_hidden(text):
     assert "May" not in p.pseudonymise(text).text
 
 
+@pytest.mark.parametrize(
+    "text, reported, kind",
+    [
+        ("Vi fik det fra April 3 gange.", "fra April", "PERSON"),
+        ("We heard it from April 3 times.", "from April", "PERSON"),
+        ("Vi var hos June 12 gange.", "hos June", "PERSON"),
+        ("Dear April 3 reports came.", "Dear April", "ORG"),
+        ("Letter to April 3 times.", "to April", "ORG"),
+        ("Vi fik det fra May 12 2024 gange.", "fra May", "PERSON"),
+    ],
+)
+def test_a_small_word_and_a_month_that_may_be_a_name_are_hidden(text, reported, kind):
+    p = _p(MONTH, post_detectors=[_model((reported, kind))])
+    out = p.pseudonymise(text).text
+    assert reported.split()[1] not in out, out
+
+
+def test_two_small_words_beside_a_moved_date_are_no_name_either():
+    found = _model((r"Dear Mr [\d.]{10}", "PERSON"))
+    p = _p(Policy.narrative(), post_detectors=[found])
+    p.pseudonymise("Set Dear Mr 12.03.2024 nu.")
+    assert p.pseudonymise("Dear Mr Berg, hello.").text.startswith("Dear Mr ")
+
+
 @pytest.mark.parametrize("word", ["og", "and", "i", "Dr", "Dear"])
 def test_a_small_word_beside_a_moved_date_is_never_a_name_of_the_project(word):
     p = _p(
