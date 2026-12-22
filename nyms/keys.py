@@ -46,6 +46,8 @@ import secrets
 from functools import lru_cache
 from pathlib import Path
 
+from nyms.errors import OtherRootKeyError
+
 KEY_BYTES = 32
 DEFAULT_ENV_VAR = "NYMS_KEY"
 DEFAULT_ROOT_ENV_VAR = "NYMS_ROOT_KEY"
@@ -202,6 +204,9 @@ _ROOT_MARKER = (
 #: the line of the marker that tells a changed root key: ``check: <salt>:<digest>``
 _CHECK_LINE = re.compile(rb"^check: ([0-9a-f]{32}):([0-9a-f]{64})\s*$", re.MULTILINE)
 _CHECK_CONTEXT = b"nyms root marker v1:"
+#: what a Python without scrypt raises, or a system that refuses it its 32 MiB: the key is
+#: made without scrypt, so a project must go on without the check
+_NO_SCRYPT = (AttributeError, ValueError, MemoryError)
 
 
 @lru_cache(maxsize=32)
@@ -215,7 +220,7 @@ def _key_check(key: bytes, salt: bytes) -> str:
 
 def _fits_marker(marker: Path, key: bytes) -> bool | None:
     """Whether *key* is the one the *marker* was left for; ``None`` when it does not say (there
-    is none, it cannot be read, or it was made before it held a check)."""
+    is none, it cannot be read, or it holds no check) or scrypt cannot run here."""
     try:
         found = _CHECK_LINE.search(marker.read_bytes())
     except OSError:
@@ -223,20 +228,32 @@ def _fits_marker(marker: Path, key: bytes) -> bool | None:
     if found is None:
         return None
     salt, digest = (part.decode() for part in found.groups())
-    return hmac.compare_digest(_key_check(key, bytes.fromhex(salt)), digest)
+    try:
+        check = _key_check(key, bytes.fromhex(salt))
+    except _NO_SCRYPT:
+        return None
+    return hmac.compare_digest(check, digest)
 
 
 def _mark_rooted(marker: Path, key: bytes) -> None:
     """Leave the *marker*, or give one without a check its check. Where it cannot be written
-    (a read-only config folder) the key is still the right one, so the run goes on."""
-    salt = secrets.token_bytes(16)
-    check = f"check: {salt.hex()}:{_key_check(key, salt)}\n".encode()
+    (a read-only config folder) the key is still the right one, so the run goes on; where
+    scrypt cannot run, the marker is left without its check, for a later run to add."""
+
+    def check() -> bytes:
+        salt = secrets.token_bytes(16)
+        try:
+            return f"check: {salt.hex()}:{_key_check(key, salt)}\n".encode()
+        except _NO_SCRYPT:
+            return b""
+
     try:
         if not marker.exists():
-            _create_private(marker, _ROOT_MARKER + check, secret=False)
-        elif marker.read_bytes() == _ROOT_MARKER:  # nyms 0.0.77 to 0.0.82 left this
+            _create_private(marker, _ROOT_MARKER + check(), secret=False)
+        # nyms 0.0.77 to 0.0.82 left it so, and a copy may have changed its line ends
+        elif marker.read_bytes().replace(b"\r\n", b"\n") == _ROOT_MARKER:
             with marker.open("ab") as f:
-                f.write(check)
+                f.write(check())
     except OSError:
         pass
 
@@ -282,8 +299,9 @@ def resolve_key(
     when both environment variables are set, when either is set but empty, when
     a *passphrase* is given while the root is set, when the root is set for a project
     keyed by a passphrase, when a key or salt would be made for a project the root keys,
-    when the root is set for such a project and a key file has appeared since, or when the
-    root is another one than the project was keyed by.
+    when the root is set for such a project and a key file has appeared since, or
+    (:class:`~nyms.errors.OtherRootKeyError`) when the root is another one than the project
+    was keyed by.
     """
     raw = os.environ.get(env_var) if env_var else None
     root = os.environ.get(root_env_var) if env_var and root_env_var else None
@@ -333,14 +351,15 @@ def resolve_key(
             )
         key = derive_project_key(decode_key(root), project)
         fits = _fits_marker(marker, key)
-        if fits is False:
-            raise ValueError(
-                f"project {project!r} was keyed by another {root_env_var} than the one set "
-                "now, which would not read what was made under it: set the one it was, or, "
-                f"to start again under the new one, move {marker.name} away"
-            )
         if create and fits is None:
             _mark_rooted(marker, key)
+            fits = _fits_marker(marker, key)  # another run may have left its own first
+        if fits is False:
+            raise OtherRootKeyError(
+                f"project {project!r} was keyed by another {root_env_var} than the one set "
+                "now, under which its values would get other tokens: set the one it was, or, "
+                f"to go on under the one set now, move {marker.name} away"
+            )
         return key
     if passphrase is not None:
         salt_path = path.with_suffix(".salt")
