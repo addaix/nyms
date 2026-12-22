@@ -45,15 +45,38 @@ def test_the_last_pair_of_a_phone_is_no_day(policy, phone, after):
     assert p.reidentify(out).text == text
 
 
-@pytest.mark.parametrize(
-    "text", ["Ferie 20-21-22-23 juli 2024 nu", "Tlf. 20 12 34 56 juli 2024 nu"]
-)
-@pytest.mark.parametrize("policy", POLICIES[1:], ids=lambda p: p.name)
-def test_the_month_and_year_after_a_phone_are_a_date(policy, text):
+@by_name
+@pytest.mark.parametrize("gap", [" ", "\n", "\t", "\r\n", "\u202f"])
+@pytest.mark.parametrize("phone", ["20 12 34 56", "20-12-34-12", "+45 20 12 34 12"])
+def test_the_month_and_year_after_a_phone_stand_as_they_do_alone(policy, phone, gap):
+    """ "juni 2024" with no day is no date anywhere, so none here."""
     p = _p(policy)
-    outs = [p.pseudonymise(text).text for _ in range(2)]
-    assert outs == [f"{text.split()[0]} [PHONE_1] [DATE_1] nu"] * 2
-    assert p.reidentify(outs[0]).text == text
+    text = f"Tlf. {phone}{gap}juni 2024 og juni 2024 kom han"
+    out = p.pseudonymise(text).text
+    assert out == f"Tlf. [PHONE_1]{gap}juni 2024 og juni 2024 kom han"
+    assert p.reidentify(out).text == text
+    assert p.pseudonymise(out).text == out
+
+
+@by_name
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Tlf. 20 12 34 12. juni 2024",
+        "Tlf. +45 20 12 34 12. juni 2024",
+        "+45 20 12 34 23 of June Berg",
+        "Mobilnr.: 20 12 34 23rd June 2024",
+        "+45 20\u202f12\u202f34\u202f12 May Hansen",
+        "Tlf. 20\u200912\u200934\u200912 juni 2024",
+        "Tlf. +45\t20 12 34 12 juni 2024",
+        "+45 28\n05\n93\n23 June 24",
+    ],
+)
+def test_a_number_said_to_be_a_phone_is_one_before_a_month(policy, text):
+    p = _p(policy, "June Berg")
+    out = p.pseudonymise(text).text
+    assert "[PHONE_1]" in out and "34" not in out, out
+    assert p.reidentify(out).text == text
 
 
 def test_a_date_behind_one_that_is_read_again_is_not_left():
@@ -143,6 +166,8 @@ def test_a_moved_date_the_way_back_would_misread_is_replaced():
         "3-5, 7 March 2023",
         "March 3, 5 and 7",
         "March 3-5 and 7",
+        "3 March, 5 and 7",
+        "3. marts, 5. og 7",
     ],
 )
 def test_every_day_of_a_list_goes_with_its_date(text):
@@ -197,7 +222,7 @@ def test_the_same_list_again_gives_the_same_token(days):
 @pytest.mark.parametrize(
     "unit, tail",
     [
-        ("Hans May\n12. juni 2024. ", ""),
+        ("Hans May 1" + " Jan 2 Feb 3 Mar 4 Apr 5" * 2, ""),
         ("3 May 2024. ", "1, " * 3000 + "3 March 2023"),
     ],
 )

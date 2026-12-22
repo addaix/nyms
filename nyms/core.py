@@ -1026,14 +1026,19 @@ class Pseudonymiser:
                 ]
                 # where a cut date was, or one that such a date now runs into ("59 April" of
                 # "25.10.59 April 15, 1972"), and so on
-                there: list[Span] = gone
+                again_at, dates_at = _touching(again), _touching(dates)
+                there, seen, new = list(gone), set(), {}
                 while there:
-                    meets = _meeting(there, Span.overlaps)
-                    new = [s for s in again if meets(s)]
-                    raw += new
-                    again = [s for s in again if not meets(s)]
-                    runs_into = _meeting(new, Span.overlaps)
-                    there = [d for d in dates if runs_into(d)] if again else []
+                    d = there.pop()
+                    for s in again_at(d.start, d.end):
+                        if id(s) in new:
+                            continue
+                        new[id(s)] = s
+                        for o in dates_at(s.start, s.end):
+                            if id(o) not in seen:
+                                seen.add(id(o))
+                                there.append(o)
+                raw += new.values()
 
     def _decide_once(
         self,
@@ -1154,7 +1159,6 @@ class Pseudonymiser:
             text,
         )
         raw = [s for s in raw if id(s) not in in_a_phone]
-        raw += [left for left in in_a_phone.values() if left is not None]
         dates = [s for s in raw if s.entity_type == "DATE"]
         if dates:
             raw = [
@@ -1630,32 +1634,44 @@ def _cut_dates(raw: list[Span], accepted: list[Span], rejected: list[Span]) -> s
     return {id(d) for d in dates if crossed(d) and not on_a_date(d) and not held(d)}
 
 
-#: Four pairs with one separator between, as a phone is written and no date is; never over the
-#: cells of a table or the lines of a column.
-_FOUR_PAIRS = re.compile(r"(?:(?:\+|00)45[ \xa0.-]?)?\d\d([ \xa0.-])\d\d(?:\1\d\d){2}")
+#: Four pairs with one separator between, as a phone is written and no date is; over the cells
+#: of a table or the lines of a column only after a country code.
+_FOUR_PAIRS = re.compile(
+    r"(?:\+|00)45[\s.-]?\d\d([\s.-])\d\d(?:\1\d\d){2}"
+    r"|\d\d([^\S\t\n\r\f\v]|[.-])\d\d(?:\2\d\d){2}"
+)
 #: What follows a number that is a day ("23. juni", "23rd June", "the 23 of June").
 _ORDINAL = re.compile(r"\.|(?:st|nd|rd|th)\b|\s+of\b", re.IGNORECASE)
+#: What says that the number after it is a phone.
+_PHONE_LABEL = re.compile(
+    r"(?<!\w)(?:tlf|tel|telefon\w*|telephone|phone|mobile?|mobil\w*|mob|fax)"
+    r"(?:[ \xa0.]*(?:nr|no))?[ \xa0.:]*\Z",
+    re.IGNORECASE,
+)
 
 
-def _dates_in_phones(
-    phones: list[Span], dates: list[Span], text: str
-) -> dict[int, Span | None]:
-    """The *dates*, by id, whose day is the last pair of one of *phones* ("20 12 34 56 juni
-    2024") or its first ("Zerlinda May 92-88-54-09"), where the phone is written in four pairs
-    or no month has that day: the date is none, and giving way to it would leave the phone in
-    clear. Not where another phone stands clear of the date ("20 12 34 56 12 juni"), nor
-    where the number is marked as a day ("20 21 22 23. juni 2024").
-
-    Each with what the phone leaves of it when that names a year ("juni 2024"), which is still
-    a date, else ``None``."""
+def _dates_in_phones(phones: list[Span], dates: list[Span], text: str) -> set[int]:
+    """The ids of the *dates* whose day is the last pair of one of *phones* ("20 12 34 56
+    juni 2024") or its first ("Zerlinda May 92-88-54-09"), where the phone is written in four
+    pairs or no month has that day: the date is none, and giving way to it would leave the
+    phone in clear. Not where another phone stands clear of the date ("20 12 34 56 12
+    juni"), nor where the number is marked as a day and nothing says it is a phone ("Lokale 20
+    21 22 23. juni 2024")."""
     if not phones or not dates:
-        return {}
+        return set()
     near = _touching(phones)
+
+    def is_marked_a_day(p: Span) -> bool:
+        return (
+            _ORDINAL.match(text, p.end) is not None
+            and not p.text.startswith(("+", "00"))
+            and not _PHONE_LABEL.search(text, max(0, p.start - 20), p.start)
+        )
 
     def holds_day(p: Span, d: Span) -> bool:
         if p.start < d.start and p.end < d.end:
             day, clear = text[d.start : p.end], lambda q: q.end <= d.start
-            if _ORDINAL.match(text, p.end) and day.isdigit() and int(day) <= LAST_DAY:
+            if day.isdigit() and int(day) <= LAST_DAY and is_marked_a_day(p):
                 return False
         elif d.start < p.start and d.end < p.end:
             day, clear = text[p.start : d.end], lambda q: q.start >= d.end
@@ -1667,22 +1683,12 @@ def _dates_in_phones(
             and not any(clear(q) for q in near(p.start, p.end))
         )
 
-    out: dict[int, Span | None] = {}
-    for d in dates:
-        if not any(c.isalpha() for c in d.text):  # "1974-12-26" opens with its year
-            continue
-        held = [p for p in near(d.start, d.end) if holds_day(p, d)]
-        if not held:
-            continue
-        start = max([d.start, *(p.end for p in held if p.start < d.start)])
-        left = text[start : d.end].lstrip(" \xa0.")
-        dated = start > d.start and _A_YEAR.search(left)
-        out[id(d)] = (
-            replace(d, start=d.end - len(left), text=left, value=None)
-            if dated
-            else None
-        )
-    return out
+    return {
+        id(d)
+        for d in dates
+        if any(c.isalpha() for c in d.text)  # "1974-12-26" opens with its year
+        and any(holds_day(p, d) for p in near(d.start, d.end))
+    }
 
 
 def _is_day(span: Span) -> bool:

@@ -349,9 +349,9 @@ _AFTER_LIST = re.compile(
     r"^,\s*(\d{1,2})(?:st|nd|rd|th|\.)?"
     r"(?=((?:,\s*\d{1,2}(?:st|nd|rd|th|\.)?)*,?\s*(?:&|and|og)\s*\d{1,2})(?!\d|[.,]\d|\w))"
 )
-#: the date such a list follows: a month, then a day; after a year there are only counts
-#: ("3 March 2024, 12 and 14 year olds")
-_MONTH_THEN_DAY = re.compile(r"[^\W\d_]\.?\s*\d{1,2}(?:st|nd|rd|th|\.)?\Z")
+#: the date such a list follows ends with its month or with a day after it; after a year there
+#: are only counts ("3 March 2024, 12 and 14 year olds")
+_NO_YEAR = re.compile(r"[^\W\d_]\.?\s*(?:\d{1,2}(?:st|nd|rd|th|\.)?)?\Z")
 #: how far beside a day its neighbour in a range or list may stand, in characters, and how
 #: far on the "and" of a list is looked for
 _RANGE_REACH, _LIST_REACH = 12, 120
@@ -386,7 +386,7 @@ def range_parts(text: str, start: int, end: int) -> list[tuple[int, int]]:
             return m
         return None
 
-    opens_list = _MONTH_THEN_DAY.search(text[start:end]) is not None
+    opens_list = _NO_YEAR.search(text[start:end]) is not None
     before, after = [], []
     while True:
         base = max(0, start - _RANGE_REACH)
