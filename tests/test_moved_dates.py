@@ -149,6 +149,48 @@ def test_a_known_number_is_not_read_in_a_shifted_date():
     assert "[" not in out and p.reidentify(out).text == text
 
 
+MONTH = Policy(name="month", actions={"DATE": "month"})
+
+
+@pytest.mark.parametrize(
+    "text, name",
+    [
+        ("We called Xavro April 3 times.", "Xavro April"),
+        ("Seen by Xavro June 12.03.2024.", "Xavro June"),
+        ("Hos Quentil May 14.30 i dag.", "Quentil May"),
+    ],
+)
+def test_a_surname_read_as_a_date_and_reduced_to_a_month_is_hidden(text, name):
+    p = _p(MONTH, post_detectors=[_model((name, "PERSON"))])
+    out = p.pseudonymise(text).text
+    assert not any(w in out for w in name.split()), out
+
+
+@pytest.mark.parametrize(
+    "text", ["Hos May 12.03.2024 kom Mays mor.", "May fik May 12 nye bøger."]
+)
+def test_a_known_name_read_as_a_date_and_reduced_to_a_month_is_hidden(text):
+    p = _p(MONTH, names=["Anne May", "Lise May"], post_detectors=[lambda text: []])
+    assert "May" not in p.pseudonymise(text).text
+
+
+@pytest.mark.parametrize("word", ["og", "and", "i", "Dr", "Dear"])
+def test_a_small_word_beside_a_moved_date_is_never_a_name_of_the_project(word):
+    p = _p(
+        Policy.narrative(),
+        post_detectors=[_model((word + r" [\d.]{10}", "PERSON"))],
+    )
+    p.pseudonymise(f"Det var {word} 12.03.2024 nu.")
+    later = f"{word.capitalize()} i dag kom de."
+    assert p.pseudonymise(later).text == later
+
+
+def test_a_capitalised_or_beside_a_date_is_not_dropped_from_another_type():
+    p = _p(Policy.narrative(), post_detectors=[_model((r"[\d.]{10} Or", "ORG"))])
+    out = p.pseudonymise("Set 12.03.2024 Or Levy kom.").text
+    assert " Or " not in out
+
+
 @pytest.mark.parametrize("score", [0.3, 0.85])
 def test_a_name_beside_a_moved_date_is_replaced_whatever_its_score(score):
     def model(text):

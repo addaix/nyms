@@ -110,6 +110,7 @@ from nyms.lexicon import (
     BESIDE_NAMES as _BESIDE_NAMES,
     BESIDE_VALUES as _BESIDE_VALUES,
     BESIDE_VALUES_AND_NAMES as _BESIDE_VALUES_AND_NAMES,
+    CONJUNCTIONS as _CONJUNCTIONS,
     NAME_TITLES,
     NOT_NAMES,
     name_words,
@@ -525,7 +526,9 @@ class Pseudonymiser:
                     closed=closed,
                     dated=dated,
                     days=days,
-                    moved=[(a, b) for a, b, _ in moved_at],
+                    moved=[
+                        (a, b) for a, b, _ in moved_at if not _is_words(out[a:b])
+                    ],
                 )
                 found = [s for s in found if s.detector not in container_names]
                 # a date or amount the model found and the regex did not ("the spring of
@@ -1698,6 +1701,11 @@ def _around_tokens(
     return out
 
 
+def _is_words(moved: str) -> bool:
+    """Whether a moved value left only words, which may be a name: "April", a town."""
+    return not any(c.isdigit() or c == "*" for c in moved)
+
+
 def _over_moved(
     spans: list[Span], text: str, moved: list[tuple[int, int, str]]
 ) -> list[Span]:
@@ -1710,7 +1718,8 @@ def _over_moved(
     text beside a moved value are read apart from it: a small word ("hos", "Dear") is no
     part of any value (beside a name, only one that is never a name: "Per" is), and a name
     beside whole moved values is a name of its own, stored without them, so it is known
-    wherever it stands alone, unless another span reads on over it.
+    wherever it stands alone, unless another span reads on over it or the value is only words
+    (a date reduced to "April" may be the surname).
 
     >>> s = Span(5, 16, "PHONE", "12.05.23.56", 0.9, "model")
     >>> [(x.text, x.value) for x in _over_moved([s], "Tlf. 12.05.23.56", [(5, 13, "12.03.24")])]
@@ -1740,7 +1749,15 @@ def _over_moved(
     def is_small(word, entity_type):
         if entity_type == "PERSON":
             return word in _BESIDE_VALUES_AND_NAMES
-        return word in _BESIDE_VALUES or word.casefold() in _BESIDE_NAMES
+        if word in _BESIDE_VALUES:
+            return True
+        low = word.casefold()  # "Or" may be a name, "or" is not
+        return low in _BESIDE_NAMES and (word == low or low not in _CONJUNCTIONS)
+
+    def is_name(part):
+        # a small word alone, stored, would be replaced everywhere in the project
+        low = part.casefold()
+        return low not in _BESIDE_NAMES and low not in _BESIDE_VALUES
 
     read_on = _meeting(spans, lambda s, o: s.overlaps(o) and not s.contains(o))
 
@@ -1773,7 +1790,9 @@ def _over_moved(
             len(left) == 1
             and s.entity_type == "PERSON"
             and not read_on(s)
+            and is_name(text[a:b])
             and all(s.start <= x and y <= s.end for x, y, _ in hit)
+            and not any(_is_words(text[x:y]) for x, y, _ in hit)
             and not any(c.isdigit() for c in text[a:b])
             and all(text[i - 1 : i].isspace() for i in [a] if i > s.start)
             and all(text[i : i + 1].isspace() for i in [b] if i < s.end)
