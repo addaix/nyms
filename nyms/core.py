@@ -108,6 +108,9 @@ from nyms.quasi import (
 )
 from nyms.lexicon import (
     BESIDE_NAMES as _BESIDE_NAMES,
+    BESIDE_VALUES as _BESIDE_VALUES,
+    BESIDE_VALUES_AND_NAMES as _BESIDE_VALUES_AND_NAMES,
+    CONJUNCTIONS as _CONJUNCTIONS,
     NAME_TITLES,
     NOT_NAMES,
     name_words,
@@ -256,6 +259,9 @@ class Pseudonymiser:
             if detector_entity_type(d) in SHIELD_TYPES
             and not self.policy.wants(detector_entity_type(d))
         ]
+        # what a date gives way to, before the filter: without the phone detector, "12.03.24"
+        # of a phone nobody wants would be read as a date (nyms#135)
+        self._phones = phone_readers(self.detectors)
         if prefilter:
             self.detectors = self.policy.detector_filter(self.detectors)
         # a date action needs the regex date detector in stage 1: re-identification finds the
@@ -386,7 +392,8 @@ class Pseudonymiser:
         # as pseudonymise() resolves them: a declared name outranks the word lists
         text = normalise_text(text)
         found = resolve_overlaps(
-            detect_raw(text, self.detectors), not_names=self._not_names
+            detect_raw(text, self.detectors, phones=self._phones),
+            not_names=self._not_names,
         )
         return [part for span in found for part in split_name_above(span, text)]
 
@@ -397,7 +404,7 @@ class Pseudonymiser:
         text = normalise_text(text)
         # The detectors run once per text (a model detector costs a call): their spans are
         # reused by both passes; only the known-value detectors are rebuilt between passes.
-        raw = detect_raw(text, self.detectors)
+        raw = detect_raw(text, self.detectors, phones=self._phones)
         held: list[Span] = []
         if self.post_detectors:
             # a name read over a wide gap gives way to what is no person (_decide), and the
@@ -487,13 +494,11 @@ class Pseudonymiser:
                 ]
                 post_found = post_found + [s for s in left if not past(s)]
             post_raw = _over_moved(post_found, out, moved_at)
-            # a span widened over a moved value is always replaced: kept, the part past
-            # the moved value would stay in clear (a masked phone's last digits)
-            widened = {
-                (s.start, s.end)
-                for s in post_raw
-                if any(a < s.end and s.start < b for a, b, _ in moved_at)
-            }
+            # a span widened over a moved value, or read apart from it, is always replaced:
+            # kept, the part past the moved value would stay in clear (a masked phone's
+            # last digits)
+            as_found = {id(s) for s in post_found}
+            widened = {(s.start, s.end) for s in post_raw if id(s) not in as_found}
             container_names = {detector_name(d) for d in self._containers}
             # what stage 1 kept whole or moved, where no shared word is a name
             applied = replacements + transformed
@@ -507,7 +512,7 @@ class Pseudonymiser:
 
             moved = transformed or unread
             regex_found = {
-                "DATE": date_spans(out, phones=phone_readers(self.detectors))
+                "DATE": date_spans(out, phones=self._phones)
                 if moved
                 else [],
                 "AMOUNT": amount_spans(out) if moved else [],
@@ -521,6 +526,9 @@ class Pseudonymiser:
                     closed=closed,
                     dated=dated,
                     days=days,
+                    moved=[
+                        (a, b) for a, b, _ in moved_at if not _is_words(out[a:b])
+                    ],
                 )
                 found = [s for s in found if s.detector not in container_names]
                 # a date or amount the model found and the regex did not ("the spring of
@@ -850,14 +858,24 @@ class Pseudonymiser:
         closed: Iterable[tuple[int, int]] = (),
         dated: Iterable[tuple[int, int]] = (),
         days: Iterable[tuple[int, int]] = (),
+        moved: Iterable[tuple[int, int]] = (),
     ) -> tuple[list[Span], list[Span]]:
         """Resolve overlaps over every detector's spans (plus *raw*, spans already found), let
         the policy split them, then promote accepted spans nested inside kept ones (an
         identifier inside a kept URL). Last, a word several
         known people share takes the places nothing else covers; without *with_shared*,
         only where something cuts it (:meth:`_with_shared`, also for *closed*, *dated* and
-        *days*)."""
-        raw = list(raw) + detect_raw(text, detectors)
+        *days*). Nothing the project knows is read inside one of *moved*, the values stage 1
+        moved: "April" of a shifted date is a new month, not the person April."""
+        known = detect_raw(text, detectors)
+        if moved:
+            in_moved = _inside_any(moved)
+            known = [
+                s
+                for s in known
+                if s.detector not in KNOWN_NAME_DETECTORS or not in_moved(s)
+            ]
+        raw = list(raw) + known
         # a name read over a wide gap is the reading to give up where anything else was found:
         # "Anne Marie  DK 10150817" is a VAT number beside a name, "Anne  Holm & Lund A/S" a firm
         others = [s for s in raw if s.entity_type != "PERSON"]
@@ -905,14 +923,20 @@ class Pseudonymiser:
         ]
         # four digits a date ends on are its year, not a postcode ("3 March 2023 Hans Jensen"
         # is not the town "2023 Hans Jensen"); eight digits grouped like a date
-        # ("2023-03-01", "03.03.2023") are a date, not a phone number
+        # ("2023-03-01", "03.03.2023") are a date, not a phone number. A value the project
+        # holds that goes on past the date is no date: "12.03.24.56", once it is a phone,
+        # is that phone after a "+" too (nyms#133)
         dates = [s for s in raw if s.entity_type == "DATE"]
         if dates:
             raw = [
                 s
                 for s in raw
                 if s.entity_type not in DATE_YIELDING_TYPES
-                or not any(s.overlaps(d) for d in dates)
+                or not (met := [d for d in dates if s.overlaps(d)])
+                or (
+                    s.detector == "known_values"
+                    and all(s.contains(d) and s.length > d.length for d in met)
+                )
             ]
         winners = [
             part
@@ -1109,7 +1133,7 @@ class Pseudonymiser:
             return text, 0
         spans = [  # an allow-listed date was sent as it is
             s
-            for s in date_spans(text, phones=phone_readers(self.detectors))
+            for s in date_spans(text, phones=self._phones)
             if s.text.casefold().strip() not in self.policy.allow
         ]
         return shift_dates(text, -self._date_offset(action), spans=spans)
@@ -1677,6 +1701,11 @@ def _around_tokens(
     return out
 
 
+def _is_words(moved: str) -> bool:
+    """Whether a moved value left only words, which may be a name: "April", a town."""
+    return not any(c.isdigit() or c == "*" for c in moved)
+
+
 def _over_moved(
     spans: list[Span], text: str, moved: list[tuple[int, int, str]]
 ) -> list[Span]:
@@ -1685,13 +1714,21 @@ def _over_moved(
     already moved, and replaced it would come back moved. One that runs past a moved value
     ("12.05.23" of a shifted date, then ".56") covers the moved values it touches whole and
     stands for its text as it was before the move, so it is hidden and comes back as written
-    (never cut down to a fragment, which would leave the rest in clear, #135).
+    (never cut down to a fragment, which would leave the rest in clear, #135). Two kinds of
+    text beside a moved value are read apart from it: a small word ("hos", "Dear") is no
+    part of any value (beside a name, only one that is never a name: "Per" is), and a name
+    beside whole moved values is a name of its own, stored without them, so it is known
+    wherever it stands alone, unless another span reads on over it or the value is only words
+    (a date reduced to "April" may be the surname).
 
     >>> s = Span(5, 16, "PHONE", "12.05.23.56", 0.9, "model")
     >>> [(x.text, x.value) for x in _over_moved([s], "Tlf. 12.05.23.56", [(5, 13, "12.03.24")])]
     [('12.05.23.56', '12.03.24.56')]
     >>> _over_moved([Span(0, 10, "PHONE", "12.05.2023")], "12.05.2023", [(0, 10, "12.03.2024")])
     []
+    >>> s = Span(0, 16, "PERSON", "12.05.2023 xavro", 0.9, "model")
+    >>> [(x.start, x.text, x.value) for x in _over_moved([s], s.text, [(0, 10, "12.03.2024")])]
+    [(11, 'xavro', None)]
     """
 
     def hits(start, end):
@@ -1709,16 +1746,70 @@ def _over_moved(
             s, start=start, end=end, text=text[start:end], value="".join(original)
         )
 
+    def is_small(word, entity_type):
+        if entity_type == "PERSON":
+            return word in _BESIDE_VALUES_AND_NAMES
+        if word in _BESIDE_VALUES:
+            return True
+        low = word.casefold()  # "Or" may be a name, "or" is not
+        return low in _BESIDE_NAMES and (word == low or low not in _CONJUNCTIONS)
+
+    def is_name(part):
+        # small words alone, stored, would be replaced everywhere in the project
+        words = re.findall(r"[^\W_]+", part.casefold())
+        return any(w not in _BESIDE_NAMES and w not in _BESIDE_VALUES for w in words)
+
+    def may_be_name(s, hit):
+        """Whether *s*, small words and moved values, holds more than a value ("from April",
+        the month left of a date): the words it covers may be a name."""
+        return s.entity_type != "DATE" and any(
+            (s.start < x or y < s.end)
+            and _is_words(text[max(x, s.start) : min(y, s.end)])
+            for x, y, _ in hit
+        )
+
+    read_on = _meeting(spans, lambda s, o: s.overlaps(o) and not s.contains(o))
+
+    def pieces(s, hit):
+        """The parts of *s* outside the values of *hit*, without the small words at their
+        ends; a part of small words only is none."""
+        cuts = [s.start, *(e for a, b, _ in hit for e in (a, b)), s.end]
+        found = []
+        for a, b in zip(cuts[::2], cuts[1::2]):
+            words = [
+                m
+                for m in re.finditer(r"[^\W_]+", text[a : max(a, b)])
+                if not is_small(m.group(), s.entity_type)
+            ]
+            if words:
+                found.append((a + words[0].start(), a + words[-1].end()))
+        return found
+
     out, wide = [], []
     for s in spans:
         hit = hits(s.start, s.end)
         if not hit:
             out.append(s)
-        elif not all(
-            any(a <= i < b for a, b, _ in hit)
-            for i in range(s.start, s.end)
-            if text[i].isalnum()
-        ):  # (one with only the moved value is dropped: it stays moved)
+            continue
+        left = pieces(s, hit)
+        if not left:
+            if may_be_name(s, hit):
+                wide.append(widen(s, s.start, s.end))
+            continue  # nothing but the moved value: it stays moved
+        a, b = left[0]
+        if (
+            len(left) == 1
+            and s.entity_type == "PERSON"
+            and not read_on(s)
+            and is_name(text[a:b])
+            and all(s.start <= x and y <= s.end for x, y, _ in hit)
+            and not any(_is_words(text[x:y]) for x, y, _ in hit)
+            and not any(c.isdigit() for c in text[a:b])
+            and all(text[i - 1 : i].isspace() for i in [a] if i > s.start)
+            and all(text[i : i + 1].isspace() for i in [b] if i < s.end)
+        ):
+            out.append(replace(s, start=a, end=b, text=text[a:b], value=None))
+        else:
             wide.append(widen(s, s.start, s.end))
     # a widened span takes in every span it now overlaps (spans on both sides of one moved
     # value, a span of another type): one span, not two, since a longer span would win over
