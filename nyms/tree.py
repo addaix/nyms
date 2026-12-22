@@ -260,7 +260,9 @@ def _spelling(written: str, value: str) -> tuple[int, int, str, list[str]] | Non
 _WORD = re.compile(r"[^\W_]+")
 
 
-def _spelled(value: str, first: int, count: int, case: str, gaps: list[str]) -> str | None:
+def _spelled(
+    value: str, first: int, count: int, case: str, gaps: list[str]
+) -> str | None:
     """The words of *value* that a :func:`_spelling` says, or ``None`` when it does not fit
     (a manifest is only a file in a folder: anyone may have changed it)."""
     words = _WORD.findall(value)
@@ -308,7 +310,9 @@ def _pseudonymise_name(stem: str, p: Pseudonymiser) -> tuple[str, list[Spelling]
     return out + stem[done:], spellings, len(runs)
 
 
-def _restore_name(stem: str, p: Pseudonymiser, spellings: Mapping[int, tuple] = {}) -> str:
+def _restore_name(
+    stem: str, p: Pseudonymiser, spellings: Mapping[int, tuple] = {}
+) -> str:
     """Tokens back to their values, as *spellings* (by the token's offset) says they were
     written; nothing else in a name is touched (no date moves)."""
     originals = {r.surrogate: r.original for r in p.mapping.records()}
@@ -324,7 +328,9 @@ def _restore_name(stem: str, p: Pseudonymiser, spellings: Mapping[int, tuple] = 
     return re.sub("|".join(map(re.escape, longest_first)), original, stem)
 
 
-def _recorded_spellings(manifest: dict | None) -> dict[tuple[str, int], dict[int, tuple]]:
+def _recorded_spellings(
+    manifest: dict | None,
+) -> dict[tuple[str, int], dict[int, tuple]]:
     """``{(path, component): {offset: spelling}}`` from a manifest; what is malformed in it is
     left out."""
     found: dict[tuple[str, int], dict[int, tuple]] = {}
@@ -332,7 +338,9 @@ def _recorded_spellings(manifest: dict | None) -> dict[tuple[str, int], dict[int
     for entry in files if isinstance(files, list) else ():
         try:
             path = unicodedata.normalize("NFC", entry["path"])
-            for component, offset, first, count, case, gaps in entry.get("spelling", ()):
+            for component, offset, first, count, case, gaps in entry.get(
+                "spelling", ()
+            ):
                 numbers = (component, offset, first, count)
                 if (
                     all(type(n) is int for n in numbers)
@@ -504,7 +512,9 @@ def _check_targets(targets: list[str], shown: list[str] | None = None) -> None:
         key = tuple(map(_folded, parts))
         if key in files:
             both = " and ".join(dict.fromkeys((files[key], path)))
-            raise ValueError(f"two source files would both be written under one name: {both}")
+            raise ValueError(
+                f"two source files would both be written under one name: {both}"
+            )
         files[key] = path
         folders.update({key[:i]: path for i in range(1, len(key))})
     if both := files.keys() & folders.keys():
@@ -543,7 +553,9 @@ def _alive(staging: Path) -> Iterator[None]:
     kill it does not. The lock file gets the name that is looked for only once it is held. On
     a disk without locks there is no such file, and a partial folder is never cleaned."""
     lock = Path(f"{staging}.lock")
-    fresh = lock if os.name == "nt" else Path(f"{staging}.new")  # Windows: no open renames
+    fresh = (
+        lock if os.name == "nt" else Path(f"{staging}.new")
+    )  # Windows: no open renames
     held = file_lock(fresh)
     try:
         held.__enter__()
@@ -580,7 +592,9 @@ def _write_all(
     failed, failure = False, None
     try:
         with _alive(staging):
-            _write_staged(staging, out, files, folder_mode=folder_mode, file_mode=file_mode)
+            _write_staged(
+                staging, out, files, folder_mode=folder_mode, file_mode=file_mode
+            )
     except OSError as e:
         failed, failure = True, e.errno
     if failed:  # raised here so that no path travels with the error
