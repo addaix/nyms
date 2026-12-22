@@ -75,7 +75,7 @@ from urllib.parse import quote
 from nyms.core import NAME_TITLES, Pseudonymiser
 from nyms.detect import uses_crlf
 from nyms.documents import EXTRACTORS
-from nyms.errors import MappingChangedWarning
+from nyms.errors import MappingChangedWarning, OtherRootKeyError
 from nyms.mapping import file_lock
 from nyms.markdown import SUFFIXES as MARKDOWN_SUFFIXES
 from nyms.markdown import front_matter, link_targets
@@ -1092,14 +1092,17 @@ def _mapping_check(manifest: dict | None, p: Pseudonymiser) -> str:
     if was is None:
         return "not recorded"
     if was_key is not None:
-        key = _key_or_none(p)
-        status = (
-            "no key"
-            if key is None
-            else "other key"
-            if was_key != _key_id(key, nonce)
-            else None
-        )
+        try:
+            key = p.existing_key()
+        except OtherRootKeyError:
+            status = "other key"
+        except (ValueError, OSError):
+            status = "no key"
+        else:
+            if key is None:
+                status = "no key"
+            else:
+                status = None if was_key == _key_id(key, nonce) else "other key"
     else:
         key = p.state_secret()
         status = "no key" if key is None else None

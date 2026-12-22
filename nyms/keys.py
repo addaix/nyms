@@ -12,7 +12,9 @@ mapping store's directory. Resolution order of :func:`resolve_key`:
    passphrase is refused, so what was made before the root stays readable. The first time the
    root keys a project, a marker (``<project>.root``, which holds no key) is left where
    its key file would be: from then on a run without the root refuses to make a random key for
-   it, and a run with the root refuses a key file that appeared since;
+   it, a run with the root refuses a key file that appeared since, and a run whose root gives
+   the project another key (a changed root) is refused too: the marker holds a check of the
+   key (:func:`_key_check`), which says neither the key nor the root;
 2. a per-project key file under the user's config dir (``~/.config/nyms/keys/<project>.key``,
    mode 0600), created with 32 random bytes on first use;
 3. a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt
@@ -41,7 +43,10 @@ import hmac
 import os
 import re
 import secrets
+from functools import lru_cache
 from pathlib import Path
+
+from nyms.errors import OtherRootKeyError
 
 KEY_BYTES = 32
 DEFAULT_ENV_VAR = "NYMS_KEY"
@@ -196,13 +201,59 @@ _ROOT_MARKER = (
     b"one.\n"
 )
 
+#: the line of the marker that tells a changed root key: ``check: <salt>:<digest>``
+_CHECK_LINE = re.compile(rb"^check: ([0-9a-f]{32}):([0-9a-f]{64})\s*$", re.MULTILINE)
+_CHECK_CONTEXT = b"nyms root marker v1:"
+#: what a Python without scrypt raises, or a system that refuses it its 32 MiB: the key is
+#: made without scrypt, so a project must go on without the check
+_NO_SCRYPT = (AttributeError, ValueError, MemoryError)
 
-def _mark_rooted(marker: Path) -> None:
-    """Leave the *marker*. Where it cannot be written (a read-only config folder) the key is
-    still the right one, so the run goes on without it."""
+
+@lru_cache(maxsize=32)
+def _key_check(key: bytes, salt: bytes) -> str:
+    """What the marker holds of a project's *key*: its scrypt digest over a random *salt*, so
+    that a root someone chose badly is no cheaper to guess from it than a passphrase, and
+    that two projects under one root cannot be linked by it. Kept per process, since a run
+    asks for its key many times."""
+    return derive_key(key.hex(), salt=_CHECK_CONTEXT + salt).hex()
+
+
+def _fits_marker(marker: Path, key: bytes) -> bool | None:
+    """Whether *key* is the one the *marker* was left for; ``None`` when it does not say (there
+    is none, it cannot be read, or it holds no check) or scrypt cannot run here."""
+    try:
+        found = _CHECK_LINE.search(marker.read_bytes())
+    except OSError:
+        return None
+    if found is None:
+        return None
+    salt, digest = (part.decode() for part in found.groups())
+    try:
+        check = _key_check(key, bytes.fromhex(salt))
+    except _NO_SCRYPT:
+        return None
+    return hmac.compare_digest(check, digest)
+
+
+def _mark_rooted(marker: Path, key: bytes) -> None:
+    """Leave the *marker*, or give one without a check its check. Where it cannot be written
+    (a read-only config folder) the key is still the right one, so the run goes on; where
+    scrypt cannot run, the marker is left without its check, for a later run to add."""
+
+    def check() -> bytes:
+        salt = secrets.token_bytes(16)
+        try:
+            return f"check: {salt.hex()}:{_key_check(key, salt)}\n".encode()
+        except _NO_SCRYPT:
+            return b""
+
     try:
         if not marker.exists():
-            _create_private(marker, _ROOT_MARKER, secret=False)
+            _create_private(marker, _ROOT_MARKER + check(), secret=False)
+        # nyms 0.0.77 to 0.0.82 left it so, and a copy may have changed its line ends
+        elif marker.read_bytes().replace(b"\r\n", b"\n") == _ROOT_MARKER:
+            with marker.open("ab") as f:
+                f.write(check())
     except OSError:
         pass
 
@@ -247,8 +298,10 @@ def resolve_key(
     Raises ``FileNotFoundError`` when no key exists and *create* is false, ``ValueError``
     when both environment variables are set, when either is set but empty, when
     a *passphrase* is given while the root is set, when the root is set for a project
-    keyed by a passphrase, when a key or salt would be made for a project the root keys, or
-    when the root is set for such a project and a key file has appeared since.
+    keyed by a passphrase, when a key or salt would be made for a project the root keys,
+    when the root is set for such a project and a key file has appeared since, or
+    (:class:`~nyms.errors.OtherRootKeyError`) when the root is another one than the project
+    was keyed by.
     """
     raw = os.environ.get(env_var) if env_var else None
     root = os.environ.get(root_env_var) if env_var and root_env_var else None
@@ -297,8 +350,16 @@ def resolve_key(
                 "and pass the passphrase"
             )
         key = derive_project_key(decode_key(root), project)
-        if create:
-            _mark_rooted(marker)
+        fits = _fits_marker(marker, key)
+        if create and fits is None:
+            _mark_rooted(marker, key)
+            fits = _fits_marker(marker, key)  # another run may have left its own first
+        if fits is False:
+            raise OtherRootKeyError(
+                f"project {project!r} was keyed by another {root_env_var} than the one set "
+                "now, under which its values would get other tokens: set the one it was, or, "
+                f"to go on under the one set now, move {marker.name} away"
+            )
         return key
     if passphrase is not None:
         salt_path = path.with_suffix(".salt")

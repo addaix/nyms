@@ -19,3 +19,7 @@ class DamagedRecordWarning(UserWarning):
 class MappingChangedWarning(UserWarning):
     """What is being restored was written under another state of the mapping (records added
     or set aside since) or another key: check what came back."""
+
+
+class OtherRootKeyError(ValueError):
+    """The root key set now is another one than the project was keyed by."""
