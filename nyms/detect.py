@@ -389,7 +389,10 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
         for s in _cut_below_declared(whole, declared, text)
         for part in _line_by_line(s, text)
     ]
-    found = [_with_initials(_as_on_one_line(s, text), text) for s in found]
+    found = [_as_on_one_line(s, text) for s in found]
+    # beside the surname, not instead of it: one inside a company nothing hides ("M. Holm" on
+    # the line above it) still has to be found there
+    found += [longer for s in found if (longer := _with_initials(s, text))]
     # a weak name gives way to any of them as it is, and the resolver keeps its words
     sure = [s.entity_type == "PERSON" and s.score >= WEAK_SCORE for s in found]
     names = [part for s, name in zip(found, sure) if name for part in _lines(s)]
@@ -435,20 +438,20 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
     return rest + ended
 
 
-def _with_initials(span: Span, text: str) -> Span:
+def _with_initials(span: Span, text: str) -> Span | None:
     """The surname of the one person who has it, with the initials before it when they are
     that person's: "M. Holm" is Mette Holm where "M." alone would stay in clear."""
     if not span.value or " " in span.text or " " not in span.value:
-        return span
+        return None
     before = _INITIALS_BEFORE.search(text, max(0, span.start - 9), span.start)
     if not before or not fold_apostrophes(span.value).casefold().endswith(
         fold_apostrophes(span.text).casefold()
     ):
-        return span
+        return None
     given = [w[0].casefold() for w in re.split(r"[\s\-]+", span.value)[:-1] if w]
     initials = re.findall(r"\w", before[0].casefold())
     if initials[0] != given[0] or not set(initials) <= set(given):
-        return span
+        return None
     return replace(span, start=before.start(), text=text[before.start() : span.end])
 
 
