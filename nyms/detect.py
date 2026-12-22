@@ -334,30 +334,22 @@ def lone_surnames_last(
 ) -> list[Span]:
     """*found* without the surnames read alone (:func:`_listed_surname`) that belong to a
     longer name, there or elsewhere in the text: "Jensens" after "Jan Jensen" is that Jan's,
-    which what the project knows says (:func:`known_value_detectors`), and so is "J. Jensen",
-    but not "P. Jensen". The names that count are those that *accepts* takes."""
+    which what the project knows says (:func:`known_value_detectors`). The names that count
+    are those that *accepts* takes."""
     if not any(s.detector == LISTED_SURNAME_DETECTOR for s in found):
         return found
-    names = [
-        s
+    names = {
+        (s.value or s.text).casefold()
         for s in found
         if s.entity_type == "PERSON"
         and s.detector != LISTED_SURNAME_DETECTOR
         and accepts(s)
-    ]
-    given: dict[str, list[list[str]]] = {}  # {surname: the names before it, per person}
-    for name in {(s.value or s.text).casefold() for s in names}:
-        words = [w for w in re.split(r"[\s\-]+", name) if w]
-        for i, word in enumerate(words[1:], 1):
-            given.setdefault(word, []).append(words[:i])
-
-    def is_theirs(s: Span) -> bool:
-        *initials, surname = re.findall(r"[^\W_]+", s.text.casefold())
-        owners = given.get(surname, ())
-        return any(not initials or _initials_of(initials, g) for g in owners)
-
+    }
+    surnames = {w for name in names for w in re.split(r"[\s\-]+", name)[1:]}
     return [
-        s for s in found if s.detector != LISTED_SURNAME_DETECTOR or not is_theirs(s)
+        s
+        for s in found
+        if s.detector != LISTED_SURNAME_DETECTOR or s.text.casefold() not in surnames
     ]
 
 
@@ -375,13 +367,6 @@ def _without_genitive(span: Span) -> Span:
     if re.split(r"[\s\-.]+", stem)[-1].casefold() not in bundled_surnames():
         return span
     return replace(span, end=span.start + len(stem), text=stem)
-
-
-def of_same_initials(lettered: str, name: str) -> bool:
-    """Whether "M. Jensen" can be the person *name*."""
-    *initials, _ = re.findall(r"[^\W_]+", lettered.casefold())
-    given = [w for w in re.split(r"[\s\-.]+", name.casefold())[:-1] if w]
-    return bool(given) and _initials_of(initials, given)
 
 
 def _initials_of(initials: list[str], given: list[str]) -> bool:
@@ -1890,15 +1875,15 @@ def bundled_surnames(*languages: str) -> frozenset[str]:
 
 def _listed_surname(*languages: str) -> Detector:
     """A common surname with no first name or title before it ("Ifølge Pedersen", "Bager
-    Jensen"), and the initials before it ("M. Jensen"). Whatever other word stands before it
-    stays: at the start of a sentence nothing tells "Zerlinda Hansen" from "Yesterday Jensen",
-    and a word taken into a name would stand for that person from then on (nyms#109). No
+    Jensen"). Whatever stands before it stays, an initial too: at the start of a sentence
+    nothing tells "Zerlinda Hansen" from "Yesterday Jensen", and a word taken into a name
+    would stand for that person from then on (nyms#109). No
     stronger than a guess, so a company, an address or a model's reading wins. Not the
     company named after someone ("Jensens Bøfhus", "Hansen & Søn").
 
     >>> d = _listed_surname("da")
     >>> [s.text for s in d("Bager Jensen kender M. Hansen. Pedersens bil. Jensens Bøfhus.")]
-    ['Jensen', 'M. Hansen', 'Pedersen']
+    ['Jensen', 'Hansen', 'Pedersen']
     """
     words = sorted(bundled_surnames(*languages), key=len, reverse=True)
     alt = "|".join(
@@ -1909,8 +1894,7 @@ def _listed_surname(*languages: str) -> Detector:
         LISTED_SURNAME_DETECTOR,
         "PERSON",
         re.compile(
-            rf"(?<![\w\-'\u2019&@/.])(?P<name>(?:(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
-            rf"(?=(?:{alt})(?!{_HSPACE}+[{_UC}][{_LC}])))?(?:{alt}))"
+            rf"(?<![\w\-'\u2019&@/.])(?P<name>{alt})"
             rf"(?=(?:['\u2019]?[sS](?!{_HSPACE}+[{_UC}])|['\u2019](?![{_UC}{_LC}]))?"
             rf"(?![\w\-'\u2019@/]|\.\w|{_HSPACE}*&|{_HSPACE}+{_ORG_SUFFIX}(?!\w)))"
         ),

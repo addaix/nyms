@@ -52,7 +52,7 @@ def _run(*texts, names=(), policy=None, exact=True, **kwargs):
             "Jensen, Hansen og Larsen kom.",
             "[PERSON_1], [PERSON_2] og [PERSON_3] kom.",
         ),
-        ("M. Jensen ringede.", "[PERSON_1] ringede."),
+        ("M. Jensen ringede.", "M. [PERSON_1] ringede."),
     ],
 )
 def test_a_listed_surname_alone_is_hidden_and_the_word_before_it_stays(text, out):
@@ -180,9 +180,46 @@ def test_a_surname_after_the_genitive_of_a_name_is_hidden():
     assert "Jensen" not in out
 
 
-def test_another_initial_is_another_person():
-    (out,), kept = _run("Mette Jensen kom. P. Jensen gik.")
-    assert out == "[PERSON_1] kom. [PERSON_2] gik." and kept[1] == "P. Jensen"
+@pytest.mark.parametrize("second_stage", [[], [NOTHING]])
+@pytest.mark.parametrize(
+    ("texts", "last"),
+    [
+        (
+            ["Vi talte med M. Jensen i dag.", "Ifølge Jensen er alt klar. Jensen gik."],
+            "Ifølge [PERSON_1] er alt klar. [PERSON_1] gik.",
+        ),
+        (
+            ["Vi talte med M. Jensen i dag.", "Bager Jensen skrev. Jensen er enig."],
+            "Bager [PERSON_1] skrev. [PERSON_1] er enig.",
+        ),
+        (
+            ["M. Jensen skrev i går. Vi har svaret Fru Jensen."],
+            "M. [PERSON_1] skrev i går. Vi har svaret Fru [PERSON_1].",
+        ),
+    ],
+)
+def test_one_person_is_not_cut_in_two(texts, last, second_stage):
+    assert _run(*texts, exact=False, post_detectors=second_stage)[0][-1] == last
+
+
+@pytest.mark.parametrize("second_stage", [[], [NOTHING]])
+@pytest.mark.parametrize(
+    "later",
+    [
+        "Hr. Jensens brev er modtaget.",
+        "Jensens bil.",
+        "Jensen ringede.",
+        "Ifølge Jensen kom vognen.",
+        "JENSEN MØDTE OP.",
+    ],
+)
+def test_a_token_of_an_older_project_keeps_its_meaning(later, second_stage):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, post_detectors=second_stage)
+    token = p.mapping.add("PERSON", "Jensens")  # "Hr. Jensens bil", stored with its "s"
+    out = p.pseudonymise(later).text
+    assert "jensen" not in out.casefold()
+    assert p.reidentify(f"Hr. {token} bil").text == "Hr. Jensens bil"
+    assert p.reidentify(out).text == later
 
 
 @pytest.mark.parametrize("names", [[], ["Mette Jensen"]])
@@ -207,7 +244,7 @@ def test_no_letter_is_stored_when_a_second_stage_follows(names):
     ],
 )
 def test_dotted_initials_stand_for_no_one(texts):
-    outs, _ = _run(*texts)
+    outs, _ = _run(*texts, exact=False)
     assert re.search(r"(H\.C|C\.F|P\.S|A\.P)\.? \w|A\.P\Z", outs[-1])
 
 
@@ -259,6 +296,8 @@ def test_a_company_with_a_surname_is_no_person_where_companies_stay():
         ["P. Hansen ringede.", "Per Hansen ringede. Vi så Per Hansen."],
         ["Vi har modtaget Hr. Hansens klage. Hansen bor i Aarhus."],
         ["Hr. Jensens bil holder her.", "Jensen kom."],
+        ["Vi har set M. Jensens bil i dag.", "M. Jensen kom."],
+        ["Fru A.B. Jensens klage.", "A.B. Jensen har klaget."],
         ["Vi så Hansen Møller i går. M. Hansen Møller gik."],
     ],
 )
@@ -266,7 +305,7 @@ def test_no_one_gets_the_surname_or_the_genitive_of_another(texts, second_stage)
     _run(*texts, post_detectors=second_stage)
 
 
-def test_a_surname_stored_beside_its_initials_does_not_cut_a_later_full_name():
+def test_a_surname_read_after_an_initial_does_not_cut_a_later_full_name():
     outs, kept = _run("K. Hansen kom. Hansen gik.", "Vi så Zerlinda Hansen i dag.")
     assert re.fullmatch(r"Vi så \[PERSON_\d\] i dag\.", outs[1])
     assert "Zerlinda Hansen" in kept
@@ -282,23 +321,11 @@ def test_a_known_surname_stays_hidden_where_no_other_reading_is_accepted():
     assert "Jensen" not in out
 
 
-def test_the_names_of_a_long_transcript_are_read_once():
-    turn = "Mette Jensen: Jeg er enig i det.\nP. Jensen: Det er jeg ikke.\n"
-    scans = 0
-
-    def accepts(span):
-        nonlocal scans
-        scans += 1
-        return True
-
-    names = [
-        Span(m.start(), m.end(), "PERSON", m[0], 0.9, "heuristic_name")
-        for m in re.finditer("Mette Jensen", turn * 2000)
-    ]
-    lone = [
-        Span(m.start(), m.end(), "PERSON", m[0], 0.5, "listed_surname")
-        for m in re.finditer(r"P\. Jensen", turn * 2000)
-    ]
+def test_the_time_for_a_long_transcript_grows_with_its_length():
+    names, lone = (
+        [Span(i, i + len(t), "PERSON", t, 0.5, d) for i in range(0, 400_000, 20)]
+        for t, d in (("Mette Jensen", "heuristic_name"), ("Hansen", "listed_surname"))
+    )
     start = time.perf_counter()
-    assert len(lone_surnames_last(names + lone, accepts)) == 4000
-    assert scans == 2000 and time.perf_counter() - start < 2
+    assert lone_surnames_last(names + lone) == names + lone
+    assert time.perf_counter() - start < 2
