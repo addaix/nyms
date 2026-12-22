@@ -426,7 +426,11 @@ PLACES = {
 
 def _places(**kw):
     return Pseudonymiser(
-        store={}, key=b"k" * 32, places=PLACES, policy=Policy.default(actions={"POSTCODE_CITY": "generalise"}), **kw
+        store={},
+        key=b"k" * 32,
+        places=PLACES,
+        policy=Policy.default(actions={"POSTCODE_CITY": "generalise"}),
+        **kw,
     )
 
 
@@ -451,9 +455,136 @@ def test_a_town_key_works_and_an_unknown_place_is_replaced_by_a_surrogate():
 
 def test_generalise_needs_a_hierarchy():
     with pytest.raises(ValueError, match="places="):
-        Pseudonymiser(store={}, policy=Policy.default(actions={"POSTCODE_CITY": "generalise"}))
+        Pseudonymiser(
+            store={}, policy=Policy.default(actions={"POSTCODE_CITY": "generalise"})
+        )
 
 
 def test_generalise_applies_to_places_only():
     with pytest.raises(ValueError):
         Policy.default(actions={"DATE": "generalise"})
+
+
+# --------------------------------------------------------------------------- nyms#135
+
+
+@pytest.mark.parametrize(
+    "text, reads",
+    [
+        (
+            "Mødet 12.03.2024",
+            r"\d{2}\.\d{2}\.\d{2,4}",
+        ),  # a model reads the moved date alone
+        ("Tlf. 12.03.24.56", r"\d{2}\.\d{2}\.\d{2,4}"),
+        ("Tlf. 12.03.24.56", r"\d{2}\.\d{2}\.\d{2}\.\d{2}"),  # the whole phone, past it
+        ("Tlf. 12.03.24.56 og 56 deltagere", r"\d{2}\.\d{2}\.\d{2}\.\d{2}"),
+    ],
+)
+def test_a_shifted_date_a_stage_2_detector_reads_as_a_phone_round_trips(text, reads):
+    import re as _re
+
+    from nyms import Pseudonymiser
+    from nyms.detect import default_detectors
+    from nyms.policy import Policy
+    from nyms.spans import Span
+
+    def model(t):  # a stub stage-2 detector that takes dotted numbers for phones
+        for m in _re.finditer(reads, t):
+            yield Span(m.start(), m.end(), "PHONE", m.group(0), 0.9, "stub")
+
+    no_phone = [d for d in default_detectors() if d.entity_type != "PHONE"]
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, policy=Policy.narrative(),
+        detectors=no_phone, post_detectors=[model],
+    )  # fmt: skip
+    out = p.pseudonymise(text).text
+    assert "12.03.2" not in out, out  # moved, or hidden
+    assert p.reidentify(out).text == text, out
+    stored = [r.original for r in p.mapping.records()]
+    assert all(len(v) >= 8 for v in stored), stored  # never a fragment ("56")
+    if reads.count("d{2}") == 4:  # the model's whole phone is hidden, not left shifted
+        assert not _re.search(r"\d{2}\.\d{2}", out), out
+        assert "56 deltagere" in out or "deltagere" not in text  # a later "56" stays
+
+
+def _stub_post(*pairs):
+    import re as _re
+
+    from nyms.spans import Span
+
+    def model(t):
+        for pattern, etype in pairs:
+            for m in _re.finditer(pattern, t):
+                yield Span(m.start(), m.end(), etype, m.group(0), 0.9, "stub")
+
+    return model
+
+
+def test_a_model_span_past_a_masked_value_is_replaced_not_kept():
+    from nyms import Pseudonymiser
+    from nyms.policy import Policy
+
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32,
+        policy=Policy.default(actions={"PHONE": "mask"}),
+        post_detectors=[_stub_post((r"56 78 99", "PHONE"))],
+    )  # fmt: skip
+    out = p.pseudonymise("Ring 12 34 56 78 99 nu.").text
+    assert "99" not in out and "56" not in out, out
+    # a masked value is never undone: the token stands for its masked form
+    assert all("12 34" not in r.original for r in p.mapping.records())
+
+
+def test_model_spans_on_both_sides_of_a_moved_value_become_one():
+    import re as _re
+
+    from nyms import Pseudonymiser
+    from nyms.detect import default_detectors
+    from nyms.policy import Policy
+
+    text = "Ring xavro 12.03.24.56 nu."
+    no_phone = [d for d in default_detectors() if d.entity_type != "PHONE"]
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, detectors=no_phone, policy=Policy.narrative(),
+        post_detectors=[_stub_post((r"xavro \d\d", "PERSON"), (r"\d\d\.\d\d$|\d\d\.56", "PHONE"))],
+    )  # fmt: skip
+    out = p.pseudonymise(text).text
+    bare = _re.sub(r"\[[A-Z]+_\d+\]", "", out)
+    assert "xavro" not in bare and not any(c.isdigit() for c in bare), out
+    assert p.reidentify(out).text == text
+
+
+def test_a_model_span_past_a_generalised_address_never_stores_its_token():
+    from nyms import Pseudonymiser
+    from nyms.policy import Policy
+
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32,
+        places={"1165": ["Copenhagen", "Capital Region", "Denmark"]},
+        policy=Policy.default(actions={"ADDRESS": "generalise"}),
+        post_detectors=[_stub_post((r"hagen xavro quentil", "PERSON"))],
+    )  # fmt: skip
+    out = p.pseudonymise(
+        "Hun bor på Nørregade 10, 1165 København K xavro quentil nu."
+    ).text
+    assert "xavro" not in out, out
+    stored = [r.original for r in p.mapping.records()]
+    assert not any("[" in v for v in stored), stored  # no token inside a value
+    assert not any("1165" in v for v in stored), stored  # generalised: never undone
+
+
+def test_a_widened_span_takes_in_a_span_of_another_type_it_overlaps():
+    from nyms import Pseudonymiser
+    from nyms.policy import Policy
+
+    text = "Beløb 1.000 kr xavro quentil betalte."
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32,
+        policy=Policy.default(actions={"AMOUNT": "scale"}),
+        post_detectors=[
+            _stub_post((r"kr xavro", "PERSON"), (r"xavro quentil", "ORG"))
+        ],
+    )  # fmt: skip
+    out = p.pseudonymise(text).text
+    assert "xavro" not in out and "quentil" not in out, out
+    assert p.reidentify(out).text == text, out
