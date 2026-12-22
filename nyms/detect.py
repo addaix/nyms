@@ -1734,7 +1734,8 @@ PHONE_WORDS = frozenset(
 )
 #: Nothing more on the line, and its end.
 _LINE_END = re.compile(r"[ \t\xa0,]*(?:\n|\Z)")
-_ALONE = re.compile(rf"{_LINE_END.pattern}|[.;:]?[ \t]*(?:\n|\Z)"
+_ALONE = re.compile(
+    rf"{_LINE_END.pattern}|[.;:]?[ \t]*(?:\n|\Z)"
     r"|,?[ \t]+(?:(?i:tlf|tel|telefon|mobil|phone)[.:]*[ \t]*)?[+(]?\d"
 )
 _NAME_STEP_RE = re.compile(_NAME_STEP)
