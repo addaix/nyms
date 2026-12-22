@@ -142,17 +142,20 @@ def derive_project_key(root: bytes, project: str) -> bytes:
     return hmac.new(pseudo_random, info + b"\x01", hashlib.sha256).digest()
 
 
-def _create_private(path: Path, data: bytes) -> None:
+def _create_private(path: Path, data: bytes, *, secret: bool = True) -> None:
     """Create *path* holding *data*, readable by its owner only, unless it already exists.
 
     It appears with its whole content: another process must never read a key that is still
-    being written. If two create it at once, the first one's content stays.
+    being written. If two create it at once, the first one's content stays. A
+    folder that was there is closed to others only for a *secret*.
     """
+    made = not path.parent.exists()
     path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        os.chmod(path.parent, 0o700)
-    except OSError:
-        pass
+    if secret or made:
+        try:
+            os.chmod(path.parent, 0o700)
+        except OSError:
+            pass
 
     def write_new(target: Path) -> None:
         fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -197,7 +200,7 @@ def _mark_rooted(marker: Path) -> None:
     still the right one, so the run goes on without it."""
     try:
         if not marker.exists():
-            _create_private(marker, _ROOT_MARKER)
+            _create_private(marker, _ROOT_MARKER, secret=False)
     except OSError:
         pass
 
@@ -267,7 +270,8 @@ def resolve_key(
             raise ValueError(
                 f"project {project!r} is keyed by the root key ({name}), which "
                 "is not in use here: a new key would not read what was made under it. Set "
-                f"{name}, or use another project"
+                f"{name}, pass the key yourself, or, to start again with a new key, move "
+                f"{marker.name} away"
             )
 
     if root is not None:

@@ -165,3 +165,12 @@ def test_a_disk_without_hard_links_still_gets_a_whole_key(monkeypatch, tmp_path)
         )
     assert len(keys) == 1 and len(keys.pop()) == 32
     assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_a_marker_leaves_the_mode_of_the_callers_folder(monkeypatch, tmp_path):
+    folder = tmp_path / "keys"
+    folder.mkdir(mode=0o755)
+    before = folder.stat().st_mode
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    resolve_key("p", key_dir=folder)
+    assert (folder / "p.root").exists() and folder.stat().st_mode == before
