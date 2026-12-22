@@ -19,7 +19,12 @@ def test_projects_get_different_stable_keys_from_the_root(monkeypatch, tmp_path)
     a, b = resolve_key("a"), resolve_key("b")
     assert a != b and a == resolve_key("a") == derive_project_key(ROOT, "a")
     assert ROOT not in (a, b)
-    assert not (tmp_path / "cfg").exists()  # nothing written
+    # a marker each, and no key
+    keys = tmp_path / "cfg" / "nyms" / "keys"
+    assert sorted(f.name for f in keys.iterdir()) == ["a.root", "b.root"]
+    for marker in keys.iterdir():
+        content = marker.read_bytes()
+        assert not any(k in content or k.hex().encode() in content for k in (a, b, ROOT))
 
 
 def test_the_derivation_is_fixed():
@@ -99,3 +104,73 @@ def test_an_empty_nyms_key_is_refused_not_replaced_by_a_random_key(monkeypatch, 
     with pytest.raises(ValueError, match="NYMS_KEY is set but empty"):
         resolve_key("p")
     assert not (tmp_path / "cfg").exists()
+
+
+def test_without_the_root_a_rooted_project_gets_no_random_key(monkeypatch, tmp_path):
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    key = resolve_key("p")
+    monkeypatch.delenv("NYMS_ROOT_KEY")
+    for kw in ({}, {"passphrase": "correct horse"}, {"env_var": None}):
+        with pytest.raises(ValueError, match="NYMS_ROOT_KEY"):
+            resolve_key("p", **kw)
+    with pytest.raises(FileNotFoundError):  # a run that would make no key is told so
+        resolve_key("p", create=False)
+    keys = tmp_path / "cfg" / "nyms" / "keys"
+    assert [f.name for f in keys.iterdir()] == ["p.root"]
+    assert resolve_key("other") != key  # and no other project is concerned
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    assert resolve_key("p") == key
+
+
+def test_a_key_file_that_appeared_after_the_root_is_refused(monkeypatch, tmp_path):
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    key = resolve_key("p")
+    late = tmp_path / "cfg" / "nyms" / "keys" / "p.key"
+    late.write_bytes(b"l" * 32)  # an older nyms without the root, say
+    with pytest.raises(ValueError, match="appeared since"):
+        resolve_key("p")
+    monkeypatch.delenv("NYMS_ROOT_KEY")
+    assert resolve_key("p") == b"l" * 32  # what was made under it is still readable
+    late.rename(late.with_suffix(".away"))
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    assert resolve_key("p") == key
+
+
+def test_a_run_that_makes_no_key_leaves_no_marker(monkeypatch, tmp_path):
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    assert resolve_key("p", create=False) == derive_project_key(ROOT, "p")
+    assert not (tmp_path / "cfg").exists()
+
+
+def test_a_marker_that_cannot_be_written_does_not_stop_the_root(monkeypatch, tmp_path):
+    (tmp_path / "file").write_bytes(b"")  # no folder can be made below it
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    key = resolve_key("p", key_dir=tmp_path / "file" / "keys")
+    assert key == derive_project_key(ROOT, "p")
+
+
+def test_a_disk_without_hard_links_still_gets_a_whole_key(monkeypatch, tmp_path):
+    import os
+    from concurrent.futures import ThreadPoolExecutor
+
+    def no_links(*_, **__):
+        raise PermissionError("no hard links here")
+
+    monkeypatch.setattr(os, "link", no_links)
+    with ThreadPoolExecutor(8) as pool:
+        keys = set(
+            pool.map(
+                lambda _: resolve_key("p", key_dir=tmp_path, env_var=None), range(64)
+            )
+        )
+    assert len(keys) == 1 and len(keys.pop()) == 32
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_a_marker_leaves_the_mode_of_the_callers_folder(monkeypatch, tmp_path):
+    folder = tmp_path / "keys"
+    folder.mkdir(mode=0o755)
+    before = folder.stat().st_mode
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    resolve_key("p", key_dir=folder)
+    assert (folder / "p.root").exists() and folder.stat().st_mode == before

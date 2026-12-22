@@ -57,6 +57,7 @@ from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, is_dataclass, replace
 from functools import cached_property
+from types import MappingProxyType
 
 from nyms.detect import (
     phone_readers,
@@ -1013,17 +1014,19 @@ class Pseudonymiser:
         inside = _contained_by(accepted)
         return accepted, [k for k in rejected if not inside(k)]
 
-    def reidentify(self, text: str, *, returned_as: str | None = None) -> Reidentified:
+    def reidentify(
+        self, text: str, *, written: Mapping[int, tuple[str, str]] = MappingProxyType({})
+    ) -> Reidentified:
         """Put the originals back in *text* (a model's answer, or the pseudonymised text
         itself). When *text* is exactly what this pseudonymiser recently returned (the
         document's own round trip), a value it wrote in more than one way (``Mette Holm``,
         then ``Mette\nHolm``) comes back as each occurrence was written; any other text
-        gets the stored original. *returned_as*: that returned text, when *text* is it with
-        parts taken out (:mod:`nyms.tree` restores link targets itself)."""
+        gets the stored original. *written* says it for single places, by the number of the
+        surrogate in *text* from 0: ``{number: (surrogate, how it was written)}``; one that
+        names another surrogate than stands there is ignored."""
         # a value written over two lines comes back with the line ends of the text it goes into
         crlf = uses_crlf(text)
-        returned = text if returned_as is None else returned_as
-        own = self._forms.get(_digest(returned.replace("\r\n", "\n")), {})
+        own = self._forms.get(_digest(text.replace("\r\n", "\n")), {})
         # dates first: the ones in the model's text are all moved ones (or computed from
         # them); a date a surrogate stands for comes back below, as it was, and stays put
         text, shifted_back = self._unshift(text)
@@ -1073,8 +1076,10 @@ class Pseudonymiser:
                     counts[sur] = counts.get(sur, 0) + 1
             forms = {k: v for k, v in own.items() if counts.get(k) == len(v)}
 
+        number = -1
+
         def sub(m: re.Match) -> str:
-            nonlocal count
+            nonlocal count, number
             hit = m.group(0)
             if m.lastgroup in ("titled", "alone"):
                 titled = m.lastgroup == "titled"
@@ -1096,7 +1101,10 @@ class Pseudonymiser:
             if original is None:
                 return hit
             count += 1
+            number += 1
             original = as_written(surrogate_of(m), original)
+            if number in written and written[number][0] == hit:
+                original = written[number][1]
             return original.replace("\n", "\r\n") if crlf else original
 
         restored = pattern.sub(sub, text)

@@ -4,8 +4,9 @@ A folder run (:mod:`nyms.tree`) reads a Markdown file as text, which misses two 
 name in a path or a URL is written as in a file name (``scans/hans-jensen_cpr.png``,
 ``Hans%20Jensen.pdf``), and a quoted value of the YAML at the top may be escaped.
 :func:`link_targets` finds the first, for the rule of file names; :func:`front_matter`
-the second, for the rule of YAML files. No parser and no dependency: what is found
-in a code block is treated as a link too, which hides at most a name more.
+the second, for the rule of YAML files. No parser and no dependency: a word with a ``/`` in it
+counts too, wherever it stands (a path in a code block), and so does what only looks like a
+link, since :mod:`nyms.tree` can undo whatever it does in one.
 
 >>> text = "![scan](scans/Hans_Jensen.png 'a title') and <https://example.com/hans-jensen>"
 >>> [text[a:b] for a, b, _ in link_targets(text)]
@@ -35,8 +36,12 @@ _OTHERS = re.compile(
     r"|\b(?:src|href)[ \t]{0,9}=[ \t]{0,9}(?:\"(?P<double>[^\"\n]*)\"|'(?P<single>[^'\n]*)')"
     # `one/word/of_code`, which is mostly a path or a name
     r"|`(?P<code>[^`\s]+)`"
+    # [[page|text]]
+    r"|\[\[(?P<wiki>[^\[\]|\n]+)(?=\||\]\])"
     # <https://...> and a URL in the text
-    rf"|(?P<url>\bhttps?://(?:[^\s<>\"'`()\[\]]|{_TOKEN})+)",
+    rf"|(?P<url>\bhttps?://(?:[^\s<>\"'`()\[\]]|{_TOKEN})+)"
+    # a path in the text or in a code block
+    rf"|(?<![^\s\"'=:,;(])(?P<path>(?:[^\s<>\"'`()\[\]/]|{_TOKEN}){{0,255}}/(?:[^\s<>\"'`()\[\]]|{_TOKEN})+)",
     re.MULTILINE,
 )
 _FRONT_MATTER = re.compile(
@@ -76,12 +81,12 @@ def _inline(text: str) -> Iterator[tuple[int, int, bool]]:
 
 def link_targets(text: str) -> list[tuple[int, int, bool]]:
     """``(start, end, may hold spaces)`` of every link target in *text*, in order and apart:
-    inline links and images, link definitions, ``src`` and ``href``, code spans of one word, and
-    URLs in the text."""
+    inline links and images, link definitions, wiki links, ``src`` and ``href``, code spans of one
+    word, and URLs and paths in the text."""
     found = list(_inline(text))
     for m in _OTHERS.finditer(text):
         kind = m.lastgroup
-        found.append((*m.span(kind), kind in ("angle", "double", "single", "code")))
+        found.append((*m.span(kind), kind in ("angle", "double", "single", "code", "wiki")))
     apart: list[tuple[int, int, bool]] = []
     for start, end, spaces in sorted(found, key=lambda t: (t[0], -t[1])):
         if start < end and (not apart or start >= apart[-1][1]):

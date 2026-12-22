@@ -105,7 +105,7 @@ def test_what_a_model_writes_comes_back_as_links_too(tmp_path):
     )
 
 
-def test_dates_in_targets_get_tokens_and_do_not_move(tmp_path):
+def test_a_compact_date_in_a_target_gets_a_token_and_any_other_moves(tmp_path):
     text = "Seen on 5 March 2024: [scan](scans/2024-03-05.png), [b](b/20240305_x.png)."
     out, back, _ = _run(tmp_path, _nym(Policy.narrative()), {"a.md": text})
     assert "2024-03-05" not in out["a.md"] and "20240305" not in out["a.md"]
@@ -146,7 +146,10 @@ def test_two_spellings_of_one_target_each_come_back(tmp_path):
     assert back["a.md"] == text
 
 
-@pytest.mark.parametrize("targets", [7, [7], [["x"]], [["files/[PERSON_1].md", [[0]]]]])
+@pytest.mark.parametrize("targets", [7, [7], [["x"]], [[8, "files/[PERSON_1].md", [[0]]]],
+    [[4, "files/[PERSON_1].md", [[6, [[0, 2, "lower", ["/../"], 0]]]]]],
+    [[4, "files/[PERSON_1].md", [[6, ["/../"]], [0, ["[PERSON_7]"]]]]],
+    [[4, "files/[PERSON_1].md", [[6, [[0, 2, "lower", ["_"], 1.0]]]]]]])
 def test_a_changed_manifest_changes_no_more_than_the_spelling(tmp_path, targets):
     nym = _nym()
     (tmp_path / "in").mkdir()
@@ -158,7 +161,7 @@ def test_a_changed_manifest_changes_no_more_than_the_spelling(tmp_path, targets)
     manifest["files"][0]["targets"] = targets
     path.write_text(json.dumps(manifest))
     reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=nym)
-    assert _read(tmp_path / "back") == {"a.md": "[a](files/Hans%20Jensen.md)"}
+    assert _read(tmp_path / "back") == {"a.md": "[a](files/Hans Jensen.md)"}
 
 
 @pytest.mark.parametrize(
@@ -187,3 +190,46 @@ def test_a_long_text_of_openings_is_read_in_time():
     for text in ("](" * 50_000, "[a](" + "(" * 100_000, "[a]: " * 30_000, "](<" * 40_000):
         link_targets(text)
     assert time.perf_counter() - start < 5
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Hans Jensen: Mette Holm ringer.",
+        "Hans Jensen: +45 20 12 34 56",
+        "Mette Holm(20 12 34 56) og Hans Jensen: Bo Dahl(5 March 2024)",
+        "[^1]: Mette Holm, samtale.\n[^2]: Bo Dahl, s. 12",
+        "`Hans Jensen` og `hans-jensen` og `HANS_JENSEN`",
+        "[a](x/20240305.md) [b](x/2024_03_05.md) 2024.03.05",
+        "[x](https://example.com/my%20files/hans-jensen/contract.pdf)",
+        "[x](https://example.com/%C3%A5rsrapport%20ny.pdf?q=hans%20jensen)",
+        "CPR 0101901234 og 010190-1234. [a](x/010190-1234.md)",
+        "[a](x/J%c3%b8rgen%20Holm.md) J\u00f8rgen Holm [b](x/hAnS_jEnSeN.md)",
+        "[[hans-jensen|Hans Jensen]] [[Hans Jensen]]\n\n    cat notes/hans_jensen/x.md\n",
+        "Hans\r\nJensen kom.\r\n[a](hans-jensen.md)\r\n",
+        "\ue000 [a](hans-jensen.md)",
+    ],
+)
+@pytest.mark.parametrize("policy", [Policy(), Policy.strict(), Policy.narrative()])
+def test_what_the_text_pass_does_is_undone_as_without_links(tmp_path, text, policy):
+    """The targets are done after the text and undone before it: nothing that came back
+    exactly from the text pass alone is lost, and nothing it hides is shown."""
+    nym = _nym(policy)
+    out, _, _ = _run(tmp_path, nym, {"a.md": text})
+    reidentify_tree(tmp_path / "out", tmp_path / "same", pseudonymiser=nym)
+    assert _read(tmp_path / "same")["a.md"] == text
+    assert "jensen" not in out["a.md"].replace("hAnS_jEnSeN", "").casefold()
+
+
+def test_many_links_and_names_are_read_in_time(tmp_path):
+    import time
+
+    letters = "abcdefghij"
+    word = lambda n: "".join(letters[int(c)] for c in f"{n:04}")  # noqa: E731
+    names = [f"Zor{word(i)} Quin{word(i)}" for i in range(1_000)]
+    text = "\n".join(f"[x](f/{n.replace(' ', '-').lower()}.md)" for n in names)
+    nym = Pseudonymiser("t", names=names, store={}, key=b"k" * 32)
+    start = time.perf_counter()
+    out, back, _ = _run(tmp_path, nym, {"a.md": text})
+    assert "quin" not in out["a.md"] and back["a.md"] == text
+    assert time.perf_counter() - start < 30
