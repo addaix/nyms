@@ -290,3 +290,85 @@ def test_a_shared_word_inside_a_longer_shared_one_gives_way(policy):
     texts = ["Smed-Lund kom.", "Smed-Lunds bil og Smed.", "Smed ringede."]
     for out in _run(texts, policy=policy, names=names):
         assert "Smed" not in out and "Lund" not in out, out
+
+
+MODEL = pytest.mark.parametrize("post", [[], [_Knows()]], ids=["", "model"])
+
+
+def _project(policy="default", post=(), **kwargs):
+    return Pseudonymiser(
+        "t",
+        store={},
+        key=b"k" * 32,
+        policy=getattr(Policy, policy)(),
+        post_detectors=list(post),
+        **kwargs,
+    )
+
+
+@MODEL
+@POLICIES
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Vexholt-Hans kom.",
+        "Vexholt-Lund kom.",
+        "Vexholt-Hans Dahl kom.",
+        "Dahl-Vexholt kom.",
+    ],
+)
+def test_a_shared_word_joined_to_a_known_name_is_not_left_in_clear(text, policy, post):
+    p = _project(policy, post)
+    p.pseudonymise("Mette Vexholt og Rasmus Vexholt kom med Hans Dahl og Ea Lund.")
+    out = p.pseudonymise(text).text
+    assert not re.search("Vexholt|Hans|Lund|Dahl", out), out
+
+
+@MODEL
+@POLICIES
+def test_a_shared_double_surname_is_one_value(policy, post):
+    p = _project(policy, post)
+    p.pseudonymise("Mette Vexholt-Lund, Rasmus Vexholt-Lund og Ea Lund kom.")
+    out = p.pseudonymise("Vexholt-Lund ringede.").text
+    assert re.fullmatch(r"\[PERSON_\d+\] ringede\.", out), out
+    assert p.reidentify(out).text == "Vexholt-Lund ringede."
+
+
+@MODEL
+@POLICIES
+@pytest.mark.parametrize(
+    "texts",
+    [
+        ["Hr. Thomas kom. Mette Thoma og Rasmus Thoma kom. Thoma ringede."],
+        ["Mette Thoma og Rasmus Thoma kom.", "Hr. Thomas kom, og Thoma ringede."],
+        ["Hr. Holms kom. Mette Holm og Rasmus Holm kom. Holm ringede."],
+    ],
+)
+def test_a_shared_word_never_takes_the_s_of_another_name(texts, policy, post):
+    p = _project(policy, post)
+    for text in texts:
+        assert p.reidentify(p.pseudonymise(text).text).text == text
+
+
+@MODEL
+def test_a_name_after_a_number_is_replaced_once_it_is_known_alone(post):
+    p = _project(post=post)
+    p.pseudonymise("Hr. May kom. Mette May og Rasmus May kom.")
+    assert "May" not in p.pseudonymise("Room 12 May sat down.").text
+    assert p.pseudonymise("On 3 May 2024 we met.").text == "On 3 May 2024 we met."
+
+
+@MODEL
+def test_a_part_of_a_shared_word_another_span_cuts_is_replaced(post):
+    p = _project(post=post)
+    p.pseudonymise("Zerlinda Quorn-Marie og William Quorn-Marie kom.")
+    out = p.pseudonymise("Sag om Quorn-Marie, Z. Quorn-Marie og Hope.").text
+    assert "Quorn" not in out and "Marie" not in out, out
+
+
+def test_a_shared_surname_a_model_calls_a_company_stays_a_name():
+    model = _Knows(ORG=["Vexholt", "Vexholt (Zorb)"])
+    p = _project(post=[model])
+    p.pseudonymise(VEXHOLTS)
+    assert p.pseudonymise("Så ringede Vexholt.").text == "Så ringede [PERSON_3]."
+    assert "Zorb" not in p.pseudonymise("Vexholt (Zorb) kom.").text
