@@ -386,8 +386,81 @@ def test_a_loose_token_before_the_links_moves_no_spelling(tmp_path):
     assert back.endswith("[a](<x/Hans Jensen/a.pdf>) [b](<x/HANS JENSEN/a.pdf>)")
 
 
-def test_a_very_long_target_is_left_to_the_text_pass():
+def _keyed(store):
+    from nyms.surrogates import KeyedHash
+
+    return Pseudonymiser(
+        "t",
+        store=store,
+        key=b"k" * 32,
+        names=["Hans Jensen", "Mette Holm"],
+        strategy=KeyedHash(b"k" * 32),
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "#Hans Jensen [a](<x/HANS JENSEN/a.pdf>) Hans Jensen",
+        "[a](p.md#Jensen,Hans) [b](x/Jensen,Hans/a.pdf)",
+        "#Mette Holm\n\n[a](x/Mette_Holm.pdf) [b](x/Holm,Mette.pdf)",
+        "[a](p.md#Hans_Jensen)",
+    ],
+)
+def test_a_hash_before_a_keyed_token_stays_and_moves_no_spelling(tmp_path, text):
+    p, out = _keyed({}), tmp_path / "out"
+    pseudonymise_tree(_folder(tmp_path / "in", {"a.md": text}), out, pseudonymiser=p)
+    assert "ensen" not in (out / "a.md").read_text()
+    fresh = _keyed({r.surrogate: r.to_dict() for r in p.mapping.records()})
+    for name, way in (("same", p), ("fresh", fresh)):
+        reidentify_tree(out, tmp_path / name, pseudonymiser=way)
+        assert (tmp_path / name / "a.md").read_text() == text
+
+
+def test_a_changed_manifest_writes_no_name_twice_after_a_hash(tmp_path):
+    p, out = _keyed({}), tmp_path / "out"
+    folder = _folder(tmp_path / "in", {"a.md": "[a](p.md#Hans_Jensen)"})
+    pseudonymise_tree(folder, out, pseudonymiser=p)
+    token = p.mapping.surrogate_of("PERSON", "Hans Jensen")
+    manifest = json.loads((out / MANIFEST_NAME).read_text())
+    parts = [[0, 1, "as is", [], 0, token], "_", [1, 1, "as is", [], 0, token]]
+    manifest["files"][0]["targets"] = [[4, f"p.md#{token}", [[5, parts]]]]
+    (out / MANIFEST_NAME).write_text(json.dumps(manifest))
+    reidentify_tree(out, tmp_path / "back", pseudonymiser=p)
+    assert (tmp_path / "back" / "a.md").read_text() == "[a](p.md#Hans_Jensen)"
+
+
+@pytest.mark.parametrize("strategy", ["counter", "keyed"])
+@pytest.mark.parametrize(
+    "text", ["#Hans Jensen kom", "a.md#Hans Jensen", "### Hans Jensen", "##Hans Jensen##"]
+)
+def test_a_hash_before_a_name_comes_back(text, strategy):
+    p = (
+        _keyed({})
+        if strategy == "keyed"
+        else Pseudonymiser("t", store={}, key=b"k" * 32, names=["Hans Jensen"])
+    )
+    out = p.pseudonymise(text).text
+    assert "Jensen" not in out and p.reidentify(out).text == text
+
+
+def test_an_embedded_image_is_no_target():
     data = "data:image/png;base64," + "A" * 5000
     assert link_targets(f'<img src="{data}"> <img src="a/b.png">') == [
         (len(data) + 23, len(data) + 30, True)
     ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Se https://example.com/hans-jensen/sag?state=" + "a1" * 2500,
+        "scans/side_0/kopi.png," * 220 + "files/hans-jensen.pdf",
+    ],
+)
+def test_a_name_in_a_very_long_target_is_hidden(tmp_path, text):
+    p, out = _keyed({}), tmp_path / "out"
+    pseudonymise_tree(_folder(tmp_path / "in", {"a.md": text}), out, pseudonymiser=p)
+    assert "jensen" not in (out / "a.md").read_text()
+    reidentify_tree(out, tmp_path / "back", pseudonymiser=p)
+    assert (tmp_path / "back" / "a.md").read_text() == text

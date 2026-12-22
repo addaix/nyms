@@ -20,8 +20,10 @@ from collections.abc import Iterator
 
 SUFFIXES = frozenset({".md", ".markdown"})
 
-#: the longest target looked at; a longer one (an embedded image) is left to the text pass
+#: the longest inline target looked for: a longer one is text to :func:`_inline`
 MAX_TARGET_CHARS = 4096
+#: an embedded image: letters and digits by the thousand, and no path in them
+_EMBEDDED = re.compile(r"data:[^,\s]{0,200};base64,", re.IGNORECASE)
 #: parentheses open at once in a target, as strict readers count them
 MAX_PARENTHESES = 32
 _OPENING = re.compile(r"\]\([ \t]*")
@@ -91,7 +93,7 @@ def link_targets(text: str) -> list[tuple[int, int, bool]]:
     for start, end, spaces in sorted(found, key=lambda t: (t[0], -t[1])):
         if start < end and (not apart or start >= apart[-1][1]):
             apart.append((start, end, spaces))
-    return [a for a in apart if a[1] - a[0] <= MAX_TARGET_CHARS]
+    return [a for a in apart if not _EMBEDDED.match(text, a[0], a[1])]
 
 
 def front_matter(text: str) -> str:

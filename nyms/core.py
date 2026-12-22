@@ -1586,10 +1586,11 @@ def _tolerant_pattern(
     for s in sorted(surrogates, key=len, reverse=True):
         if s.startswith("##") and s.endswith("##") and len(s) > 4:
             # a keyed-hash token: one or more hashes may be lost, case may change, and the
-            # bare ``TYPE_digest`` still identifies it (the digest is unique by construction)
+            # bare ``TYPE_digest`` still identifies it (the digest is unique by construction);
+            # a "#" the text has right before a whole token ("#Hans Jensen") is the text's
             pieces = [re.escape(p) for p in canon(s).split("_")]
             loose = r"[\s_\-]*".join(pieces)
-            glued.append(rf"#{{1,3}}\s*(?i:{loose})#{{0,2}}")
+            glued.append(rf"(?!#+{re.escape(s)})#{{1,3}}\s*(?i:{loose})#{{0,2}}")
             worded.append(rf"(?i:{loose})(?![\w])")
         elif s.startswith("[") and s.endswith("]"):
             pieces = [re.escape(p) for p in canon(s).split("_")]
