@@ -31,7 +31,6 @@ def _round_trip(text, *, policy=None):
         "Kontaktperson:\tZerlinda Markovitz\nTlf: 12 34 56 78",
         "- Deltager: Zerlinda Markovitz",
         "Navn: Zerlinda Markovitz (formand)",
-        "Fornavn: Zerlinda\nEfternavn: Markovitz",
         "Med venlig hilsen\nZerlinda Markovitz\nAdvokat",
         "Best regards,\n\nZerlinda Markovitz",
         "Mvh. Zerlinda Markovitz",
@@ -136,6 +135,89 @@ def test_a_line_that_ends_a_known_name_keeps_the_round_trip(name):
 def test_a_declared_name_that_is_a_job_stays_a_name():
     ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Kim Konsulent"])
     assert "Konsulent" not in ps.pseudonymise("Kim Konsulent kom. Konsulent gik.").text
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "out"),
+    [
+        (
+            "Ottokar Trimbolt",
+            "Med venlig hilsen\nOttokar Trimbolt\nCEO\nNordisk Byg A/S\n\nNordisk er lukket.",
+            "Med venlig hilsen\n[PERSON_1]\nCEO\n[ORG_1]\n\nNordisk er lukket.",
+        ),
+        (
+            "Ulla Krogh",
+            "Vh\nUlla\nKrogh\nProjektleder\nAarhus Kommune\nSankt Peders Stræde 185",
+            None,
+        ),
+        (
+            "David Møller-Vejrup",
+            "Store Kongensgade 9, 4300 Holbæk\nDavid Møller-Vejrup CEO\nHolmens Kanal 145, 8800 Viborg",
+            None,
+        ),
+        (
+            "Quilla Anne Holm",
+            "Vestergade 5, 4300 Holbæk\nQuilla Anne Holm\nGammel Kongevej 176, 2000 Frederiksberg",
+            "[ADDRESS_1]\n[PERSON_1]\n[ADDRESS_2]",
+        ),
+        (
+            "Zerlinda Schmidt",
+            "Venlig hilsen Zerlinda\nSchmidt\nPartner\nBispebjerg Bakke 104, 9000 Aalborg",
+            None,
+        ),
+    ],
+)
+def test_a_declared_name_ends_with_its_line(name, text, out):
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=[name])
+    got = ps.pseudonymise(text).text
+    assert ps.reidentify(got).text == text
+    assert out is None or got == out
+    assert not re.search(r"(?<![_\d])(?:185|145|176|104)", got), got
+    assert not set(name.split()) & set(re.findall(r"[\w-]+", got)), got
+
+
+def test_a_name_between_two_addresses_does_not_take_the_street_below():
+    text = "Vestergade 58, 4300 Holbæk\nAnne-Marie Dahl\nNørregade 155 A\n7400 Herning"
+    out, back = _round_trip(text)
+    assert "155" not in out and "Dahl" not in out and back == text
+
+
+def test_a_name_below_a_declared_one_is_another_person():
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Ole Vexholt Brovgaard"])
+    out = ps.pseudonymise("Ole Vexholt Brovgaard\nZerlinda van Quorndal").text
+    assert out == "[PERSON_1]\n[PERSON_2]"
+
+
+def test_a_declared_name_first_seen_over_a_line_break_is_stored_on_one_line():
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Bo Smith"])
+    ps.pseudonymise("Sagen mod Bo\nSmith er slut.")
+    out = ps.pseudonymise("Bo Smith ringede.").text
+    assert _ps(records=ps.mapping.records()).reidentify(out).text == "Bo Smith ringede."
+
+
+def test_a_name_in_a_text_on_two_lines_and_on_one_is_stored_on_one():
+    ps = _ps()
+    out = ps.pseudonymise("Cheers\nFreja\nKrogh\nThanks,\n\nFreja Krogh kom.").text
+    fresh = _ps(records=ps.mapping.records()).reidentify(out).text
+    assert fresh.endswith("Freja Krogh kom.")
+
+
+def test_a_name_that_is_also_a_letter_word_is_kept():
+    out, back = _round_trip("Deltagere:\nBo Holm\nTak Nguyen\nAnne Berg")
+    assert "Tak" not in out and back == "Deltagere:\nBo Holm\nTak Nguyen\nAnne Berg"
+
+
+@pytest.mark.parametrize(
+    "unit",
+    ["Vestergade 5, 4300 Holbæk\n", "Vestergade 5, 4300 Holbæk\nKære Bo Holm\n"],
+)
+def test_a_long_list_of_addresses_is_read_in_time(unit):
+    import time
+
+    start = time.perf_counter()
+    out = _ps().pseudonymise(unit * 2_000).text
+    assert time.perf_counter() - start < 10
+    assert "Vestergade" not in out and "Holbæk" not in out
 
 
 def test_a_long_list_and_many_labels_are_read_in_time():

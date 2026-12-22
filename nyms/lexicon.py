@@ -215,9 +215,6 @@ def _phrases(listing: str) -> frozenset[str]:
 #: The name of the detector in :mod:`nyms.labelled`.
 LABELLED_NAME_DETECTOR = "labelled_name"
 
-#: Labels of one part of a name, where one word is enough ("Fornavn: Zerlinda").
-GIVEN_NAME_LABELS = _phrases("fornavn|efternavn|first name|last name|surname|given name")
-
 #: Labels a list of people follows.
 PEOPLE_LABELS = _phrases(
     """deltagere|deltager|til stede|tilstede|fraværende|afbud|vidner|underskrivere|attendees|
@@ -228,8 +225,7 @@ PEOPLE_LABELS = _phrases(
 #: (From, Til, Kunde, Client, Owner, Udlejer, Applicant, Chair, Author, Prepared by): a firm
 #: stored as a person spreads through the project.
 PERSON_LABELS = (
-    GIVEN_NAME_LABELS
-    | PEOPLE_LABELS
+    PEOPLE_LABELS
     | _phrases(
         """navn|fulde navn|fornavn og efternavn|navn og adresse|kontaktperson|referent|mødeleder|
         ordstyrer|underskrevet af|sagsbehandler|vidne|pårørende|nærmeste pårørende|ægtefælle|
@@ -255,7 +251,7 @@ ORGANISATION_ENDINGS = tuple(
     """team teamet teams afdeling afdelingen department dept service services office kontor
     kontoret sekretariat sekretariatet gruppe gruppen group board bestyrelse bestyrelsen udvalg
     udvalget committee forening foreningen selskab selskabet holding holdings meeting møde
-    mødet""".split()
+    mødet solutions ledelse ledelsen bogholderi praksis ordfører vejleder leder chef""".split()
 )
 
 #: Everyday words a form may hold where a name is asked for ("Navn: Ikke oplyst", "Signed by:
@@ -290,5 +286,9 @@ FORM_WORDS = frozenset(
     eksempel prøve besked vigtig vigtigt vigtige emne møde uden bemærkninger bemærkning
     sekretær konsulent rådgiver koordinator udvikler praktikant repræsentant indehaver jurist
     læge overlæge sygeplejerske lærer redaktør formand direktøren advokaten marketing økonomi
-    salg drift personale kundeservice""".split()
+    salg drift personale kundeservice daglig teknisk politisk kors cross kirkens novo nordisk
+    lægehuset lægehus skolens kreditor debitor hemmelig beskyttet beskyttede afklaring under
+    weekend god godt glædelig jul nytår påske sommer
+    master fellow employed self talk soon speak happy merry holidays christmas easter year
+    great good looking forward red garden""".split()
 )

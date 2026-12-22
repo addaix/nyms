@@ -341,11 +341,21 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
     >>> [(s.entity_type, s.text) for s in detect(t)]
     [('PERSON', 'Anne Berg'), ('CVR', 'DK 10150817')]
     """
+    # where a line ends with a full name someone declared
+    declared = sorted(
+        {
+            s.end
+            for s in found
+            if s.detector == "known_names" and " " in s.text and text[s.end : s.end + 1] == "\n"
+        }
+    )
     found = [
         _without_label(part)
-        for s in _true_postcodes(found, text)
+        for whole in _true_postcodes(found, text)
+        for s in _cut_below_declared(whole, declared, text)
         for part in _line_by_line(s, text)
     ]
+    found = [_as_on_one_line(s, text) for s in found]
     # a weak name gives way to any of them as it is, and the resolver keeps its words
     sure = [s.entity_type == "PERSON" and s.score >= WEAK_SCORE for s in found]
     names = [part for s, name in zip(found, sure) if name for part in _lines(s)]
@@ -374,6 +384,8 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
             elif (at := _street_after_particle(s, text, names_at)) is not None:
                 rest[i] = replace(s, start=at, text=text[at : s.end])
                 cuts.append((at, at))
+            elif text[s.start - 1 : s.start] == "\n":  # a name above ran into it
+                cuts.append((s.start - 1, s.start))
     cuts.sort()
     starts = [start for _, start in cuts]
     ended = []
@@ -387,6 +399,35 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
             s = replace(s, end=s.start + len(kept), text=kept, score=score, value=None)
         ended.append(_without_label(s))  # the cut may have left one last
     return rest + ended
+
+
+def _as_on_one_line(span: Span, text: str) -> Span:
+    """A name over a line break that *text* also has on one line is that name: it is known as
+    it stands there, or every mention would come back with the line break in it."""
+    if span.entity_type != "PERSON" or span.value or "\n" not in span.text:
+        return span
+    name = _on_one_line(span.text)
+    return replace(span, value=name) if name in text else span
+
+
+def _cut_below_declared(span: Span, ends: list[int], text: str) -> list[Span]:
+    """*span*, a reading of a name, in two at each of *ends* in it: the lines above and below
+    the end of a declared name are not one name. The one below is read on from there, as far
+    as a name goes."""
+    parts = []
+    for end in ends[bisect_left(ends, span.start) : bisect_left(ends, span.end)]:
+        if span.entity_type != "PERSON" or span.detector.startswith("known_"):
+            break
+        head = span.text[: end - span.start]
+        parts.append(replace(span, end=end, text=head, value=None))
+        start = span.end - len(span.text[len(head) :].lstrip())
+        run = _HEURISTIC_NAME.match(text, start)
+        end = max(span.end, run.end("name") if run else 0)
+        below = text[start:end]
+        span = replace(span, start=start, end=end, text=below, value=None)
+        if " " not in below:
+            span = replace(span, score=min(span.score, SINGLE_WORD_SCORE))
+    return [s for s in (*parts, span) if s.text]
 
 
 def _without_label(span: Span) -> Span:
@@ -455,37 +496,56 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
         below = s.text[digits : digits + 1] in "\r\n"
         return not (below and any(o.start == town for o in better(town, town + 1)))
 
+    read_again: set[int] = set()  # where the next address was found on the way
+
+    def next_street(s: Span, at: int) -> Span | None:
+        """The address on the line at *at*, which *s* ran into with its town."""
+        m = _DK_ADDRESS.match(text, at) if s.detector == "dk_address" else None
+        if not m or m.end() <= s.end or "\n" in m.group("street"):
+            return None
+        score = _dk_address_validate(m)
+        if score is False:
+            return None
+        return replace(s, start=at, end=m.end(), text=m.group(), score=score)
+
     def ended(s: Span) -> list[Span]:
+        parts: list[Span] = []
+        while (post := _TOWN_BELOW.search(s.text)) and (
+            below := next_street(s, s.start + post.end())
+        ):
+            head = s.text[: post.end()].rstrip()
+            parts.append(replace(s, end=s.start + len(head), text=head))
+            if below.start in read_again:
+                return parts
+            read_again.add(below.start)
+            s = below
+        return [*parts, town_ended(s)]
+
+    def town_ended(s: Span) -> Span:
         post = _TOWN_BELOW.search(s.text)
         if not post:
-            return [s]
+            return s
         at = s.start + post.end()
-        street = _DK_ADDRESS.match(text, at) if s.detector == "dk_address" else None
-        score = _dk_address_validate(street) if street else False
-        if score is not False and street.end() > s.end:  # the street of the next address
-            head = s.text[: post.end()].rstrip()
-            next_one = replace(
-                s, start=at, end=street.end(), text=street.group(), score=score
-            )
-            return [replace(s, end=s.start + len(head), text=head), *ended(next_one)]
         below = [
             o.start
             for o in better(at, s.end)
             if o.entity_type == "PERSON" and o.start >= at
         ]
         if not below:
-            return [s]
+            return s
         kept = s.text[: min(below) - s.start].rstrip()
         if _LETTER_WORDS.fullmatch(kept, post.end()):
             kept = s.text[: post.end()].rstrip()
-        return [replace(s, end=s.start + len(kept), text=kept, value=None)]
+        return replace(s, end=s.start + len(kept), text=kept, value=None)
 
     out: list[Span] = []
     for s in found:
         if s.entity_type == "POSTCODE_CITY":
             out += ended(s) if is_one(s) else []
-        else:
-            out += ended(s) if s.detector == "dk_address" else [s]
+        elif s.detector != "dk_address":
+            out.append(s)
+        elif s.start not in read_again:
+            out += ended(s)
     return out
 
 
@@ -689,7 +749,10 @@ def _street_below_names(
     if not above:
         return None
     start = max(line, min(s.start for s in above))
-    placed = any(s.detector == LABELLED_NAME_DETECTOR and s.end == end for s in above)
+    placed = any(
+        s.end == end and s.detector in (LABELLED_NAME_DETECTOR, "known_names", "known_values")
+        for s in above
+    )
     if not _is_addressee(start, below, address.end, text, is_name=placed):
         return None
     pos = (
@@ -1417,7 +1480,7 @@ _CONTACT_LINE = re.compile(
 
 #: The words a line of a letter opens with, which are no part of the name or the town above.
 _LETTER_WORDS = re.compile(
-    r"[ \t]*(?:kære|hej|hejsa|goddag|dear|hello|tak|mvh|hilsen|hilsner|thanks|thank you|regards"
+    r"[ \t]*(?:kære|hej|hejsa|goddag|dear|hello|tak(?![ \t]+(?-i:[A-ZÆØÅ]))|mvh|hilsen|hilsner|thanks|thank you|regards"
     r"|(?:med |de )?(?:venlig|venlige|kærlig|kærlige|bedste) (?:hilsen|hilsner)"
     r"|mange (?:tak|hilsner)|many thanks|(?:best|kind|warm|warmest) (?:regards|wishes)"
     r"|(?:yours )?sincerely)(?![^\W_]|-)[.,!]?",
@@ -1613,6 +1676,7 @@ def gazetteer_detector(
     value_of_name: Callable[[str], str | None] | None = None,
     single_word_score: float = SINGLE_WORD_SCORE,
     short_name_letters: int = 0,
+    tail_over_lines: bool = True,
 ) -> Detector:
     """A detector for a list of known names (full names or first names), case-insensitive.
 
@@ -1621,7 +1685,7 @@ def gazetteer_detector(
     whether it is a genitive of a known value. *value_of_name* may map the matched text to the
     canonical value it stands for (a surname to the full name). A first word of at most
     *short_name_letters* letters ("Ib", "Bo", "Ea") is a name only in Title Case and with
-    a surname after it: alone, or in capitals, it is a word ("Bo i en lejlighed", "IB",
+    a surname after it (with *tail_over_lines* false, on its line): alone, or in capitals, it is a word ("Bo i en lejlighed", "IB",
     "EA Games").
 
     >>> d = gazetteer_detector(['Rasmus'])
@@ -1653,7 +1717,8 @@ def gazetteer_detector(
         listed = rf"(?:{listed}|(?:{names_}){before})"
     # the tail never runs over a conjunction into the next listed name
     next_name = rf"{_NSEP}{_BETWEEN_NAMES}{_NSEP}{listed}(?![{_UC}{_LC}])"
-    step = rf"(?:(?!{next_name}){_NAME_STEP})"
+    one_line = "" if tail_over_lines else r"(?![\r\n])"
+    step = rf"(?:(?!{next_name}){one_line}{_NAME_STEP})"
     tail = rf"{step}{{0,3}}" if surname_tail else ""
     if tail and short:
         # a short name alone is refused: before a conjunction it keeps that word, and the
@@ -1833,8 +1898,29 @@ def default_detectors(
         )
     names = [n for n in names if n and n.strip()]
     if names:
-        detectors.append(gazetteer_detector(names, name="known_names", score=1.0))
+        # a full name ends with its line: what is below it is a job, a company or a street as
+        # often as one more surname. One found over a line break is stored as it was declared
+        full = [n for n in names if len(n.split()) > 1]
+        for some, over_lines in ((full, False), (set(names) - set(full), True)):
+            if some:
+                detectors.append(
+                    gazetteer_detector(
+                        sorted(some),
+                        name="known_names",
+                        score=1.0,
+                        tail_over_lines=over_lines,
+                        value_of_name=None if over_lines else _on_one_line,
+                    )
+                )
+        if full:  # what may be a name below it is read as any guess is: anything else wins
+            detectors.append(
+                gazetteer_detector(full, name="below_known_name", score=0.5)
+            )
     return detectors
+
+
+def _on_one_line(name: str) -> str | None:
+    return " ".join(name.split()) if "\n" in name else None
 
 
 def _not_before_a_name(

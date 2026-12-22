@@ -34,7 +34,6 @@ from nyms.detect import (
 )
 from nyms.lexicon import (
     FORM_WORDS,
-    GIVEN_NAME_LABELS,
     JOB_WORDS,
     LABELLED_NAME_DETECTOR,
     NOT_NAMES,
@@ -113,12 +112,11 @@ def _candidates(text: str) -> Iterator[re.Match]:
         if label not in PERSON_LABELS:
             continue
         several = label in PEOPLE_LABELS
-        least = 1 if label in GIVEN_NAME_LABELS else 2
         if text[m.end() : m.end() + 1] not in ("", "\n"):
-            yield from _names_from(text, m.end(), several=several, least=least)
+            yield from _names_from(text, m.end(), several=several)
             continue
         for start in _lines_below(text, m.end(), several=several):
-            yield from _names_from(text, start, several=several, least=least)
+            yield from _names_from(text, start, several=several)
     for m in _SIGN_OFF_LINE.finditer(text):
         wordy = " ".join(m["off"].casefold().split()) in WORDY_SIGN_OFFS
         if text[m.end() : m.end() + 1] in ("", "\n"):
@@ -154,14 +152,12 @@ def _lines_below(text: str, end: int, *, several: bool) -> Iterator[int]:
             return
 
 
-def _names_from(
-    text: str, at: int, *, several: bool, least: int = 2
-) -> Iterator[re.Match]:
+def _names_from(text: str, at: int, *, several: bool) -> Iterator[re.Match]:
     """The names from *at* to the end of the line: the first item, and with *several* the
     items after it."""
     while m := _NAME.match(text, at):
         if (
-            len(m["name"].split()) >= least
+            len(m["name"].split()) > 1
             and _may_be_a_name(m["name"])
             and not _FIRM.match(text, m.end())
         ):
