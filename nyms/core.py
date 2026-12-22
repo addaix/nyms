@@ -53,7 +53,7 @@ import hashlib
 import re
 import unicodedata
 from collections import Counter as _Counter
-from collections.abc import Iterable, Mapping, MutableMapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, is_dataclass, replace
 from functools import cached_property
 
@@ -429,16 +429,31 @@ class Pseudonymiser:
             # only tokens nyms issued: a bracketed label the author wrote may hold a name
             # a value stage 1 moved (a shifted date) is never stored as moved: it would come
             # back moved, not as it was (#135); see _over_moved
-            post_raw = _over_moved(
-                _outside_tokens(
-                    detect_raw(out, self.post_detectors),
-                    out,
-                    _new_positions(replacements, transformed)
-                    + self._issued_positions(out),
+            issued_at = _new_positions(
+                replacements, transformed
+            ) + self._issued_positions(out)
+            moved_at = _moved_positions(
+                replacements,
+                transformed,
+                undone=lambda span: (
+                    self.policy.action_for(span.entity_type) in _UNDONE_ON_REIDENTIFY
                 ),
-                out,
-                _moved_positions(replacements, transformed),
             )
+            # a generalised address holds an issued token: only the text around it is
+            # moved text a span may take in (no token is ever part of a stored value)
+            moved_at = _around_tokens(moved_at, out, issued_at)
+            post_raw = _over_moved(
+                _outside_tokens(detect_raw(out, self.post_detectors), out, issued_at),
+                out,
+                moved_at,
+            )
+            # a span widened over a moved value is always replaced: kept, the part past
+            # the moved value would stay in clear (a masked phone's last digits)
+            widened = {
+                (s.start, s.end)
+                for s in post_raw
+                if any(a < s.end and s.start < b for a, b, _ in moved_at)
+            }
             container_names = {detector_name(d) for d in self._containers}
 
             moved = transformed or unread
@@ -459,19 +474,23 @@ class Pseudonymiser:
                 # a date or amount the model found and the regex did not ("the spring of
                 # 2023") cannot be moved: replaced, not kept (fail closed); one on a moved
                 # value is left
-                untouched = [
-                    k
-                    for k in kept_here
-                    if k.entity_type in regex_found
-                    and self.policy.transforms(k)
-                    and not any(k.overlaps(r) for r in regex_found[k.entity_type])
-                ] + [
-                    k  # a masked type only the model found cannot be masked: replaced
-                    for k in kept_here
-                    if self.policy.action_for(k.entity_type) == "mask"
-                    and self.policy.transforms(k)
-                    and "*" not in k.text
-                ]
+                untouched = (
+                    [
+                        k
+                        for k in kept_here
+                        if k.entity_type in regex_found
+                        and self.policy.transforms(k)
+                        and not any(k.overlaps(r) for r in regex_found[k.entity_type])
+                    ]
+                    + [
+                        k  # a masked type only the model found cannot be masked: replaced
+                        for k in kept_here
+                        if self.policy.action_for(k.entity_type) == "mask"
+                        and self.policy.transforms(k)
+                        and "*" not in k.text
+                    ]
+                    + [k for k in kept_here if (k.start, k.end) in widened]
+                )
                 if untouched:
                     ids = {id(k) for k in untouched}
                     found = resolve_overlaps(
@@ -1100,17 +1119,55 @@ def _trimmed(text: str, start: int, end: int) -> tuple[int, int]:
     return start, end
 
 
+_UNDONE_ON_REIDENTIFY = frozenset({"shift", "shift_weeks", "scale"})
+"""Actions :meth:`Pseudonymiser.reidentify` undoes (a date shifted back, an amount scaled
+back); the others (``mask``, ``generalise``, ``month``, ``year``) cannot be undone."""
+
+
 def _moved_positions(
-    replacements: list[tuple[Span, str]], transformed: list[tuple[Span, str]]
+    replacements: list[tuple[Span, str]],
+    transformed: list[tuple[Span, str]],
+    *,
+    undone: Callable[[Span], bool] = lambda span: True,
 ) -> list[tuple[int, int, str]]:
-    """``(start, end, original)`` of each value of *transformed* once both lists have been
-    applied: where its moved text sits, and the text it stood for."""
+    """``(start, end, stands_for)`` of each value of *transformed* once both lists have
+    been applied: where its moved text sits, and what a token over it may stand for: the
+    text as written when re-identification would undo the move (``undone``), else the moved
+    text itself (a masked or generalised value never comes back whole)."""
     moved = {id(span) for span, _ in transformed}
     out, shift = [], 0
     for span, new in sorted(replacements + transformed, key=lambda r: r[0].start):
         if id(span) in moved:
-            out.append((span.start + shift, span.start + shift + len(new), span.text))
+            stands_for = span.text if undone(span) else new
+            out.append((span.start + shift, span.start + shift + len(new), stands_for))
         shift += len(new) - span.length
+    return out
+
+
+def _around_tokens(
+    moved: list[tuple[int, int, str]], text: str, tokens: list[tuple[int, int]]
+) -> list[tuple[int, int, str]]:
+    """*moved* (see :func:`_moved_positions`) with every token of *tokens* taken out: a
+    moved value that holds one (``[ADDRESS_1], Copenhagen``) becomes the pieces around
+    it, each without its edge punctuation, standing for itself (such a value is never
+    undone). One without a token is kept as it is.
+
+    >>> _around_tokens([(0, 23, "x")], "[ADDRESS_1], Copenhagen", [(0, 11)])
+    [(13, 23, 'Copenhagen')]
+    """
+    out = []
+    for a, b, stands_for in moved:
+        inside = sorted((x, y) for x, y in tokens if a < y and x < b)
+        if not inside:
+            out.append((a, b, stands_for))
+            continue
+        cuts = [a, *(e for x, y in inside for e in (x, y)), b]
+        for start, end in zip(cuts[::2], cuts[1::2]):
+            piece = text[start:end]
+            lead = len(piece) - len(piece.lstrip(" ,.;:-"))
+            piece = piece.strip(" ,.;:-")
+            if piece:
+                out.append((start + lead, start + lead + len(piece), piece))
     return out
 
 
@@ -1130,30 +1187,44 @@ def _over_moved(
     >>> _over_moved([Span(0, 10, "PHONE", "12.05.2023")], "12.05.2023", [(0, 10, "12.03.2024")])
     []
     """
-    out = []
-    for s in spans:
-        hit = sorted((a, b, o) for a, b, o in moved if a < s.end and s.start < b)
-        if not hit:
-            out.append(s)
-            continue
-        if all(
-            any(a <= i < b for a, b, _ in hit)
-            for i in range(s.start, s.end)
-            if text[i].isalnum()
-        ):
-            continue  # only the moved value: it stays moved
-        start, end = min(s.start, hit[0][0]), max(s.end, hit[-1][1])
+
+    def hits(start, end):
+        return sorted((a, b, o) for a, b, o in moved if a < end and start < b)
+
+    def widen(s, start, end):
+        hit = hits(start, end)
+        start, end = min(start, hit[0][0]), max(end, hit[-1][1])
         original, pos = [], start
         for a, b, o in hit:
             original += [text[pos:a], o]
             pos = b
         original.append(text[pos:end])
-        out.append(
-            replace(
-                s, start=start, end=end, text=text[start:end], value="".join(original)
-            )
+        return replace(
+            s, start=start, end=end, text=text[start:end], value="".join(original)
         )
-    return out
+
+    out, wide = [], []
+    for s in spans:
+        hit = hits(s.start, s.end)
+        if not hit:
+            out.append(s)
+        elif not all(
+            any(a <= i < b for a, b, _ in hit)
+            for i in range(s.start, s.end)
+            if text[i].isalnum()
+        ):  # (one with only the moved value is dropped: it stays moved)
+            wide.append(widen(s, s.start, s.end))
+    # spans on both sides of one moved value meet once widened: one span, not two (one of
+    # them would lose to the other, and its part would stay in clear)
+    merged: list[Span] = []
+    for s in sorted(wide, key=lambda w: (w.start, -w.end)):
+        if merged and s.start < merged[-1].end:
+            last = merged[-1]
+            keep = last if last.length >= s.length else s
+            merged[-1] = widen(keep, last.start, max(last.end, s.end))
+        else:
+            merged.append(s)
+    return out + merged
 
 
 def _outside_tokens(

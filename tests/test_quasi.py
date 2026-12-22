@@ -505,3 +505,69 @@ def test_a_shifted_date_a_stage_2_detector_reads_as_a_phone_round_trips(text, re
     if reads.count("d{2}") == 4:  # the model's whole phone is hidden, not left shifted
         assert not _re.search(r"\d{2}\.\d{2}", out), out
         assert "56 deltagere" in out or "deltagere" not in text  # a later "56" stays
+
+
+def _stub_post(*pairs):
+    import re as _re
+
+    from nyms.spans import Span
+
+    def model(t):
+        for pattern, etype in pairs:
+            for m in _re.finditer(pattern, t):
+                yield Span(m.start(), m.end(), etype, m.group(0), 0.9, "stub")
+
+    return model
+
+
+def test_a_model_span_past_a_masked_value_is_replaced_not_kept():
+    from nyms import Pseudonymiser
+    from nyms.policy import Policy
+
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32,
+        policy=Policy.default(actions={"PHONE": "mask"}),
+        post_detectors=[_stub_post((r"56 78 99", "PHONE"))],
+    )  # fmt: skip
+    out = p.pseudonymise("Ring 12 34 56 78 99 nu.").text
+    assert "99" not in out and "56" not in out, out
+    # a masked value is never undone: the token stands for its masked form
+    assert all("12 34" not in r.original for r in p.mapping.records())
+
+
+def test_model_spans_on_both_sides_of_a_moved_value_become_one():
+    import re as _re
+
+    from nyms import Pseudonymiser
+    from nyms.detect import default_detectors
+    from nyms.policy import Policy
+
+    text = "Ring xavro 12.03.24.56 nu."
+    no_phone = [d for d in default_detectors() if d.entity_type != "PHONE"]
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, detectors=no_phone, policy=Policy.narrative(),
+        post_detectors=[_stub_post((r"xavro \d\d", "PERSON"), (r"\d\d\.\d\d$|\d\d\.56", "PHONE"))],
+    )  # fmt: skip
+    out = p.pseudonymise(text).text
+    bare = _re.sub(r"\[[A-Z]+_\d+\]", "", out)
+    assert "xavro" not in bare and not any(c.isdigit() for c in bare), out
+    assert p.reidentify(out).text == text
+
+
+def test_a_model_span_past_a_generalised_address_never_stores_its_token():
+    from nyms import Pseudonymiser
+    from nyms.policy import Policy
+
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32,
+        places={"1165": ["Copenhagen", "Capital Region", "Denmark"]},
+        policy=Policy.default(actions={"ADDRESS": "generalise"}),
+        post_detectors=[_stub_post((r"hagen xavro quentil", "PERSON"))],
+    )  # fmt: skip
+    out = p.pseudonymise(
+        "Hun bor på Nørregade 10, 1165 København K xavro quentil nu."
+    ).text
+    assert "xavro" not in out, out
+    stored = [r.original for r in p.mapping.records()]
+    assert not any("[" in v for v in stored), stored  # no token inside a value
+    assert not any("1165" in v for v in stored), stored  # generalised: never undone
