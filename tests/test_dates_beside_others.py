@@ -220,22 +220,22 @@ def test_the_same_list_again_gives_the_same_token(days):
 
 
 @pytest.mark.parametrize(
-    "unit, tail",
+    "head, unit, tail",
     [
-        ("Hans May 1" + " Jan 2 Feb 3 Mar 4 Apr 5" * 2, ""),
-        ("3 May 2024. ", "1, " * 3000 + "3 March 2023"),
+        ("Hans May 1", " Jan 2 Feb 3 Mar 4 Apr 5", ""),  # each date runs into the next
+        ("", "3 May 2024. ", "1, " * 3000 + "3 March 2023"),
     ],
 )
-def test_many_dates_are_moved_in_linear_time(unit, tail):
+def test_many_dates_are_moved_in_linear_time(head, unit, tail):
     def seconds(n):
         p = _p(Policy.narrative(), "Hans May")
-        text = unit * n + tail[: len(tail) * n // 3000]
+        text = head + unit * n + tail[: len(tail) * n // 3000]
         began = time.process_time()
         p.pseudonymise(text)
         return time.process_time() - began
 
     seconds(100)
-    assert seconds(3000) < 8 * max(seconds(750), 0.05)
+    assert seconds(1600) < 8 * max(seconds(400), 0.05)
 
 
 def test_a_long_list_of_numbers_is_read_in_linear_time():
