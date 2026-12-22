@@ -2506,10 +2506,26 @@ def known_values_detectors(
         for i in range(1, len(words) - 1)
         if words[i].casefold() in NOT_GIVEN_NAMES
     }
-    if tails:
+    # so is a known name without its middle names ("Zerlinda Quist" of "Zerlinda Lund
+    # Quist"): read word by word, one person would be two. It may be someone else, so it
+    # stands for itself, as "Anders Jensen" beside "Anders Lund Jensen" does (nyms#167). Not
+    # where several known people share both words: those cut no name, and a longer name with
+    # both ("Zerlinda Quist Holm") may be someone else's
+    short_forms = set()
+    for words in (p.split() for p in persons):
+        if len(words) < 3:
+            continue
+        ends = [
+            fold_apostrophes(w.casefold()).strip(".,") for w in (words[0], words[-1])
+        ]
+        if all(_may_be_component(w, nobodys) for w in ends) and not shared.issuperset(
+            ends
+        ):
+            short_forms.add(f"{words[0]} {words[-1]}")
+    if tails | short_forms:
         out.append(
             gazetteer_detector(
-                tails,
+                tails | short_forms,
                 name="known_components",
                 entity_type="PERSON",
                 score=0.95,
