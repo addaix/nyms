@@ -478,7 +478,7 @@ def test_a_month_in_a_double_name_is_no_date(policy, text, first, post):
         # a new person whose first name is the shared one
         (
             ["May-Britt Jensen", "May-Britt Holm"],
-            ["Kl. 12 May-Britt Berg kom."],
+            ["Kl. 12 May-Britt Berg kom.", "Kære May-Britt Berg,"],
             "May|Britt|Berg",
         ),
         # the shared name is a stored value already, in the date's way
@@ -516,3 +516,27 @@ def test_a_month_with_its_year_stays_a_date_after_a_hyphen(text):
     p = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Kim May", "Ea May"])
     p.pseudonymise("May called.")
     assert "May 2024" in p.pseudonymise(text).text
+
+
+@MODEL
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+def test_a_new_name_after_a_number_is_known_from_then_on(policy, post):
+    p = Pseudonymiser(
+        "t",
+        store={},
+        key=b"k" * 32,
+        names=["May-Britt Jensen", "May-Britt Holm"],
+        policy=getattr(Policy, policy)(),
+        post_detectors=post,
+    )
+    token = p.pseudonymise("Kl. 12 May-Britt Berg kom.").text.split()[2]
+    assert p.pseudonymise("Berg ringede.").text == f"{token} ringede."
+
+
+def test_the_genitive_of_one_persons_double_surname_is_kept():
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, names=["Ole Holm", "Ea Jensen", "Bo Jensen"]
+    )
+    p.pseudonymise("Mette Jensen-Holm kom.")
+    out = p.pseudonymise("Jensen-Holms bil holder her.").text
+    assert p.reidentify(out).text == "Mette Jensen-Holms bil holder her."

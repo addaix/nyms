@@ -760,7 +760,7 @@ class Pseudonymiser:
         *rejected* (disjoint) are the spans the policy keeps or transforms in place. A
         shared word that runs into a transformed one is replaced with it, as one value: the
         rest of either would be read, or moved, as something it is not. So is one that runs
-        into a new name: the date in "Kl. 12 May-Britt Berg" left "Britt Berg" of it. Unless
+        into a new name ("Britt Berg", which "12 May" left of "Kl. 12 May-Britt Berg"). Unless
         *whole_ones*, a word that nothing cuts and none of these touches is left as it is in
         the text, for a later stage to read whole."""
         in_date, in_day = _inside_any(dated), _inside_any(days)
@@ -783,13 +783,7 @@ class Pseudonymiser:
                 return s.entity_type != "PERSON" and s.detector in self._model_names
             return s.entity_type == "PERSON" and holds(s)
 
-        cut_names = [
-            s
-            for s in accepted
-            if s.entity_type in ("PERSON", "ORG")
-            and s.detector not in KNOWN_NAME_DETECTORS
-            and any(_cross(s, w) for w in shared)
-        ]
+        cut_names = _new_names_across(accepted, shared)
         cut_ids = {id(s) for s in cut_names}
         accepted = [s for s in accepted if id(s) not in cut_ids]
         firm = _places(s for s in accepted if not gives_way(s))
@@ -829,7 +823,9 @@ class Pseudonymiser:
         shared = [
             s
             for s in raw
-            if s.detector == SHARED_NAME_DETECTOR and self.policy.accepts(s)
+            if s.detector == SHARED_NAME_DETECTOR
+            and s.value is None  # read on over a hyphen, it may be one person's name
+            and self.policy.accepts(s)
         ]
         # "Williams", a name of two people, is not the genitive of a known William
         genitives = {(s.start, s.end - 1) for s in shared if s.text[-1] in "sS"}
@@ -842,14 +838,16 @@ class Pseudonymiser:
         # a shared word that is a stored value too, and runs into a date to be moved ("12."
         # after "Lund-May"): :meth:`_with_shared` takes both as one
         at_shared = set(_places(shared))
-        moved = [s for s in raw if at_shared and self.policy.transforms(s)]
+        into_moved = _crossing(
+            [s for s in raw if at_shared and self.policy.transforms(s)]
+        )
         raw = [
             s
             for s in raw
             if not (
                 s.detector == "known_values"
                 and (s.start, s.end) in at_shared
-                and any(_cross(s, k) for k in moved)
+                and into_moved(s)
             )
         ]
         # four digits a date ends on are its year, not a postcode ("3 March 2023 Hans Jensen"
@@ -902,6 +900,15 @@ class Pseudonymiser:
             accepted.extend(resolve_overlaps(inner, not_names=self._not_names))
         accepted = resolve_overlaps(accepted, not_names=self._not_names)
         if shared:
+            # "12 May" is no date in "Kl. 12 May-Britt Berg": a new name goes on after it
+            whole = _outermost(shared)
+            runs_on = _crossing(_new_names_across(accepted, whole))
+            names = [w for w in whole if runs_on(w)]
+            into_name = _crossing(names, starting_before=True)
+            accepted, rejected = (
+                [s for s in spans if not (_is_day(s) and into_name(s))]
+                for spans in (accepted, rejected)
+            )
             accepted = self._with_shared(
                 text,
                 accepted,
@@ -1205,9 +1212,42 @@ def _outermost(spans: list[Span]) -> list[Span]:
     return out
 
 
-def _cross(a: Span, b: Span) -> bool:
-    """Whether two spans overlap and neither contains the other."""
-    return a.overlaps(b) and not a.contains(b) and not b.contains(a)
+def _crossing(
+    others: list[Span], *, starting_before: bool = False
+) -> Callable[[Span], bool]:
+    """A test of whether a span overlaps one of *others* and neither contains the other
+    (*starting_before*: and it starts first). It looks only at those near the span, not at
+    all of them (nyms#91).
+
+    >>> crosses = _crossing([Span(8, 16, "PERSON", "May-Lund")])
+    >>> crosses(Span(5, 11, "DATE", "12 May")), crosses(Span(8, 11, "PERSON", "May"))
+    (True, False)
+    """
+    ordered = sorted(others, key=lambda o: o.start)
+    starts = [o.start for o in ordered]
+    longest = max((o.length for o in ordered), default=0)
+
+    def crosses(s: Span) -> bool:
+        near = range(bisect_left(starts, s.start - longest), bisect_left(starts, s.end))
+        return any(
+            s.start < o.start < s.end < o.end
+            or (not starting_before and o.start < s.start < o.end < s.end)
+            for o in (ordered[i] for i in near)
+        )
+
+    return crosses
+
+
+def _new_names_across(accepted: list[Span], shared: list[Span]) -> list[Span]:
+    """The names of *accepted* that no mapping knew yet and that run into one of *shared*."""
+    crosses = _crossing(shared)
+    return [
+        s
+        for s in accepted
+        if s.entity_type in ("PERSON", "ORG")
+        and s.detector not in KNOWN_NAME_DETECTORS
+        and crosses(s)
+    ]
 
 
 def _joined(free: list[Span], moved: list[Span], text: str) -> list[Span]:
