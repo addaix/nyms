@@ -597,9 +597,17 @@ class Pseudonymiser:
             parts = (
                 range_parts(text, k.start, k.end) if k.entity_type == "DATE" else None
             )
-            if parts:  # the whole range or list becomes one span, replaced
-                start = min(k.start, *(a for a, _ in parts))
-                end = max(k.end, *(b for _, b in parts))
+            # a part another span or an earlier widening holds is that one's ("7" of "og 7.
+            # april 2024"): the widening takes the free parts, never none of them (#142)
+            free = [
+                (a, b)
+                for a, b in parts or ()
+                if not any(o is not k and o.start < b and a < o.end for o in others)
+                and not any(w.start < b and a < w.end for w in widened)
+            ]
+            if free:  # the whole range or list becomes one span, replaced
+                start = min(k.start, *(a for a, _ in free))
+                end = max(k.end, *(b for _, b in free))
                 wide = Span(
                     start, end, k.entity_type, text[start:end], k.score, k.detector
                 )
