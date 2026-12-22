@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5c6fbccc"></script>
+    <script src="../../_static/documentation_options.js?v=f81738d5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.80" />
+  <meta name="docsearch:version" content="0.0.81" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -3237,10 +3237,27 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">words</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">in</span> <span class="n">NOT_GIVEN_NAMES</span>
     <span class="p">}</span>
-    <span class="k">if</span> <span class="n">tails</span><span class="p">:</span>
+    <span class="c1"># so is a known name without its middle names ("Zerlinda Quist" of "Zerlinda Lund</span>
+    <span class="c1"># Quist"): read word by word, one person would be two. It may be someone else, so it</span>
+    <span class="c1"># stands for itself, as "Anders Jensen" beside "Anders Lund Jensen" does (nyms#167). Not</span>
+    <span class="c1"># where several known people share both words: those cut no name, and a longer name with</span>
+    <span class="c1"># both ("Zerlinda Quist Holm") may be someone else's</span>
+    <span class="n">short_forms</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">persons</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">3</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">ends</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">fold_apostrophes</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">())</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">".,"</span><span class="p">)</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="p">(</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">words</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+        <span class="p">]</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="nb">all</span><span class="p">(</span><span class="n">_may_be_component</span><span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="n">nobodys</span><span class="p">)</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">ends</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="ow">not</span> <span class="n">shared</span><span class="o">.</span><span class="n">issuperset</span><span class="p">(</span><span class="n">ends</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="n">short_forms</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">words</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">tails</span> <span class="o">|</span> <span class="n">short_forms</span><span class="p">:</span>
         <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
             <span class="n">gazetteer_detector</span><span class="p">(</span>
-                <span class="n">tails</span><span class="p">,</span>
+                <span class="n">tails</span> <span class="o">|</span> <span class="n">short_forms</span><span class="p">,</span>
                 <span class="n">name</span><span class="o">=</span><span class="s2">"known_components"</span><span class="p">,</span>
                 <span class="n">entity_type</span><span class="o">=</span><span class="s2">"PERSON"</span><span class="p">,</span>
                 <span class="n">score</span><span class="o">=</span><span class="mf">0.95</span><span class="p">,</span>
