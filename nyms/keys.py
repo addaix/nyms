@@ -12,7 +12,9 @@ mapping store's directory. Resolution order of :func:`resolve_key`:
    passphrase is refused, so what was made before the root stays readable. The first time the
    root keys a project, a marker (``<project>.root``, which holds no key) is left where
    its key file would be: from then on a run without the root refuses to make a random key for
-   it, and a run with the root refuses a key file that appeared since;
+   it, a run with the root refuses a key file that appeared since, and a run whose root gives
+   the project another key (a changed root) is refused too: the marker holds a check of the
+   key (:func:`_key_check`), which says neither the key nor the root;
 2. a per-project key file under the user's config dir (``~/.config/nyms/keys/<project>.key``,
    mode 0600), created with 32 random bytes on first use;
 3. a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt
@@ -195,14 +197,41 @@ _ROOT_MARKER = (
     b"This file holds no key. Without it, a run that lacks the root key would make a random "
     b"one.\n"
 )
+#: the line of the marker that tells a changed root key: ``check: <salt>:<digest>``
+_CHECK_LINE = re.compile(rb"^check: ([0-9a-f]{32}):([0-9a-f]{64})\s*$", re.MULTILINE)
+_CHECK_CONTEXT = b"nyms root marker v1:"
 
 
-def _mark_rooted(marker: Path) -> None:
+def _key_check(key: bytes, salt: bytes) -> str:
+    """What the marker holds of a project's *key*: a digest keyed by it, over a random
+    *salt*. The key is 32 bytes that HKDF made, so it cannot be guessed from this unless the
+    root can be, and two projects under one root cannot be linked by it."""
+    return hmac.new(key, _CHECK_CONTEXT + salt, hashlib.sha256).hexdigest()
+
+
+def _check_rooted(marker: Path, key: bytes) -> bool:
+    """Whether *key* is the one the *marker* was left for. A marker that says nothing of its
+    key (made before the check, or damaged), or cannot be read, refuses no one."""
+    try:
+        found = _CHECK_LINE.search(marker.read_bytes())
+    except OSError:
+        return True
+    if found is None:
+        return True
+    salt, digest = found.groups()
+    return hmac.compare_digest(
+        _key_check(key, bytes.fromhex(salt.decode())), digest.decode()
+    )
+
+
+def _mark_rooted(marker: Path, key: bytes) -> None:
     """Leave the *marker*. Where it cannot be written (a read-only config folder) the key is
     still the right one, so the run goes on without it."""
+    salt = secrets.token_bytes(16)
+    check = f"check: {salt.hex()}:{_key_check(key, salt)}\n".encode()
     try:
         if not marker.exists():
-            _create_private(marker, _ROOT_MARKER, secret=False)
+            _create_private(marker, _ROOT_MARKER + check, secret=False)
     except OSError:
         pass
 
@@ -247,8 +276,9 @@ def resolve_key(
     Raises ``FileNotFoundError`` when no key exists and *create* is false, ``ValueError``
     when both environment variables are set, when either is set but empty, when
     a *passphrase* is given while the root is set, when the root is set for a project
-    keyed by a passphrase, when a key or salt would be made for a project the root keys, or
-    when the root is set for such a project and a key file has appeared since.
+    keyed by a passphrase, when a key or salt would be made for a project the root keys,
+    when the root is set for such a project and a key file has appeared since, or when the
+    root is another one than the project was keyed by.
     """
     raw = os.environ.get(env_var) if env_var else None
     root = os.environ.get(root_env_var) if env_var and root_env_var else None
@@ -297,8 +327,14 @@ def resolve_key(
                 "and pass the passphrase"
             )
         key = derive_project_key(decode_key(root), project)
+        if not _check_rooted(marker, key):
+            raise ValueError(
+                f"project {project!r} was keyed by another {root_env_var} than the one set "
+                "now, which would not read what was made under it: set the one it was, or, "
+                f"to start again under the new one, move {marker.name} away"
+            )
         if create:
-            _mark_rooted(marker)
+            _mark_rooted(marker, key)
         return key
     if passphrase is not None:
         salt_path = path.with_suffix(".salt")
