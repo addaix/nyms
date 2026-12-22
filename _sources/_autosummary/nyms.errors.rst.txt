@@ -10,6 +10,8 @@ nyms.errors
    
       DamagedRecordWarning
       DeidentificationError
+      KeyTextError
       MappingChangedWarning
       OtherRootKeyError
+      WeakKeyWarning
    

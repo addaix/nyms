@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=6b9736a6"></script>
+    <script src="../_static/documentation_options.js?v=a01ea66b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.83" />
+  <meta name="docsearch:version" content="0.0.84" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -456,6 +456,15 @@ counter surrogates survive it, since they live in the store).</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.keys.MIN_ROOT_KEY_BYTES" title="nyms.keys.MIN_ROOT_KEY_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_ROOT_KEY_BYTES</span></code></a></p></td>
 <td><p>shortest root key accepted, in bytes</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.keys.RANDOM_KEY_COMMAND" title="nyms.keys.RANDOM_KEY_COMMAND"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RANDOM_KEY_COMMAND</span></code></a></p></td>
+<td><p>what to run for a key nobody can guess</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.keys.MIN_DISTINCT_KEY_BYTES" title="nyms.keys.MIN_DISTINCT_KEY_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_DISTINCT_KEY_BYTES</span></code></a></p></td>
+<td><p>a key with fewer different bytes than this, or fewer different steps from one byte to the next (&quot;00112233...&quot;), was typed: 16 random bytes have about 15 of each</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.keys.MIN_KIND_CHANGES" title="nyms.keys.MIN_KIND_CHANGES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_KIND_CHANGES</span></code></a></p></td>
+<td><p>letters that go from one kind (a, A, 1, +) to another at fewer than this share of their steps are words: about two steps in three do in random base64</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -480,19 +489,42 @@ counter surrogates survive it, since they live in the store).</p>
 <tr class="row-even"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">key_path</span></code>(project, *[, key_dir])</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.keys.private_secret" title="nyms.keys.private_secret"><code class="xref py py-obj docutils literal notranslate"><span class="pre">private_secret</span></code></a>(path, *[, create])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.keys.looks_typed" title="nyms.keys.looks_typed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">looks_typed</span></code></a>(text)</p></td>
+<td><p>Whether <em>text</em>, a key in hex or base64, looks like one someone typed rather than one a machine drew: few different bytes or a count (&quot;00112233...&quot;), bytes that are readable text, or base64 that reads as words.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.keys.private_secret" title="nyms.keys.private_secret"><code class="xref py py-obj docutils literal notranslate"><span class="pre">private_secret</span></code></a>(path, *[, create])</p></td>
 <td><p>The random secret in the file <em>path</em>, made (32 bytes, readable by its owner only, as a key file is) when it is missing and <em>create</em> is true; <code class="docutils literal notranslate"><span class="pre">None</span></code> when it is missing and <em>create</em> is false, or when it cannot be read, written, or is too short to be one.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.keys.resolve_key" title="nyms.keys.resolve_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_key</span></code></a>([project, env_var, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.keys.resolve_key" title="nyms.keys.resolve_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_key</span></code></a>([project, env_var, ...])</p></td>
 <td><p>The project's key, by the resolution order in the module docstring.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <dl class="py data">
+<dt class="sig sig-object py" id="nyms.keys.MIN_DISTINCT_KEY_BYTES">
+<span class="sig-prename descclassname"><span class="pre">nyms.keys.</span></span><span class="sig-name descname"><span class="pre">MIN_DISTINCT_KEY_BYTES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">9</span></span><a class="headerlink" href="#nyms.keys.MIN_DISTINCT_KEY_BYTES" title="Link to this definition">#</a></dt>
+<dd><p>a key with fewer different bytes than this, or fewer different steps from one byte to
+the next (“00112233…”), was typed: 16 random bytes have about 15 of each</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.keys.MIN_KIND_CHANGES">
+<span class="sig-prename descclassname"><span class="pre">nyms.keys.</span></span><span class="sig-name descname"><span class="pre">MIN_KIND_CHANGES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.3</span></span><a class="headerlink" href="#nyms.keys.MIN_KIND_CHANGES" title="Link to this definition">#</a></dt>
+<dd><p>letters that go from one kind (a, A, 1, +) to another at fewer than this share of their
+steps are words: about two steps in three do in random base64</p>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="nyms.keys.MIN_ROOT_KEY_BYTES">
 <span class="sig-prename descclassname"><span class="pre">nyms.keys.</span></span><span class="sig-name descname"><span class="pre">MIN_ROOT_KEY_BYTES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">16</span></span><a class="headerlink" href="#nyms.keys.MIN_ROOT_KEY_BYTES" title="Link to this definition">#</a></dt>
 <dd><p>shortest root key accepted, in bytes</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.keys.RANDOM_KEY_COMMAND">
+<span class="sig-prename descclassname"><span class="pre">nyms.keys.</span></span><span class="sig-name descname"><span class="pre">RANDOM_KEY_COMMAND</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'python</span> <span class="pre">-c</span> <span class="pre">&quot;import</span> <span class="pre">secrets;</span> <span class="pre">print(secrets.token_hex(32))&quot;'</span></span><a class="headerlink" href="#nyms.keys.RANDOM_KEY_COMMAND" title="Link to this definition">#</a></dt>
+<dd><p>what to run for a key nobody can guess</p>
 </dd></dl>
 
 <dl class="py function">
@@ -549,7 +581,8 @@ counter surrogates survive it, since they live in the store).</p>
 <dd><p>The key of <em>project</em> under the root key <em>root</em>: HKDF-SHA256 (RFC 5869) with the
 project name as context, so no project’s key reveals the root or another project’s.
 The name counts without its letter case, since on a case-insensitive disk two spellings
-are one store.</p>
+are one store. (Where they are two stores, both have one key; changing that now would
+change the key of every project with a capital in its name.)</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">root</span> <span class="o">=</span> <span class="nb">bytes</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">32</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">derive_project_key</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)),</span> <span class="n">derive_project_key</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span> <span class="o">==</span> <span class="n">derive_project_key</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">)</span>
 <span class="go">(32, False)</span>
@@ -558,6 +591,30 @@ are one store.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.keys.looks_typed">
+<span class="sig-prename descclassname"><span class="pre">nyms.keys.</span></span><span class="sig-name descname"><span class="pre">looks_typed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/keys.html#looks_typed"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.keys.looks_typed" title="Link to this definition">#</a></dt>
+<dd><p>Whether <em>text</em>, a key in hex or base64, looks like one someone typed rather than one
+a machine drew: few different bytes or a count (“00112233…”), bytes that are readable
+text, or base64 that reads as words. It does not find every weak key: base64 that mixes
+its letters as a password does, or text in another encoding than UTF-8, passes. A random
+one of 32 bytes is taken for typed less than once in ten thousand, one of 16 bytes in
+base64 about once in 500.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">looks_typed</span><span class="p">(</span><span class="s2">"a"</span> <span class="o">*</span> <span class="mi">32</span><span class="p">),</span> <span class="n">looks_typed</span><span class="p">(</span><span class="s2">"CorrectHorseBatteryStaple123"</span><span class="p">)</span>
+<span class="go">(True, True)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">looks_typed</span><span class="p">(</span><span class="s2">"00112233445566778899aabbccddeeff"</span><span class="p">)</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">looks_typed</span><span class="p">(</span><span class="s2">"8f1c0b7ad25e4396f0b81d6c3a9e5274"</span><span class="p">)</span>
+<span class="go">False</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -594,7 +651,8 @@ a <em>passphrase</em> is given while the root is set, when the root is set for a
 keyed by a passphrase, when a key or salt would be made for a project the root keys,
 when the root is set for such a project and a key file has appeared since, or
 (<a class="reference internal" href="nyms.errors.html#nyms.errors.OtherRootKeyError" title="nyms.errors.OtherRootKeyError"><code class="xref py py-class docutils literal notranslate"><span class="pre">OtherRootKeyError</span></code></a>) when the root is another one than the project
-was keyed by.</p>
+was keyed by. Warns (<a class="reference internal" href="nyms.errors.html#nyms.errors.WeakKeyWarning" title="nyms.errors.WeakKeyWarning"><code class="xref py py-class docutils literal notranslate"><span class="pre">WeakKeyWarning</span></code></a>) when the environment’s key
+looks typed (<a class="reference internal" href="#nyms.keys.looks_typed" title="nyms.keys.looks_typed"><code class="xref py py-func docutils literal notranslate"><span class="pre">looks_typed()</span></code></a>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></a></span></p>
@@ -651,12 +709,16 @@ was keyed by.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.MIN_DISTINCT_KEY_BYTES"><code class="docutils literal notranslate"><span class="pre">MIN_DISTINCT_KEY_BYTES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.MIN_KIND_CHANGES"><code class="docutils literal notranslate"><span class="pre">MIN_KIND_CHANGES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.MIN_ROOT_KEY_BYTES"><code class="docutils literal notranslate"><span class="pre">MIN_ROOT_KEY_BYTES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.RANDOM_KEY_COMMAND"><code class="docutils literal notranslate"><span class="pre">RANDOM_KEY_COMMAND</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.config_dir"><code class="docutils literal notranslate"><span class="pre">config_dir()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.data_dir"><code class="docutils literal notranslate"><span class="pre">data_dir()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.decode_key"><code class="docutils literal notranslate"><span class="pre">decode_key()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.derive_key"><code class="docutils literal notranslate"><span class="pre">derive_key()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.derive_project_key"><code class="docutils literal notranslate"><span class="pre">derive_project_key()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.looks_typed"><code class="docutils literal notranslate"><span class="pre">looks_typed()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.private_secret"><code class="docutils literal notranslate"><span class="pre">private_secret()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.keys.resolve_key"><code class="docutils literal notranslate"><span class="pre">resolve_key()</span></code></a></li>
 </ul>

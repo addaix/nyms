@@ -9,6 +9,9 @@ nyms.keys
    .. autosummary::
    
       MIN_ROOT_KEY_BYTES
+      RANDOM_KEY_COMMAND
+      MIN_DISTINCT_KEY_BYTES
+      MIN_KIND_CHANGES
    
    .. rubric:: Functions
 
@@ -20,6 +23,7 @@ nyms.keys
       derive_key
       derive_project_key
       key_path
+      looks_typed
       private_secret
       resolve_key
    

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=6b9736a6"></script>
+    <script src="../../_static/documentation_options.js?v=a01ea66b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.83" />
+  <meta name="docsearch:version" content="0.0.84" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -854,7 +854,9 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../_autosummary/nyms.mapping.html#nyms.Record.original_at">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">original_at</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">relinks</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The original when the table had seen *relinks* relinks."""</span>
-        <span class="k">return</span> <span class="nb">next</span><span class="p">((</span><span class="n">was</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">was</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">formerly</span><span class="p">)</span> <span class="k">if</span> <span class="n">n</span> <span class="o">&gt;=</span> <span class="n">relinks</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">original</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="nb">next</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">was</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">was</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">formerly</span><span class="p">)</span> <span class="k">if</span> <span class="n">n</span> <span class="o">&gt;=</span> <span class="n">relinks</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">original</span>
+        <span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Record.from_dict">
@@ -952,7 +954,9 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_counts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_canons</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_relinks</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_relinks"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>  <span class="c1"># never falls, whatever is unreadable</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_relinks</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span>
+            <span class="bp">self</span><span class="p">,</span> <span class="s2">"_relinks"</span><span class="p">,</span> <span class="mi">0</span>
+        <span class="p">)</span>  <span class="c1"># never falls, whatever is unreadable</span>
         <span class="c1"># what the table looked like before it was read: a write meanwhile is seen next time</span>
         <span class="n">size</span><span class="p">,</span> <span class="n">stamp</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generation_stamp</span><span class="p">()</span>
         <span class="n">records</span><span class="p">,</span> <span class="n">failures</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_all</span><span class="p">()</span>
@@ -1083,7 +1087,9 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">d</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="n">rec</span> <span class="o">=</span> <span class="n">Record</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_note_relinks</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>  <span class="c1"># another writer's, on a store that does not say it changed</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_note_relinks</span><span class="p">(</span>
+            <span class="n">rec</span>
+        <span class="p">)</span>  <span class="c1"># another writer's, on a store that does not say it changed</span>
         <span class="k">return</span> <span class="n">rec</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_note_relinks</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rec</span><span class="p">:</span> <span class="n">Record</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>

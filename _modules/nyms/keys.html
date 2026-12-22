@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=6b9736a6"></script>
+    <script src="../../_static/documentation_options.js?v=a01ea66b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.83" />
+  <meta name="docsearch:version" content="0.0.84" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -757,16 +757,25 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">secrets</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">lru_cache</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">OtherRootKeyError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">KeyTextError</span><span class="p">,</span> <span class="n">OtherRootKeyError</span><span class="p">,</span> <span class="n">WeakKeyWarning</span>
 
 <span class="n">KEY_BYTES</span> <span class="o">=</span> <span class="mi">32</span>
 <span class="n">DEFAULT_ENV_VAR</span> <span class="o">=</span> <span class="s2">"NYMS_KEY"</span>
 <span class="n">DEFAULT_ROOT_ENV_VAR</span> <span class="o">=</span> <span class="s2">"NYMS_ROOT_KEY"</span>
 <span class="c1">#: shortest root key accepted, in bytes</span>
 <span class="n">MIN_ROOT_KEY_BYTES</span> <span class="o">=</span> <span class="mi">16</span>
+<span class="c1">#: what to run for a key nobody can guess</span>
+<span class="n">RANDOM_KEY_COMMAND</span> <span class="o">=</span> <span class="s1">'python -c "import secrets; print(secrets.token_hex(32))"'</span>
+<span class="c1">#: a key with fewer different bytes than this, or fewer different steps from one byte to</span>
+<span class="c1">#: the next ("00112233..."), was typed: 16 random bytes have about 15 of each</span>
+<span class="n">MIN_DISTINCT_KEY_BYTES</span> <span class="o">=</span> <span class="mi">9</span>
+<span class="c1">#: letters that go from one kind (a, A, 1, +) to another at fewer than this share of their</span>
+<span class="c1">#: steps are words: about two steps in three do in random base64</span>
+<span class="n">MIN_KIND_CHANGES</span> <span class="o">=</span> <span class="mf">0.3</span>
 <span class="n">_PROJECT_KEY_CONTEXT</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">"nyms project key v1:"</span>
 <span class="n">_SCRYPT_N</span><span class="p">,</span> <span class="n">_SCRYPT_R</span><span class="p">,</span> <span class="n">_SCRYPT_P</span> <span class="o">=</span> <span class="mi">2</span><span class="o">**</span><span class="mi">15</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">1</span>
 <span class="n">_SCRYPT_MAXMEM</span> <span class="o">=</span> <span class="mi">2</span><span class="o">**</span><span class="mi">27</span>  <span class="c1"># 128 MiB: 128 * r * n bytes plus headroom</span>
@@ -835,8 +844,79 @@ window.runMermaid = runMermaid;</script>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">base64</span><span class="o">.</span><span class="n">b64decode</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">validate</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="n">binascii</span><span class="o">.</span><span class="n">Error</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"key text is neither hex nor base64"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span></div>
+        <span class="k">raise</span> <span class="n">KeyTextError</span><span class="p">(</span><span class="s2">"key text is neither hex nor base64"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span></div>
 
+
+
+<div class="viewcode-block" id="looks_typed">
+<a class="viewcode-back" href="../../_autosummary/nyms.keys.html#nyms.keys.looks_typed">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">looks_typed</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *text*, a key in hex or base64, looks like one someone typed rather than one</span>
+<span class="sd">    a machine drew: few different bytes or a count ("00112233..."), bytes that are readable</span>
+<span class="sd">    text, or base64 that reads as words. It does not find every weak key: base64 that mixes</span>
+<span class="sd">    its letters as a password does, or text in another encoding than UTF-8, passes. A random</span>
+<span class="sd">    one of 32 bytes is taken for typed less than once in ten thousand, one of 16 bytes in</span>
+<span class="sd">    base64 about once in 500.</span>
+
+<span class="sd">    &gt;&gt;&gt; looks_typed("a" * 32), looks_typed("CorrectHorseBatteryStaple123")</span>
+<span class="sd">    (True, True)</span>
+<span class="sd">    &gt;&gt;&gt; looks_typed("00112233445566778899aabbccddeeff")</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; looks_typed("8f1c0b7ad25e4396f0b81d6c3a9e5274")</span>
+<span class="sd">    False</span>
+<span class="sd">    """</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="n">decode_key</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">key</span><span class="p">))</span> <span class="o">&lt;</span> <span class="n">MIN_DISTINCT_KEY_BYTES</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="n">steps</span> <span class="o">=</span> <span class="p">{(</span><span class="n">b</span> <span class="o">-</span> <span class="n">a</span><span class="p">)</span> <span class="o">%</span> <span class="mi">256</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">key</span><span class="p">[</span><span class="mi">1</span><span class="p">:])}</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">MIN_ROOT_KEY_BYTES</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">MIN_DISTINCT_KEY_BYTES</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">inner</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+    <span class="k">except</span> <span class="ne">UnicodeDecodeError</span><span class="p">:</span>
+        <span class="n">inner</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">inner</span> <span class="ow">and</span> <span class="n">inner</span><span class="o">.</span><span class="n">isprintable</span><span class="p">():</span>
+        <span class="k">try</span><span class="p">:</span>  <span class="c1"># a random key written in hex, and that in base64 again, is still random</span>
+            <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">decode_key</span><span class="p">(</span><span class="n">inner</span><span class="p">))</span> <span class="o">&lt;</span> <span class="n">MIN_ROOT_KEY_BYTES</span> <span class="ow">or</span> <span class="n">looks_typed</span><span class="p">(</span><span class="n">inner</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="nb">bytes</span><span class="o">.</span><span class="n">fromhex</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="k">pass</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">kind</span><span class="p">(</span><span class="n">c</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"a"</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">islower</span><span class="p">()</span> <span class="k">else</span> <span class="s2">"A"</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">isupper</span><span class="p">()</span> <span class="k">else</span> <span class="s2">"1"</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="k">else</span> <span class="n">c</span>
+
+    <span class="n">kinds</span> <span class="o">=</span> <span class="p">[</span><span class="n">kind</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"="</span><span class="p">)]</span>
+    <span class="n">changes</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">a</span> <span class="o">!=</span> <span class="n">b</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">kinds</span><span class="p">,</span> <span class="n">kinds</span><span class="p">[</span><span class="mi">1</span><span class="p">:]))</span>
+    <span class="k">return</span> <span class="n">changes</span> <span class="o">&lt;</span> <span class="n">MIN_KIND_CHANGES</span> <span class="o">*</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">kinds</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_decode_env_key</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">""":func:`decode_key` of the environment variable *name*, named when it cannot be read."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">decode_key</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">KeyTextError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">KeyTextError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">; to make a random key: </span><span class="si">{</span><span class="n">RANDOM_KEY_COMMAND</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_warn_if_typed</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Warn when the key in the environment variable *name* looks typed."""</span>
+    <span class="k">if</span> <span class="n">looks_typed</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> may have been typed, not drawn at random: whoever gets a pseudonymised "</span>
+            <span class="sa">f</span><span class="s2">"folder could then guess it from the manifest. To make a random key: "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">RANDOM_KEY_COMMAND</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="s2">"(for new projects: what was made under the key set now needs that key)"</span><span class="p">,</span>
+            <span class="n">WeakKeyWarning</span><span class="p">,</span>
+            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+        <span class="p">)</span>
 
 
 <div class="viewcode-block" id="derive_key">
@@ -861,7 +941,8 @@ window.runMermaid = runMermaid;</script>
 <span class="w">    </span><span class="sd">"""The key of *project* under the root key *root*: HKDF-SHA256 (RFC 5869) with the</span>
 <span class="sd">    project name as context, so no project's key reveals the root or another project's.</span>
 <span class="sd">    The name counts without its letter case, since on a case-insensitive disk two spellings</span>
-<span class="sd">    are one store.</span>
+<span class="sd">    are one store. (Where they are two stores, both have one key; changing that now would</span>
+<span class="sd">    change the key of every project with a capital in its name.)</span>
 
 <span class="sd">    &gt;&gt;&gt; root = bytes(range(32))</span>
 <span class="sd">    &gt;&gt;&gt; len(derive_project_key(root, "a")), derive_project_key(root, "a") == derive_project_key(root, "b")</span>
@@ -1035,7 +1116,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    keyed by a passphrase, when a key or salt would be made for a project the root keys,</span>
 <span class="sd">    when the root is set for such a project and a key file has appeared since, or</span>
 <span class="sd">    (:class:`~nyms.errors.OtherRootKeyError`) when the root is another one than the project</span>
-<span class="sd">    was keyed by.</span>
+<span class="sd">    was keyed by. Warns (:class:`~nyms.errors.WeakKeyWarning`) when the environment's key</span>
+<span class="sd">    looks typed (:func:`looks_typed`).</span>
 <span class="sd">    """</span>
     <span class="n">raw</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">env_var</span><span class="p">)</span> <span class="k">if</span> <span class="n">env_var</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="n">root</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">root_env_var</span><span class="p">)</span> <span class="k">if</span> <span class="n">env_var</span> <span class="ow">and</span> <span class="n">root_env_var</span> <span class="k">else</span> <span class="kc">None</span>
@@ -1049,7 +1131,9 @@ window.runMermaid = runMermaid;</script>
             <span class="sa">f</span><span class="s2">"what was made under it, or </span><span class="si">{</span><span class="n">root_env_var</span><span class="si">}</span><span class="s2"> for one key per project"</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">raw</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">decode_key</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="n">_decode_env_key</span><span class="p">(</span><span class="n">env_var</span><span class="p">,</span> <span class="n">raw</span><span class="p">)</span>
+        <span class="n">_warn_if_typed</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">env_var</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">key</span>
     <span class="n">path</span> <span class="o">=</span> <span class="n">key_path</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">key_dir</span><span class="o">=</span><span class="n">key_dir</span><span class="p">)</span>
     <span class="n">marker</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">project</span><span class="si">}</span><span class="s2">.root"</span><span class="p">)</span>
 
@@ -1083,7 +1167,8 @@ window.runMermaid = runMermaid;</script>
                 <span class="sa">f</span><span class="s2">"project </span><span class="si">{</span><span class="n">project</span><span class="si">!r}</span><span class="s2"> is keyed by a passphrase: unset </span><span class="si">{</span><span class="n">root_env_var</span><span class="si">}</span><span class="s2"> "</span>
                 <span class="s2">"and pass the passphrase"</span>
             <span class="p">)</span>
-        <span class="n">key</span> <span class="o">=</span> <span class="n">derive_project_key</span><span class="p">(</span><span class="n">decode_key</span><span class="p">(</span><span class="n">root</span><span class="p">),</span> <span class="n">project</span><span class="p">)</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="n">derive_project_key</span><span class="p">(</span><span class="n">_decode_env_key</span><span class="p">(</span><span class="n">root_env_var</span><span class="p">,</span> <span class="n">root</span><span class="p">),</span> <span class="n">project</span><span class="p">)</span>
+        <span class="n">_warn_if_typed</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">root_env_var</span><span class="p">)</span>
         <span class="n">fits</span> <span class="o">=</span> <span class="n">_fits_marker</span><span class="p">(</span><span class="n">marker</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">create</span> <span class="ow">and</span> <span class="n">fits</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">_mark_rooted</span><span class="p">(</span><span class="n">marker</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>

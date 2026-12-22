@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=6b9736a6"></script>
+    <script src="../_static/documentation_options.js?v=a01ea66b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.83" />
+  <meta name="docsearch:version" content="0.0.84" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -430,11 +430,17 @@ store nor send it, and retry later. The message never quotes the text being proc
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.errors.DeidentificationError" title="nyms.errors.DeidentificationError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DeidentificationError</span></code></a></p></td>
 <td><p>Pseudonymisation failed as a whole; no partial result exists.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.errors.MappingChangedWarning" title="nyms.errors.MappingChangedWarning"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MappingChangedWarning</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.errors.KeyTextError" title="nyms.errors.KeyTextError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KeyTextError</span></code></a></p></td>
+<td><p>The text of a key is neither hex nor base64.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.errors.MappingChangedWarning" title="nyms.errors.MappingChangedWarning"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MappingChangedWarning</span></code></a></p></td>
 <td><p>What is being restored was written under another state of the mapping (records added or set aside since) or another key: check what came back.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.errors.OtherRootKeyError" title="nyms.errors.OtherRootKeyError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OtherRootKeyError</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.errors.OtherRootKeyError" title="nyms.errors.OtherRootKeyError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OtherRootKeyError</span></code></a></p></td>
 <td><p>The root key set now is another one than the project was keyed by.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.errors.WeakKeyWarning" title="nyms.errors.WeakKeyWarning"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WeakKeyWarning</span></code></a></p></td>
+<td><p>The key or root key in the environment may have been typed: it could be guessed from what a pseudonymised folder carries.</p></td>
 </tr>
 </tbody>
 </table>
@@ -455,6 +461,13 @@ surrogates is not restored until they are put back from a backup.</p>
 </dd></dl>
 
 <dl class="py exception">
+<dt class="sig sig-object py" id="nyms.errors.KeyTextError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.errors.</span></span><span class="sig-name descname"><span class="pre">KeyTextError</span></span><a class="reference internal" href="../_modules/nyms/errors.html#KeyTextError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.errors.KeyTextError" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValueError</span></code></a></p>
+<p>The text of a key is neither hex nor base64.</p>
+</dd></dl>
+
+<dl class="py exception">
 <dt class="sig sig-object py" id="nyms.errors.MappingChangedWarning">
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.errors.</span></span><span class="sig-name descname"><span class="pre">MappingChangedWarning</span></span><a class="reference internal" href="../_modules/nyms/errors.html#MappingChangedWarning"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.errors.MappingChangedWarning" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#UserWarning" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></a></p>
@@ -467,6 +480,14 @@ or set aside since) or another key: check what came back.</p>
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.errors.</span></span><span class="sig-name descname"><span class="pre">OtherRootKeyError</span></span><a class="reference internal" href="../_modules/nyms/errors.html#OtherRootKeyError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.errors.OtherRootKeyError" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValueError</span></code></a></p>
 <p>The root key set now is another one than the project was keyed by.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="nyms.errors.WeakKeyWarning">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.errors.</span></span><span class="sig-name descname"><span class="pre">WeakKeyWarning</span></span><a class="reference internal" href="../_modules/nyms/errors.html#WeakKeyWarning"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.errors.WeakKeyWarning" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#UserWarning" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></a></p>
+<p>The key or root key in the environment may have been typed: it could be guessed from what a
+pseudonymised folder carries. Make a random one.</p>
 </dd></dl>
 
 </section>
@@ -520,8 +541,10 @@ or set aside since) or another key: check what came back.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.errors.DamagedRecordWarning"><code class="docutils literal notranslate"><span class="pre">DamagedRecordWarning</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.errors.DeidentificationError"><code class="docutils literal notranslate"><span class="pre">DeidentificationError</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.errors.KeyTextError"><code class="docutils literal notranslate"><span class="pre">KeyTextError</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.errors.MappingChangedWarning"><code class="docutils literal notranslate"><span class="pre">MappingChangedWarning</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.errors.OtherRootKeyError"><code class="docutils literal notranslate"><span class="pre">OtherRootKeyError</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.errors.WeakKeyWarning"><code class="docutils literal notranslate"><span class="pre">WeakKeyWarning</span></code></a></li>
 </ul>
   </nav></div>
 

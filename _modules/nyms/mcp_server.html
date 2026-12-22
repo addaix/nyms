@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=6b9736a6"></script>
+    <script src="../../_static/documentation_options.js?v=a01ea66b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.83" />
+  <meta name="docsearch:version" content="0.0.84" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -748,6 +748,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">KeyTextError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.keys</span><span class="w"> </span><span class="kn">import</span> <span class="n">_check_project_name</span>
 
 <span class="c1">#: Tools every server has; and the ones added only when a ``root`` is configured.</span>
@@ -810,6 +811,7 @@ window.runMermaid = runMermaid;</script>
     <span class="ne">PermissionError</span><span class="p">:</span> <span class="s2">"path is outside the allowed root"</span><span class="p">,</span>
     <span class="ne">FileNotFoundError</span><span class="p">:</span> <span class="s2">"no such file under the root"</span><span class="p">,</span>
     <span class="ne">UnicodeDecodeError</span><span class="p">:</span> <span class="s2">"the file is not UTF-8 text"</span><span class="p">,</span>
+    <span class="n">KeyTextError</span><span class="p">:</span> <span class="s2">"the project's key cannot be read"</span><span class="p">,</span>  <span class="c1"># how to make one is the host's</span>
     <span class="ne">ValueError</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>  <span class="c1"># our own messages (size caps) pass through</span>
 <span class="p">}</span>
 

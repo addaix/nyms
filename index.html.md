@@ -162,6 +162,8 @@ Moving a project from `NYMS_KEY` to `NYMS_ROOT_KEY` changes its key. An encrypte
 
 The first time the root key is used for a project, nyms leaves a small marker beside where its key file would be (`<project>.root`; it holds no key, only a salted scrypt check of it). With it, a run that lacks `NYMS_ROOT_KEY` stops instead of making a random key, a run that has it stops when a key file has appeared since, and a run with another root key than the project was made with stops instead of issuing tokens that no longer match. If the config folder cannot be written there is no marker, and no such check.
 
+Give `NYMS_ROOT_KEY` (or `NYMS_KEY`) a random value, not one you typed: a pseudonymised folder’s manifest holds a check of the key, from which a typed one can be guessed. `python -c "import secrets; print(secrets.token_hex(32))"` makes one, and nyms warns when the one set looks typed.
+
 Any `MutableMapping` works as the store (`store=`), so [dol](https://github.com/i2mint/dol) backends (SQLite, S3) drop in, and `store={}` keeps a run in memory.
 
 ## For AI agents

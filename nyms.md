@@ -1,4 +1,4 @@
-> built 2026-12-22 15:04 UTC from fb85f23 (main) · nyms 0.0.83. Details: build_info.json
+> built 2026-12-22 15:27 UTC from 6b0a83d (main) · nyms 0.0.84. Details: build_info.json
 
 # index.html.md
 
@@ -165,6 +165,8 @@ The mapping store (surrogate, original, type) is the key to the text. By default
 Moving a project from `NYMS_KEY` to `NYMS_ROOT_KEY` changes its key. An encrypted store, and dates or amounts moved under the old key, are then no longer readable. With the default store nyms refuses rather than returning wrong values; with your own `store=` there is no such check, and shifted dates and scaled amounts come back silently wrong. So finish re-identifying with `NYMS_KEY`, or keep it for that project, and use the root key for new projects.
 
 The first time the root key is used for a project, nyms leaves a small marker beside where its key file would be (`<project>.root`; it holds no key, only a salted scrypt check of it). With it, a run that lacks `NYMS_ROOT_KEY` stops instead of making a random key, a run that has it stops when a key file has appeared since, and a run with another root key than the project was made with stops instead of issuing tokens that no longer match. If the config folder cannot be written there is no marker, and no such check.
+
+Give `NYMS_ROOT_KEY` (or `NYMS_KEY`) a random value, not one you typed: a pseudonymised folder’s manifest holds a check of the key, from which a typed one can be guessed. `python -c "import secrets; print(secrets.token_hex(32))"` makes one, and nyms warns when the one set looks typed.
 
 Any `MutableMapping` works as the store (`store=`), so [dol](https://github.com/i2mint/dol) backends (SQLite, S3) drop in, and `store={}` keeps a run in memory.
 
@@ -1539,8 +1541,10 @@ store nor send it, and retry later. The message never quotes the text being proc
 | [`DamagedRecordWarning`](_autosummary/nyms.errors.html.md#nyms.errors.DamagedRecordWarning)   | Records of the mapping could not be read and are left aside: text holding their surrogates is not restored until they are put back from a backup.   |
 |-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`DeidentificationError`](_autosummary/nyms.errors.html.md#nyms.errors.DeidentificationError)  | Pseudonymisation failed as a whole; no partial result exists.                                                                                       |
+| [`KeyTextError`](_autosummary/nyms.errors.html.md#nyms.errors.KeyTextError)           | The text of a key is neither hex nor base64.                                                                                                        |
 | [`MappingChangedWarning`](_autosummary/nyms.errors.html.md#nyms.errors.MappingChangedWarning)  | What is being restored was written under another state of the mapping (records added or set aside since) or another key: check what came back.      |
 | [`OtherRootKeyError`](_autosummary/nyms.errors.html.md#nyms.errors.OtherRootKeyError)      | The root key set now is another one than the project was keyed by.                                                                                  |
+| [`WeakKeyWarning`](_autosummary/nyms.errors.html.md#nyms.errors.WeakKeyWarning)         | The key or root key in the environment may have been typed: it could be guessed from what a pseudonymised folder carries.                           |
 
 ### *exception* nyms.errors.DamagedRecordWarning
 
@@ -1555,6 +1559,12 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 Pseudonymisation failed as a whole; no partial result exists.
 
+### *exception* nyms.errors.KeyTextError
+
+Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
+
+The text of a key is neither hex nor base64.
+
 ### *exception* nyms.errors.MappingChangedWarning
 
 Bases: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
@@ -1567,6 +1577,13 @@ or set aside since) or another key: check what came back.
 Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
 The root key set now is another one than the project was keyed by.
+
+### *exception* nyms.errors.WeakKeyWarning
+
+Bases: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+The key or root key in the environment may have been typed: it could be guessed from what a
+pseudonymised folder carries. Make a random one.
 
 
 # _autosummary/nyms.keys.html.md
@@ -1612,8 +1629,11 @@ True
 
 ### Module Attributes
 
-| [`MIN_ROOT_KEY_BYTES`](_autosummary/nyms.keys.html.md#nyms.keys.MIN_ROOT_KEY_BYTES)   | shortest root key accepted, in bytes   |
-|-----------------------------------------------------------------------|----------------------------------------|
+| [`MIN_ROOT_KEY_BYTES`](_autosummary/nyms.keys.html.md#nyms.keys.MIN_ROOT_KEY_BYTES)     | shortest root key accepted, in bytes                                                                                                                             |
+|-------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`RANDOM_KEY_COMMAND`](_autosummary/nyms.keys.html.md#nyms.keys.RANDOM_KEY_COMMAND)     | what to run for a key nobody can guess                                                                                                                           |
+| [`MIN_DISTINCT_KEY_BYTES`](_autosummary/nyms.keys.html.md#nyms.keys.MIN_DISTINCT_KEY_BYTES) | a key with fewer different bytes than this, or fewer different steps from one byte to the next ("00112233..."), was typed: 16 random bytes have about 15 of each |
+| [`MIN_KIND_CHANGES`](_autosummary/nyms.keys.html.md#nyms.keys.MIN_KIND_CHANGES)       | letters that go from one kind (a, A, 1, +) to another at fewer than this share of their steps are words: about two steps in three do in random base64            |
 
 ### Functions
 
@@ -1624,12 +1644,27 @@ True
 | [`derive_key`](_autosummary/nyms.keys.html.md#nyms.keys.derive_key)(passphrase, \*, salt[, length]) | scrypt key derivation (stdlib).                                                                                                                                                                                                                              |
 | [`derive_project_key`](_autosummary/nyms.keys.html.md#nyms.keys.derive_project_key)(root, project)          | The key of *project* under the root key *root*: HKDF-SHA256 (RFC 5869) with the project name as context, so no project's key reveals the root or another project's.                                                                                          |
 | `key_path`(project, \*[, key_dir])                                                          |                                                                                                                                                                                                                                                              |
+| [`looks_typed`](_autosummary/nyms.keys.html.md#nyms.keys.looks_typed)(text)                          | Whether *text*, a key in hex or base64, looks like one someone typed rather than one a machine drew: few different bytes or a count ("00112233..."), bytes that are readable text, or base64 that reads as words.                                            |
 | [`private_secret`](_autosummary/nyms.keys.html.md#nyms.keys.private_secret)(path, \*[, create])         | The random secret in the file *path*, made (32 bytes, readable by its owner only, as a key file is) when it is missing and *create* is true; `None` when it is missing and *create* is false, or when it cannot be read, written, or is too short to be one. |
 | [`resolve_key`](_autosummary/nyms.keys.html.md#nyms.keys.resolve_key)([project, env_var, ...])       | The project's key, by the resolution order in the module docstring.                                                                                                                                                                                          |
+
+### nyms.keys.MIN_DISTINCT_KEY_BYTES *= 9*
+
+a key with fewer different bytes than this, or fewer different steps from one byte to
+the next (“00112233…”), was typed: 16 random bytes have about 15 of each
+
+### nyms.keys.MIN_KIND_CHANGES *= 0.3*
+
+letters that go from one kind (a, A, 1, +) to another at fewer than this share of their
+steps are words: about two steps in three do in random base64
 
 ### nyms.keys.MIN_ROOT_KEY_BYTES *= 16*
 
 shortest root key accepted, in bytes
+
+### nyms.keys.RANDOM_KEY_COMMAND *= 'python -c "import secrets; print(secrets.token_hex(32))"'*
+
+what to run for a key nobody can guess
 
 ### nyms.keys.config_dir()
 
@@ -1669,7 +1704,8 @@ scrypt key derivation (stdlib). Argon2id is the replacement when `argon2-cffi` i
 The key of *project* under the root key *root*: HKDF-SHA256 (RFC 5869) with the
 project name as context, so no project’s key reveals the root or another project’s.
 The name counts without its letter case, since on a case-insensitive disk two spellings
-are one store.
+are one store. (Where they are two stores, both have one key; changing that now would
+change the key of every project with a capital in its name.)
 
 ```pycon
 >>> root = bytes(range(32))
@@ -1679,6 +1715,27 @@ are one store.
 
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
+
+### nyms.keys.looks_typed(text)
+
+Whether *text*, a key in hex or base64, looks like one someone typed rather than one
+a machine drew: few different bytes or a count (“00112233…”), bytes that are readable
+text, or base64 that reads as words. It does not find every weak key: base64 that mixes
+its letters as a password does, or text in another encoding than UTF-8, passes. A random
+one of 32 bytes is taken for typed less than once in ten thousand, one of 16 bytes in
+base64 about once in 500.
+
+```pycon
+>>> looks_typed("a" * 32), looks_typed("CorrectHorseBatteryStaple123")
+(True, True)
+>>> looks_typed("00112233445566778899aabbccddeeff")
+True
+>>> looks_typed("8f1c0b7ad25e4396f0b81d6c3a9e5274")
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### nyms.keys.private_secret(path, `*`, create=False)
 
@@ -1709,7 +1766,8 @@ a *passphrase* is given while the root is set, when the root is set for a projec
 keyed by a passphrase, when a key or salt would be made for a project the root keys,
 when the root is set for such a project and a key file has appeared since, or
 ([`OtherRootKeyError`](_autosummary/nyms.errors.html.md#nyms.errors.OtherRootKeyError)) when the root is another one than the project
-was keyed by.
+was keyed by. Warns ([`WeakKeyWarning`](_autosummary/nyms.errors.html.md#nyms.errors.WeakKeyWarning)) when the environment’s key
+looks typed ([`looks_typed()`](_autosummary/nyms.keys.html.md#nyms.keys.looks_typed)).
 
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
@@ -3645,7 +3703,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'de', 'you', 'ham', 'her', 'he', 'sin', 'din', 'she', 'hun', 'sit', 'du'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'sit', 'hun', 'ham', 'you', 'he', 'she', 'de', 'sin', 'du', 'her', 'din'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3659,7 +3717,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'afsender', 'i', 'someone', 'applicant', 'herself', 'members', 'admin', 'our', 'him', 'yourself', 'nobody', 'jer', 'anybody', 'them', 'somebody', 'en', 'myself', 'yours', 'member', 'dig', 'visitor', 'visitors', 'colleagues', 'people', 'og', 'jeres', 'hendes', 'its', 'whom', 'enhver', 'or', 'support', 'bruger', 'hende', 'it', 'ansat', 'dit', 'et', 'employee', 'navn', 'vores', 'kollegaen', 'ourselves', 'kunder', 'staff', 'employees', 'medarbejderne', 'brugere', 'modtageren', 'and', 'ansatte', 'everybody', 'customers', 'mig', 'kunden', 'patients', 'medarbejderen', 'chefen', 'alle', 'deres', 'user', 'department', 'themselves', 'customer', 'madam', 'we', 'det', 'manager', 'anyone', 'lederen', 'clients', 'administrator', 'modtager', 'name', 'nogen', 'kære', 'ingen', 'the', 'everyone', 'applicants', 'os', 'kunderne', 'brugeren', 'managers', 'hers', 'his', 'team', 'kollega', 'users', 'brugerne', 'their', 'sir', 'patient', 'tenant', 'himself', 'yourselves', 'afsenderen', 'a', 'colleague', 'kollegaer', 'ours', 'mit', 'medarbejder', 'who', 'me', 'jeg', 'theirs', 'recipient', 'us', 'medarbejdere', 'kolleger', 'landlord', 'dem', 'your', 'navnet', 'eller', 'client', 'they'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'ours', 'our', 'everyone', 'mig', 'medarbejderen', 'hende', 'visitor', 'myself', 'someone', 'et', 'patient', 'theirs', 'medarbejdere', 'brugere', 'yourselves', 'people', 'visitors', 'kære', 'kunderne', 'clients', 'customers', 'colleague', 'client', 'member', 'navnet', 'your', 'hers', 'jeres', 'enhver', 'kollegaer', 'kunden', 'themselves', 'os', 'lederen', 'department', 'hendes', 'afsenderen', 'or', 'somebody', 'me', 'nobody', 'admin', 'employees', 'himself', 'kunder', 'team', 'ourselves', 'yourself', 'i', 'nogen', 'jeg', 'navn', 'medarbejder', 'yours', 'users', 'recipient', 'applicant', 'customer', 'ansat', 'name', 'brugeren', 'colleagues', 'everybody', 'manager', 'user', 'tenant', 'chefen', 'afsender', 'og', 'patients', 'the', 'members', 'mit', 'dit', 'ansatte', 'anyone', 'applicants', 'sir', 'its', 'dig', 'it', 'his', 'medarbejderne', 'us', 'we', 'vores', 'landlord', 'modtageren', 'bruger', 'madam', 'ingen', 'kolleger', 'brugerne', 'modtager', 'det', 'herself', 'anybody', 'dem', 'managers', 'their', 'jer', 'they', 'kollegaen', 'eller', 'who', 'en', 'administrator', 'him', 'them', 'deres', 'employee', 'and', 'alle', 'a', 'kollega', 'whom', 'staff', 'support'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4712,16 +4770,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 15:04 UTC** from commit fb85f23 on branch main, for **nyms 0.0.83** (from pyproject.toml).
+This documentation was built on **2026-12-22 15:27 UTC** from commit 6b0a83d on branch main, for **nyms 0.0.84** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.84) is behind the latest release on PyPI (0.0.85): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | fb85f23c9bcf2f813193c17d54bef836b50a9769 |
+| Commit              | 6b0a83d3163e44ba8fcf3efa8e59f92da4bba0a0 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4732,9 +4792,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51089474811                                                                   |
+| Run          | 51095024569                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | fb85f23c9bcf2f813193c17d54bef836b50a9769 (in the history of the built commit) |
+| Event commit | 6b0a83d3163e44ba8fcf3efa8e59f92da4bba0a0 (in the history of the built commit) |
 
 ## Tools
 
@@ -4759,13 +4819,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.83, the same as the documented version.
+Latest release: 0.0.85, newer than the documented version (0.0.84).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout fb85f23c9bcf2f813193c17d54bef836b50a9769
+git checkout 6b0a83d3163e44ba8fcf3efa8e59f92da4bba0a0
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
