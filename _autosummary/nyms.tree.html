@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=e264953e"></script>
+    <script src="../_static/documentation_options.js?v=0a7e36fc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.77" />
+  <meta name="docsearch:version" content="0.0.78" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -333,6 +333,7 @@
 <li class="toctree-l2"><a class="reference internal" href="nyms.keys.html">nyms.keys</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.lexicon.html">nyms.lexicon</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.mapping.html">nyms.mapping</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.markdown.html">nyms.markdown</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.mcp_server.html">nyms.mcp_server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.model_detect.html">nyms.model_detect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.policy.html">nyms.policy</a></li>
@@ -435,9 +436,20 @@ date. <strong>Check names before sharing</strong>: a new value no detector sees 
 (<code class="docutils literal notranslate"><span class="pre">HansJensen.txt</span></code>). A name comes back as it was written (“Jensen, Hans”, “hans_jensen”): the
 manifest says which words of the value each token stood for, in what letter case and with
 which separators, never a value (<code class="xref py py-func docutils literal notranslate"><span class="pre">_spelling()</span></code>). For a file moved or renamed since, or
-without the manifest, a known value comes back spelt as the mapping knows it. Encodings inside an accepted file (HTML
-entities, percent escapes) are not decoded, so what they hide is not seen. Text already shaped like a token in the source
-is taken for one, and is filled in on the way back.</p>
+without the manifest, a known value comes back spelt as the mapping knows it.</p>
+<p>In a Markdown file the same rule reads the targets of links and images, <code class="docutils literal notranslate"><span class="pre">src</span></code> and <code class="docutils literal notranslate"><span class="pre">href</span></code>,
+code spans of one word, URLs and paths (<a class="reference internal" href="nyms.markdown.html#module-nyms.markdown" title="nyms.markdown"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nyms.markdown</span></code></a>), percent escapes included. The
+text pass runs first, on every file, as without this; then the names it left in a target get
+tokens (<code class="xref py py-func docutils literal notranslate"><span class="pre">_pseudonymise_links()</span></code>), which the way back undoes first (<code class="xref py py-func docutils literal notranslate"><span class="pre">_undo_links()</span></code>).
+So a link target can never change what becomes of the rest of a text. A link to a file of the
+folder still points at it, except where a date in the name was moved. The rest is text: a name
+in a code span or block is replaced too, since a name in clear costs more than code that does
+not run. A file whose front matter writes text as escapes is left out, as YAML is; a token
+there (<code class="docutils literal notranslate"><span class="pre">author:</span> <span class="pre">[PERSON_1]</span></code>) reads as a YAML list. Under a strategy whose surrogates hold a
+space, targets are read as text only. Encodings elsewhere in an accepted file (HTML entities,
+percent escapes) are not decoded, so what they hide is not seen. Text already shaped like a
+token in the source is taken for one, and is filled in on the way back, also when the value
+it then stands for was first read in a link.</p>
 <p>Unicode form is normalised, as for any text, and so are mixed line ends; a file written with “rn” throughout keeps them. The tree is read twice, so
 that a value first seen in the last file is also replaced in the first: a model detector is
 called twice per file.</p>
@@ -456,15 +468,18 @@ called twice per file.</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tree.MANIFEST_VERSION" title="nyms.tree.MANIFEST_VERSION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MANIFEST_VERSION</span></code></a></p></td>
-<td><p>2 adds <code class="docutils literal notranslate"><span class="pre">mapping</span></code> (<a class="reference internal" href="#nyms.tree.mapping_state" title="nyms.tree.mapping_state"><code class="xref py py-func docutils literal notranslate"><span class="pre">mapping_state()</span></code></a>); a manifest without it (version 1) restores as before, reported as <code class="docutils literal notranslate"><span class="pre">&quot;not</span> <span class="pre">recorded&quot;</span></code>; 3 adds a file's <code class="docutils literal notranslate"><span class="pre">spelling</span></code>, where a name was written otherwise than the mapping spells it (<code class="xref py py-func docutils literal notranslate"><span class="pre">_spelling()</span></code>)</p></td>
+<td><p>2 adds <code class="docutils literal notranslate"><span class="pre">mapping</span></code> (<a class="reference internal" href="#nyms.tree.mapping_state" title="nyms.tree.mapping_state"><code class="xref py py-func docutils literal notranslate"><span class="pre">mapping_state()</span></code></a>); a manifest without it (version 1) restores as before, reported as <code class="docutils literal notranslate"><span class="pre">&quot;not</span> <span class="pre">recorded&quot;</span></code>; 3 adds a file's <code class="docutils literal notranslate"><span class="pre">spelling</span></code>, where a name was written otherwise than the mapping spells it (<code class="xref py py-func docutils literal notranslate"><span class="pre">_spelling()</span></code>), and <code class="docutils literal notranslate"><span class="pre">targets</span></code> and <code class="docutils literal notranslate"><span class="pre">written</span></code>, the same for the link targets of a Markdown file (<code class="xref py py-func docutils literal notranslate"><span class="pre">_pseudonymise_links()</span></code>)</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.tree.Spelling" title="nyms.tree.Spelling"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Spelling</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(offset</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">token</span> <span class="pre">in</span> <span class="pre">the</span> <span class="pre">new</span> <span class="pre">name,</span> <span class="pre">first</span> <span class="pre">word</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">value,</span> <span class="pre">number</span> <span class="pre">of</span> <span class="pre">words,</span> <span class="pre">letter</span> <span class="pre">case,</span> <span class="pre">separators</span> <span class="pre">between</span> <span class="pre">them)</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tree.MAX_MANIFEST_BYTES" title="nyms.tree.MAX_MANIFEST_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_MANIFEST_BYTES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tree.Parts" title="nyms.tree.Parts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Parts</span></code></a></p></td>
+<td><p>What a token in a link target was before <code class="xref py py-func docutils literal notranslate"><span class="pre">_pseudonymise_links()</span></code> put it there: words of the value (<code class="docutils literal notranslate"><span class="pre">[first,</span> <span class="pre">count,</span> <span class="pre">case,</span> <span class="pre">gaps,</span> <span class="pre">encoding]</span></code>: a <a class="reference internal" href="#nyms.tree.Spelling" title="nyms.tree.Spelling"><code class="xref py py-data docutils literal notranslate"><span class="pre">Spelling</span></code></a>, then an index of <code class="xref py py-data docutils literal notranslate"><span class="pre">_ENCODINGS</span></code>), each followed by the token the text pass had put in for them, if any (<code class="docutils literal notranslate"><span class="pre">[...,</span> <span class="pre">surrogate]</span></code>), and the characters between those.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.tree.MAX_MANIFEST_BYTES" title="nyms.tree.MAX_MANIFEST_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_MANIFEST_BYTES</span></code></a></p></td>
 <td><p>the largest manifest read on the way back; a larger one is &quot;not recorded&quot;</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.tree.MAPPING_CHECKS" title="nyms.tree.MAPPING_CHECKS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAPPING_CHECKS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tree.MAPPING_CHECKS" title="nyms.tree.MAPPING_CHECKS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAPPING_CHECKS</span></code></a></p></td>
 <td><p>what <a class="reference internal" href="#nyms.tree.reidentify_tree" title="nyms.tree.reidentify_tree"><code class="xref py py-func docutils literal notranslate"><span class="pre">reidentify_tree()</span></code></a> reports under <code class="docutils literal notranslate"><span class="pre">mapping</span></code>, and the warning for each change</p></td>
 </tr>
 </tbody>
@@ -490,7 +505,8 @@ called twice per file.</p>
 <span class="sig-prename descclassname"><span class="pre">nyms.tree.</span></span><span class="sig-name descname"><span class="pre">MANIFEST_VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a class="headerlink" href="#nyms.tree.MANIFEST_VERSION" title="Link to this definition">#</a></dt>
 <dd><p>2 adds <code class="docutils literal notranslate"><span class="pre">mapping</span></code> (<a class="reference internal" href="#nyms.tree.mapping_state" title="nyms.tree.mapping_state"><code class="xref py py-func docutils literal notranslate"><span class="pre">mapping_state()</span></code></a>); a manifest without it (version 1) restores
 as before, reported as <code class="docutils literal notranslate"><span class="pre">&quot;not</span> <span class="pre">recorded&quot;</span></code>; 3 adds a file’s <code class="docutils literal notranslate"><span class="pre">spelling</span></code>, where a name was
-written otherwise than the mapping spells it (<code class="xref py py-func docutils literal notranslate"><span class="pre">_spelling()</span></code>)</p>
+written otherwise than the mapping spells it (<code class="xref py py-func docutils literal notranslate"><span class="pre">_spelling()</span></code>), and <code class="docutils literal notranslate"><span class="pre">targets</span></code> and
+<code class="docutils literal notranslate"><span class="pre">written</span></code>, the same for the link targets of a Markdown file (<code class="xref py py-func docutils literal notranslate"><span class="pre">_pseudonymise_links()</span></code>)</p>
 </dd></dl>
 
 <dl class="py data">
@@ -505,6 +521,15 @@ written otherwise than the mapping spells it (<code class="xref py py-func docut
 <dd><p>the largest manifest read on the way back; a larger one is “not recorded”</p>
 </dd></dl>
 
+<dl class="py attribute">
+<dt class="sig sig-object py" id="nyms.tree.Parts">
+<span class="sig-prename descclassname"><span class="pre">nyms.tree.</span></span><span class="sig-name descname"><span class="pre">Parts</span></span><a class="headerlink" href="#nyms.tree.Parts" title="Link to this definition">#</a></dt>
+<dd><p>What a token in a link target was before <code class="xref py py-func docutils literal notranslate"><span class="pre">_pseudonymise_links()</span></code> put it there: words of
+the value (<code class="docutils literal notranslate"><span class="pre">[first,</span> <span class="pre">count,</span> <span class="pre">case,</span> <span class="pre">gaps,</span> <span class="pre">encoding]</span></code>: a <a class="reference internal" href="#nyms.tree.Spelling" title="nyms.tree.Spelling"><code class="xref py py-data docutils literal notranslate"><span class="pre">Spelling</span></code></a>, then an index of
+<code class="xref py py-data docutils literal notranslate"><span class="pre">_ENCODINGS</span></code>), each followed by the token the text pass had put in for them, if any
+(<code class="docutils literal notranslate"><span class="pre">[...,</span> <span class="pre">surrogate]</span></code>), and the characters between those.</p>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="nyms.tree.Spelling">
 <span class="sig-prename descclassname"><span class="pre">nyms.tree.</span></span><span class="sig-name descname"><span class="pre">Spelling</span></span><a class="headerlink" href="#nyms.tree.Spelling" title="Link to this definition">#</a></dt>
@@ -515,7 +540,7 @@ written otherwise than the mapping spells it (<code class="xref py py-func docut
 <dd class="field-odd"><p>how one token in a name was written</p>
 </dd>
 </dl>
-<p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>]]</p>
+<p>alias of <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</p>
 </dd></dl>
 
 <dl class="py function">
@@ -538,7 +563,7 @@ With neither (a store the caller gave, and no key) the digest is <code class="do
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></span></p>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -552,7 +577,7 @@ with <code class="docutils literal notranslate"><span class="pre">left_out</span
 extractor raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for a file it cannot read, which is then left out.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></span></p>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -569,7 +594,7 @@ in the result compares the mapping with the one <em>source</em>’s manifest rec
 only, as the mapping is.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></span></p>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -626,6 +651,7 @@ only, as the mapping is.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tree.MANIFEST_VERSION"><code class="docutils literal notranslate"><span class="pre">MANIFEST_VERSION</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tree.MAPPING_CHECKS"><code class="docutils literal notranslate"><span class="pre">MAPPING_CHECKS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tree.MAX_MANIFEST_BYTES"><code class="docutils literal notranslate"><span class="pre">MAX_MANIFEST_BYTES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tree.Parts"><code class="docutils literal notranslate"><span class="pre">Parts</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tree.Spelling"><code class="docutils literal notranslate"><span class="pre">Spelling</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tree.mapping_state"><code class="docutils literal notranslate"><span class="pre">mapping_state()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.tree.pseudonymise_tree"><code class="docutils literal notranslate"><span class="pre">pseudonymise_tree()</span></code></a></li>

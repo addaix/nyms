@@ -102,7 +102,7 @@ environment variable set but empty, say).
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### reidentify(text)
+#### reidentify(text, `*`, written=mappingproxy({}))
 
 Put the originals back in *text* (a model’s answer, or the pseudonymised text
 : itself). When *text* is exactly what this pseudonymiser recently returned (the
@@ -116,7 +116,10 @@ Put the originals back in *text* (a model’s answer, or the pseudonymised text
   Mette
 
 Holm\`\`) comes back as each occurrence was written; any other text
-: gets the stored original.
+: gets the stored original. *written* says it for single places, by the number of the
+  surrogate among those in *text* that stand exactly as they were issued, from 0:
+  `{number: (surrogate, how it was written)}`; one that names another surrogate
+  than stands there is ignored.
 
 * **Return type:**
   [`Reidentified`](#nyms.core.Reidentified)

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=e264953e"></script>
+    <script src="../_static/documentation_options.js?v=0a7e36fc"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.77" />
+  <meta name="docsearch:version" content="0.0.78" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -333,6 +333,7 @@
 <li class="toctree-l2"><a class="reference internal" href="nyms.keys.html">nyms.keys</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.lexicon.html">nyms.lexicon</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.mapping.html">nyms.mapping</a></li>
+<li class="toctree-l2"><a class="reference internal" href="nyms.markdown.html">nyms.markdown</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.mcp_server.html">nyms.mcp_server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.model_detect.html">nyms.model_detect</a></li>
 <li class="toctree-l2"><a class="reference internal" href="nyms.policy.html">nyms.policy</a></li>
@@ -494,7 +495,7 @@ entry in <a class="reference internal" href="#nyms.detection.DETECTOR_FACTORIES"
 </div>
 <dl class="py data">
 <dt class="sig sig-object py" id="nyms.detection.DETECTOR_FACTORIES">
-<span class="sig-prename descclassname"><span class="pre">nyms.detection.</span></span><span class="sig-name descname"><span class="pre">DETECTOR_FACTORIES</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'claude':</span> <span class="pre">&lt;function</span> <span class="pre">_claude&gt;,</span> <span class="pre">'deterministic':</span> <span class="pre">&lt;function</span> <span class="pre">_deterministic&gt;,</span> <span class="pre">'gliner':</span> <span class="pre">&lt;function</span> <span class="pre">_gliner&gt;,</span> <span class="pre">'jev':</span> <span class="pre">&lt;function</span> <span class="pre">_jev&gt;,</span> <span class="pre">'local':</span> <span class="pre">&lt;function</span> <span class="pre">_local&gt;}</span></span><a class="headerlink" href="#nyms.detection.DETECTOR_FACTORIES" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.detection.</span></span><span class="sig-name descname"><span class="pre">DETECTOR_FACTORIES</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'claude':</span> <span class="pre">&lt;function</span> <span class="pre">_claude&gt;,</span> <span class="pre">'deterministic':</span> <span class="pre">&lt;function</span> <span class="pre">_deterministic&gt;,</span> <span class="pre">'gliner':</span> <span class="pre">&lt;function</span> <span class="pre">_gliner&gt;,</span> <span class="pre">'jev':</span> <span class="pre">&lt;function</span> <span class="pre">_jev&gt;,</span> <span class="pre">'local':</span> <span class="pre">&lt;function</span> <span class="pre">_local&gt;}</span></span><a class="headerlink" href="#nyms.detection.DETECTOR_FACTORIES" title="Link to this definition">#</a></dt>
 <dd><p>names, claude_model,
 local_model, ollama_url, jev_model, gliner_model (each factory takes what it needs).</p>
 <dl class="field-list simple">
@@ -511,7 +512,7 @@ local_model, ollama_url, jev_model, gliner_model (each factory takes what it nee
 lazily here, but nothing is called until text is processed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>]</span></p>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -526,7 +527,7 @@ lazily here, but nothing is called until text is processed.</p>
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>]</span></p>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>

@@ -18,6 +18,7 @@
 - [nyms.keys](_autosummary/nyms.keys.html.md): Key management for a single user or a small team: where the project’s secret lives.
 - [nyms.lexicon](_autosummary/nyms.lexicon.html.md): Words that stand beside a person’s name without being part of it.
 - [nyms.mapping](_autosummary/nyms.mapping.html.md): The reversible mapping store: surrogate &lt;-&gt; original, per project, on a dol store.
+- [nyms.markdown](_autosummary/nyms.markdown.html.md): Where a Markdown text holds links, and the YAML at its top.
 - [nyms.mcp_server](_autosummary/nyms.mcp_server.html.md): An MCP server over nyms.tools, with its own allow-list (pip install nyms&#91;mcp&#93;).
 - [nyms.model_detect](_autosummary/nyms.model_detect.html.md): Model-based detectors: a language model decides what is sensitive, at the detectors seam.
 - [nyms.policy](_autosummary/nyms.policy.html.md): The sensitivity policy: which detected spans get replaced, which are kept and reported.
@@ -33,7 +34,7 @@
 - [nyms.tools](_autosummary/nyms.tools.html.md): The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.
 - [nyms.tree](_autosummary/nyms.tree.html.md): A folder in, a pseudonymised sibling folder and a manifest out, and the way back.
 - [For AI agents](ai-agents.html.md): nyms ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 09:27 UTC from commit c71c3b0 on branch main, for nyms 0....
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 10:32 UTC from commit 5234fa5 on branch main, for nyms 0....
 
 ## Optional
 

@@ -1,0 +1,20 @@
+nyms.markdown
+=============
+
+.. automodule:: nyms.markdown
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MAX_TARGET_CHARS
+      MAX_PARENTHESES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      front_matter
+      link_targets
+   

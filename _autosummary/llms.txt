@@ -16,6 +16,7 @@
 - [nyms.keys](nyms.keys.html.md): Key management for a single user or a small team: where the project’s secret lives.
 - [nyms.lexicon](nyms.lexicon.html.md): Words that stand beside a person’s name without being part of it.
 - [nyms.mapping](nyms.mapping.html.md): The reversible mapping store: surrogate &lt;-&gt; original, per project, on a dol store.
+- [nyms.markdown](nyms.markdown.html.md): Where a Markdown text holds links, and the YAML at its top.
 - [nyms.mcp_server](nyms.mcp_server.html.md): An MCP server over nyms.tools, with its own allow-list (pip install nyms&#91;mcp&#93;).
 - [nyms.model_detect](nyms.model_detect.html.md): Model-based detectors: a language model decides what is sensitive, at the detectors seam.
 - [nyms.policy](nyms.policy.html.md): The sensitivity policy: which detected spans get replaced, which are kept and reported.

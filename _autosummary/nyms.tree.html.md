@@ -24,9 +24,21 @@ date. **Check names before sharing**: a new value no detector sees there stays
 (`HansJensen.txt`). A name comes back as it was written (“Jensen, Hans”, “hans_jensen”): the
 manifest says which words of the value each token stood for, in what letter case and with
 which separators, never a value (`_spelling()`). For a file moved or renamed since, or
-without the manifest, a known value comes back spelt as the mapping knows it. Encodings inside an accepted file (HTML
-entities, percent escapes) are not decoded, so what they hide is not seen. Text already shaped like a token in the source
-is taken for one, and is filled in on the way back.
+without the manifest, a known value comes back spelt as the mapping knows it.
+
+In a Markdown file the same rule reads the targets of links and images, `src` and `href`,
+code spans of one word, URLs and paths ([`nyms.markdown`](nyms.markdown.html.md#module-nyms.markdown)), percent escapes included. The
+text pass runs first, on every file, as without this; then the names it left in a target get
+tokens (`_pseudonymise_links()`), which the way back undoes first (`_undo_links()`).
+So a link target can never change what becomes of the rest of a text. A link to a file of the
+folder still points at it, except where a date in the name was moved. The rest is text: a name
+in a code span or block is replaced too, since a name in clear costs more than code that does
+not run. A file whose front matter writes text as escapes is left out, as YAML is; a token
+there (`author: [PERSON_1]`) reads as a YAML list. Under a strategy whose surrogates hold a
+space, targets are read as text only. Encodings elsewhere in an accepted file (HTML entities,
+percent escapes) are not decoded, so what they hide is not seen. Text already shaped like a
+token in the source is taken for one, and is filled in on the way back, also when the value
+it then stands for was first read in a link.
 
 Unicode form is normalised, as for any text, and so are mixed line ends; a file written with “rn” throughout keeps them. The tree is read twice, so
 that a value first seen in the last file is also replaced in the first: a model detector is
@@ -46,11 +58,12 @@ called twice per file.
 
 ### Module Attributes
 
-| [`MANIFEST_VERSION`](#nyms.tree.MANIFEST_VERSION)   | 2 adds `mapping` ([`mapping_state()`](#nyms.tree.mapping_state)); a manifest without it (version 1) restores as before, reported as `"not recorded"`; 3 adds a file's `spelling`, where a name was written otherwise than the mapping spells it (`_spelling()`)   |
-|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`Spelling`](#nyms.tree.Spelling)           | `(offset of the token in the new name, first word of the value, number of words, letter case, separators between them)`                                                                                                                                                              |
-| [`MAX_MANIFEST_BYTES`](#nyms.tree.MAX_MANIFEST_BYTES) | the largest manifest read on the way back; a larger one is "not recorded"                                                                                                                                                                                                            |
-| [`MAPPING_CHECKS`](#nyms.tree.MAPPING_CHECKS)     | what [`reidentify_tree()`](#nyms.tree.reidentify_tree) reports under `mapping`, and the warning for each change                                                                                                                                                     |
+| [`MANIFEST_VERSION`](#nyms.tree.MANIFEST_VERSION)   | 2 adds `mapping` ([`mapping_state()`](#nyms.tree.mapping_state)); a manifest without it (version 1) restores as before, reported as `"not recorded"`; 3 adds a file's `spelling`, where a name was written otherwise than the mapping spells it (`_spelling()`), and `targets` and `written`, the same for the link targets of a Markdown file (`_pseudonymise_links()`)   |
+|---------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`Spelling`](#nyms.tree.Spelling)           | `(offset of the token in the new name, first word of the value, number of words, letter case, separators between them)`                                                                                                                                                                                                                                                                       |
+| [`Parts`](#nyms.tree.Parts)              | What a token in a link target was before `_pseudonymise_links()` put it there: words of the value (`[first, count, case, gaps, encoding]`: a [`Spelling`](#nyms.tree.Spelling), then an index of `_ENCODINGS`), each followed by the token the text pass had put in for them, if any (`[..., surrogate]`), and the characters between those.                          |
+| [`MAX_MANIFEST_BYTES`](#nyms.tree.MAX_MANIFEST_BYTES) | the largest manifest read on the way back; a larger one is "not recorded"                                                                                                                                                                                                                                                                                                                     |
+| [`MAPPING_CHECKS`](#nyms.tree.MAPPING_CHECKS)     | what [`reidentify_tree()`](#nyms.tree.reidentify_tree) reports under `mapping`, and the warning for each change                                                                                                                                                                                                                                                              |
 
 ### Functions
 
@@ -63,7 +76,8 @@ called twice per file.
 
 2 adds `mapping` ([`mapping_state()`](#nyms.tree.mapping_state)); a manifest without it (version 1) restores
 as before, reported as `"not recorded"`; 3 adds a file’s `spelling`, where a name was
-written otherwise than the mapping spells it (`_spelling()`)
+written otherwise than the mapping spells it (`_spelling()`), and `targets` and
+`written`, the same for the link targets of a Markdown file (`_pseudonymise_links()`)
 
 ### nyms.tree.MAPPING_CHECKS *= mappingproxy({'unchanged': None, 'changed': 'the mapping changed since this folder was written, or it was written in another project: check what came back', 'other key': 'this folder was written under another key of the project: check what came back', 'no key': 'this folder was written under a key or a mapping this project does not have here (or cannot read): check what came back', 'not recorded': None})*
 
@@ -72,6 +86,13 @@ what [`reidentify_tree()`](#nyms.tree.reidentify_tree) reports under `mapping`, 
 ### nyms.tree.MAX_MANIFEST_BYTES *= 67108864*
 
 the largest manifest read on the way back; a larger one is “not recorded”
+
+### nyms.tree.Parts
+
+What a token in a link target was before `_pseudonymise_links()` put it there: words of
+the value (`[first, count, case, gaps, encoding]`: a [`Spelling`](#nyms.tree.Spelling), then an index of
+`_ENCODINGS`), each followed by the token the text pass had put in for them, if any
+(`[..., surrogate]`), and the characters between those.
 
 ### nyms.tree.Spelling
 

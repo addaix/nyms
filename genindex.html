@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=e264953e"></script>
+    <script src="_static/documentation_options.js?v=0a7e36fc"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.77" />
+  <meta name="docsearch:version" content="0.0.78" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -981,6 +981,8 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/nyms.mapping.html#nyms.mapping.Record.from_dict">from_dict() (nyms.mapping.Record class method)</a>
 </li>
+      <li><a href="_autosummary/nyms.markdown.html#nyms.markdown.front_matter">front_matter() (in module nyms.markdown)</a>
+</li>
   </ul></td>
 </tr></table>
 
@@ -1095,6 +1097,8 @@ window.runMermaid = runMermaid;</script>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.lexicon.html#nyms.lexicon.LABEL_HEADS">LABEL_HEADS (in module nyms.lexicon)</a>
 </li>
+      <li><a href="_autosummary/nyms.markdown.html#nyms.markdown.link_targets">link_targets() (in module nyms.markdown)</a>
+</li>
       <li><a href="_autosummary/nyms.span_detect.html#nyms.span_detect.GlinerDetector.load">load() (nyms.span_detect.GlinerDetector method)</a>
 </li>
       <li><a href="_autosummary/nyms.span_detect.html#nyms.span_detect.load_gliner">load_gliner() (in module nyms.span_detect)</a>
@@ -1105,14 +1109,14 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/nyms.model_detect.html#nyms.model_detect.local_detector">local_detector() (in module nyms.model_detect)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.html#nyms.local_mapping_store">local_mapping_store() (in module nyms)</a>
 
       <ul>
         <li><a href="_autosummary/nyms.mapping.html#nyms.mapping.local_mapping_store">(in module nyms.mapping)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.html#nyms.local_probe">local_probe() (in module nyms)</a>
 
       <ul>
@@ -1173,7 +1177,11 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/nyms.addresses.html#nyms.addresses.MAX_MIDDLE_TOKENS">MAX_MIDDLE_TOKENS (in module nyms.addresses)</a>
 </li>
+      <li><a href="_autosummary/nyms.markdown.html#nyms.markdown.MAX_PARENTHESES">MAX_PARENTHESES (in module nyms.markdown)</a>
+</li>
       <li><a href="_autosummary/nyms.documents.html#nyms.documents.MAX_PDF_PAGES">MAX_PDF_PAGES (in module nyms.documents)</a>
+</li>
+      <li><a href="_autosummary/nyms.markdown.html#nyms.markdown.MAX_TARGET_CHARS">MAX_TARGET_CHARS (in module nyms.markdown)</a>
 </li>
       <li><a href="_autosummary/nyms.span_detect.html#nyms.span_detect.GlinerDetector.max_tokens">max_tokens (nyms.span_detect.GlinerDetector attribute)</a>
 </li>
@@ -1197,10 +1205,10 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/nyms.mcp_server.html#nyms.mcp_server.mk_server">mk_server() (in module nyms.mcp_server)</a>
 </li>
-      <li><a href="_autosummary/nyms.text.html#nyms.text.MODEL_INSTRUCTION">MODEL_INSTRUCTION (in module nyms.text)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/nyms.text.html#nyms.text.MODEL_INSTRUCTION">MODEL_INSTRUCTION (in module nyms.text)</a>
+</li>
       <li><a href="_autosummary/nyms.model_detect.html#nyms.model_detect.MODEL_TYPES">MODEL_TYPES (in module nyms.model_detect)</a>
 </li>
       <li><a href="_autosummary/nyms.model_detect.html#nyms.model_detect.ModelDetector">ModelDetector (class in nyms.model_detect)</a>
@@ -1232,6 +1240,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/nyms.lexicon.html#module-nyms.lexicon">nyms.lexicon</a>
 </li>
         <li><a href="_autosummary/nyms.mapping.html#module-nyms.mapping">nyms.mapping</a>
+</li>
+        <li><a href="_autosummary/nyms.markdown.html#module-nyms.markdown">nyms.markdown</a>
 </li>
         <li><a href="_autosummary/nyms.mcp_server.html#module-nyms.mcp_server">nyms.mcp_server</a>
 </li>
@@ -1379,6 +1389,13 @@ window.runMermaid = runMermaid;</script>
 </li>
       </ul></li>
       <li>
+    nyms.markdown
+
+      <ul>
+        <li><a href="_autosummary/nyms.markdown.html#module-nyms.markdown">module</a>
+</li>
+      </ul></li>
+      <li>
     nyms.mcp_server
 
       <ul>
@@ -1506,6 +1523,8 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/nyms.probe.html#nyms.probe.parse_guesses">parse_guesses() (in module nyms.probe)</a>
 </li>
+      <li><a href="_autosummary/nyms.tree.html#nyms.tree.Parts">Parts (in module nyms.tree)</a>
+</li>
       <li><a href="_autosummary/nyms.documents.html#nyms.documents.pdf_text">pdf_text() (in module nyms.documents)</a>
 </li>
       <li><a href="_autosummary/nyms.probe.html#nyms.probe.QiReport.per_person">per_person (nyms.probe.QiReport attribute)</a>
@@ -1534,14 +1553,14 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/nyms.keys.html#nyms.keys.private_secret">private_secret() (in module nyms.keys)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.probe.html#nyms.probe.QiReport.probe">probe (nyms.probe.QiReport attribute)</a>
 
       <ul>
         <li><a href="_autosummary/nyms.html#nyms.QiReport.probe">(nyms.QiReport attribute)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.probe.html#nyms.probe.QiReport.probe_unparsed">probe_unparsed (nyms.probe.QiReport attribute)</a>
 
       <ul>

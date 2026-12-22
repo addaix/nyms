@@ -346,7 +346,7 @@ environment variable set but empty, say).
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### reidentify(text)
+#### reidentify(text, `*`, written=mappingproxy({}))
 
 Put the originals back in *text* (a model’s answer, or the pseudonymised text
 : itself). When *text* is exactly what this pseudonymiser recently returned (the
@@ -360,7 +360,10 @@ Put the originals back in *text* (a model’s answer, or the pseudonymised text
   Mette
 
 Holm\`\`) comes back as each occurrence was written; any other text
-: gets the stored original.
+: gets the stored original. *written* says it for single places, by the number of the
+  surrogate among those in *text* that stand exactly as they were issued, from 0:
+  `{number: (surrogate, how it was written)}`; one that names another surrogate
+  than stands there is ignored.
 
 * **Return type:**
   [`Reidentified`](nyms.core.html.md#nyms.core.Reidentified)
@@ -671,6 +674,7 @@ two words identify about 1.7 million values and three about 2.2 billion.
 | [`keys`](nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.                                                                  |
 | [`lexicon`](nyms.lexicon.html.md#module-nyms.lexicon)           | Words that stand beside a person's name without being part of it.                                                                                    |
 | [`mapping`](nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.                                                                 |
+| [`markdown`](nyms.markdown.html.md#module-nyms.markdown)         | Where a Markdown text holds links, and the YAML at its top.                                                                                          |
 | [`mcp_server`](nyms.mcp_server.html.md#module-nyms.mcp_server)     | An MCP server over [`nyms.tools`](nyms.tools.html.md#module-nyms.tools), with its own allow-list (`pip install nyms[mcp]`). |
 | [`model_detect`](nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam.                                                            |
 | [`policy`](nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.                                                              |

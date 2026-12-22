@@ -10,6 +10,7 @@ nyms.tree
    
       MANIFEST_VERSION
       Spelling
+      Parts
       MAX_MANIFEST_BYTES
       MAPPING_CHECKS
    

@@ -62,6 +62,7 @@
    keys
    lexicon
    mapping
+   markdown
    mcp_server
    model_detect
    policy

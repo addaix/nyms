@@ -1,4 +1,4 @@
-> built 2026-12-22 09:27 UTC from c71c3b0 (main) · nyms 0.0.77. Details: build_info.json
+> built 2026-12-22 10:32 UTC from 5234fa5 (main) · nyms 0.0.78. Details: build_info.json
 
 # index.html.md
 
@@ -127,7 +127,7 @@ nyms pseudonymise-tree notes/ --out notes-shared/ --project case42 --names "Hans
 nyms reidentify-tree answer/ --out answer-restored/ --project case42
 ```
 
-The output is a new folder: the UTF-8 text files rewritten under one project (and each `.docx` read as text, written as `<name>.docx.txt`; the document itself, its pictures and properties stay behind; each `.pdf` likewise, as `<name>.pdf.txt`, with the `pdf` extra: `pip install 'nyms[pdf]'`, one way only, and check its text, since a PDF may place letters one by one), names of files and folders included, and `nyms-manifest.json` (path, hash and span count of each file written, and salted digests of the mapping and key it was written under, keyed with the project’s key or a secret kept beside its mapping, never a value or the project’s size, so `reidentify-tree` says when the mapping has changed since: `"mapping": "changed"`, `"other key"` or `"no key"`, with a warning). Anything else is left out, never copied: other suffixes (e-mail and HTML included), JSON or YAML with `\u` escapes, non-UTF-8, hidden files, links. **Check file names before sharing**: a name no detector can read there (`HansJensen.txt`) stays. Names come back as they were written (`Jensen, Hans.md`): for that the manifest also says which words of a value a token stood for, in what letter case and with which separators, never the words. Restored files are readable by you only. From Python and for the exact rules: `nyms.tree`.
+The output is a new folder: the UTF-8 text files rewritten under one project (and each `.docx` read as text, written as `<name>.docx.txt`; the document itself, its pictures and properties stay behind; each `.pdf` likewise, as `<name>.pdf.txt`, with the `pdf` extra: `pip install 'nyms[pdf]'`, one way only, and check its text, since a PDF may place letters one by one), names of files and folders included, and `nyms-manifest.json` (path, hash and span count of each file written, and salted digests of the mapping and key it was written under, keyed with the project’s key or a secret kept beside its mapping, never a value or the project’s size, so `reidentify-tree` says when the mapping has changed since: `"mapping": "changed"`, `"other key"` or `"no key"`, with a warning). Anything else is left out, never copied: other suffixes (e-mail and HTML included), JSON or YAML with `\u` escapes, non-UTF-8, hidden files, links. **Check file names before sharing**: a name no detector can read there (`HansJensen.txt`) stays. Names come back as they were written (`Jensen, Hans.md`): for that the manifest also says which words of a value a token stood for, in what letter case and with which separators, never the words. In a Markdown file, names in link and image targets, URLs and one-word code spans follow the same rule (`scans/hans-jensen.png`, `Hans%20Jensen.pdf`), so a link to a file of the folder still points at it, and come back as they were. Restored files are readable by you only. From Python and for the exact rules: `nyms.tree`.
 
 ## For other programs: one function per direction
 
@@ -547,7 +547,7 @@ environment variable set but empty, say).
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### reidentify(text)
+#### reidentify(text, `*`, written=mappingproxy({}))
 
 Put the originals back in *text* (a model’s answer, or the pseudonymised text
 : itself). When *text* is exactly what this pseudonymiser recently returned (the
@@ -561,7 +561,10 @@ Put the originals back in *text* (a model’s answer, or the pseudonymised text
   Mette
 
 Holm\`\`) comes back as each occurrence was written; any other text
-: gets the stored original.
+: gets the stored original. *written* says it for single places, by the number of the
+  surrogate among those in *text* that stand exactly as they were issued, from 0:
+  `{number: (surrogate, how it was written)}`; one that names another surrogate
+  than stands there is ignored.
 
 * **Return type:**
   [`Reidentified`](_autosummary/nyms.core.html.md#nyms.core.Reidentified)
@@ -872,6 +875,7 @@ two words identify about 1.7 million values and three about 2.2 billion.
 | [`keys`](_autosummary/nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.                                                                  |
 | [`lexicon`](_autosummary/nyms.lexicon.html.md#module-nyms.lexicon)           | Words that stand beside a person's name without being part of it.                                                                                    |
 | [`mapping`](_autosummary/nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.                                                                 |
+| [`markdown`](_autosummary/nyms.markdown.html.md#module-nyms.markdown)         | Where a Markdown text holds links, and the YAML at its top.                                                                                          |
 | [`mcp_server`](_autosummary/nyms.mcp_server.html.md#module-nyms.mcp_server)     | An MCP server over [`nyms.tools`](_autosummary/nyms.tools.html.md#module-nyms.tools), with its own allow-list (`pip install nyms[mcp]`). |
 | [`model_detect`](_autosummary/nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam.                                                            |
 | [`policy`](_autosummary/nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.                                                              |
@@ -1180,7 +1184,7 @@ environment variable set but empty, say).
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### reidentify(text)
+#### reidentify(text, `*`, written=mappingproxy({}))
 
 Put the originals back in *text* (a model’s answer, or the pseudonymised text
 : itself). When *text* is exactly what this pseudonymiser recently returned (the
@@ -1194,7 +1198,10 @@ Put the originals back in *text* (a model’s answer, or the pseudonymised text
   Mette
 
 Holm\`\`) comes back as each occurrence was written; any other text
-: gets the stored original.
+: gets the stored original. *written* says it for single places, by the number of the
+  surrogate among those in *text* that stand exactly as they were issued, from 0:
+  `{number: (surrogate, how it was written)}`; one that names another surrogate
+  than stands there is ignored.
 
 * **Return type:**
   [`Reidentified`](_autosummary/nyms.core.html.md#nyms.core.Reidentified)
@@ -2069,6 +2076,71 @@ Where a project’s data lives: `<rootdir or ~/.local/share/nyms>/<project>`.
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+
+# _autosummary/nyms.markdown.html.md
+
+# nyms.markdown
+
+Where a Markdown text holds links, and the YAML at its top.
+
+A folder run ([`nyms.tree`](_autosummary/nyms.tree.html.md#module-nyms.tree)) reads a Markdown file as text, which misses two things: a
+name in a path or a URL is written as in a file name (`scans/hans-jensen_cpr.png`,
+`Hans%20Jensen.pdf`), and a quoted value of the YAML at the top may be escaped.
+[`link_targets()`](_autosummary/nyms.markdown.html.md#nyms.markdown.link_targets) finds the first, for the rule of file names; [`front_matter()`](_autosummary/nyms.markdown.html.md#nyms.markdown.front_matter)
+the second, for the rule of YAML files. No parser and no dependency: a word with a `/` in it
+counts too, wherever it stands (a path in a code block), and so does what only looks like a
+link, since [`nyms.tree`](_autosummary/nyms.tree.html.md#module-nyms.tree) can undo whatever it does in one.
+
+```pycon
+>>> text = "![scan](scans/Hans_Jensen.png 'a title') and <https://example.com/hans-jensen>"
+>>> [text[a:b] for a, b, _ in link_targets(text)]
+['scans/Hans_Jensen.png', 'https://example.com/hans-jensen']
+```
+
+### Module Attributes
+
+| [`MAX_TARGET_CHARS`](_autosummary/nyms.markdown.html.md#nyms.markdown.MAX_TARGET_CHARS)   | a longer one is text to `_inline()`                                |
+|---------------------------------------------------------------------|--------------------------------------------------------------------|
+| [`MAX_PARENTHESES`](_autosummary/nyms.markdown.html.md#nyms.markdown.MAX_PARENTHESES)    | parentheses open at once in a target, as strict readers count them |
+
+### Functions
+
+| [`front_matter`](_autosummary/nyms.markdown.html.md#nyms.markdown.front_matter)(text)   | The YAML between `---` lines at the top of *text*, or `""`.                                                                                                                                                          |
+|-----------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`link_targets`](_autosummary/nyms.markdown.html.md#nyms.markdown.link_targets)(text)   | `(start, end, may hold spaces)` of every link target in *text*, in order and apart: inline links and images, link definitions, wiki links, `src` and `href`, code spans of one word, and URLs and paths in the text. |
+
+### nyms.markdown.MAX_PARENTHESES *= 32*
+
+parentheses open at once in a target, as strict readers count them
+
+### nyms.markdown.MAX_TARGET_CHARS *= 4096*
+
+a longer one is text to `_inline()`
+
+* **Type:**
+  the longest inline target looked for
+
+### nyms.markdown.front_matter(text)
+
+The YAML between `---` lines at the top of *text*, or `""`.
+
+```pycon
+>>> front_matter("---\ntitle: x\n---\nText"), front_matter("Text")
+('title: x\n', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### nyms.markdown.link_targets(text)
+
+`(start, end, may hold spaces)` of every link target in *text*, in order and apart:
+inline links and images, link definitions, wiki links, `src` and `href`, code spans of one
+word, and URLs and paths in the text.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]]
 
 
 # _autosummary/nyms.mcp_server.html.md
@@ -3351,7 +3423,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'sin', 'du', 'sit', 'din', 'de', 'hun', 'she', 'her', 'you', 'he', 'ham'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'de', 'she', 'din', 'hun', 'he', 'ham', 'sit', 'sin', 'you', 'her', 'du'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3365,7 +3437,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'yours', 'its', 'mig', 'modtager', 'navnet', 'yourselves', 'medarbejdere', 'kollega', 'brugeren', 'managers', 'os', 'dem', 'member', 'administrator', 'whom', 'your', 'hendes', 'a', 'modtageren', 'kunderne', 'medarbejderen', 'visitor', 'hers', 'we', 'medarbejderne', 'him', 'jeres', 'ansatte', 'sir', 'themselves', 'someone', 'admin', 'brugerne', 'nobody', 'everybody', 'en', 'myself', 'team', 'me', 'visitors', 'et', 'dig', 'employee', 'kunder', 'ansat', 'manager', 'jer', 'colleagues', 'afsender', 'support', 'eller', 'his', 'lederen', 'their', 'users', 'theirs', 'nogen', 'kollegaer', 'who', 'department', 'customer', 'patients', 'them', 'recipient', 'client', 'kære', 'employees', 'herself', 'tenant', 'user', 'kolleger', 'applicant', 'the', 'everyone', 'name', 'it', 'det', 'landlord', 'ours', 'bruger', 'himself', 'they', 'our', 'afsenderen', 'somebody', 'us', 'kollegaen', 'deres', 'colleague', 'patient', 'ourselves', 'enhver', 'customers', 'applicants', 'dit', 'or', 'og', 'i', 'people', 'madam', 'staff', 'clients', 'ingen', 'anyone', 'hende', 'anybody', 'kunden', 'members', 'chefen', 'medarbejder', 'mit', 'jeg', 'navn', 'alle', 'brugere', 'yourself', 'vores', 'and'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'eller', 'me', 'employees', 'his', 'medarbejder', 'afsenderen', 'anyone', 'enhver', 'recipient', 'department', 'hendes', 'vores', 'navnet', 'kolleger', 'they', 'brugeren', 'users', 'clients', 'the', 'jeres', 'dem', 'jer', 'him', 'ingen', 'kunderne', 'whom', 'them', 'dit', 'administrator', 'anybody', 'hende', 'kollegaer', 'os', 'modtageren', 'alle', 'afsender', 'name', 'applicant', 'visitors', 'its', 'ansat', 'navn', 'en', 'madam', 'your', 'bruger', 'et', 'colleague', 'ours', 'managers', 'kunder', 'customer', 'kollegaen', 'chefen', 'their', 'medarbejderen', 'nobody', 'who', 'yourselves', 'patient', 'applicants', 'nogen', 'someone', 'dig', 'landlord', 'employee', 'kunden', 'medarbejdere', 'patients', 'himself', 'herself', 'client', 'modtager', 'mit', 'yours', 'colleagues', 'customers', 'brugere', 'it', 'brugerne', 'yourself', 'member', 'myself', 'user', 'deres', 'a', 'kollega', 'or', 'tenant', 'admin', 'theirs', 'everyone', 'mig', 'us', 'members', 'jeg', 'everybody', 'support', 'kære', 'sir', 'lederen', 'our', 'ansatte', 'staff', 'team', 'we', 'hers', 'visitor', 'people', 'medarbejderne', 'and', 'somebody', 'ourselves', 'manager', 'og', 'det', 'i', 'themselves'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4230,9 +4302,21 @@ date. **Check names before sharing**: a new value no detector sees there stays
 (`HansJensen.txt`). A name comes back as it was written (“Jensen, Hans”, “hans_jensen”): the
 manifest says which words of the value each token stood for, in what letter case and with
 which separators, never a value (`_spelling()`). For a file moved or renamed since, or
-without the manifest, a known value comes back spelt as the mapping knows it. Encodings inside an accepted file (HTML
-entities, percent escapes) are not decoded, so what they hide is not seen. Text already shaped like a token in the source
-is taken for one, and is filled in on the way back.
+without the manifest, a known value comes back spelt as the mapping knows it.
+
+In a Markdown file the same rule reads the targets of links and images, `src` and `href`,
+code spans of one word, URLs and paths ([`nyms.markdown`](_autosummary/nyms.markdown.html.md#module-nyms.markdown)), percent escapes included. The
+text pass runs first, on every file, as without this; then the names it left in a target get
+tokens (`_pseudonymise_links()`), which the way back undoes first (`_undo_links()`).
+So a link target can never change what becomes of the rest of a text. A link to a file of the
+folder still points at it, except where a date in the name was moved. The rest is text: a name
+in a code span or block is replaced too, since a name in clear costs more than code that does
+not run. A file whose front matter writes text as escapes is left out, as YAML is; a token
+there (`author: [PERSON_1]`) reads as a YAML list. Under a strategy whose surrogates hold a
+space, targets are read as text only. Encodings elsewhere in an accepted file (HTML entities,
+percent escapes) are not decoded, so what they hide is not seen. Text already shaped like a
+token in the source is taken for one, and is filled in on the way back, also when the value
+it then stands for was first read in a link.
 
 Unicode form is normalised, as for any text, and so are mixed line ends; a file written with “rn” throughout keeps them. The tree is read twice, so
 that a value first seen in the last file is also replaced in the first: a model detector is
@@ -4252,11 +4336,12 @@ called twice per file.
 
 ### Module Attributes
 
-| [`MANIFEST_VERSION`](_autosummary/nyms.tree.html.md#nyms.tree.MANIFEST_VERSION)   | 2 adds `mapping` ([`mapping_state()`](_autosummary/nyms.tree.html.md#nyms.tree.mapping_state)); a manifest without it (version 1) restores as before, reported as `"not recorded"`; 3 adds a file's `spelling`, where a name was written otherwise than the mapping spells it (`_spelling()`)   |
-|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`Spelling`](_autosummary/nyms.tree.html.md#nyms.tree.Spelling)           | `(offset of the token in the new name, first word of the value, number of words, letter case, separators between them)`                                                                                                                                                              |
-| [`MAX_MANIFEST_BYTES`](_autosummary/nyms.tree.html.md#nyms.tree.MAX_MANIFEST_BYTES) | the largest manifest read on the way back; a larger one is "not recorded"                                                                                                                                                                                                            |
-| [`MAPPING_CHECKS`](_autosummary/nyms.tree.html.md#nyms.tree.MAPPING_CHECKS)     | what [`reidentify_tree()`](_autosummary/nyms.tree.html.md#nyms.tree.reidentify_tree) reports under `mapping`, and the warning for each change                                                                                                                                                     |
+| [`MANIFEST_VERSION`](_autosummary/nyms.tree.html.md#nyms.tree.MANIFEST_VERSION)   | 2 adds `mapping` ([`mapping_state()`](_autosummary/nyms.tree.html.md#nyms.tree.mapping_state)); a manifest without it (version 1) restores as before, reported as `"not recorded"`; 3 adds a file's `spelling`, where a name was written otherwise than the mapping spells it (`_spelling()`), and `targets` and `written`, the same for the link targets of a Markdown file (`_pseudonymise_links()`)   |
+|---------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`Spelling`](_autosummary/nyms.tree.html.md#nyms.tree.Spelling)           | `(offset of the token in the new name, first word of the value, number of words, letter case, separators between them)`                                                                                                                                                                                                                                                                       |
+| [`Parts`](_autosummary/nyms.tree.html.md#nyms.tree.Parts)              | What a token in a link target was before `_pseudonymise_links()` put it there: words of the value (`[first, count, case, gaps, encoding]`: a [`Spelling`](_autosummary/nyms.tree.html.md#nyms.tree.Spelling), then an index of `_ENCODINGS`), each followed by the token the text pass had put in for them, if any (`[..., surrogate]`), and the characters between those.                          |
+| [`MAX_MANIFEST_BYTES`](_autosummary/nyms.tree.html.md#nyms.tree.MAX_MANIFEST_BYTES) | the largest manifest read on the way back; a larger one is "not recorded"                                                                                                                                                                                                                                                                                                                     |
+| [`MAPPING_CHECKS`](_autosummary/nyms.tree.html.md#nyms.tree.MAPPING_CHECKS)     | what [`reidentify_tree()`](_autosummary/nyms.tree.html.md#nyms.tree.reidentify_tree) reports under `mapping`, and the warning for each change                                                                                                                                                                                                                                                              |
 
 ### Functions
 
@@ -4269,7 +4354,8 @@ called twice per file.
 
 2 adds `mapping` ([`mapping_state()`](_autosummary/nyms.tree.html.md#nyms.tree.mapping_state)); a manifest without it (version 1) restores
 as before, reported as `"not recorded"`; 3 adds a file’s `spelling`, where a name was
-written otherwise than the mapping spells it (`_spelling()`)
+written otherwise than the mapping spells it (`_spelling()`), and `targets` and
+`written`, the same for the link targets of a Markdown file (`_pseudonymise_links()`)
 
 ### nyms.tree.MAPPING_CHECKS *= mappingproxy({'unchanged': None, 'changed': 'the mapping changed since this folder was written, or it was written in another project: check what came back', 'other key': 'this folder was written under another key of the project: check what came back', 'no key': 'this folder was written under a key or a mapping this project does not have here (or cannot read): check what came back', 'not recorded': None})*
 
@@ -4278,6 +4364,13 @@ what [`reidentify_tree()`](_autosummary/nyms.tree.html.md#nyms.tree.reidentify_t
 ### nyms.tree.MAX_MANIFEST_BYTES *= 67108864*
 
 the largest manifest read on the way back; a larger one is “not recorded”
+
+### nyms.tree.Parts
+
+What a token in a link target was before `_pseudonymise_links()` put it there: words of
+the value (`[first, count, case, gaps, encoding]`: a [`Spelling`](_autosummary/nyms.tree.html.md#nyms.tree.Spelling), then an index of
+`_ENCODINGS`), each followed by the token the text pass had put in for them, if any
+(`[..., surrogate]`), and the characters between those.
 
 ### nyms.tree.Spelling
 
@@ -4391,7 +4484,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 09:27 UTC** from commit c71c3b0 on branch main, for **nyms 0.0.77** (from pyproject.toml).
+This documentation was built on **2026-12-22 10:32 UTC** from commit 5234fa5 on branch main, for **nyms 0.0.78** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4400,7 +4493,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | c71c3b0be5c57d7119d883339ba95acb5d72186e |
+| Commit              | 5234fa551659392f605e8955cd1cf452d3473869 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4411,9 +4504,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51021460438                                                                   |
+| Run          | 51033889292                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | c71c3b0be5c57d7119d883339ba95acb5d72186e (in the history of the built commit) |
+| Event commit | 5234fa551659392f605e8955cd1cf452d3473869 (in the history of the built commit) |
 
 ## Tools
 
@@ -4438,13 +4531,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.77, the same as the documented version.
+Latest release: 0.0.78, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout c71c3b0be5c57d7119d883339ba95acb5d72186e
+git checkout 5234fa551659392f605e8955cd1cf452d3473869
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
