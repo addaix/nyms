@@ -22,7 +22,10 @@ date. **Check names before sharing**: a new value no detector sees there stays
 (``HansJensen.txt``). A name comes back as it was written ("Jensen, Hans", "hans_jensen"): the
 manifest says which words of the value each token stood for, in what letter case and with
 which separators, never a value (:func:`_spelling`). For a file moved or renamed since, or
-without the manifest, a known value comes back spelt as the mapping knows it.
+without the manifest, a known value comes back spelt as the mapping knows it. The same holds
+for the values in a text ("20 12 34 56" of a number first read as "20123456"): in a file that
+was not changed since, each comes back as it stood there (:func:`_spelled_in_text`), also when
+the mapping has another original for it by now (:meth:`~nyms.mapping.MappingStore.as_of`).
 
 In a Markdown file the same rule reads the targets of links and images, ``src`` and ``href``,
 code spans of one word, URLs and paths (:mod:`nyms.markdown`), percent escapes included. The
@@ -67,7 +70,7 @@ import uuid
 import warnings
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager, suppress
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
 from urllib.parse import quote
@@ -806,6 +809,7 @@ def _pseudonymise_links(result, p: Pseudonymiser, read: list) -> tuple[str, dict
     text pass's output back exactly. Offsets count a line end as one character."""
     crlf = uses_crlf(result.text)
     text = result.text.replace("\r\n", "\n") if crlf else result.text
+    relinks = p.mapping.relinks
     out, length, done, targets = [], 0, 0, []
     for start, end, here, names in read:
         target, changes = _pseudonymise_target(text[start:end], p, here, names)
@@ -814,6 +818,8 @@ def _pseudonymise_links(result, p: Pseudonymiser, read: list) -> tuple[str, dict
             targets.append([length + start - done, target, changes])
             length += start - done + len(target)
             done = end
+    if p.mapping.relinks != relinks:  # a value got another original on the way: say it by that
+        return _pseudonymise_links(result, p, read)
     new = "".join(out) + text[done:]
     if _undo_links(new, p, [(at, t, dict(c)) for at, t, c in targets])[0] != text:
         return result.text, {}
@@ -872,27 +878,38 @@ _NAME_WORDS = re.compile(r"[^\W\d_]+(?: [^\W\d_]+)+")
 _NEW_LINK = re.compile(r"(?<=\]\()[^\s()<>]*/[^\s()<>]*(?=\))")
 
 
-def _reidentify_markdown(text: str, p: Pseudonymiser, *, unchanged=None, recorded=None):
+def _reidentify_recorded(
+    text: str,
+    p: Pseudonymiser,
+    *,
+    linked: Pseudonymiser,
+    unchanged: _Recorded | None = None,
+    recorded: Mapping[str, list[dict]] = MappingProxyType({}),
+):
     """As ``p.reidentify(text)``, after what :func:`_pseudonymise_links` did is undone: from
-    *unchanged* (``(places, written)``) when the file is as it was written, else wherever a
-    *recorded* target stands. A path in a link that a model wrote in such a text gets its
-    names without blanks, or it would be no link."""
+    *unchanged* when the file is as it was written, each value as it stood there, else
+    wherever a *recorded* target stands. A path in a link that a model wrote in such a text
+    gets its names without blanks, or it would be no link. *p* and *linked* have the
+    originals that the text and its link targets were written under."""
     crlf = uses_crlf(text)
     lines = text.replace("\r\n", "\n") if crlf else text
     originals = _originals(p)
     written = {}
     if unchanged is not None:
-        places, spellings = unchanged
-        undone, stood_for = _undo_links(lines, p, places)
+        undone, stood_for = _undo_links(lines, linked, unchanged.places)
         for number, m in enumerate(_any_surrogate(p).finditer(undone)):
+            how = unchanged.spelled.get(m.start()) or unchanged.numbered.get(number)
             if m.start() in stood_for:
                 written[number] = (m[0], stood_for[m.start()])
-            elif number in spellings:
-                if spelled := _spelled(originals[m[0]], *spellings[number]):
-                    written[number] = (m[0], spelled)
+            elif how and (
+                spelled := _spelled(
+                    originals[m[0]], *how, separators=_TEXT_SEPARATORS
+                )
+            ):
+                written[number] = (m[0], spelled)
     else:
         places = _places_in_edited(lines, recorded)
-        undone, _ = _undo_links(lines, p, places, as_written=True)
+        undone, _ = _undo_links(lines, linked, places, as_written=True)
 
         def without_blanks(m: re.Match) -> str:
             value = originals[m[0]]
@@ -967,12 +984,36 @@ def _checked_parts(parts) -> Parts | None:
     return checked or None
 
 
-def _recorded_links(manifest: dict | None) -> dict[str, tuple[str, list, dict]]:
-    """``{path: (sha256, places, written)}`` from a manifest, as :func:`_pseudonymise_links`
-    gave them; a file with something malformed in them has none."""
-    found: dict[str, tuple[str, list, dict]] = {}
+@dataclass(frozen=True)
+class _Recorded:
+    """What a manifest says of one text."""
+
+    sha256: str = ""
+    #: ``(offset, target, {offset: parts})`` of each link target :func:`_pseudonymise_links`
+    #: changed
+    places: list = field(default_factory=list)
+    #: how values were written, by the offset of their surrogate (:func:`_spelled_in_text`)
+    spelled: Mapping[int, tuple] = field(default_factory=dict)
+    #: the same by the surrogate's number in the text, from a manifest of version 3
+    numbered: Mapping[int, tuple] = field(default_factory=dict)
+    #: how many relinks the mapping had seen when the names and the text were written, and
+    #: when the link targets were (``None``: not said, before version 4)
+    relinks: tuple[int, int] | None = None
+
+
+def _relinks(entry: dict, manifest: dict) -> tuple[int, int] | None:
+    said = entry.get("relinks", [0, 0])
+    fits = isinstance(said, list) and [type(n) for n in said] == [int, int]
+    version = manifest.get("version")
+    return tuple(said) if fits and type(version) is int and version >= 4 else None
+
+
+def _recorded_texts(manifest: dict | None) -> dict[str, _Recorded]:
+    """What a manifest says of each text, by its path; of a file with something malformed in
+    it, nothing but its hash."""
+    found: dict[str, _Recorded] = {}
     for path, entry in _entries(manifest):
-        places, written = [], {}
+        places, written, spelled = [], {}, {}
         try:
             for at, target, changes in entry.get("targets", ()):
                 if type(at) is not int or not isinstance(target, str) or not target:
@@ -982,9 +1023,13 @@ def _recorded_links(manifest: dict | None) -> dict[str, tuple[str, list, dict]]:
             for spelling in entry.get("written", ()):
                 if how := _checked(spelling, numbers=3):
                     written[how[0]] = how[1:]
+            for *spelling, offsets in entry.get("spelled", ()):
+                if how := _checked(spelling, numbers=2):
+                    spelled |= {at: how for at in offsets if type(at) is int}
         except (TypeError, ValueError, KeyError, IndexError):
-            places, written = [], {}
-        found[path] = (str(entry.get("sha256")), places, written)
+            places, written, spelled = [], {}, {}
+        sha256, relinks = str(entry.get("sha256")), _relinks(entry, manifest)
+        found[path] = _Recorded(sha256, places, spelled, written, relinks)
     return found
 
 
@@ -1322,18 +1367,17 @@ def pseudonymise_tree(
                 raise ValueError("a surrogate is not usable in a file name")
             names.append(new + suffix)
             spans += n
-        if relative.suffix.lower() not in MARKDOWN_SUFFIXES:
-            read.append(None)
-        else:
-            read.append(_read_links(result, p))
-        planned.append(("/".join(names), spelling, spans))
-    written = []
-    for (target, spelling, spans), result, links in zip(planned, results, read):
-        new_text, found = result.text, {}
-        if links is not None:
-            new_text, found = _pseudonymise_links(result, p, links)
-            spans += sum(len(changes) for _, _, changes in found.get("targets", ()))
-        how = {k: v for k, v in {"spelling": spelling, **found}.items() if v}
+        markdown = relative.suffix.lower() in MARKDOWN_SUFFIXES
+        read.append(_read_links(result, p) if markdown else [])
+        how = {"spelling": spelling, "spelled": _spelled_in_text(result, p, read[-1])}
+        planned.append(("/".join(names), how, spans))
+    written, relinks = [], p.mapping.relinks
+    for (target, how, spans), result, links in zip(planned, results, read):
+        new_text, found = _pseudonymise_links(result, p, links)
+        spans += sum(len(changes) for _, _, changes in found.get("targets", ()))
+        now = p.mapping.relinks
+        found["relinks"] = [relinks, now] if now else []
+        how = {k: v for k, v in {**how, **found}.items() if v}
         spans += _span_count(result)
         written.append((target, new_text.encode(), spans, how))
     planned = written
@@ -1381,27 +1425,29 @@ def reidentify_tree(
     manifest = _read_manifest(source)
     mapping = _mapping_check(manifest, p)
     spellings = _recorded_spellings(manifest)
-    links = _recorded_links(manifest)
-    anywhere = _by_target(place for _, places, _ in links.values() for place in places)
+    recorded = _recorded_texts(manifest)
+    anywhere = _by_target(place for r in recorded.values() for place in r.places)
     files, left_out = _text_files(source, suffixes, written_by_nyms=True)
     restored, unmatched, planned, shown = 0, set(), [], []
     for relative, text in files:
         names, path = [], unicodedata.normalize("NFC", relative.as_posix())
         shown.append(path)
+        mine = recorded.get(path, _Recorded())
+        then, linked = (
+            (p, p) if mine.relinks is None else (p.as_of(n) for n in mine.relinks)
+        )
         for i, (stem, suffix) in enumerate(_parts(relative)):
             stem = unicodedata.normalize("NFC", stem)
-            name = _restore_name(stem, p, spellings.get((path, i), {})) + suffix
+            name = _restore_name(stem, then, spellings.get((path, i), {})) + suffix
             names.append(name if _is_one_component(name) else stem + suffix)
-        if manifest and relative.suffix.lower() in MARKDOWN_SUFFIXES:
-            digest, places, written = links.get(path, (None, [], {}))
-            same = hashlib.sha256(text.encode()).hexdigest() == digest
-            if same and _fits(places, text):
-                result = _reidentify_markdown(text, p, unchanged=(places, written))
-            else:
-                own = _by_target(places)
-                result = _reidentify_markdown(text, p, recorded={**anywhere, **own})
+        same = hashlib.sha256(text.encode()).hexdigest() == mine.sha256
+        if same and _fits(mine.places, text):
+            result = _reidentify_recorded(text, then, linked=linked, unchanged=mine)
+        elif manifest and relative.suffix.lower() in MARKDOWN_SUFFIXES:
+            targets = {**anywhere, **_by_target(mine.places)}
+            result = _reidentify_recorded(text, then, linked=linked, recorded=targets)
         else:
-            result = p.reidentify(text)
+            result = then.reidentify(text)
         restored += result.restored
         unmatched.update(result.unmatched)
         planned.append(("/".join(names), result.text.encode()))

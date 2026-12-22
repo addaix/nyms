@@ -49,6 +49,7 @@ True
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import re
 import unicodedata
@@ -735,12 +736,17 @@ class Pseudonymiser:
         return out, unread, inner
 
     def _surface_forms(
-        self, replacements: list[tuple[Span, str]], *, line_end: str = "\n"
+        self,
+        replacements: list[tuple[Span, str]],
+        *,
+        line_end: str = "\n",
+        as_found: bool = False,
     ) -> dict[str, list[str]]:
         """``{surrogate: [form, ...]}``: how each occurrence of a value was written, in
         order, for a surrogate whose occurrences were not all written as its stored original
         (``Mette Holm`` once, ``Mette\nHolm`` later: one value, one surrogate). An occurrence
         that stands for the value under another name (a surname alone) gets the original,
+        or with *as_found* that name,
         a genitive its form without the suffix. :meth:`reidentify` uses them only when the
         surrogate occurs as many times as it has forms, so each lines up with its own.
         A form is written with *line_end* where the value had a line break."""
@@ -756,7 +762,7 @@ class Pseudonymiser:
                 else s.text
             )
             same = normalise(s.entity_type, surface) == rec.normalised
-            form = surface.strip() if same else rec.original
+            form = surface.strip() if same or as_found else rec.original
             forms.setdefault(sur, []).append(form.replace("\n", line_end))
         return {
             sur: fs
@@ -766,9 +772,10 @@ class Pseudonymiser:
 
     def written_forms(self, result: Result) -> dict[str, list[str]]:
         """How each occurrence of a value was written in the text *result* came from, for the
-        surrogates where that is not simply the stored original (:meth:`_surface_forms`); a
-        line end is ``\\n``."""
-        return self._surface_forms([*result.replacements, *result.post_replacements])
+        surrogates where that is not simply the stored original (:meth:`_surface_forms`), a
+        surname alone as itself; a line end is ``\\n``."""
+        replacements = [*result.replacements, *result.post_replacements]
+        return self._surface_forms(replacements, as_found=True)
 
     def as_of(self, relinks: int) -> Pseudonymiser:
         """This pseudonymiser with the originals its mapping had when it had seen *relinks*
