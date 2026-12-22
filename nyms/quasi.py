@@ -343,12 +343,26 @@ _BEFORE_RANGE = re.compile(
 _AFTER_RANGE = re.compile(
     r"^\s*(?:-|–|—|&|and|og|to|til)\s*(\d{1,2})(?:st|nd|rd|th|\.)?(?![\d.,]\d)(?!\w)"
 )
+#: a day after a comma is one only in a list that goes on to its "and" ("March 3, 5 and 7"):
+#: "March 3, 12 people" is a count
+_AFTER_LIST = re.compile(
+    r"^,\s*(\d{1,2})(?:st|nd|rd|th|\.)?"
+    r"(?=((?:,\s*\d{1,2}(?:st|nd|rd|th|\.)?)*,?\s*(?:&|and|og)\s*\d{1,2})(?!\d|[.,]\d|\w))"
+)
+#: the date such a list follows ends with its month or with a day after it; after a year there
+#: are only counts ("3 March 2024, 12 and 14 year olds")
+_NO_YEAR = re.compile(r"[^\W\d_]\.?\s*(?:\d{1,2}(?:st|nd|rd|th|\.)?)?\Z")
+#: how far beside a day its neighbour in a range or list may stand, in characters, and how
+#: far on the "and" of a list is looked for
+_RANGE_REACH, _LIST_REACH = 12, 120
+LAST_DAY = 31
 
 
 def range_parts(text: str, start: int, end: int) -> list[tuple[int, int]]:
-    """``(start, end)`` of a bare day number written next to the date at
-    ``text[start:end]`` as the other end of a range or list ("3-5 March", "3 and 5 March",
-    "March 3-5"): it is the same kind of value and must not stay when the date moves.
+    """``(start, end)`` of every bare day number written before or after the date at
+    ``text[start:end]`` in one range or list with it ("3-5 March", "3, 5 and 7 March",
+    "March 3-5"), those before it first, nearest first on each side: they are the same kind
+    of value and must not stay when the date moves.
 
     >>> t = "from 3.-5. marts 2023"
     >>> [t[a:b] for a, b in range_parts(t, 8, 21)]
@@ -356,16 +370,37 @@ def range_parts(text: str, start: int, end: int) -> list[tuple[int, int]]:
     >>> t = "March 3-5, 2023"
     >>> [t[a:b] for a, b in range_parts(t, 0, 7)]
     ['5']
+    >>> t = "on 3, 5 and 7 March"
+    >>> [t[a:b] for a, b in range_parts(t, 12, 19)]
+    ['5', '3']
     """
-    out = []
-    m = _BEFORE_RANGE.search(text[max(0, start - 12) : start])
-    if m:
-        base = max(0, start - 12)
-        out.append((base + m.start(1), base + m.end(1)))
-    m = _AFTER_RANGE.match(text[end : end + 12])
-    if m:
-        out.append((end + m.start(1), end + m.end(1)))
-    return out
+
+    def goes_on(m: re.Match | None, side: list) -> bool:
+        # right beside the date any number is hidden; further on, one that can be a day
+        return m is not None and (not side or int(m.group(1)) <= LAST_DAY)
+
+    def day_list(at: int) -> re.Match | None:
+        """The next day of a list that starts at *at*, when all its numbers can be days."""
+        m = _AFTER_LIST.match(text[at : at + _LIST_REACH]) if opens_list else None
+        if m and all(int(n) <= LAST_DAY for n in re.findall(r"\d+", m[1] + m[2])):
+            return m
+        return None
+
+    opens_list = _NO_YEAR.search(text[start:end]) is not None
+    before, after = [], []
+    while True:
+        base = max(0, start - _RANGE_REACH)
+        m = _BEFORE_RANGE.search(text[base:start])
+        if not goes_on(m, before):
+            break
+        start = base + m.start(1)
+        before.append((start, base + m.end(1)))
+    while True:
+        m = _AFTER_RANGE.match(text[end : end + _RANGE_REACH]) or day_list(end)
+        if not goes_on(m, after):
+            return before + after
+        after.append((end + m.start(1), end + m.end(1)))
+        end += m.end()
 
 
 def date_spans(text: str, *, phones=None) -> list:

@@ -54,10 +54,18 @@ import hashlib
 import re
 import unicodedata
 from collections import Counter as _Counter
-from bisect import bisect_left, bisect_right
-from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
+from bisect import bisect_left, bisect_right, insort
+from collections.abc import (
+    Callable,
+    Collection,
+    Iterable,
+    Mapping,
+    MutableMapping,
+    Sequence,
+)
 from dataclasses import dataclass, field, is_dataclass, replace
 from functools import cached_property
+from itertools import takewhile
 from types import MappingProxyType
 
 from nyms.detect import (
@@ -66,6 +74,7 @@ from nyms.detect import (
     phone_readers,
     addresses_below_names,
     HASH_TOKEN_RE,
+    Detector,
     DetectorLike,
     default_detectors,
     detect,
@@ -98,6 +107,7 @@ from nyms.errors import DeidentificationError
 from nyms.quasi import (
     DEFAULT_AMOUNT_SCALE_RANGE,
     DEFAULT_MAX_SHIFT_DAYS,
+    LAST_DAY,
     amount_factor,
     amount_spans,
     date_offset,
@@ -430,42 +440,9 @@ class Pseudonymiser:
             held = [s for s in raw if s.detector in later]
             raw = [s for s in raw if s.detector not in later]
 
-        # Pass 1: the detectors plus what the project already knows (its values, the name
-        # components of the known parties, its own surrogates); new values enter the mapping.
-        # With a model pass, a word several known people share is left to stage 2: beside a
-        # name nobody knows ("Zorb Holm", "Quorn & Holm") the model must read it whole, and
-        # what it does not report is replaced after it.
-        def decide():
-            return self._decide(
-                text,
-                self._known(self.names),
-                raw=raw,
-                with_shared=not self.post_detectors,
-            )
-
-        replaced, _ = decide()
-        for s in replaced:
-            self._surrogate_for(s)
-        # Pass 2: the same, now knowing this document's new values, so every occurrence is
-        # consistent; a span pass 1 attributed to a real detector keeps that attribution.
-        first = {(s.start, s.end): s for s in replaced}
-        replaced, kept = decide()
-        replaced = [
-            _settled(first.get((s.start, s.end), s), s)
-            if s.detector in KNOWN_NAME_DETECTORS
-            else s
-            for s in replaced
-        ]
-        # Quasi-identifier actions (a date shifted, generalised) on the spans the policy
-        # transforms; one the parser cannot read is replaced by a surrogate (fail closed).
-        transformed, unread, inner = self._transform(text, kept, replaced)
-        done = {id(s) for s, _ in transformed} | {id(u.origin) for u in unread}
-        kept = [k for k in kept if id(k) not in done]
-        replaced = [r for r in replaced if id(r) not in inner] + [
-            u.span for u in unread
-        ]
-        replacements = self._replacements(replaced)
-        out = apply_replacements(text, replacements + transformed)
+        replaced, kept, transformed, unread, replacements, out = self._stage_one(
+            text, raw
+        )
         # Stage 2: detectors that run on the pseudonymised text (the model pass seam), in two
         # passes like stage 1, so a value the model reported once is replaced everywhere.
         post_replacements: list[tuple[Span, str]] = []
@@ -608,6 +585,86 @@ class Pseudonymiser:
             transformed,
         )
 
+    def _stage_one(self, text: str, raw: list[Span]):
+        """Stage 1 on *text*, with the spans *raw* its detectors found: ``(replaced, kept,
+        transformed, unread, replacements, out)``.
+
+        :meth:`reidentify` moves back every date it reads in the output, so those must be the
+        dates that were moved. A date read there and not in *raw* is one a value now replaced
+        ran into ("Hans May⏎12. juni 2024", read as "May⏎12"; "+45.12.26.65.49.07-08-70"): it
+        is taken in, whatever the policy does with dates (nyms#140, nyms#150). A moved date
+        that is not read there as it stands is replaced by a surrogate instead."""
+        reads_dates = self.policy.wants("DATE") and any(
+            detector_name(d) == "date" for d in self.detectors
+        )
+        undone = self.policy.action_for("DATE") in _UNDONE_ON_REIDENTIFY
+        seen = {(s.start, s.end) for s in raw if s.entity_type == "DATE"}
+        lost: set[tuple[int, int]] = set()
+        while True:
+            found = self._stage_one_once(text, raw, lost)
+            _, _, transformed, _, replacements, out = found
+            if not reads_dates:
+                return found
+            applied = replacements + transformed
+            read = date_spans(out, phones=self._phones)
+            new = _outside_of(read, applied, text)
+            new = [s for s in new if (s.start, s.end) not in seen]
+            again = {(s.start, s.end) for s in read}
+            moved = [s for s, _ in transformed if undone and s.entity_type == "DATE"]
+            missed = {
+                (s.start, s.end)
+                for s, at in zip(moved, _positions_after(moved, applied))
+                if at not in again
+            }
+            if not new and not missed:
+                return found
+            seen.update((s.start, s.end) for s in new)
+            lost |= missed
+            raw = raw + new
+
+    def _stage_one_once(
+        self, text: str, raw: list[Span], lost: Collection[tuple[int, int]]
+    ):
+        """:meth:`_stage_one` with the dates *raw* holds, those at *lost* replaced."""
+
+        # Pass 1: the detectors plus what the project already knows (its values, the name
+        # components of the known parties, its own surrogates); new values enter the mapping.
+        # With a model pass, a word several known people share is left to stage 2: beside a
+        # name nobody knows ("Zorb Holm", "Quorn & Holm") the model must read it whole, and
+        # what it does not report is replaced after it.
+        def decide():
+            return self._decide(
+                text,
+                self._known(self.names),
+                raw=raw,
+                with_shared=not self.post_detectors,
+            )
+
+        replaced, _ = decide()
+        for s in replaced:
+            self._surrogate_for(s)
+        # Pass 2: the same, now knowing this document's new values, so every occurrence is
+        # consistent; a span pass 1 attributed to a real detector keeps that attribution.
+        first = {(s.start, s.end): s for s in replaced}
+        replaced, kept = decide()
+        replaced = [
+            _settled(first.get((s.start, s.end), s), s)
+            if s.detector in KNOWN_NAME_DETECTORS
+            else s
+            for s in replaced
+        ]
+        # Quasi-identifier actions (a date shifted, generalised) on the spans the policy
+        # transforms; one the parser cannot read is replaced by a surrogate (fail closed).
+        transformed, unread, inner = self._transform(text, kept, replaced, lost)
+        done = {id(s) for s, _ in transformed} | {id(u.origin) for u in unread}
+        kept = [k for k in kept if id(k) not in done]
+        replaced = [r for r in replaced if id(r) not in inner] + [
+            u.span for u in unread
+        ]
+        replacements = self._replacements(replaced)
+        out = apply_replacements(text, replacements + transformed)
+        return replaced, kept, transformed, unread, replacements, out
+
     def _date_offset(self, action: str) -> int:
         self._check_date_key()
         return date_offset(
@@ -653,20 +710,30 @@ class Pseudonymiser:
         self._key_ok.add(what)
 
     def _transform(
-        self, text: str, kept: list[Span], replaced: list[Span]
+        self,
+        text: str,
+        kept: list[Span],
+        replaced: list[Span],
+        lost: Collection[tuple[int, int]] = (),
     ) -> tuple[list[tuple[Span, str]], list[Span], set[int]]:
         """``(transformed, unread, inner)`` for the kept spans the policy transforms in place.
 
         *unread* are replaced by a surrogate instead (fail closed): a date the parser cannot
         read, one without a year, one holding a replaced span (a name inside it), or one that
-        is an end of a range or list ("3.-5. marts"), which is widened to the whole range.
+        is an end of a range or list ("3.-5. marts"), which is widened to the whole range, or
+        one at a place in *lost*.
         *inner* holds the ids of replaced spans absorbed by a widened or tokenised date.
         """
         out, unread, inner = [], [], set()
-        others = [*replaced, *kept]
-        widened: list[
-            Span
-        ] = []  # ranges taken so far: two never share a character (#139)
+        near = _touching([*replaced, *kept])
+        near_replaced = _touching(replaced)
+        # ranges taken so far, in order: two never share a character (#139)
+        widened: list[tuple[int, int]] = []
+
+        def is_widened(a: int, b: int) -> bool:
+            i = bisect_left(widened, (b, b))
+            return i > 0 and widened[i - 1][1] > a
+
         for k in kept:
             if not self.policy.transforms(k):
                 continue
@@ -674,13 +741,19 @@ class Pseudonymiser:
             parts = (
                 range_parts(text, k.start, k.end) if k.entity_type == "DATE" else None
             )
+
             # a part another span or an earlier widening holds is that one's ("7" of "og 7.
             # april 2024"): the widening takes the free parts, never none of them (#142)
-            free = [
-                (a, b)
-                for a, b in parts or ()
-                if not any(o is not k and o.start < b and a < o.end for o in others)
-                and not any(w.start < b and a < w.end for w in widened)
+            def is_free(part):
+                return all(o is k for o in near(*part)) and not is_widened(*part)
+
+            free = [  # on each side, up to the first one that is taken
+                part
+                for side in (
+                    [x for x in parts or () if x[1] <= k.start],
+                    [x for x in parts or () if x[0] >= k.end],
+                )
+                for part in takewhile(is_free, side)
             ]
             if free:  # the whole range or list becomes one span, replaced
                 start = min(k.start, *(a for a, _ in free))
@@ -688,14 +761,13 @@ class Pseudonymiser:
                 wide = Span(
                     start, end, k.entity_type, text[start:end], k.score, k.detector
                 )
-                if not any(
-                    o is not k and wide.overlaps(o) and not k.contains(o)
-                    for o in others
-                ) and not any(wide.overlaps(w) for w in widened):
+                if all(
+                    o is k or k.contains(o) for o in near(start, end)
+                ) and not is_widened(start, end):
                     s = wide
-                    widened.append(wide)
-            absorbed = {id(r) for r in replaced if s.contains(r)}
-            if parts or absorbed:
+                    insort(widened, (start, end))
+            absorbed = {id(r) for r in near_replaced(s.start, s.end) if s.contains(r)}
+            if parts or absorbed or (k.start, k.end) in lost:
                 inner |= absorbed
                 unread.append(_Same(s, k))
                 continue
@@ -910,13 +982,13 @@ class Pseudonymiser:
         days: Iterable[tuple[int, int]] = (),
         moved: Iterable[tuple[int, int]] = (),
     ) -> tuple[list[Span], list[Span]]:
-        """Resolve overlaps over every detector's spans (plus *raw*, spans already found), let
-        the policy split them, then promote accepted spans nested inside kept ones (an
-        identifier inside a kept URL). Last, a word several
-        known people share takes the places nothing else covers; without *with_shared*,
-        only where something cuts it (:meth:`_with_shared`, also for *closed*, *dated* and
-        *days*). Nothing the project knows is read inside one of *moved*, the values stage 1
-        moved: "April" of a shifted date is a new month, not the person April."""
+        """The spans of *text* to replace and those to keep, over every detector's spans and
+        *raw* (spans already found): :meth:`_decide_once`, until every date it went by is one
+        that stands.
+
+        A date a replaced span cut ("56 June" of "20 12 34 56 June Berg") is no date, so what
+        gave way to it is read without it: the phone (nyms#151). What is left of it may open
+        another one ("12.06.2024" of "Hans May⏎12.06.2024"), which is read first."""
         known = detect_raw(text, detectors)
         if moved:
             in_moved = _inside_any(moved)
@@ -926,6 +998,63 @@ class Pseudonymiser:
                 if s.detector not in KNOWN_NAME_DETECTORS or not in_moved(s)
             ]
         raw = addresses_below_names(list(raw) + known, text)
+        while True:
+            accepted, rejected = self._decide_once(
+                text,
+                raw,
+                with_shared=with_shared,
+                closed=closed,
+                dated=dated,
+                days=days,
+            )
+            cut = _cut_dates(raw, accepted, rejected)
+            if not cut:
+                return accepted, rejected
+            gone = [s for s in raw if id(s) in cut]
+            raw = [s for s in raw if id(s) not in cut]
+            readers = {s.detector for s in gone}
+            readers = [d for d in self.detectors if detector_name(d) in readers]
+            readers = [d for d in readers if isinstance(d, Detector)]  # never a model
+            if readers:
+                dates = [s for s in raw if s.entity_type == "DATE"]
+                known_dates = {(s.start, s.end) for s in [*gone, *dates]}
+                masked = _masked(text, accepted)
+                again = [
+                    s
+                    for s in detect_raw(masked, readers, phones=self._phones)
+                    if s.entity_type == "DATE" and (s.start, s.end) not in known_dates
+                ]
+                # where a cut date was, or one that such a date now runs into ("59 April" of
+                # "25.10.59 April 15, 1972"), and so on
+                again_at, dates_at = _touching(again), _touching(dates)
+                there, seen, new = list(gone), set(), {}
+                while there:
+                    d = there.pop()
+                    for s in again_at(d.start, d.end):
+                        if id(s) in new:
+                            continue
+                        new[id(s)] = s
+                        for o in dates_at(s.start, s.end):
+                            if id(o) not in seen:
+                                seen.add(id(o))
+                                there.append(o)
+                raw += new.values()
+
+    def _decide_once(
+        self,
+        text: str,
+        raw: list[Span],
+        *,
+        with_shared: bool,
+        closed: Iterable[tuple[int, int]],
+        dated: Iterable[tuple[int, int]],
+        days: Iterable[tuple[int, int]],
+    ) -> tuple[list[Span], list[Span]]:
+        """Resolve overlaps over *raw*, let the policy split them, then promote accepted
+        spans nested inside kept ones (an identifier inside a kept URL). Last, a word several
+        known people share takes the places nothing else covers; without *with_shared*, only
+        where something cuts it (:meth:`_with_shared`, also for *closed*, *dated* and
+        *days*)."""
         # a name read over a wide gap is the reading to give up where anything else was found:
         # "Anne Marie  DK 10150817" is a VAT number beside a name, "Anne  Holm & Lund A/S" a firm
         others = [s for s in raw if s.entity_type != "PERSON"]
@@ -1024,6 +1153,12 @@ class Pseudonymiser:
         # ("2023-03-01", "03.03.2023") are a date, not a phone number. A value the project
         # holds that goes on past the date is no date: "12.03.24.56", once it is a phone,
         # is that phone after a "+" too (nyms#133)
+        in_a_phone = _dates_in_phones(
+            [s for s in raw if s.entity_type == "PHONE" and self.policy.accepts(s)],
+            [s for s in raw if s.entity_type == "DATE"],
+            text,
+        )
+        raw = [s for s in raw if id(s) not in in_a_phone]
         dates = [s for s in raw if s.entity_type == "DATE"]
         if dates:
             raw = [
@@ -1458,6 +1593,102 @@ _MONTH_AFTER_DAY = re.compile(
     rf"(?<!\w)\d{{1,2}}(?:st|nd|rd|th|\.)?\s{_MONTHS_EN}(?!\w)"
 )
 _A_YEAR = re.compile(r"(?<!\d)\d{4}(?!\d)")
+
+
+def _masked(text: str, spans: Iterable[Span]) -> str:
+    """*text* with every character of *spans* (disjoint) replaced by one no word, number or
+    date holds, as the bracket of a token would stand there."""
+    return apply_replacements(text, [(s, "]" * s.length) for s in spans])
+
+
+def _outside_of(
+    read: list[Span], applied: list[tuple[Span, str]], text: str
+) -> list[Span]:
+    """Those of *read*, spans of *text* once *applied* is, that touch nothing *applied* wrote,
+    where they stand in *text* itself."""
+    out, shift, last = [], 0, 0  # what is written ends at *last*, *shift* further on
+    rest = iter(sorted(applied, key=lambda r: r[0].start))
+    nxt = next(rest, None)
+    for s in sorted(read, key=lambda s: s.start):
+        while nxt is not None and nxt[0].start + shift < s.start:
+            last = nxt[0].start + shift + len(nxt[1])
+            shift += len(nxt[1]) - nxt[0].length
+            nxt = next(rest, None)
+        if s.start < last or (nxt is not None and nxt[0].start + shift < s.end):
+            continue
+        a, b = s.start - shift, s.end - shift
+        out.append(replace(s, start=a, end=b, text=text[a:b]))
+    return out
+
+
+def _cut_dates(raw: list[Span], accepted: list[Span], rejected: list[Span]) -> set[int]:
+    """The ids of the dates of *raw* that a span of *accepted* cut and no date stands on: one
+    inside a span of either list (a link, an address) is part of that, not cut."""
+    dates = [s for s in raw if s.entity_type == "DATE"]
+    if not dates:
+        return set()
+    standing = [s for s in rejected + accepted if s.entity_type == "DATE"]
+    on_a_date = _meeting(standing, Span.overlaps)
+    crossed = _meeting(accepted, Span.overlaps)
+    held = _contained_by(accepted + rejected)
+    return {id(d) for d in dates if crossed(d) and not on_a_date(d) and not held(d)}
+
+
+#: Four pairs with one separator between, as a phone is written and no date is; over the cells
+#: of a table or the lines of a column only after a country code.
+_FOUR_PAIRS = re.compile(
+    r"(?:\+|00)45[\s.-]?\d\d([\s.-])\d\d(?:\1\d\d){2}"
+    r"|\d\d([^\S\t\n\r\f\v]|[.-])\d\d(?:\2\d\d){2}"
+)
+#: What follows a number that is a day ("23. juni", "23rd June", "the 23 of June").
+_ORDINAL = re.compile(r"\.|(?:st|nd|rd|th)\b|\s+of\b", re.IGNORECASE)
+#: What says that the number after it is a phone.
+_PHONE_LABEL = re.compile(
+    r"(?<!\w)(?:tlf|tel|telefon\w*|telephone|phone|mobile?|mobil\w*|mob|fax)"
+    r"(?:[ \xa0.]*(?:nr|no))?[ \xa0.:]*\Z",
+    re.IGNORECASE,
+)
+
+
+def _dates_in_phones(phones: list[Span], dates: list[Span], text: str) -> set[int]:
+    """The ids of the *dates* whose day is the last pair of one of *phones* ("20 12 34 56
+    juni 2024") or its first ("Zerlinda May 92-88-54-09"), where the phone is written in four
+    pairs or no month has that day: the date is none, and giving way to it would leave the
+    phone in clear. Not where another phone stands clear of the date ("20 12 34 56 12
+    juni"), nor where the number is marked as a day and nothing says it is a phone ("Lokale 20
+    21 22 23. juni 2024")."""
+    if not phones or not dates:
+        return set()
+    near = _touching(phones)
+
+    def is_marked_a_day(p: Span) -> bool:
+        return (
+            _ORDINAL.match(text, p.end) is not None
+            and not p.text.startswith(("+", "00"))
+            and not _PHONE_LABEL.search(text, max(0, p.start - 20), p.start)
+        )
+
+    def holds_day(p: Span, d: Span) -> bool:
+        if p.start < d.start and p.end < d.end:
+            day, clear = text[d.start : p.end], lambda q: q.end <= d.start
+            if day.isdigit() and int(day) <= LAST_DAY and is_marked_a_day(p):
+                return False
+        elif d.start < p.start and d.end < p.end:
+            day, clear = text[p.start : d.end], lambda q: q.start >= d.end
+        else:
+            return False
+        return (
+            re.fullmatch(r"\d\d", day) is not None
+            and (int(day) > LAST_DAY or _FOUR_PAIRS.fullmatch(p.text) is not None)
+            and not any(clear(q) for q in near(p.start, p.end))
+        )
+
+    return {
+        id(d)
+        for d in dates
+        if any(c.isalpha() for c in d.text)  # "1974-12-26" opens with its year
+        and any(holds_day(p, d) for p in near(d.start, d.end))
+    }
 
 
 def _is_day(span: Span) -> bool:
