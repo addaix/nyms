@@ -447,8 +447,6 @@ _LC = re.escape(_latin_letters("Ll"))
 _CAP_WORD = (
     rf"(?:[{_UC}][{_LC}]+(?:-[{_UC}][{_LC}]+)?|[{_UC}]{{2,}}(?:-[{_UC}]{{2,}})?)"
 )
-#: One capitalised word, without a hyphen.
-_WORD = rf"(?:[{_UC}][{_LC}]+|[{_UC}]{{2,}})"
 #: White space inside a line (a space, a no-break space, a tab), never a line break.
 _HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
 #: What separates two words of a name, one character wide like `\s` was (a wider run would
@@ -829,27 +827,6 @@ def _described_name_validate(m: re.Match):
     return _heuristic_score(m)
 
 
-#: The detector of a name joined by a hyphen to the word that describes it.
-HYPHENED_NAME_DETECTOR = "hyphened_name"
-#: A word joined to a name by a hyphen ("Nurse-Holm").
-_HYPHENED_NAME = re.compile(
-    rf"(?<![{_UC}{_LC}\-])(?P<name>(?P<first>{_WORD})-(?P<rest>{_WORD}(?:-{_WORD})?))(?![{_UC}{_LC}\-])"
-)
-
-
-def _hyphened_name_validate(m: re.Match):
-    """ "Nurse-Holm": as "Nurse Holm", the surname alone, scored by where it stands; so is
-    a name after a title ("Advokat-Holm")."""
-    rest = m.group("rest").casefold()
-    if (
-        not (_described(m) or re.fullmatch(_TITLES, m.group("first")))
-        or rest in NAME_STOPWORDS
-        or rest in HEADING_WORDS
-    ):
-        return False
-    return _heuristic_score(m)
-
-
 def split_name_above(span: Span, text: str) -> list[Span]:
     """An address that runs up into the addressee's name on the line above it, as the two
     it is: the name, and the address from the street line on (nyms#121). The address
@@ -1149,14 +1126,6 @@ def default_detectors(
             _HEURISTIC_NAME,
             0.5,
             _described_name_validate,
-            "rest",
-        ),
-        Detector(
-            HYPHENED_NAME_DETECTOR,
-            "PERSON",
-            _HYPHENED_NAME,
-            0.5,
-            _hyphened_name_validate,
             "rest",
         ),
     ]
