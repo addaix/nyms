@@ -9,7 +9,10 @@ mapping store's directory. Resolution order of :func:`resolve_key`:
    which links the projects); or ``NYMS_ROOT_KEY``, a root from which each project gets its
    own key (:func:`derive_project_key`). Setting both is an error. The root never replaces
    a key a project already has: a project with a key file keeps using it, and one keyed by a
-   passphrase is refused, so what was made before the root stays readable;
+   passphrase is refused, so what was made before the root stays readable. The first time the
+   root keys a project, a marker (``<project>.root``, which holds no key) is left where
+   its key file would be: from then on a run without the root refuses to make a random key for
+   it, and a run with the root refuses a key file that appeared since;
 2. a per-project key file under the user's config dir (``~/.config/nyms/keys/<project>.key``,
    mode 0600), created with 32 random bytes on first use;
 3. a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt
@@ -162,13 +165,14 @@ def _create_private(path: Path, data: bytes) -> None:
         os.link(staging, path)  # fails if it exists, never overwrites
     except FileExistsError:
         pass
-    except OSError:  # a disk without hard links: create it in place
-        try:
-            write_new(path)
-        except FileExistsError:
-            pass
+    except OSError:  # a disk without hard links: a rename under a lock, never half a key
+        from nyms.mapping import file_lock
+
+        with file_lock(path.with_name(f".{path.name}.lock")):
+            if not path.exists():
+                os.replace(staging, path)
     finally:
-        os.unlink(staging)
+        staging.unlink(missing_ok=True)
 
 
 def _read_secret(path: Path) -> bytes:
@@ -178,6 +182,24 @@ def _read_secret(path: Path) -> bytes:
             f"{path.name} holds {len(data)} bytes, too few for a key or salt: it is damaged"
         )
     return data
+
+
+#: what the marker beside a project's key path says to whoever opens it
+_ROOT_MARKER = (
+    b"nyms: this project's key is derived from the root key (NYMS_ROOT_KEY).\n"
+    b"This file holds no key. Without it, a run that lacks the root key would make a random "
+    b"one.\n"
+)
+
+
+def _mark_rooted(marker: Path) -> None:
+    """Leave the *marker*. Where it cannot be written (a read-only config folder) the key is
+    still the right one, so the run goes on without it."""
+    try:
+        if not marker.exists():
+            _create_private(marker, _ROOT_MARKER)
+    except OSError:
+        pass
 
 
 def private_secret(path: str | os.PathLike, *, create: bool = False) -> bytes | None:
@@ -219,8 +241,9 @@ def resolve_key(
     ``env_var=None`` ignores the environment altogether, the root key included.
     Raises ``FileNotFoundError`` when no key exists and *create* is false, ``ValueError``
     when both environment variables are set, when either is set but empty, when
-    a *passphrase* is given while the root is set, or when the root is set for a project
-    keyed by a passphrase.
+    a *passphrase* is given while the root is set, when the root is set for a project
+    keyed by a passphrase, when a key or salt would be made for a project the root keys, or
+    when the root is set for such a project and a key file has appeared since.
     """
     raw = os.environ.get(env_var) if env_var else None
     root = os.environ.get(root_env_var) if env_var and root_env_var else None
@@ -236,6 +259,17 @@ def resolve_key(
     if raw:
         return decode_key(raw)
     path = key_path(project, key_dir=key_dir)
+    marker = path.with_name(f"{project}.root")
+
+    def refuse_if_rooted():
+        name = root_env_var or DEFAULT_ROOT_ENV_VAR
+        if marker.exists():
+            raise ValueError(
+                f"project {project!r} is keyed by the root key ({name}), which "
+                "is not in use here: a new key would not read what was made under it. Set "
+                f"{name}, or use another project"
+            )
+
     if root is not None:
         if not root.strip():  # e.g. `export NYMS_ROOT_KEY=$(cmd)` where cmd failed
             raise ValueError(f"{root_env_var} is set but empty")
@@ -243,23 +277,34 @@ def resolve_key(
             raise ValueError(
                 f"a passphrase was given while {root_env_var} is set: unset one of them"
             )
-        if path.exists():  # a key made before the root: keep reading what it made
-            return _read_secret(path)
+        if path.exists():
+            if marker.exists():
+                raise ValueError(
+                    f"project {project!r} was keyed by {root_env_var} and a key file, "
+                    f"{path.name}, has appeared since: move that file away to go on with the "
+                    f"root key, or unset {root_env_var} to read what was made under the file"
+                )
+            return _read_secret(path)  # made before the root: keep reading what it made
         if path.with_suffix(".salt").exists():
             raise ValueError(
                 f"project {project!r} is keyed by a passphrase: unset {root_env_var} "
                 "and pass the passphrase"
             )
-        return derive_project_key(decode_key(root), project)
+        key = derive_project_key(decode_key(root), project)
+        if create:
+            _mark_rooted(marker)
+        return key
     if passphrase is not None:
         salt_path = path.with_suffix(".salt")
         if not salt_path.exists():
             if not create:
                 raise FileNotFoundError(salt_path)
+            refuse_if_rooted()
             _create_private(salt_path, secrets.token_bytes(16))
         return derive_key(passphrase, salt=_read_secret(salt_path))
     if not path.exists():
         if not create:
             raise FileNotFoundError(path)
+        refuse_if_rooted()
         _create_private(path, secrets.token_bytes(KEY_BYTES))
     return _read_secret(path)

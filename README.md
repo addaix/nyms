@@ -160,6 +160,8 @@ The mapping store (surrogate, original, type) is the key to the text. By default
 
 Moving a project from `NYMS_KEY` to `NYMS_ROOT_KEY` changes its key. An encrypted store, and dates or amounts moved under the old key, are then no longer readable. With the default store nyms refuses rather than returning wrong values; with your own `store=` there is no such check, and shifted dates and scaled amounts come back silently wrong. So finish re-identifying with `NYMS_KEY`, or keep it for that project, and use the root key for new projects.
 
+The first time the root key is used for a project, nyms leaves a small marker beside where its key file would be (`<project>.root`; it holds no key). With it, a run that lacks `NYMS_ROOT_KEY` stops instead of making a random key, and a run that has it stops when a key file has appeared since. If the config folder cannot be written there is no marker, and no such check.
+
 Any `MutableMapping` works as the store (`store=`), so [dol](https://github.com/i2mint/dol) backends (SQLite, S3) drop in, and `store={}` keeps a run in memory.
 
 ## For AI agents
