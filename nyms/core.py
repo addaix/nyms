@@ -872,11 +872,19 @@ class Pseudonymiser:
             closed = [
                 *((k.start, k.end) for k in rejected if self._closed_to_shared(k)),
                 *((w.start, w.end) for w in winners if w.entity_type == SURROGATE_TYPE),
-                *(m.span() for m in _MONTH_WITH_YEAR.finditer(text)),
+                *(
+                    m.span()
+                    for m in _MONTH_WITH_YEAR.finditer(text)
+                    if not _ends_a_double_name(text, m.start())
+                ),
                 *closed,
             ]
             days = [
-                *((k.start, k.end) for k in rejected if _is_day(k)),
+                *(
+                    (k.start, k.end)
+                    for k in rejected
+                    if _is_day(k) and not _ends_a_double_name(text, k.start)
+                ),
                 *(m.span() for m in _MONTH_AFTER_DAY.finditer(text)),
                 *days,
             ]
@@ -1143,6 +1151,12 @@ _MONTH_AFTER_DAY = re.compile(
     rf"(?<!\w)\d{{1,2}}(?:st|nd|rd|th|\.)?\s{_MONTHS_EN}(?!\w)"
 )
 _A_YEAR = re.compile(r"(?<!\d)\d{4}(?!\d)")
+
+
+def _ends_a_double_name(text: str, start: int) -> bool:
+    """Whether the month at *start* is joined to a word before it ("Lund-May 2024"): then
+    it may be the end of a surname, and it does not close the place to a shared one."""
+    return start > 1 and text[start - 1] == "-" and text[start - 2].isalpha()
 
 
 def _is_day(kept: Span) -> bool:

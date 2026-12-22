@@ -428,3 +428,24 @@ def test_a_shared_word_across_the_edge_of_a_span_changed_in_place(
         assert not re.search(words, out), out
         if "DATE" in actions:  # a masked or generalised value never comes back whole
             assert p.reidentify(out).text == text
+
+
+@MODEL
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+@pytest.mark.parametrize(
+    "text", ["Sag 3. Lund-May 2024 kom.", "Mette og Lund-May 12 kom."]
+)
+@pytest.mark.parametrize("first", ["", "Hr. Lund-May ringede."])
+def test_a_month_that_ends_a_double_surname_is_no_date(policy, text, first, post):
+    p = Pseudonymiser(
+        "t",
+        store={},
+        key=b"k" * 32,
+        names=["Kim Lund-May", "Marie Lund-May"],
+        policy=getattr(Policy, policy)(),
+        post_detectors=post,
+    )
+    p.pseudonymise(first)
+    out = p.pseudonymise(text).text
+    assert not re.search("Lund|May", out), out
+    assert p.reidentify(out).text == text
