@@ -21,5 +21,10 @@ class MappingChangedWarning(UserWarning):
     or set aside since) or another key: check what came back."""
 
 
+class WeakKeyWarning(UserWarning):
+    """The key or root key in the environment looks typed: it could be guessed from what a
+    pseudonymised folder carries. Make a random one."""
+
+
 class OtherRootKeyError(ValueError):
     """The root key set now is another one than the project was keyed by."""
