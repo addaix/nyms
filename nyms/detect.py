@@ -39,7 +39,13 @@ from functools import lru_cache
 from importlib import resources
 from typing import Protocol, runtime_checkable
 
-from nyms.lexicon import LABEL_HEADS, NOBODYS_NAMES, NOT_GIVEN_NAMES, name_words
+from nyms.lexicon import (
+    LABEL_HEADS,
+    NOBODYS_NAMES,
+    NOT_GIVEN_NAMES,
+    STATUS_WORDS,
+    name_words,
+)
 from nyms.spans import Span, resolve_overlaps
 from nyms.taxonomy import SURROGATE_TYPE
 
@@ -722,6 +728,19 @@ _HEURISTIC_NAME = re.compile(
 )
 
 _ORG_SUFFIX = r"(?:ApS|A/S|I/S|IVS|K/S|P/S|Ltd\.?|Limited|Inc\.?|LLC|LLP|PLC|GmbH|AG|SA|S\.A\.|BV|B\.V\.|AB|AS|ASA|Oy|Oyj|Corp\.?|Co\.|Holding|Fonden|Foundation)"
+
+#: A name typed with a wide gap between two of its words ("Anne  Berg", "Anne Marie  Berg",
+#: "Anne  Berg Jensen"). The gap may be the edge of a table's column too, so
+#: :func:`_spaced_name_validate` wants nothing but given names before it. A company's
+#: suffix after it makes it no person ("Anne  Berg ApS").
+_WIDE = rf"{_HSPACE}{{2,3}}"
+_SPACED_NAME = re.compile(
+    rf"(?<![{_UC}{_LC}\-])(?P<name>(?P<first>{_CAP_WORD})"
+    rf"(?:(?:{_HSPACE}(?:{_CAP_WORD}|[{_UC}]\.)){{1,2}}{_WIDE}(?P<one>(?:{_PARTICLE}{_HSPACE})?{_CAP_WORD})(?!{_HSPACE}{_CAP_WORD})"
+    rf"|{_WIDE}(?P<rest>(?:{_PARTICLE}{_HSPACE})?{_CAP_WORD}(?:{_HSPACE}{_CAP_WORD}){{0,2}})))"
+    rf"(?![{_UC}{_LC}\-\d]|\.?{_HSPACE}?:|{_HSPACE}+{_ORG_SUFFIX}(?![{_UC}{_LC}]))"
+)
+
 _ORG_NAME = re.compile(
     rf"(?<![{_UC}{_LC}\-])(?P<name>{_CAP_WORD}(?:{_NSEP}(?:(?:&|og|and|{_PARTICLE}){_NSEP})?{_CAP_WORD}){{0,4}}{_NSEP}{_ORG_SUFFIX})(?![{_UC}{_LC}])"
 )
@@ -825,6 +844,36 @@ def _described_name_validate(m: re.Match):
     if not rest or rest[0].casefold() in NAME_STOPWORDS:
         return False
     return _heuristic_score(m)
+
+
+def _spaced_name_validate(m: re.Match):
+    """ "Anne  Berg": a listed first name, a wide gap, then what can be a surname. Two
+    columns of a table are no one name: two people ("Anne  Mette", "Anne Berg  Mette Holm"),
+    or a person and a role or a status ("Anne Berg  Partner", "Anne  Betalt"). Where an address starts
+    after the gap ("Jens  Baggesens Vej 12"), it keeps its words; so does
+    anything else that is no person (:meth:`nyms.core.Pseudonymiser._decide`)."""
+    before = m.string[max(0, m.start() - 2) : m.start()]
+    if before[-1:].isspace() and before[:1].isupper():
+        return False  # "B Anne  Berg": the run starts earlier
+    listed = bundled_first_names()
+    words = [w.casefold() for w in m.group("name").split()]
+    after = (m.group("one") or m.group("rest")).casefold().split()
+    middle = words[1 : len(words) - len(after)]
+    while len(after) > 1 and re.fullmatch(_PARTICLE, after[0], re.IGNORECASE):
+        after = after[1:]  # "Anne  da Peter Holm" is two people too
+    if (
+        words[0].split("-")[0] not in listed
+        or words[0] in NAME_STOPWORDS
+        or not all(w.endswith(".") or w in listed for w in middle)
+        or after[0] in listed
+        or re.fullmatch(_TITLES, after[-1], re.IGNORECASE)
+        or _DK_ADDRESS.match(m.string, m.start("one" if m.group("one") else "rest"))
+    ):
+        return False
+    no_name = (
+        NAME_STOPWORDS | HEADING_WORDS | NOBODYS_NAMES | NOT_GIVEN_NAMES | STATUS_WORDS
+    )
+    return False if any(w in no_name for w in words[1:]) else 0.9
 
 
 #: Last words of a company named after someone ("Peter Hansen Auto"): no surname.
@@ -1133,6 +1182,9 @@ def default_detectors(
         ),
         Detector("org_name", "ORG", _ORG_NAME, 0.9, None, "name"),
         Detector("title_name", "PERSON", _TITLE_NAME, 0.9, None, "name"),
+        Detector(
+            "spaced_name", "PERSON", _SPACED_NAME, 0.9, _spaced_name_validate, "name"
+        ),
         Detector(
             "heuristic_name",
             "PERSON",

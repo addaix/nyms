@@ -6,6 +6,7 @@ import re
 import pytest
 
 from nyms import Pseudonymiser
+from nyms.policy import Policy
 
 
 def _ps():
@@ -328,3 +329,165 @@ def test_an_alias_with_a_leading_space_is_grouped_as_the_word_it_matches():
     p.mapping.alias("ORG", "Acme A/S", " Nord")
     p.mapping.alias("ORG", "Nordlys Holding ApS", "Nord Holding")
     assert p.reidentify("Nord Holding betaler.").text == "Nordlys Holding ApS betaler."
+
+
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+@pytest.mark.parametrize(
+    "texts",
+    [
+        ["Anne  Berg kom."],
+        ["Anne  Berg ringede. Anne Berg kom."],  # was two people, one of them doubled
+        ["Anne Berg kom.", "Anne   Berg ringede."],
+        ["Anne Marie  Berg kom.", "Mette H.  Berg kom."],
+        ["Anne  Berg Jensen ringede. Anne Berg Jensen kom."],
+        ["Hr. Anne  von Berg kom."],
+        ["ANNE  BERG", "Anne\t Bergs bil."],
+    ],
+)
+def test_a_wide_gap_inside_a_name_does_not_split_it(texts, policy):
+    """nyms#125: the surname after two spaces stayed in clear, or came back doubled."""
+    ps = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, policy=getattr(Policy, policy)(), names=[]
+    )
+    for text in texts:
+        out = ps.pseudonymise(text).text
+        assert not re.search(r"Anne|Berg|Marie|Mette|Jensen", out, re.IGNORECASE), out
+        assert ps.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        "Anne Berg  Partner",
+        "Anne Berg  Mette Holm",
+        "Anne  Mette",
+        "Anne  Advokat",
+        "Anne  Telefon: 12345678",
+        "Anne  Januar",
+    ],
+)
+def test_two_columns_of_a_table_are_not_one_name(row):
+    found = {s.text for s in _ps().detect(row)}
+    assert row.split(":")[0] not in found
+    assert row.split("  ")[0] in found
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mette\r\nHolm ringede.",  # the only line end is inside the name
+        "Mette\r\nHolm ringede. Mette Holm kom.",
+        "Vestergade 12,\r\n8000 Aarhus C",
+        "Mette\nHolm ringede.",
+    ],
+)
+def test_a_line_end_inside_a_value_comes_back_as_it_was(text):
+    ps = _ps()
+    out = ps.pseudonymise(text).text
+    assert "\n" not in out
+    assert ps.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "text, token",
+    [
+        ("Jens  Baggesens Vej 12", "[ADDRESS_1]"),
+        ("Anne  Berg\nVestergade 12, 8000 Aarhus C", "[ADDRESS_1]"),
+        ("Anne  Berg ApS skrev.", "[ORG_1]"),
+    ],
+)
+def test_an_address_or_a_company_after_a_wide_gap_keeps_its_words(text, token):
+    ps = _ps()
+    out = ps.pseudonymise(text).text
+    assert not re.search("12|Berg|ApS", out) and token in out
+    assert ps.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "text, digits",
+    [
+        ("Anne Marie  DK 10150817", "1015"),
+        ("Kunde: Anne  Berg DK 10150817.", "1015"),
+        ("Vi talte med Anne  da Vestergade 12 blev solgt.", "12|Vestergade"),
+        ("Jens  von Hattens Str\u00e6de 12", "12"),
+        ("12 Elm Way, James  Worthington called.", "12|Elm"),
+        ("5 Mill Lane, Anne  Thompson-Jones", "5|Mill"),
+        ("Anne Marie  Holm & Lund A/S", "Holm|Lund"),
+    ],
+)
+def test_a_wide_gap_never_takes_a_name_from_what_is_no_person(text, digits):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    out = p.pseudonymise(text).text
+    assert not re.search(digits, re.sub(r"\[\w+\]", "", out)), out
+    assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("status", ["Nej", "Ja", "Betalt", "Syg", "Paid", "Yes"])
+def test_a_status_in_the_next_column_is_no_surname(status):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    text = f"Anne  {status}\nPeter  Ja\n\n{status}, det er rigtigt."
+    assert p.reidentify(p.pseudonymise(text).text).text == text
+    assert f"Anne  {status}" not in [r.original for r in p.mapping.records()]
+
+
+def test_texts_that_differ_only_by_line_end_or_gap_come_back():
+    lf, crlf = "Mette\nHolm ringede.", "Mette\r\nHolm ringede."
+    for order in ([lf, crlf], [crlf, lf]):
+        p = Pseudonymiser("t", store={}, key=b"k" * 32)
+        p.pseudonymise("Mette Holm kom.")
+        out = [p.pseudonymise(t).text for t in order][0]
+        assert p.reidentify(out).text == lf
+    q = Pseudonymiser("t", store={}, key=b"k" * 32)
+    wide = q.pseudonymise("Anne  Berg kom.").text
+    assert q.reidentify(wide).text == "Anne  Berg kom."
+    narrow = q.pseudonymise("Anne Berg kom.").text
+    assert q.reidentify(narrow).text == "Anne Berg kom."
+
+
+def _finds(value, entity_type):
+    """A stage-2 detector (a stand-in for a model) that reports *value* wherever it stands."""
+    from nyms.detect import Detector
+
+    return Detector("fake_model", entity_type, re.compile(re.escape(value)), 0.9)
+
+
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative", "identifiers"])
+@pytest.mark.parametrize("gap", ["  ", "\xa0\xa0"])
+@pytest.mark.parametrize(
+    "text, value, entity_type",
+    [
+        ("Vi skrev til Anne{}Holm & Lund i går.", "Holm & Lund", "ORG"),
+        ("Anne{}Berg, 14 kom.", "Berg, 14", "ADDRESS"),
+        ("Anne{}Berg #A77 kom.", "Berg #A77", "ID"),
+        ("Anne{}Vexholt Smith Brown Zorb kom.", "Vexholt Smith Brown Zorb", "PERSON"),
+        ("Anne{}Berg kom.", "Berg", "PERSON"),
+        ("Anne{}Berg kom.", "nothing", "PERSON"),  # the model missed it
+    ],
+)
+def test_a_wide_gap_name_waits_for_the_model_pass(
+    text, value, entity_type, gap, policy
+):
+    text = text.format(gap)
+    make = getattr(Policy, policy) if policy != "default" else Policy.default
+    p = Pseudonymiser(
+        "t",
+        store={},
+        key=b"k" * 32,
+        policy=make(),
+        post_detectors=[_finds(value, entity_type)],
+    )
+    out = p.pseudonymise(text).text
+    clear = re.sub(r"\[\w+\]", "", out)
+    if p.policy.action_for(entity_type) == "replace" and p.policy.accepts(
+        _span(entity_type, value)
+    ):
+        assert not re.search("Lund|Holm|14|A77|Zorb|Berg|Anne", clear), out
+    else:
+        assert "Anne" not in clear, out
+    assert p.reidentify(out).text == text
+
+
+def _span(entity_type, value):
+    from nyms.spans import Span
+
+    return Span(0, len(value), entity_type, value, 0.9, "fake_model")

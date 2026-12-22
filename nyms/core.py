@@ -398,6 +398,12 @@ class Pseudonymiser:
         # The detectors run once per text (a model detector costs a call): their spans are
         # reused by both passes; only the known-value detectors are rebuilt between passes.
         raw = detect_raw(text, self.detectors)
+        held: list[Span] = []
+        if self.post_detectors:
+            # a name read over a wide gap gives way to what is no person (_decide), and the
+            # model pass may still find that: "Anne  Holm & Lund" is held for stage 2
+            held = [s for s in raw if s.detector == "spaced_name"]
+            raw = [s for s in raw if s.detector != "spaced_name"]
 
         # Pass 1: the detectors plus what the project already knows (its values, the name
         # components of the known parties, its own surrogates); new values enter the mapping.
@@ -457,11 +463,30 @@ class Pseudonymiser:
             # a generalised address holds an issued token: only the text around it is
             # moved text a span may take in (no token is ever part of a stored value)
             moved_at = _around_tokens(moved_at, out, issued_at)
-            post_raw = _over_moved(
-                _outside_tokens(detect_raw(out, self.post_detectors), out, issued_at),
-                out,
-                moved_at,
+            post_found = _outside_tokens(
+                detect_raw(out, self.post_detectors), out, issued_at
             )
+            if held:
+                met = _meeting(
+                    [s for s in [*raw, *replaced] if s.entity_type != "PERSON"],
+                    Span.overlaps,
+                )
+                applied = replacements + transformed
+                # what stage 1 left of each: "Holm" of "Anne  Holm"
+                left = _outside_tokens(
+                    [s for s in held if not met(s)],
+                    text,
+                    _places(s for s, _ in applied),
+                )
+                past = _meeting(
+                    post_found, lambda s, f: s.overlaps(f) and not s.contains(f)
+                )
+                left = [
+                    replace(s, start=a, end=b)
+                    for s, (a, b) in zip(left, _positions_after(left, applied))
+                ]
+                post_found = post_found + [s for s in left if not past(s)]
+            post_raw = _over_moved(post_found, out, moved_at)
             # a span widened over a moved value is always replaced: kept, the part past
             # the moved value would stay in clear (a masked phone's last digits)
             widened = {
@@ -537,11 +562,17 @@ class Pseudonymiser:
                 for k in post_kept
                 if k.detector not in ("known_values", "surrogates", *container_names)
             ]
-        forms = self._surface_forms([*replacements, *post_replacements])
+        forms = self._surface_forms(
+            [*replacements, *post_replacements],
+            # the output shows its line ends itself, unless every one was inside a value
+            line_end="\r\n" if crlf and "\n" not in out else "\n",
+        )
         key = _digest(out)
         prev = self._forms.pop(key, None)
         if prev is not None and prev != forms:
-            forms = {}  # two texts gave this output: neither's forms, the stored original
+            # two texts gave this output: neither's forms, the stored original; when only
+            # their line ends differ, the text's words with plain ones
+            forms = _lf(forms) if _lf(prev) == _lf(forms) else {}
         # every output gets an entry, even with no forms, so a later text with the same
         # output is seen to collide; (re)inserted last, so eviction drops the oldest
         self._forms[key] = forms
@@ -685,14 +716,15 @@ class Pseudonymiser:
         return out, unread, inner
 
     def _surface_forms(
-        self, replacements: list[tuple[Span, str]]
+        self, replacements: list[tuple[Span, str]], *, line_end: str = "\n"
     ) -> dict[str, list[str]]:
         """``{surrogate: [form, ...]}``: how each occurrence of a value was written, in
         order, for a surrogate whose occurrences were not all written as its stored original
         (``Mette Holm`` once, ``Mette\nHolm`` later: one value, one surrogate). An occurrence
         that stands for the value under another name (a surname alone) gets the original,
         a genitive its form without the suffix. :meth:`reidentify` uses them only when the
-        surrogate occurs as many times as it has forms, so each lines up with its own."""
+        surrogate occurs as many times as it has forms, so each lines up with its own.
+        A form is written with *line_end* where the value had a line break."""
         forms: dict[str, list[str]] = {}
         for s, _ in sorted(replacements, key=lambda r: r[0].start):
             sur, suffix = self._surrogate_for(s)
@@ -705,7 +737,8 @@ class Pseudonymiser:
                 else s.text
             )
             same = normalise(s.entity_type, surface) == rec.normalised
-            forms.setdefault(sur, []).append(surface.strip() if same else rec.original)
+            form = surface.strip() if same else rec.original
+            forms.setdefault(sur, []).append(form.replace("\n", line_end))
         return {
             sur: fs
             for sur, fs in forms.items()
@@ -717,6 +750,8 @@ class Pseudonymiser:
         already issued into its genitive: "Thoma", a name of two people, is not what the
         "Thomas" of "Hr. Thomas" comes from, whose token may be written already."""
         text = s.value or s.text
+        if s.detector == "spaced_name":  # the wide gap is this place's, not the name's
+            text = " ".join(text.split())
         if (
             s.detector == SHARED_NAME_DETECTOR
             and self.mapping.surrogate_of(s.entity_type, text) is None
@@ -823,6 +858,12 @@ class Pseudonymiser:
         only where something cuts it (:meth:`_with_shared`, also for *closed*, *dated* and
         *days*)."""
         raw = list(raw) + detect_raw(text, detectors)
+        # a name read over a wide gap is the reading to give up where anything else was found:
+        # "Anne Marie  DK 10150817" is a VAT number beside a name, "Anne  Holm & Lund A/S" a firm
+        others = [s for s in raw if s.entity_type != "PERSON"]
+        if others:
+            met = _meeting(others, Span.overlaps)
+            raw = [s for s in raw if s.detector != "spaced_name" or not met(s)]
         shared = [
             s
             for s in raw
@@ -1238,6 +1279,11 @@ def _outermost(spans: list[Span]) -> list[Span]:
     return out
 
 
+def _lf(forms: Mapping[str, list[str]]) -> dict[str, list[str]]:
+    """*forms* with every line end written ``\\n``."""
+    return {k: [f.replace("\r\n", "\n") for f in fs] for k, fs in forms.items()}
+
+
 def _crossing(
     others: list[Span], *, starting_before: bool = False
 ) -> Callable[[Span], bool]:
@@ -1249,19 +1295,29 @@ def _crossing(
     >>> crosses(Span(5, 11, "DATE", "12 May")), crosses(Span(8, 11, "PERSON", "May"))
     (True, False)
     """
+
+    def cross(s: Span, o: Span) -> bool:
+        return s.start < o.start < s.end < o.end or (
+            not starting_before and o.start < s.start < o.end < s.end
+        )
+
+    return _meeting(others, cross)
+
+
+def _meeting(
+    others: list[Span], meet: Callable[[Span, Span], bool]
+) -> Callable[[Span], bool]:
+    """A test of whether a span and one of *others* near it pass *meet*, which must be false
+    for two spans that do not overlap."""
     ordered = sorted(others, key=lambda o: o.start)
     starts = [o.start for o in ordered]
     longest = max((o.length for o in ordered), default=0)
 
-    def crosses(s: Span) -> bool:
+    def met(s: Span) -> bool:
         near = range(bisect_left(starts, s.start - longest), bisect_left(starts, s.end))
-        return any(
-            s.start < o.start < s.end < o.end
-            or (not starting_before and o.start < s.start < o.end < s.end)
-            for o in (ordered[i] for i in near)
-        )
+        return any(meet(s, ordered[i]) for i in near)
 
-    return crosses
+    return met
 
 
 def _new_names_across(accepted: list[Span], shared: list[Span]) -> list[Span]:
