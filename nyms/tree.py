@@ -99,8 +99,10 @@ MANIFEST_NAME = "nyms-manifest.json"
 #: 2 adds ``mapping`` (:func:`mapping_state`); a manifest without it (version 1) restores
 #: as before, reported as ``"not recorded"``; 3 adds a file's ``spelling``, where a name was
 #: written otherwise than the mapping spells it (:func:`_spelling`), and ``targets`` and
-#: ``written``, the same for the link targets of a Markdown file (:func:`_pseudonymise_links`)
-MANIFEST_VERSION = 3
+#: ``written``, the same for the link targets of a Markdown file (:func:`_pseudonymise_links`);
+#: 4 has ``spelled`` in its place, the same for every value in a text of any kind
+#: (:func:`_spelled_in_text`), and ``relinks``, which originals the file was written under
+MANIFEST_VERSION = 4
 _NAME_SEPARATORS = re.compile(r"[_\-.+]")
 #: a date as names and paths write it, which text seldom does: ``20240305`` (a time may follow:
 #: ``20240305101112``), ``05032024``, ``240305``, ``2024_3_5``, ``5_3_2024``
@@ -117,6 +119,13 @@ _CASES = MappingProxyType(
     {"as is": str, "lower": str.lower, "upper": str.upper, "title": str.title}
 )
 _SEPARATORS = re.compile(r"[ _\-.,+'’@]{0,3}")
+#: in a text, what may stand between them: also line ends, brackets and other marks, never a
+#: character that could be part of a word
+_TEXT_SEPARATORS = re.compile(r"[\s_\-‐-―.,+'’@/\\():;&*|\"]{0,40}")
+#: ``(0, _RESPACED, case, gaps)``: the value's letters and digits with other characters
+#: between them, each gap its place and what stands there ("2 " of "20 12")
+_RESPACED = -1
+_GAP = re.compile(r"(\d{1,4})(\D.*)", re.DOTALL)
 _BRACKET_TOKEN = re.compile(r"\[[A-Z][A-Z_]*_\d+\]")
 
 
@@ -292,7 +301,9 @@ def _name_findings(stem: str, p: Pseudonymiser) -> list[tuple[int, int, str, str
 Spelling = tuple[int, int, int, str, list[str]]
 
 
-def _spelling(written: str, value: str) -> tuple[int, int, str, list[str]] | None:
+def _spelling(
+    written: str, value: str, *, separators: re.Pattern = _SEPARATORS
+) -> tuple[int, int, str, list[str]] | None:
     """How *written* spells some words of *value*, saying nothing of what they are, or
     ``None`` when it does so in no way this can say. The letter case is one for all words, or
     one for each with commas between.
@@ -301,6 +312,8 @@ def _spelling(written: str, value: str) -> tuple[int, int, str, list[str]] | Non
     ((1, 1, 'lower', []), (0, 2, 'upper', ['_']))
     >>> _spelling("Hans-JENSEN", "Hans Jensen"), _spelling("Bo", "Hans Jensen")
     ((0, 2, 'as is,upper', ['-']), None)
+    >>> _spelling("20 12 34 56", "20123456"), _spelling("0102031234", "010203-1234")
+    ((0, -1, 'as is', ['2 ', '4 ', '6 ']), (0, -1, 'as is', []))
     """
     words = _WORD.findall(value)
     folded = [w.casefold() for w in words]
@@ -314,7 +327,17 @@ def _spelling(written: str, value: str) -> tuple[int, int, str, list[str]] | Non
         one = [c for c, f in _CASES.items() if all(f(w) == m for m, w in pairs)]
         each = [next((c for c, f in _CASES.items() if f(w) == m), "") for m, w in pairs]
         how = (first, len(here), one[0] if one else ",".join(each), gaps)
-        if _spelled(value, *how) == written:
+        if _spelled(value, *how, separators=separators) == written:
+            return how
+    gaps, count = [], 0
+    for run in re.finditer(r"[^\W_]+|[\W_]+", written):
+        if run[0][0].isalnum():
+            count += len(run[0])
+        else:
+            gaps.append(f"{count}{run[0]}")
+    for case in _CASES:
+        how = (0, _RESPACED, case, gaps)
+        if _spelled(value, *how, separators=separators) == written:
             return how
     return None
 
@@ -323,18 +346,43 @@ def _spelling(written: str, value: str) -> tuple[int, int, str, list[str]] | Non
 _WORD = re.compile(r"[^\W_]+")
 
 
+def _respaced(
+    value: str, case: str, gaps: list[str], separators: re.Pattern
+) -> str | None:
+    """The letters and digits of *value* with *gaps* between them, or ``None``."""
+    bare, out, done = "".join(_WORD.findall(value)), "", 0
+    if case not in _CASES or len(_CASES[case](bare)) != len(bare):
+        return None
+    bare = _CASES[case](bare)
+    for gap in gaps:
+        m = _GAP.fullmatch(gap)
+        if not m or not separators.fullmatch(m[2]) or not done <= int(m[1]) <= len(bare):
+            return None
+        out += bare[done : int(m[1])] + m[2]
+        done = int(m[1])
+    return out + bare[done:]
+
+
 def _spelled(
-    value: str, first: int, count: int, case: str, gaps: list[str]
+    value: str,
+    first: int,
+    count: int,
+    case: str,
+    gaps: list[str],
+    *,
+    separators: re.Pattern = _SEPARATORS,
 ) -> str | None:
     """The words of *value* that a :func:`_spelling` says, or ``None`` when it does not fit
     (a manifest is only a file in a folder: anyone may have changed it)."""
     words = _WORD.findall(value)
     if (first, count, case, gaps) == _WHOLE:
         return value
+    if count == _RESPACED:
+        return _respaced(value, case, gaps, separators)
     if (
         not (0 <= first and 1 <= count and first + count <= len(words))
         or len(gaps) != count - 1
-        or not all(_SEPARATORS.fullmatch(g) for g in gaps)
+        or not all(separators.fullmatch(g) for g in gaps)
     ):
         return None
     cases = case.split(",")
@@ -725,23 +773,41 @@ def _read_links(result, p: Pseudonymiser) -> list[tuple[int, int, list, list]]:
     return read
 
 
+def _spelled_in_text(result, p: Pseudonymiser, links: list) -> list[list]:
+    """How the text pass's values were written in the text of *result*, where the mapping has
+    them otherwise: ``[*spelling, offsets]``, the spelling (:func:`_spelling`) and where the
+    surrogates of values written so stand (a line end counts as one character). What none of
+    those says (a value with a word more or less) is left to the mapping."""
+    text = result.text.replace("\r\n", "\n") if uses_crlf(result.text) else result.text
+    originals, places = _originals(p), {}
+    for m in _any_surrogate(p).finditer(text):
+        places.setdefault(m[0], []).append(m.start())
+    sources = {}
+    for surrogate, forms in p.written_forms(result).items():
+        if len(forms) == len(places.get(surrogate, ())):  # each lines up with its own
+            sources |= {at: (surrogate, f) for at, f in zip(places[surrogate], forms)}
+    for start, _, here, _ in links:  # a name beside others in a link target
+        for a, b, source in here:
+            sources[start + a] = (text[start + a : start + b], source)
+    found: dict[str, list] = {}
+    for at, (surrogate, source) in sorted(sources.items()):
+        original = originals[surrogate]
+        if source == original or at not in places.get(surrogate, ()):
+            continue
+        if how := _spelling(source, original, separators=_TEXT_SEPARATORS):
+            found.setdefault(json.dumps(how), [*how, []])[-1].append(at)
+    return list(found.values())
+
+
 def _pseudonymise_links(result, p: Pseudonymiser, read: list) -> tuple[str, dict]:
     """The text of *result* with tokens for the names it could not read in link targets
     (*read*, from :func:`_read_links`), and what the way back needs: ``targets``, ``[offset,
     target, changes]`` of each target this changed, with which :func:`_undo_links` gives the
-    text pass's output back exactly, and ``written``, how it had read names in the targets.
-    Offsets count a line end as one character."""
+    text pass's output back exactly. Offsets count a line end as one character."""
     crlf = uses_crlf(result.text)
     text = result.text.replace("\r\n", "\n") if crlf else result.text
-    originals = _originals(p)
-    number = {m.start(): i for i, m in enumerate(_any_surrogate(p).finditer(text))}
-    out, length, done, targets, written = [], 0, 0, [], []
+    out, length, done, targets = [], 0, 0, []
     for start, end, here, names in read:
-        for a, b, source in here:
-            original = originals[text[start + a : start + b]]
-            how = _spelling(source, original) if source != original else None
-            if how and start + a in number:
-                written.append([number[start + a], *how])
         target, changes = _pseudonymise_target(text[start:end], p, here, names)
         if changes:
             out += [text[done:start], target]
@@ -751,7 +817,7 @@ def _pseudonymise_links(result, p: Pseudonymiser, read: list) -> tuple[str, dict
     new = "".join(out) + text[done:]
     if _undo_links(new, p, [(at, t, dict(c)) for at, t, c in targets])[0] != text:
         return result.text, {}
-    found = {k: v for k, v in (("targets", targets), ("written", written)) if v}
+    found = {"targets": targets} if targets else {}
     return new.replace("\n", "\r\n") if crlf else new, found
 
 

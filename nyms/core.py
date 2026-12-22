@@ -764,6 +764,22 @@ class Pseudonymiser:
             if any(f != fs[0] for f in fs) or fs[0] != self.mapping.original(sur)
         }
 
+    def written_forms(self, result: Result) -> dict[str, list[str]]:
+        """How each occurrence of a value was written in the text *result* came from, for the
+        surrogates where that is not simply the stored original (:meth:`_surface_forms`); a
+        line end is ``\\n``."""
+        return self._surface_forms([*result.replacements, *result.post_replacements])
+
+    def as_of(self, relinks: int) -> Pseudonymiser:
+        """This pseudonymiser with the originals its mapping had when it had seen *relinks*
+        relinks (:meth:`MappingStore.as_of`), for putting back a text written then."""
+        then = self.mapping.as_of(relinks)
+        if then is self.mapping:
+            return self
+        other = copy.copy(self)
+        other.mapping = then
+        return other
+
     def _surrogate_for(self, s: Span) -> tuple[str, str]:
         """:meth:`MappingStore.resolve` for a span. A shared word, or a listed surname
         alone, never turns a value already issued into its genitive: "Thoma", a name of two

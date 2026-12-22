@@ -105,11 +105,21 @@ class Record:
     strategy: str = ""
     created: float = 0.0
     aliases: tuple[str, ...] = field(default_factory=tuple)
+    #: ``(number, original)`` of each original this one took the place of: the relink's place
+    #: among all of the table's (:attr:`MappingStore.relinks`), and what stood here until then
+    formerly: tuple[tuple[int, str], ...] = ()
 
     def to_dict(self) -> dict:
         d = asdict(self)
         d["aliases"] = list(self.aliases)
+        d["formerly"] = [list(f) for f in self.formerly]
+        if not self.formerly:
+            del d["formerly"]
         return d
+
+    def original_at(self, relinks: int) -> str:
+        """The original when the table had seen *relinks* relinks."""
+        return next((was for n, was in sorted(self.formerly) if n >= relinks), self.original)
 
     @classmethod
     def from_dict(cls, d: dict) -> Record:
@@ -128,6 +138,7 @@ class Record:
             },
             created=float(d.get("created", 0.0)),
             aliases=tuple(d.get("aliases", ())),
+            formerly=tuple((int(n), str(was)) for n, was in d.get("formerly", ())),
         )
         if "\u2019" not in rec.normalised + "".join(rec.aliases):
             return rec
@@ -386,6 +397,31 @@ class MappingStore:
                     return genitive, ""
         return self.add(entity_type, text), ""
 
+    @property
+    def relinks(self) -> int:
+        """How many times a record got another original: what a text is written under, to be
+        given to :meth:`as_of` when its originals are put back."""
+
+        def count():
+            return max((n for r in self.records() for n, _ in r.formerly), default=-1) + 1
+
+        return self.memo("relinks", count)
+
+    def as_of(self, relinks: int) -> MappingStore:
+        """This table with the originals it had when it had seen *relinks* relinks (itself
+        when none came after), to put back a text written then; nothing is written through."""
+        if relinks >= self.relinks:
+            return self
+
+        def then():
+            records = {
+                r.surrogate: replace(r, original=r.original_at(relinks)).to_dict()
+                for r in self.records()
+            }
+            return MappingStore(records, strategy=self.strategy)
+
+        return self.memo(("as of", relinks), then)
+
     def _relink(
         self, surrogate: str, entity_type: str, original: str, norm: str
     ) -> None:
@@ -401,6 +437,7 @@ class MappingStore:
             rec.strategy,
             rec.created,
             tuple(sorted({*rec.aliases, rec.normalised})),
+            (*rec.formerly, (self.relinks, rec.original)),
         )
         self._store[surrogate] = new.to_dict()
         self._by_value[(entity_type, norm)] = surrogate
