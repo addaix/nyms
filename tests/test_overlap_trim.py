@@ -158,11 +158,7 @@ def test_trimming_never_loses_coverage_a_span_had_without_it():
     [
         ("Fru John Line Brown Ek CEO", "CEO"),
         ("Dommer Lars Jensen kom.", "Dommer"),
-        pytest.param(
-            "anne@example.org, Advokat Jane Jensen",
-            "Advokat",
-            marks=pytest.mark.xfail(strict=True, reason="role words: #91"),
-        ),
+        ("anne@example.org, Advokat Jane Jensen", "Advokat"),
         pytest.param(
             "Anne Holm, Partner\nAdvokat Lars Jensen. Partner",
             "Partner",
@@ -172,8 +168,8 @@ def test_trimming_never_loses_coverage_a_span_had_without_it():
 )
 def test_a_label_word_left_by_the_trim_is_not_stored_as_a_person(text, word):
     # A weak span "Fru John Line Brown Ek CEO" loses to a stronger reading: the leftover is a
-    # word that is never a name. A role word that may be a surname ("Advokat", "Partner") is
-    # kept, as on main, until the text around a name can tell a role from a surname (#91).
+    # word that is never a name, or a job. A role word that may be a surname ("Partner") is
+    # kept, until the text around a name can tell a role from a surname (#91).
     ps = _ps()
     out = ps.pseudonymise(text).text
     assert word in out, (text, out)

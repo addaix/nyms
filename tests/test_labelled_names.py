@@ -1,0 +1,147 @@
+"""Names read from their place, a label or the close of a letter (nyms#106, nyms#123), and
+names and towns that end above a greeting or a job (nyms#159). Synthetic text only."""
+
+import re
+
+import pytest
+
+from nyms import Policy, Pseudonymiser
+from nyms.labelled import LabelledNames
+
+
+def _ps(policy=None, records=()):
+    store = {r.surrogate: r.to_dict() for r in records}
+    return Pseudonymiser("t", store=store, key=b"k" * 32, policy=policy or Policy())
+
+
+def _round_trip(text, *, policy=None):
+    """The pseudonymised text, and what another process makes of it with the same mapping."""
+    ps = _ps(policy)
+    out = ps.pseudonymise(text).text
+    return out, _ps(policy, ps.mapping.records()).reidentify(out).text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Navn: Zerlinda Markovitz",
+        "**Name:** Zerlinda Markovitz",
+        "Name: Zerlinda B. Markovitz",
+        "Name: Zerlinda van der Markovitz",
+        "Kontaktperson:\tZerlinda Markovitz\nTlf: 12 34 56 78",
+        "- Deltager: Zerlinda Markovitz",
+        "Navn: Zerlinda Markovitz (formand)",
+        "Fornavn: Zerlinda\nEfternavn: Markovitz",
+        "Med venlig hilsen\nZerlinda Markovitz\nAdvokat",
+        "Best regards,\n\nZerlinda Markovitz",
+        "Mvh. Zerlinda Markovitz",
+        "Thanks! Zerlinda Markovitz",
+        "Hilsen\nZerlinda Markovitz\nTlf. 12 34 56 78",
+        "Deltagere:\nAda Holm, formand\nZerlinda Markovitz, Quilla Brovgaard",
+        "Deltagere: Ada Holm, Zerlinda Markovitz og Quilla Brovgaard",
+        "Attendees:\n1. Ada Holm\n2) Zerlinda Markovitz\n\nAgenda",
+        "Navn:\nZerlinda Markovitz\nAcme ApS",
+    ],
+)
+def test_an_unknown_name_after_a_label_or_a_sign_off_is_pseudonymised(text):
+    out, back = _round_trip(text)
+    assert not re.search("Zerlinda|Markovitz|Quilla|Brovgaard|Ada|Holm", out), out
+    assert back == text
+
+
+def test_a_name_read_from_its_place_is_known_from_then_on():
+    ps = _ps()
+    ps.pseudonymise("Navn: Zerlinda Markovitz")
+    assert "Markovitz" not in ps.pseudonymise("Vi talte med Markovitz i går.").text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Emne: Vigtig Besked\nHej",
+        "Til: Kunden Service",
+        "Name: Not Applicable",
+        "Navn: Ikke Oplyst",
+        "Navn: Ikke Udfyldt",
+        "Navn: Fornavn Efternavn",
+        "Name: See Attached",
+        "Signed by: Managing Director",
+        "Signed by: Both Parties",
+        "Attendees:\nMarketing Lead\nSales Director",
+        "Deltagere:\nHele Bestyrelsen",
+        "Kontaktperson: Kundeservice Teamet",
+        "Kontaktperson: Nordisk Fjernvarme ApS",
+        "Navn: Zerlinda",
+        "Thanks. Action Items",
+        "Best\nPractice Guide",
+        "Thanks\n\nSee Attached\nAcme ApS",
+        "Med venlig hilsen\n\n\n\n\nZerlinda Markovitz",
+        "Navn: Grøn Bølge\n\nEn grøn bølge er ikke en person.",
+        "Navn: Zerlinda Markovitz er ikke her",
+    ],
+)
+def test_a_form_word_a_role_or_a_firm_is_no_name(text):
+    assert LabelledNames()(text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "out"),
+    [
+        # nyms#123: the reading of another detector stands, whole
+        ("Mvh.\nAnne Holm\nOlek\nBent Hansen", "Mvh.\n[PERSON_1]\n[PERSON_2]"),
+        (
+            "Mvh.\nAnne Holm\nTlf 12345678\nTlf igen",
+            "Mvh.\n[PERSON_1]\nTlf [PHONE_1]\nTlf igen",
+        ),
+        ("Thanks\n\nSee Attached\nAcme ApS", "Thanks\n\n[ORG_1]"),
+        # nyms#159
+        (
+            "Jens Brummer\nPeter Bangs Vej 41, 8800 Viborg\nKære Jens Brummer\nTak for sidst.",
+            "[PERSON_1]\n[ADDRESS_1]\nKære [PERSON_1]\nTak for sidst.",
+        ),
+        (
+            "Ole Holm Jensen Partner\nPartner ringede.",
+            "[PERSON_1] Partner\nPartner ringede.",
+        ),
+        (
+            "Jens Dahl, Anne Holm Konsulent\nVestergade 12\nKonsulent ringede.",
+            "[PERSON_1], [PERSON_2] Konsulent\n[ADDRESS_1]\nKonsulent ringede.",
+        ),
+        (
+            "4300 Rønde\nBo Holm\nTak for sidst.",
+            "[POSTCODE_CITY_1]\n[PERSON_1]\nTak for sidst.",
+        ),
+    ],
+)
+def test_a_name_ends_where_the_next_line_says_something_else(text, out):
+    assert _round_trip(text) == (out, text)
+
+
+def test_a_known_name_over_a_line_break_is_that_person():
+    # nyms#159: "Bo" and "Smith" were two
+    ps = _ps()
+    text = "Bo Smith\nAdvokat\n\nSagen mod Bo\nSmith er slut."
+    r = ps.pseudonymise(text)
+    assert r.text == "[PERSON_1]\nAdvokat\n\nSagen mod [PERSON_1] er slut."
+    assert ps.reidentify(r.text).text == text
+
+
+@pytest.mark.parametrize("name", ["Anne Jensen", "Peter Jensen"])
+def test_a_line_that_ends_a_known_name_keeps_the_round_trip(name):
+    text = f"{name} kom i går.\n\nNavn: Anne Holm\nJensen"
+    out, back = _round_trip(text)
+    assert back == text and "Jensen" not in out
+
+
+def test_a_declared_name_that_is_a_job_stays_a_name():
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Kim Konsulent"])
+    assert "Konsulent" not in ps.pseudonymise("Kim Konsulent kom. Konsulent gik.").text
+
+
+def test_a_long_list_and_many_labels_are_read_in_time():
+    import time
+
+    text = "Navn: Zerlinda Markovitz\n" * 5_000 + "Deltagere: " + "Ada Holm, " * 5_000
+    start = time.perf_counter()
+    LabelledNames()(text + "\n" + "Mvh\n" * 20_000 + "a: " * 20_000)
+    assert time.perf_counter() - start < 3

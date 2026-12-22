@@ -23,7 +23,7 @@ from bisect import bisect_left
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, asdict, replace
 
-from nyms.lexicon import BESIDE_NAMES, NAME_TITLES, NOT_NAMES  # noqa: F401  (BESIDE_NAMES, NAME_TITLES: re-exported)
+from nyms.lexicon import BESIDE_NAMES, NAME_TITLES, NOBODYS_COMPONENTS, NOT_NAMES  # noqa: F401  (BESIDE_NAMES, NAME_TITLES: re-exported)
 
 
 @dataclass(frozen=True)
@@ -222,12 +222,14 @@ def resolve_overlaps(
     priority: Callable[[Span], tuple] = default_priority,
     trim_types: frozenset[str] | set[str] = TRIMMABLE_TYPES,
     not_names: frozenset[str] = NOT_NAMES,
+    nobodys: frozenset[str] = NOBODYS_COMPONENTS,
 ) -> list[Span]:
     """Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.
 
     A losing span whose type is in *trim_types* is cut back to the parts outside the winners
     rather than dropped, so a name that runs into an address is still pseudonymised. The
-    words of *not_names* (casefolded) are stripped from the ends of what is left.
+    words of *not_names* (casefolded) are stripped from the ends of what is left, and a piece
+    of a name that is only words of *nobodys* (a job: "Konsulent") is no one's.
 
     >>> s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]
     >>> [x.entity_type for x in resolve_overlaps(s)]
@@ -292,6 +294,10 @@ def resolve_overlaps(
         for rest in _trim_loser(
             piece, hard, not_names=not_names
         ):  # always shorter than *piece*: this ends
+            if rest.entity_type == "PERSON" and all(
+                w in nobodys for w in rest.text.casefold().split()
+            ):
+                continue
             heapq.heappush(queue, (priority(rest), count, rest, True))
             count += 1
     return list(chosen)

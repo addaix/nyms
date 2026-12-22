@@ -112,6 +112,7 @@ from nyms.lexicon import (
     BESIDE_VALUES_AND_NAMES as _BESIDE_VALUES_AND_NAMES,
     CONJUNCTIONS as _CONJUNCTIONS,
     NAME_TITLES,
+    NOBODYS_COMPONENTS,
     NOT_NAMES,
     name_words,
 )
@@ -241,7 +242,11 @@ class Pseudonymiser:
         self._key = key
         self.names = [n for n in names if n and n.strip()]
         # a declared name outranks the word lists: "Anne Mobil" keeps her surname
-        self._not_names = NOT_NAMES - name_words(self.names)
+        declared = name_words(self.names)
+        self._no_names = {
+            "not_names": NOT_NAMES - declared,
+            "nobodys": NOBODYS_COMPONENTS - declared,
+        }
         #: how each recently pseudonymised text wrote each value, per occurrence, keyed by
         #: a digest of that output (in memory only; see :meth:`_surface_forms`), so a
         #: text's own round trip gives it back exactly and no other text borrows its forms
@@ -393,7 +398,7 @@ class Pseudonymiser:
         text = normalise_text(text)
         found = resolve_overlaps(
             detect_raw(text, self.detectors, phones=self._phones),
-            not_names=self._not_names,
+            **self._no_names,
         )
         return [part for span in found for part in split_name_above(span, text)]
 
@@ -550,7 +555,7 @@ class Pseudonymiser:
                 if untouched:
                     ids = {id(k) for k in untouched}
                     found = resolve_overlaps(
-                        found + untouched, not_names=self._not_names
+                        found + untouched, **self._no_names
                     )
                     kept_here = [k for k in kept_here if id(k) not in ids]
                 return found, kept_here
@@ -936,7 +941,7 @@ class Pseudonymiser:
             ]
         winners = [
             part
-            for w in resolve_overlaps(raw, not_names=self._not_names)
+            for w in resolve_overlaps(raw, **self._no_names)
             for part in split_name_above(w, text)
         ]
         accepted, rejected = self.policy.split(
@@ -975,8 +980,8 @@ class Pseudonymiser:
                     )
                 )
             ]  # a masked type inside a kept container is replaced by a surrogate (fail closed)
-            accepted.extend(resolve_overlaps(inner, not_names=self._not_names))
-        accepted = resolve_overlaps(accepted, not_names=self._not_names)
+            accepted.extend(resolve_overlaps(inner, **self._no_names))
+        accepted = resolve_overlaps(accepted, **self._no_names)
         if shared:
             # "12 May" is no date in "Kl. 12 May-Britt Berg": a new name goes on after it
             whole = _outermost(shared)
