@@ -235,7 +235,8 @@ def detect_raw(
 
 def detect(text: str, detectors: Iterable[DetectorLike] | None = None) -> list[Span]:
     """Run *detectors* (default: :func:`default_detectors`) and resolve overlaps."""
-    return resolve_overlaps(detect_raw(text, detectors))
+    found = resolve_overlaps(detect_raw(text, detectors))
+    return [part for span in found for part in split_name_above(span, text)]
 
 
 # --------------------------------------------------------------------------- validators
@@ -446,6 +447,8 @@ _LC = re.escape(_latin_letters("Ll"))
 _CAP_WORD = (
     rf"(?:[{_UC}][{_LC}]+(?:-[{_UC}][{_LC}]+)?|[{_UC}]{{2,}}(?:-[{_UC}]{{2,}})?)"
 )
+#: One capitalised word, without a hyphen.
+_WORD = rf"(?:[{_UC}][{_LC}]+|[{_UC}]{{2,}})"
 #: White space inside a line (a space, a no-break space, a tab), never a line break.
 _HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
 #: What separates two words of a name, one character wide like `\s` was (a wider run would
@@ -826,6 +829,65 @@ def _described_name_validate(m: re.Match):
     return _heuristic_score(m)
 
 
+#: A word joined to a name by a hyphen ("Nurse-Holm").
+_HYPHENED_NAME = re.compile(
+    rf"(?<![{_UC}{_LC}\-])(?P<name>(?P<first>{_WORD})-(?P<rest>{_WORD}(?:-{_WORD})?))(?![{_UC}{_LC}\-])"
+)
+
+
+def _hyphened_name_validate(m: re.Match):
+    """ "Nurse-Holm": as "Nurse Holm", the surname alone, scored by where it stands."""
+    rest = m.group("rest").casefold()
+    if not _described(m) or rest in NAME_STOPWORDS or rest in HEADING_WORDS:
+        return False
+    return _heuristic_score(m)
+
+
+def split_name_above(span: Span, text: str) -> list[Span]:
+    """An address that runs up into the addressee's name on the line above it, as the two
+    it is: the name, and the address from the street line on (nyms#121). The address
+    pattern reads "Peter Jensen\\nVej 1" whole, because a street may have several words;
+    inside it the name was never known, and stayed in clear wherever it came back.
+
+    Anything else is returned as it is: a line above that is no name by its words (a role, a
+    heading, one word), or that is the end of a sentence and opens with no known first name.
+
+    >>> t = "Peter Smed Jensen\\nVej 1"
+    >>> [(s.entity_type, s.text) for s in split_name_above(Span(0, len(t), 'ADDRESS', t, 0.8, 'dk_address'), t)]
+    [('PERSON', 'Peter Smed Jensen'), ('ADDRESS', 'Vej 1')]
+    """
+    if span.detector != "dk_address" or "\n" not in span.text:
+        return [span]
+    m = _DK_ADDRESS.fullmatch(text, span.start, span.end)
+    if m is None:
+        return [span]
+    cut = m.group("street").rfind("\n")
+    name = m.group("street")[: max(cut, 0)]
+    words = [w.casefold() for w in name.split()]
+    named = bool(words) and words[0] in bundled_first_names()
+    below = span.start + cut + 1
+    street = _DK_ADDRESS.fullmatch(text, below, span.end)
+    if (
+        len(words) < 2
+        # "Jan" is a month and a first name
+        or any(w in NAME_STOPWORDS or w in HEADING_WORDS for w in words[named:])
+        or words[0] in NOT_GIVEN_NAMES
+        or words[-1] in NOBODYS_NAMES
+        or street is None
+        or _dk_address_validate(street) is False
+        or (
+            text[text.rfind("\n", 0, span.start) + 1 : span.start].strip(" \t#*-•>")
+            and not named
+        )
+    ):
+        return [span]
+    end = span.start + cut
+    return [
+        replace(span, end=end, entity_type="PERSON", text=name),
+        replace(span, start=below, text=text[below : span.end]),
+    ]
+
+
 def _at_sentence_start(text: str, i: int) -> bool:
     """Only white space between the start of *text* or the end of a sentence (``.!?:``) and
     position *i*; reads back over the white space only, never copies the text."""
@@ -1082,6 +1144,14 @@ def default_detectors(
             _described_name_validate,
             "rest",
         ),
+        Detector(
+            "described_name",
+            "PERSON",
+            _HYPHENED_NAME,
+            0.5,
+            _hyphened_name_validate,
+            "rest",
+        ),
     ]
     detectors.extend(
         Detector(
@@ -1158,6 +1228,41 @@ def name_components(
     return {k: next(iter(v)) for k, v in owners.items() if len(v) == 1}
 
 
+def compound_parts(
+    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_NAMES
+) -> frozenset[str]:
+    """The parts (casefolded) of the hyphenated words of *full_names*, and a surname's parts
+    in a row ("smed jensen" of "Peter Smed-Jensen"). Each stands for itself: "Marie" is not
+    known to be Anne-Marie, but it is part of a known name, so it is not left in clear.
+
+    >>> sorted(compound_parts(['Peter Smed-Jensen', 'Anne-Marie Holm']))
+    ['anne', 'jensen', 'marie', 'smed', 'smed jensen']
+    """
+    out: set[str] = set()
+    for words in (full.casefold().split() for full in full_names):
+        if len(words) < 2:
+            continue
+        for w in words:
+            parts = w.strip(".,").split("-")
+            if len(parts) > 1:
+                out.update(p for p in parts if _may_be_component(p, nobodys_names))
+        surname = words[-1].strip(".,").split("-")
+        if len(surname) > 1 and all(
+            _may_be_component(p, nobodys_names) for p in surname
+        ):
+            out.add(" ".join(surname))
+    return frozenset(out)
+
+
+def _may_be_component(word: str, nobodys_names: frozenset[str]) -> bool:
+    return not (
+        len(word) < 3
+        or word in NAME_STOPWORDS
+        or word in nobodys_names
+        or re.fullmatch(_PARTICLE, word)
+    )
+
+
 #: The detector of :func:`shared_components`.
 SHARED_NAME_DETECTOR = "shared_components"
 
@@ -1198,14 +1303,8 @@ def _component_owners(
             continue
         for w in words:
             key = w.casefold().strip(".,")
-            if (
-                len(key) < 3
-                or key in NAME_STOPWORDS
-                or key in nobodys_names
-                or re.fullmatch(_PARTICLE, key)
-            ):
-                continue
-            owners.setdefault(key, set()).add(full)
+            if _may_be_component(key, nobodys_names):
+                owners.setdefault(key, set()).add(full)
     return owners
 
 
@@ -1259,6 +1358,8 @@ def known_values_detectors(
     # a name someone declared is a name, whatever the lists say ("Anne Mobil")
     nobodys = NOBODYS_NAMES - name_words(extra_names)
     shared = shared_components(persons, nobodys_names=nobodys)
+    # so does a part of a hyphenated name ("Jensen" of "Peter Smed-Jensen")
+    shared |= compound_parts(persons, nobodys_names=nobodys)
     out: list[Detector] = []
     for entity_type, values in sorted(by_type.items()):
         if entity_type in ("PERSON", "ORG"):
@@ -1300,7 +1401,11 @@ def known_values_detectors(
                     score,
                 )
             )
-    components = name_components(persons, nobodys_names=nobodys)
+    components = {
+        k: v
+        for k, v in name_components(persons, nobodys_names=nobodys).items()
+        if k not in shared
+    }
     # a word the project holds as a value of its own ("Holm", after "Hr. Holm") stands for
     # that value, not for a longer name that shares it: the same text, the same token
     lone = {p.casefold(): p for p in persons if len(p.split()) == 1}

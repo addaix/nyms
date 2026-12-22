@@ -1,0 +1,89 @@
+"""A name whose words also stand beside it, above an address or in a hyphenated word: no part
+of it stays in clear later, and each text comes back as it was (nyms#118, nyms#121)."""
+
+import re
+
+import pytest
+
+from nyms import Pseudonymiser
+from nyms.policy import Policy
+
+POLICIES = pytest.mark.parametrize("policy", ["default", "strict"])
+
+
+def _run(texts, *, policy="default", names=()):
+    """The outputs of *texts*, in one project; each comes back exactly."""
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, policy=getattr(Policy, policy)(), names=names
+    )
+    outs = []
+    for text in texts:
+        out = p.pseudonymise(text).text
+        assert p.reidentify(out).text == text, out
+        outs.append(out)
+    return outs
+
+
+def _clear(outs, *words):
+    return [w for w in words for out in outs if re.search(rf"\\b{w}", out)]
+
+
+@POLICIES
+@pytest.mark.parametrize(
+    "text, words",
+    [
+        ("Peter Smed Jensen\nVej 1\n\nKære Smed Jensen,", ["Peter", "Smed", "Jensen"]),
+        (
+            "Til:\nPeter Smed Jensen\nVestergade 12, 8000 Aarhus C\n\nKære Smed Jensen,",
+            ["Peter", "Smed", "Jensen", "Vestergade", "Aarhus"],
+        ),
+        # an unlisted first name, and one that is a month too
+        ("Zorbeth Quorndal\nVej 1\n\nKære Zorbeth Quorndal,", ["Zorbeth", "Quorndal"]),
+        ("Jan Vexholt\nVej 1\n\nKære Jan Vexholt,", ["Vexholt"]),
+    ],
+)
+def test_the_name_above_an_address_is_known_after_it(text, words, policy):
+    assert not _clear(_run([text], policy=policy), *words, "Vej")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Bilag Kontrakt\nVej 1",  # a heading
+        "Advokat\nVestergade 12",  # one word
+        "Han flyttede til Store Kongens\nGade 4",  # a street over two lines
+        "Nørregade 4",
+    ],
+)
+def test_an_address_with_no_name_above_it_stays_one(text):
+    out = Pseudonymiser("t", store={}, key=b"k" * 32).pseudonymise(text)
+    assert [s.entity_type for s in out.replaced] == ["ADDRESS"]
+
+
+@POLICIES
+def test_the_parts_of_a_hyphenated_name_are_not_left_in_clear(policy):
+    texts = ["Peter Smed-Jensen kom.", "Smed Jensen ringede.", "Jensen ringede."]
+    assert not _clear(_run(texts, policy=policy), "Peter", "Smed", "Jensen")
+
+
+def test_a_part_of_a_hyphenated_name_is_not_taken_for_its_person():
+    outs = _run(["Anne-Marie Vexholt kom.", "Marie ringede."])
+    assert outs[1].split()[0] != outs[0].split()[0]
+
+
+def test_a_trade_word_joined_to_a_surname_by_a_hyphen():
+    (out,) = _run(["Vi ringede til Nurse-Holm i går."])
+    assert re.fullmatch(r"Vi ringede til Nurse-\[PERSON_1\] i går\.", out), out
+
+
+@POLICIES
+@pytest.mark.parametrize(
+    "texts",
+    [
+        ["Vi så Hr. Smed Hansen. Senere Smed Smed Hansen."],
+        ["Rasmus Vexholt kom.", "Vexholt Rasmus Vexholt kom."],
+        ["Rasmus Vexholt kom.", "Rasmus  Rasmus Vexholt kom."],
+    ],
+)
+def test_a_name_part_right_before_its_own_full_name_is_not_doubled(texts, policy):
+    assert not _clear(_run(texts, policy=policy), "Smed", "Hansen", "Vexholt")
