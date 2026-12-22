@@ -94,6 +94,14 @@ def canon(surrogate: str) -> str:
     return re.sub(r"[\s_\-]+", "_", s).strip("_")
 
 
+def _formerly(rows) -> tuple[tuple[int, str], ...]:
+    """The field as stored, or nothing where it is malformed: a value is still restored."""
+    try:
+        return tuple((int(n), str(was)) for n, was in rows or ())
+    except (TypeError, ValueError):
+        return ()
+
+
 @dataclass(frozen=True)
 class Record:
     """One distinct value and its surrogate."""
@@ -138,7 +146,7 @@ class Record:
             },
             created=float(d.get("created", 0.0)),
             aliases=tuple(d.get("aliases", ())),
-            formerly=tuple((int(n), str(was)) for n, was in d.get("formerly", ())),
+            formerly=_formerly(d.get("formerly")),
         )
         if "\u2019" not in rec.normalised + "".join(rec.aliases):
             return rec
@@ -196,6 +204,7 @@ class MappingStore:
             self._counts = dict(base._counts)
             self._canons = dict(base._canons)
             self._damaged = base._damaged
+            self._relinks = base._relinks
             self._n_loaded = len(overlay)
             # same content, so the same derived values (compiled detectors) hold until it changes
             self._version = base._version
@@ -206,6 +215,7 @@ class MappingStore:
         self._by_value: dict[tuple[str, str], str] = {}
         self._counts: dict[str, int] = {}
         self._canons: dict[str, str] = {}
+        self._relinks = 0
         records, failures = self._read_all()
         for rec in records:
             self._index(rec)
@@ -287,6 +297,7 @@ class MappingStore:
             self._by_value[key] = rec.surrogate
         for a in rec.aliases:
             self._by_value.setdefault((rec.entity_type, a), rec.surrogate)
+        self._relinks = max(self._relinks, *(n + 1 for n, _ in rec.formerly), 0)
         self._counts[rec.entity_type] = self._counts.get(rec.entity_type, 0) + 1
         self._canons[canon(rec.surrogate)] = rec.surrogate
 
@@ -402,10 +413,8 @@ class MappingStore:
         """How many times a record got another original: what a text is written under, to be
         given to :meth:`as_of` when its originals are put back."""
 
-        def count():
-            return max((n for r in self.records() for n, _ in r.formerly), default=-1) + 1
-
-        return self.memo("relinks", count)
+        self._refresh_if_changed()
+        return self._relinks
 
     def as_of(self, relinks: int) -> MappingStore:
         """This table with the originals it had when it had seen *relinks* relinks (itself
@@ -437,9 +446,10 @@ class MappingStore:
             rec.strategy,
             rec.created,
             tuple(sorted({*rec.aliases, rec.normalised})),
-            (*rec.formerly, (self.relinks, rec.original)),
+            (*rec.formerly, (self._relinks, rec.original)),
         )
         self._store[surrogate] = new.to_dict()
+        self._relinks += 1
         self._by_value[(entity_type, norm)] = surrogate
         self._touch()
 
@@ -509,6 +519,7 @@ class MappingStore:
             rec.strategy,
             rec.created,
             tuple(sorted({*rec.aliases, norm})),
+            rec.formerly,
         )
         self._store[surrogate] = new.to_dict()
         self._by_value[(entity_type, norm)] = surrogate

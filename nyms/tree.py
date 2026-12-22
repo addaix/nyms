@@ -897,16 +897,18 @@ def _reidentify_recorded(
     written = {}
     if unchanged is not None:
         undone, stood_for = _undo_links(lines, linked, unchanged.places)
-        for number, m in enumerate(_any_surrogate(p).finditer(undone)):
-            how = unchanged.spelled.get(m.start()) or unchanged.numbered.get(number)
-            if m.start() in stood_for:
-                written[number] = (m[0], stood_for[m.start()])
+        # version 3 numbered every surrogate; reidentify numbers those that stand alone
+        old = {m.start(): i for i, m in enumerate(_any_surrogate(p).finditer(undone))}
+        for number, (at, surrogate) in enumerate(p.standing(undone)):
+            how = unchanged.spelled.get(at) or unchanged.numbered.get(old.get(at))
+            if at in stood_for:
+                written[number] = (surrogate, stood_for[at])
             elif how and (
                 spelled := _spelled(
-                    originals[m[0]], *how, separators=_TEXT_SEPARATORS
+                    originals[surrogate], *how, separators=_TEXT_SEPARATORS
                 )
             ):
-                written[number] = (m[0], spelled)
+                written[number] = (surrogate, spelled)
     else:
         places = _places_in_edited(lines, recorded)
         undone, _ = _undo_links(lines, linked, places, as_written=True)

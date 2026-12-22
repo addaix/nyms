@@ -2,11 +2,14 @@
 or meets later (nyms#166). Each way back is a new process: a new pseudonymiser on the store."""
 
 import json
+import re
 
 import pytest
 
 from nyms.core import Pseudonymiser
 from nyms.mapping import MappingStore, Record
+from nyms.spans import Span
+from nyms.surrogates import KeyedHash, KeyedWords
 from nyms.tree import MANIFEST_NAME, pseudonymise_tree, reidentify_tree
 
 KEY = b"k" * 32
@@ -168,3 +171,68 @@ def test_a_table_says_what_its_originals_were():
     assert m.as_of(2) is m and m.original(sur) == "Mette Holm"
     rec = m.record(sur)
     assert Record.from_dict(json.loads(json.dumps(rec.to_dict()))) == rec
+    m.add_alias_form(sur, "PERSON", "Holm")
+    assert m.relinks == 2 and m.as_of(0).original(sur) == "Mette Holms"
+    reopened = MappingStore(m._store)
+    assert reopened.relinks == 2 and reopened.as_of(1).original(other) == "Bent Skovs"
+
+
+@pytest.mark.parametrize("formerly", [None, 7, "x", [1], [["a", "b"]]])
+def test_a_record_with_a_malformed_history_is_still_read(formerly):
+    m = MappingStore()
+    sur, _ = m.resolve("PERSON", "Mette Holm")
+    m._store[sur] = {**m._store[sur], "formerly": formerly}
+    again = MappingStore(m._store)
+    assert again.original(sur) == "Mette Holm" and again.relinks == 0
+
+
+def test_a_relink_reads_the_table_no_more_than_once(monkeypatch):
+    m = MappingStore()
+    for i in range(30):
+        m.resolve("PERSON", f"Mette K{i}ors")
+    reads = []
+    real = Record.from_dict
+    monkeypatch.setattr(
+        Record, "from_dict", classmethod(lambda cls, d: reads.append(1) or real(d))
+    )
+    for i in range(30):
+        m.resolve("PERSON", f"Mette K{i}or")
+    assert m.relinks == 30 and len(reads) < 100  # not 30 for each
+
+
+def test_surrogates_that_are_words_keep_each_spelling_in_its_place(tmp_path):
+    # one with an "s" right after it is no surrogate standing alone, so it is not counted
+    text = "Hr. Lars Skov og Lars Skovs hus. LARS SKOV, Lars Skov, Lars Skov.\n"
+    strategy, store = KeyedWords(KEY), {}
+    source = _write(tmp_path / "in", text, name="a.txt")
+    make = lambda: _p(store, strategy=strategy)  # noqa: E731
+    pseudonymise_tree(source, tmp_path / "out", pseudonymiser=make())
+    reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=make())
+    back = (tmp_path / "back" / "a.txt").read_text()
+    assert back.endswith(" hus. LARS SKOV, Lars Skov, Lars Skov.\n")
+
+
+def _second_stage(text):
+    found = re.finditer("(?i)bent +yıldız|yıldız", text)
+    return [Span(m.start(), m.end(), "PERSON", m[0], 0.9, "model") for m in found]
+
+
+TWO_STAGES = (
+    "[se METTE THOMAS](../Bent%20Yıldız/x.md)\n"
+    "a bent yıldız b Bent Yıldız’s\nSkriv til Bent Yıldız, tak.\n"
+)
+
+
+def test_a_second_stage_keeps_each_spelling_in_its_place(tmp_path):
+    store = {}
+
+    def make():
+        return _p(store, strategy=KeyedHash(KEY), post_detectors=[_second_stage])
+
+    source = _write(tmp_path / "in", TWO_STAGES, name="a.txt")
+    pseudonymise_tree(source, tmp_path / "out", pseudonymiser=make())
+    reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=make())
+    assert (tmp_path / "back" / "a.txt").read_text() == TWO_STAGES
+    p = make()  # and in one process, without a folder (a surname alone comes back whole)
+    back = p.reidentify(p.pseudonymise(TWO_STAGES).text).text
+    assert back.split("\n")[1:] == TWO_STAGES.split("\n")[1:]
