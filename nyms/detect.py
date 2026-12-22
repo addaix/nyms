@@ -633,6 +633,10 @@ def _date_validate(m: re.Match):
 
 
 _PLUS_CODE = re.compile(r"\+\d{0,3}[\s.-]?")
+#: the longest text _DOTTED_PHONE reads ("0045." and four pairs with three separators), and
+#: how far past its end its lookahead looks (a separator and a digit)
+_DOTTED_PHONE_LONGEST = len("0045.") + len("12.34.56.78")
+_DOTTED_PHONE_LOOKAHEAD = 2
 
 
 def _inside_dotted_phone(m: re.Match) -> bool:
@@ -640,7 +644,13 @@ def _inside_dotted_phone(m: re.Match) -> bool:
     phone on, so the phone is replaced in its place. Where none does ("Tlf.
     23456789+12-03-24-56"), the date stays, or nothing would replace the digits."""
     start = max(0, m.start() - 9)
-    for shape in _DOTTED_PHONE.finditer(m.string, start):
+    # a shape holding the date starts at or before it and is at most _DOTTED_PHONE_LONGEST
+    # long; the search stops there, with room for the lookahead at the shape's end, rather
+    # than at the end of the text (once per date: quadratic in a long document, nyms#91)
+    stop = min(
+        len(m.string), m.start() + _DOTTED_PHONE_LONGEST + _DOTTED_PHONE_LOOKAHEAD
+    )
+    for shape in _DOTTED_PHONE.finditer(m.string, start, stop):
         if shape.start() > m.start():
             return False
         if m.end() > shape.end():

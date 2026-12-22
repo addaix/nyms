@@ -540,3 +540,38 @@ def test_lower_case_stop_words_can_be_turned_off_or_replaced():
     off = _detector(Labelled(("Customer", "person"), ("you", "person")), stop_words={},
                     lower_case_stop_words={})
     assert [s.text for s in off("Customer you")] == ["Customer", "you"]
+
+
+def test_contained_by_agrees_with_a_scan_of_every_span():
+    """nyms#91: the bisection index of ``_decide`` says what ``any(a.contains(k))`` says."""
+    import random
+
+    from nyms.core import _contained_by
+    from nyms.spans import Span
+
+    rng = random.Random(91)
+    for _ in range(300):
+        spans = [
+            Span(a, a + rng.randint(0, 12), "X", "")
+            for a in (rng.randint(0, 40) for _ in range(rng.randint(0, 8)))
+        ]
+        inside = _contained_by(spans)
+        for a in range(0, 45):
+            for b in range(a, min(a + 15, 50)):
+                k = Span(a, b, "X", "")
+                assert inside(k) == any(s.contains(k) for s in spans), (spans, k)
+
+
+def test_a_date_far_from_any_phone_shape_is_read_without_scanning_the_rest():
+    """nyms#91: the phone-shape search beside a date stops near it, so many dates in a long
+    text cost linear time; the result is the same as a search to the end."""
+    import time
+
+    from nyms.detect import default_detectors, detect_raw
+
+    text = "Mødet 12.03.2024 blev holdt. " * 4000 + "Tlf. 12.03.24.56"
+    t0 = time.perf_counter()
+    spans = detect_raw(text, default_detectors())
+    assert time.perf_counter() - t0 < 30
+    assert sum(s.entity_type == "DATE" for s in spans) == 4000
+    assert any(s.entity_type == "PHONE" and s.text.endswith("12.03.24.56") for s in spans)
