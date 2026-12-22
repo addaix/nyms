@@ -26,6 +26,9 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 | [`NOT_NAMES`](#nyms.lexicon.NOT_NAMES)                    | what a trimmed piece loses at its ends                                                                                                                                                                                                                                                            |
 | [`PRONOUNS`](#nyms.lexicon.PRONOUNS)                     | Pronouns and indefinites, English and Danish ("I" is also the Danish plural you).                                                                                                                                                                                                                 |
 | [`ROLE_NOUNS`](#nyms.lexicon.ROLE_NOUNS)                   | Generic role nouns of forms and letters ("Customer", "IT manager", "Kunden").                                                                                                                                                                                                                     |
+| [`JOB_WORDS`](#nyms.lexicon.JOB_WORDS)                    | A line made only of these words, under a name, says what the person does ("Advokat", "Senior Project Manager"): never part of the name (nyms#114).                                                                                                                                                |
+| [`SURNAME_JOB_WORDS`](#nyms.lexicon.SURNAME_JOB_WORDS)            | Job words that end a real name now and then ("Maria Garcia Sales", "Neymar Santos Junior"): after a name on its line they stay with it.                                                                                                                                                           |
+| [`NOBODYS_COMPONENTS`](#nyms.lexicon.NOBODYS_COMPONENTS)           | "Advokat" is not "Hans Jensen Advokat" (nyms#114).                                                                                                                                                                                                                                                |
 | [`STATUS_WORDS`](#nyms.lexicon.STATUS_WORDS)                 | never the surname a wide gap is read over for.                                                                                                                                                                                                                                                    |
 | [`JOINING_WORDS`](#nyms.lexicon.JOINING_WORDS)                | What a model takes for a person though it names no one (nyms#77, measured in docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is dropped by [`nyms.span_detect.GlinerDetector`](nyms.span_detect.html.md#nyms.span_detect.GlinerDetector). |
 | [`PERSON_LOWER_CASE_STOP_WORDS`](#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS) | a model's PERSON span made only of these, written in lower case, is noise (nyms#98).                                                                                                                                                                                                              |
@@ -58,6 +61,12 @@ unless it was read as a person ([`BESIDE_VALUES_AND_NAMES`](#nyms.lexicon.BESIDE
 the small words that are no one’s name in lower case either (not “per”, “to”, “om”, “ved”:
 given names, some of them among the commonest)
 
+### nyms.lexicon.JOB_WORDS *= frozenset({'accountant', 'administrerende', 'advokat', 'advokatfuldmægtig', 'advokatsekretær', 'afdelingsleder', 'analyst', 'architect', 'arkitekt', 'assistant', 'associate', 'attorney', 'barrister', 'bogholder', 'ceo', 'cfo', 'chairman', 'chairperson', 'chairwoman', 'chefkonsulent', 'chief', 'consultant', 'cto', 'deputy', 'director', 'direktør', 'engineer', 'executive', 'financial', 'formand', 'fuldmægtig', 'ingeniør', 'journalist', 'junior', 'kasserer', 'konsulent', 'kontorchef', 'lawyer', 'legal', 'manager', 'managing', 'næstformand', 'officer', 'paralegal', 'personalechef', 'project', 'projektleder', 'revisor', 'sagsbehandler', 'sales', 'salgschef', 'secretary', 'sekretær', 'senior', 'solicitor', 'specialkonsulent', 'teamleder', 'vicedirektør', 'økonomichef'})*
+
+A line made only of these words, under a name, says what the person does (“Advokat”,
+“Senior Project Manager”): never part of the name (nyms#114). No word that is also a name
+(a test checks the bundled lists), so none of partner, leder, smed, major.
+
 ### nyms.lexicon.JOINING_WORDS *= frozenset({'a', 'and', 'det', 'eller', 'en', 'et', 'og', 'or', 'the'})*
 
 What a model takes for a person though it names no one (nyms#77, measured in
@@ -82,6 +91,14 @@ into prose, and a shape rule cannot tell the two apart. Never a word that is als
 letter labels that are never a surname, though some are given names elsewhere (not Dato
 or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed
 piece wherever they stand
+
+### nyms.lexicon.NOBODYS_COMPONENTS *= frozenset({'accountant', 'administrerende', 'advokat', 'advokatfuldmægtig', 'advokatsekretær', 'afdelingsleder', 'analyst', 'architect', 'arkitekt', 'assistant', 'associate', 'attorney', 'barrister', 'bogholder', 'ceo', 'cfo', 'chairman', 'chairperson', 'chairwoman', 'chefkonsulent', 'consultant', 'cto', 'deputy', 'director', 'direktør', 'e-mail', 'email', 'executive', 'financial', 'formand', 'fuldmægtig', 'ingeniør', 'journalist', 'kasserer', 'konsulent', 'kontorchef', 'lawyer', 'legal', 'mail', 'manager', 'managing', 'mobil', 'mobile', 'næstformand', 'officer', 'paralegal', 'personalechef', 'phone', 'project', 'projektleder', 'revisor', 'sagsbehandler', 'salgschef', 'secretary', 'sekretær', 'senior', 'solicitor', 'specialkonsulent', 'teamleder', 'telefon', 'telephone', 'tlf', 'vicedirektør', 'web', 'økonomichef'})*
+
+“Advokat” is
+not “Hans Jensen Advokat” (nyms#114). A name the caller gives is another matter.
+
+* **Type:**
+  Words that alone never stand for a person, whatever name they were read into
 
 ### nyms.lexicon.NOBODYS_NAMES *= frozenset({'ceo', 'cfo', 'cto', 'mobil', 'telefon', 'tlf'})*
 
@@ -147,6 +164,11 @@ surname a wide gap is read over for.
 
 * **Type:**
   What a cell beside a name says of the person (”Anne  Ja”, ”Peter  Betalt”)
+
+### nyms.lexicon.SURNAME_JOB_WORDS *= frozenset({'chief', 'engineer', 'junior', 'sales'})*
+
+Job words that end a real name now and then (“Maria Garcia Sales”, “Neymar Santos Junior”):
+after a name on its line they stay with it.
 
 ### nyms.lexicon.fold_apostrophes(text)
 

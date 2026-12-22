@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=d59c1f54"></script>
+    <script src="../../_static/documentation_options.js?v=71e49b4d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.74" />
+  <meta name="docsearch:version" content="0.0.75" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -847,6 +847,34 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"ansatte bruger brugeren brugere brugerne lederen chefen kollega kollegaen kolleger "</span>
         <span class="s2">"kollegaer navn navnet afsender afsenderen modtager modtageren"</span>
     <span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<span class="p">)</span>
+
+<span class="c1">#: A line made only of these words, under a name, says what the person does ("Advokat",</span>
+<span class="c1">#: "Senior Project Manager"): never part of the name (nyms#114). No word that is also a name</span>
+<span class="c1">#: (a test checks the bundled lists), so none of partner, leder, smed, major.</span>
+<span class="n">JOB_WORDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">(</span>
+        <span class="s2">"advokat advokatfuldmægtig advokatsekretær administrerende direktør vicedirektør "</span>
+        <span class="s2">"konsulent chefkonsulent specialkonsulent projektleder afdelingsleder teamleder "</span>
+        <span class="s2">"kontorchef økonomichef salgschef personalechef sekretær sagsbehandler "</span>
+        <span class="s2">"fuldmægtig formand næstformand kasserer bogholder revisor ingeniør arkitekt "</span>
+        <span class="s2">"journalist lawyer solicitor barrister attorney director consultant engineer "</span>
+        <span class="s2">"secretary chairman chairwoman chairperson accountant paralegal architect analyst "</span>
+        <span class="s2">"officer executive assistant manager senior junior managing deputy project sales "</span>
+        <span class="s2">"legal financial chief associate ceo cfo cto"</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<span class="p">)</span>
+
+<span class="c1">#: Job words that end a real name now and then ("Maria Garcia Sales", "Neymar Santos Junior"):</span>
+<span class="c1">#: after a name on its line they stay with it.</span>
+<span class="n">SURNAME_JOB_WORDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"sales"</span><span class="p">,</span> <span class="s2">"junior"</span><span class="p">,</span> <span class="s2">"engineer"</span><span class="p">,</span> <span class="s2">"chief"</span><span class="p">})</span>
+
+<span class="c1">#: Words that alone never stand for a person, whatever name they were read into: "Advokat" is</span>
+<span class="c1">#: not "Hans Jensen Advokat" (nyms#114). A name the caller gives is another matter.</span>
+<span class="n">NOBODYS_COMPONENTS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">NOBODYS_NAMES</span>
+    <span class="o">|</span> <span class="p">(</span><span class="n">JOB_WORDS</span> <span class="o">-</span> <span class="n">SURNAME_JOB_WORDS</span><span class="p">)</span>
+    <span class="o">|</span> <span class="p">{</span><span class="s2">"mail"</span><span class="p">,</span> <span class="s2">"email"</span><span class="p">,</span> <span class="s2">"e-mail"</span><span class="p">,</span> <span class="s2">"web"</span><span class="p">,</span> <span class="s2">"phone"</span><span class="p">,</span> <span class="s2">"telephone"</span><span class="p">,</span> <span class="s2">"mobile"</span><span class="p">}</span>
 <span class="p">)</span>
 
 <span class="c1">#: What a cell beside a name says of the person ("Anne  Ja", "Peter  Betalt"): never the</span>

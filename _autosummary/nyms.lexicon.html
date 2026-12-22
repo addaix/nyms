@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=d59c1f54"></script>
+    <script src="../_static/documentation_options.js?v=71e49b4d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.74" />
+  <meta name="docsearch:version" content="0.0.75" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -457,13 +457,22 @@ on purpose: rejecting them would leave a real name in clear, which is worse.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.ROLE_NOUNS" title="nyms.lexicon.ROLE_NOUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ROLE_NOUNS</span></code></a></p></td>
 <td><p>Generic role nouns of forms and letters (&quot;Customer&quot;, &quot;IT manager&quot;, &quot;Kunden&quot;).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.STATUS_WORDS" title="nyms.lexicon.STATUS_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STATUS_WORDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.JOB_WORDS" title="nyms.lexicon.JOB_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JOB_WORDS</span></code></a></p></td>
+<td><p>A line made only of these words, under a name, says what the person does (&quot;Advokat&quot;, &quot;Senior Project Manager&quot;): never part of the name (nyms#114).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.SURNAME_JOB_WORDS" title="nyms.lexicon.SURNAME_JOB_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SURNAME_JOB_WORDS</span></code></a></p></td>
+<td><p>Job words that end a real name now and then (&quot;Maria Garcia Sales&quot;, &quot;Neymar Santos Junior&quot;): after a name on its line they stay with it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.NOBODYS_COMPONENTS" title="nyms.lexicon.NOBODYS_COMPONENTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOBODYS_COMPONENTS</span></code></a></p></td>
+<td><p>&quot;Advokat&quot; is not &quot;Hans Jensen Advokat&quot; (nyms#114).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.STATUS_WORDS" title="nyms.lexicon.STATUS_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STATUS_WORDS</span></code></a></p></td>
 <td><p>never the surname a wide gap is read over for.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.JOINING_WORDS" title="nyms.lexicon.JOINING_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JOINING_WORDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.JOINING_WORDS" title="nyms.lexicon.JOINING_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JOINING_WORDS</span></code></a></p></td>
 <td><p>What a model takes for a person though it names no one (nyms#77, measured in docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is dropped by <a class="reference internal" href="nyms.span_detect.html#nyms.span_detect.GlinerDetector" title="nyms.span_detect.GlinerDetector"><code class="xref py py-class docutils literal notranslate"><span class="pre">nyms.span_detect.GlinerDetector</span></code></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS" title="nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS" title="nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></code></a></p></td>
 <td><p>a model's PERSON span made only of these, written in lower case, is noise (nyms#98).</p></td>
 </tr>
 </tbody>
@@ -514,6 +523,14 @@ given names, some of them among the commonest)</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="nyms.lexicon.JOB_WORDS">
+<span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">JOB_WORDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'accountant',</span> <span class="pre">'administrerende',</span> <span class="pre">'advokat',</span> <span class="pre">'advokatfuldmægtig',</span> <span class="pre">'advokatsekretær',</span> <span class="pre">'afdelingsleder',</span> <span class="pre">'analyst',</span> <span class="pre">'architect',</span> <span class="pre">'arkitekt',</span> <span class="pre">'assistant',</span> <span class="pre">'associate',</span> <span class="pre">'attorney',</span> <span class="pre">'barrister',</span> <span class="pre">'bogholder',</span> <span class="pre">'ceo',</span> <span class="pre">'cfo',</span> <span class="pre">'chairman',</span> <span class="pre">'chairperson',</span> <span class="pre">'chairwoman',</span> <span class="pre">'chefkonsulent',</span> <span class="pre">'chief',</span> <span class="pre">'consultant',</span> <span class="pre">'cto',</span> <span class="pre">'deputy',</span> <span class="pre">'director',</span> <span class="pre">'direktør',</span> <span class="pre">'engineer',</span> <span class="pre">'executive',</span> <span class="pre">'financial',</span> <span class="pre">'formand',</span> <span class="pre">'fuldmægtig',</span> <span class="pre">'ingeniør',</span> <span class="pre">'journalist',</span> <span class="pre">'junior',</span> <span class="pre">'kasserer',</span> <span class="pre">'konsulent',</span> <span class="pre">'kontorchef',</span> <span class="pre">'lawyer',</span> <span class="pre">'legal',</span> <span class="pre">'manager',</span> <span class="pre">'managing',</span> <span class="pre">'næstformand',</span> <span class="pre">'officer',</span> <span class="pre">'paralegal',</span> <span class="pre">'personalechef',</span> <span class="pre">'project',</span> <span class="pre">'projektleder',</span> <span class="pre">'revisor',</span> <span class="pre">'sagsbehandler',</span> <span class="pre">'sales',</span> <span class="pre">'salgschef',</span> <span class="pre">'secretary',</span> <span class="pre">'sekretær',</span> <span class="pre">'senior',</span> <span class="pre">'solicitor',</span> <span class="pre">'specialkonsulent',</span> <span class="pre">'teamleder',</span> <span class="pre">'vicedirektør',</span> <span class="pre">'økonomichef'})</span></span><a class="headerlink" href="#nyms.lexicon.JOB_WORDS" title="Link to this definition">#</a></dt>
+<dd><p>A line made only of these words, under a name, says what the person does (“Advokat”,
+“Senior Project Manager”): never part of the name (nyms#114). No word that is also a name
+(a test checks the bundled lists), so none of partner, leder, smed, major.</p>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="nyms.lexicon.JOINING_WORDS">
 <span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">JOINING_WORDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'a',</span> <span class="pre">'and',</span> <span class="pre">'det',</span> <span class="pre">'eller',</span> <span class="pre">'en',</span> <span class="pre">'et',</span> <span class="pre">'og',</span> <span class="pre">'or',</span> <span class="pre">'the'})</span></span><a class="headerlink" href="#nyms.lexicon.JOINING_WORDS" title="Link to this definition">#</a></dt>
 <dd><p>What a model takes for a person though it names no one (nyms#77, measured in
@@ -544,6 +561,18 @@ into prose, and a shape rule cannot tell the two apart. Never a word that is als
 <dd><p>letter labels that are never a surname, though some are given names elsewhere (not Dato
 or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed
 piece wherever they stand</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.lexicon.NOBODYS_COMPONENTS">
+<span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">NOBODYS_COMPONENTS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'accountant',</span> <span class="pre">'administrerende',</span> <span class="pre">'advokat',</span> <span class="pre">'advokatfuldmægtig',</span> <span class="pre">'advokatsekretær',</span> <span class="pre">'afdelingsleder',</span> <span class="pre">'analyst',</span> <span class="pre">'architect',</span> <span class="pre">'arkitekt',</span> <span class="pre">'assistant',</span> <span class="pre">'associate',</span> <span class="pre">'attorney',</span> <span class="pre">'barrister',</span> <span class="pre">'bogholder',</span> <span class="pre">'ceo',</span> <span class="pre">'cfo',</span> <span class="pre">'chairman',</span> <span class="pre">'chairperson',</span> <span class="pre">'chairwoman',</span> <span class="pre">'chefkonsulent',</span> <span class="pre">'consultant',</span> <span class="pre">'cto',</span> <span class="pre">'deputy',</span> <span class="pre">'director',</span> <span class="pre">'direktør',</span> <span class="pre">'e-mail',</span> <span class="pre">'email',</span> <span class="pre">'executive',</span> <span class="pre">'financial',</span> <span class="pre">'formand',</span> <span class="pre">'fuldmægtig',</span> <span class="pre">'ingeniør',</span> <span class="pre">'journalist',</span> <span class="pre">'kasserer',</span> <span class="pre">'konsulent',</span> <span class="pre">'kontorchef',</span> <span class="pre">'lawyer',</span> <span class="pre">'legal',</span> <span class="pre">'mail',</span> <span class="pre">'manager',</span> <span class="pre">'managing',</span> <span class="pre">'mobil',</span> <span class="pre">'mobile',</span> <span class="pre">'næstformand',</span> <span class="pre">'officer',</span> <span class="pre">'paralegal',</span> <span class="pre">'personalechef',</span> <span class="pre">'phone',</span> <span class="pre">'project',</span> <span class="pre">'projektleder',</span> <span class="pre">'revisor',</span> <span class="pre">'sagsbehandler',</span> <span class="pre">'salgschef',</span> <span class="pre">'secretary',</span> <span class="pre">'sekretær',</span> <span class="pre">'senior',</span> <span class="pre">'solicitor',</span> <span class="pre">'specialkonsulent',</span> <span class="pre">'teamleder',</span> <span class="pre">'telefon',</span> <span class="pre">'telephone',</span> <span class="pre">'tlf',</span> <span class="pre">'vicedirektør',</span> <span class="pre">'web',</span> <span class="pre">'økonomichef'})</span></span><a class="headerlink" href="#nyms.lexicon.NOBODYS_COMPONENTS" title="Link to this definition">#</a></dt>
+<dd><p>“Advokat” is
+not “Hans Jensen Advokat” (nyms#114). A name the caller gives is another matter.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Words that alone never stand for a person, whatever name they were read into</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py data">
@@ -635,6 +664,13 @@ surname a wide gap is read over for.</p>
 </dl>
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.lexicon.SURNAME_JOB_WORDS">
+<span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">SURNAME_JOB_WORDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'chief',</span> <span class="pre">'engineer',</span> <span class="pre">'junior',</span> <span class="pre">'sales'})</span></span><a class="headerlink" href="#nyms.lexicon.SURNAME_JOB_WORDS" title="Link to this definition">#</a></dt>
+<dd><p>Job words that end a real name now and then (“Maria Garcia Sales”, “Neymar Santos Junior”):
+after a name on its line they stay with it.</p>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.lexicon.fold_apostrophes">
 <span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">fold_apostrophes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/lexicon.html#fold_apostrophes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.lexicon.fold_apostrophes" title="Link to this definition">#</a></dt>
@@ -720,9 +756,11 @@ are taken out of them.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.BESIDE_NAMES"><code class="docutils literal notranslate"><span class="pre">BESIDE_NAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.BESIDE_VALUES"><code class="docutils literal notranslate"><span class="pre">BESIDE_VALUES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.BESIDE_VALUES_AND_NAMES"><code class="docutils literal notranslate"><span class="pre">BESIDE_VALUES_AND_NAMES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.JOB_WORDS"><code class="docutils literal notranslate"><span class="pre">JOB_WORDS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.JOINING_WORDS"><code class="docutils literal notranslate"><span class="pre">JOINING_WORDS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.LABEL_HEADS"><code class="docutils literal notranslate"><span class="pre">LABEL_HEADS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NEVER_SURNAMES"><code class="docutils literal notranslate"><span class="pre">NEVER_SURNAMES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOBODYS_COMPONENTS"><code class="docutils literal notranslate"><span class="pre">NOBODYS_COMPONENTS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOBODYS_NAMES"><code class="docutils literal notranslate"><span class="pre">NOBODYS_NAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOT_GIVEN_NAMES"><code class="docutils literal notranslate"><span class="pre">NOT_GIVEN_NAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOT_NAMES"><code class="docutils literal notranslate"><span class="pre">NOT_NAMES</span></code></a></li>
@@ -730,6 +768,7 @@ are taken out of them.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.PRONOUNS"><code class="docutils literal notranslate"><span class="pre">PRONOUNS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.ROLE_NOUNS"><code class="docutils literal notranslate"><span class="pre">ROLE_NOUNS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.STATUS_WORDS"><code class="docutils literal notranslate"><span class="pre">STATUS_WORDS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.SURNAME_JOB_WORDS"><code class="docutils literal notranslate"><span class="pre">SURNAME_JOB_WORDS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.fold_apostrophes"><code class="docutils literal notranslate"><span class="pre">fold_apostrophes()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.name_words"><code class="docutils literal notranslate"><span class="pre">name_words()</span></code></a></li>
 </ul>
