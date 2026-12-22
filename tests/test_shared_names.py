@@ -282,3 +282,11 @@ def test_with_a_model_pass_an_allowed_full_name_stays_whole():
     p.pseudonymise("Ea Vexholt og Rasmus Vexholt kom.")
     out = p.pseudonymise("Ea Vexholt og Mette Vexholt kom.").text
     assert out.endswith("og Mette Vexholt kom."), out
+
+
+@POLICIES
+def test_a_shared_word_inside_a_longer_shared_one_gives_way(policy):
+    names = ["Bo Smed", "Ib Smed", "Mette Smed-Lund", "Ea Smed-Lund"]
+    texts = ["Smed-Lund kom.", "Smed-Lunds bil og Smed.", "Smed ringede."]
+    for out in _run(texts, policy=policy, names=names):
+        assert "Smed" not in out and "Lund" not in out, out

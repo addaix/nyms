@@ -804,9 +804,11 @@ class Pseudonymiser:
                 *(m.span() for m in _MONTH_IN_DATE.finditer(text)),
                 *closed,
             ]
-            accepted = sorted(
-                accepted + _shared_in_the_open(shared, taken), key=lambda s: s.start
+            # "Smed" and "Smed-Lund" may both be shared: the longer one
+            open_ones = resolve_overlaps(
+                _shared_in_the_open(shared, taken), not_names=self._not_names
             )
+            accepted = sorted(accepted + open_ones, key=lambda s: s.start)
         inside = _contained_by(accepted)
         return accepted, [k for k in rejected if not inside(k)]
 
@@ -1065,7 +1067,7 @@ _MONTH_IN_DATE = re.compile(
 def _shared_in_the_open(
     shared: list[Span], taken: Iterable[tuple[int, int]]
 ) -> list[Span]:
-    """The spans of *shared* (disjoint) that overlap none of *taken*: a shared word is
+    """The spans of *shared* that overlap none of *taken*: a shared word is
     replaced only where nothing else covers it, never as a rival to a longer name."""
     ranges = sorted(taken)
     starts, furthest, end = [a for a, _ in ranges], [], -1
