@@ -111,6 +111,7 @@ from nyms.lexicon import (
     BESIDE_VALUES as _BESIDE_VALUES,
     BESIDE_VALUES_AND_NAMES as _BESIDE_VALUES_AND_NAMES,
     CONJUNCTIONS as _CONJUNCTIONS,
+    LISTED_SURNAME_DETECTOR,
     NAME_TITLES,
     NOBODYS_COMPONENTS,
     NOT_NAMES,
@@ -414,8 +415,10 @@ class Pseudonymiser:
         if self.post_detectors:
             # a name read over a wide gap gives way to what is no person (_decide), and the
             # model pass may still find that: "Anne  Holm & Lund" is held for stage 2
-            held = [s for s in raw if s.detector == "spaced_name"]
-            raw = [s for s in raw if s.detector != "spaced_name"]
+            # so is a surname read alone: a model may know the first name before it
+            later = ("spaced_name", LISTED_SURNAME_DETECTOR)
+            held = [s for s in raw if s.detector in later]
+            raw = [s for s in raw if s.detector not in later]
 
         # Pass 1: the detectors plus what the project already knows (its values, the name
         # components of the known parties, its own surrogates); new values enter the mapping.
@@ -891,6 +894,16 @@ class Pseudonymiser:
                 s
                 for s in raw
                 if s.entity_type != "PERSON" or self.policy.accepts(s) or not cuts(s)
+            ]
+        # nor does it hide a surname that is one by itself ("Zerlinda Hansen" at the start of
+        # a sentence is too weak, "Hansen" is not)
+        lone = [s for s in raw if s.detector == LISTED_SURNAME_DETECTOR]
+        if lone:
+            meets = _meeting(lone, Span.overlaps)
+            raw = [
+                s
+                for s in raw
+                if s.entity_type != "PERSON" or self.policy.accepts(s) or not meets(s)
             ]
         shared = [
             s

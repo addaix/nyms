@@ -303,8 +303,8 @@ def test_a_name_wrapped_across_one_line_is_still_found(prose, leaked):
 
 
 def test_a_blank_line_ends_a_name():
-    text, _ = _pseudo("Mødet med Hans\n\nJensen blev holdt.")
-    assert "Jensen" in text
+    text, _ = _pseudo("Mødet med Hans\n\nHolm blev holdt.")
+    assert "Holm" in text
 
 
 @pytest.mark.parametrize("first", ["Anne Holm", "Hans Jensen", "Att. Hans Jensen"])
