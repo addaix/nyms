@@ -118,6 +118,17 @@ ROLE_NOUNS = frozenset(
     ).split()
 )
 
+#: What a cell beside a name says of the person ("Anne  Ja", "Peter  Betalt"): never the
+#: surname a wide gap is read over for.
+STATUS_WORDS = frozenset(
+    (
+        "ja nej måske ok betalt ubetalt mangler syg rask ferie fri barsel orlov fravær mødt "
+        "udeblevet afbud tilmeldt frameldt godkendt afvist færdig åben lukket salg køb løn "
+        "drift lager yes maybe paid unpaid due sick leave holiday absent present attended "
+        "approved rejected done pending open closed sales finance active inactive"
+    ).split()
+)
+
 #: What a model takes for a person though it names no one (nyms#77, measured in
 #: docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is
 #: dropped by :class:`nyms.span_detect.GlinerDetector`. Joining words come with them
