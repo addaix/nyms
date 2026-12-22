@@ -43,11 +43,13 @@ import json
 import re
 import threading
 import time
+import warnings
 from collections.abc import Mapping, Iterator, MutableMapping
 from dataclasses import dataclass, asdict, field, replace
 from functools import partial
 from pathlib import Path
 
+from nyms.errors import DamagedRecordWarning
 from nyms.lexicon import fold_apostrophes
 from nyms.surrogates import Counter, Strategy
 
@@ -137,6 +139,8 @@ class Record:
 
 
 _UNSET = object()
+#: What reading a record raises when its JSON is cut short or is not a record's.
+_BROKEN_RECORD = (ValueError, KeyError, TypeError, AttributeError)
 
 
 class MappingStore:
@@ -179,6 +183,7 @@ class MappingStore:
             self._by_value = dict(base._by_value)
             self._counts = dict(base._counts)
             self._canons = dict(base._canons)
+            self._damaged = base._damaged
             self._n_loaded = len(overlay)
             # same content, so the same derived values (compiled detectors) hold until it changes
             self._version = base._version
@@ -189,11 +194,41 @@ class MappingStore:
         self._by_value: dict[tuple[str, str], str] = {}
         self._counts: dict[str, int] = {}
         self._canons: dict[str, str] = {}
-        for surrogate in list(self._store):
-            self._index(Record.from_dict(self._store[surrogate]))
+        records, failures = self._read_all()
+        for rec in records:
+            self._index(rec)
+        damaged = frozenset(failures)
+        if damaged - getattr(self, "_damaged", frozenset()):
+            warnings.warn(
+                f"{len(damaged)} record(s) of the mapping cannot be read and are left aside: "
+                f"{', '.join(sorted(damaged))}. Text holding them is not restored; put the "
+                "records back from a backup",
+                DamagedRecordWarning,
+                stacklevel=2,
+            )
+        self._damaged = damaged
         self._n_loaded = len(self._store)
         self._gen_seen = self._generation_stamp()
         self._version += 1
+
+    def _read_all(self) -> tuple[list[Record], dict[str, Exception]]:
+        """The records, and why each unreadable one could not be read. A damaged record (cut
+        short by a power loss, say) stays where it is, so that its surrogate is never issued
+        again and it can be repaired. When no more records are read than not, and they were
+        not merely broken JSON, the key is the wrong one: that raises."""
+        records: list[Record] = []
+        failures: dict[str, Exception] = {}
+        for surrogate in list(self._store):
+            try:
+                records.append(Record.from_dict(self._store[surrogate]))
+            except OSError:  # the disk, not the record
+                raise
+            except Exception as e:
+                failures[surrogate] = e
+        undecoded = [e for e in failures.values() if not isinstance(e, _BROKEN_RECORD)]
+        if undecoded and len(records) <= len(undecoded):
+            raise undecoded[0]
+        return records, failures
 
     def _generation_stamp(self):
         if (
@@ -275,6 +310,8 @@ class MappingStore:
         return self._by_value.get((entity_type, normalise(entity_type, text)))
 
     def record(self, surrogate: str) -> Record | None:
+        if surrogate in self._damaged:
+            return None
         d = self._store.get(surrogate)
         return Record.from_dict(d) if d is not None else None
 
@@ -290,7 +327,11 @@ class MappingStore:
         state, not once per call."""
         yield from self.memo(
             "records",
-            lambda: [Record.from_dict(self._store[s]) for s in list(self._store)],
+            lambda: [
+                Record.from_dict(self._store[s])
+                for s in list(self._store)
+                if s not in self._damaged
+            ],
         )
 
     def state_digest(self, *, key: bytes, nonce: bytes) -> str:
@@ -401,7 +442,7 @@ class MappingStore:
                 held = self._by_value.get((rec.entity_type, rec.normalised))
                 if held is not None and held != surrogate:
                     return False
-                if (
+                if surrogate in self._damaged or (
                     surrogate in self._store
                     and self._store[surrogate]["original"] != rec.original
                 ):
@@ -442,10 +483,12 @@ class MappingStore:
 
 class file_lock:
     """A lock held across processes and threads: ``flock`` on *path* (POSIX), ``msvcrt.locking``
-    on its first byte (Windows), plus a re-entrant thread lock."""
+    on its first byte (Windows), plus a re-entrant thread lock. With ``blocking=False``,
+    entering it raises ``OSError`` when another process (or lock object) holds it."""
 
-    def __init__(self, path):
+    def __init__(self, path, *, blocking: bool = True):
         self.path = Path(path)
+        self.blocking = blocking
         self._thread = threading.RLock()
         self._depth = 0
         self._fh = None
@@ -454,22 +497,38 @@ class file_lock:
         self._thread.acquire()
         self._depth += 1
         if self._depth == 1:
-            self._fh = open(self.path, "a+b")
             try:
-                import fcntl
-
-                fcntl.flock(self._fh, fcntl.LOCK_EX)
-            except ImportError:  # Windows
-                import msvcrt
-
-                self._fh.seek(0)
-                while True:
-                    try:
-                        msvcrt.locking(self._fh.fileno(), msvcrt.LK_LOCK, 1)
-                        break
-                    except OSError:  # LK_LOCK gives up after ~10 s; keep waiting
-                        continue
+                self._fh = open(self.path, "a+b")
+                self._take()
+            except BaseException:
+                if self._fh is not None:
+                    self._fh.close()
+                    self._fh = None
+                self._depth -= 1
+                self._thread.release()
+                raise
         return self
+
+    def _take(self):
+        try:
+            import fcntl
+
+            fcntl.flock(self._fh, fcntl.LOCK_EX | (0 if self.blocking else fcntl.LOCK_NB))
+        except ImportError:  # Windows
+            import msvcrt
+
+            self._fh.seek(0)
+            while True:
+                try:
+                    msvcrt.locking(
+                        self._fh.fileno(),
+                        msvcrt.LK_LOCK if self.blocking else msvcrt.LK_NBLCK,
+                        1,
+                    )
+                    break
+                except OSError:  # LK_LOCK gives up after ~10 s; keep waiting
+                    if not self.blocking:
+                        raise
 
     def __exit__(self, *exc):
         self._depth -= 1
@@ -518,8 +577,9 @@ def local_mapping_store(
     import dol
     from dol.atomic import DFLT_RETRY, atomic_write
 
-    # another process may be reading while this one writes: a record appears whole or not
-    write = partial(atomic_write, perms=0o600)
+    # another process may be reading while this one writes: a record appears whole or not;
+    # and what was written with its surrogate is lost without it: it outlives a power loss
+    write = partial(atomic_write, perms=0o600, fsync=True)
     pdir = project_dir(project, rootdir=rootdir)
     path = pdir / "mapping"
     path.mkdir(parents=True, exist_ok=True)

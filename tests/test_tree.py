@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import sys
 
 import pytest
 
@@ -415,3 +416,112 @@ def test_the_recorded_mapping_holds_no_value_no_count_and_links_nothing(tmp_path
     secret = key if key is not None else nym.state_secret()
     assert nym.mapping.state_digest(key=secret, nonce=nonce) == written["mapping"]["digest"]
     assert secret.hex() not in text and not any((tmp_path / "out").rglob("state.secret"))
+
+
+def _there_and_back(tmp_path, nym, files):
+    _make(tmp_path / "in", files)
+    pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
+    reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=nym)
+    return _read(tmp_path / "out"), _read(tmp_path / "back")
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Jensen, Hans.md",
+        "hans_jensen.md",
+        "HANS-JENSEN notes.md",
+        "minutes hans.jensen/jensen.txt",
+        "Hans Jensens sag.md",
+        "Hans Jensen.md",
+    ],
+)
+def test_a_name_comes_back_as_it_was_written(tmp_path, name):
+    files = {name: "Hans Jensen called."}
+    out, back = _there_and_back(tmp_path, _nym("Hans Jensen"), files)
+    assert back == files
+    assert "jensen" not in " ".join(out).casefold()
+    manifest = (tmp_path / "out" / MANIFEST_NAME).read_text().casefold()
+    assert "hans" not in manifest and "jensen" not in manifest
+
+
+@pytest.mark.parametrize(
+    "spelling",
+    [
+        [[0, 0, 5, 1, "lower", []]],  # a word the value does not have
+        [[0, 0, 0, 2, "lower", ["/../"]]],
+        [[0, 0, 0, 2, "lower", []]],
+        [[0, 0, -1, 1, "lower", []]],
+        [[0, 0, 0, 1, "no such case", []]],
+        [["x"]],
+        "x",
+        7,
+    ],
+)
+def test_a_changed_spelling_in_the_manifest_is_ignored(tmp_path, spelling):
+    nym = _nym("Hans Jensen")
+    _make(tmp_path / "in", {"hans_jensen.md": "x"})
+    pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
+    path = tmp_path / "out" / MANIFEST_NAME
+    manifest = json.loads(path.read_text())
+    manifest["files"][0]["spelling"] = spelling
+    path.write_text(json.dumps(manifest))
+    reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=nym)
+    assert list(_read(tmp_path / "back")) == ["Hans Jensen.md"]
+
+
+@pytest.mark.parametrize("date", ["20240305", "2024_03_05", "2024.03.05"])
+def test_a_date_in_a_name_does_not_give_the_offset_away(tmp_path, date):
+    from nyms.policy import Policy
+
+    nym = Pseudonymiser("t", policy=Policy.narrative(), store={}, key=b"k" * 32)
+    files = {f"{date} minutes.md": "Seen on 5 March 2024."}
+    out, back = _there_and_back(tmp_path, nym, files)
+    assert "2024" not in " ".join(out).replace("_", "") and list(back) == list(files)
+
+
+def test_a_manifest_of_the_users_own_is_counted_as_left_out(tmp_path):
+    _make(tmp_path / "in", {MANIFEST_NAME: "{}", "a.md": "x"})
+    done = pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=_nym())
+    assert done["left_out"] == 1
+    back = reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=_nym())
+    assert back["left_out"] == 0
+
+
+def test_two_files_restored_to_one_name_are_named_by_their_tokens(tmp_path):
+    nym = _nym("Hans Jensen")
+    token = nym.mapping.resolve("PERSON", "Hans Jensen")[0]
+    _make(tmp_path / "in", {f"{token}.md": "a", "Hans Jensen.md": "b"})
+    with pytest.raises(ValueError, match="under one name") as e:
+        reidentify_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=nym)
+    assert f"{token}.md" in str(e.value)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
+def test_what_is_restored_is_readable_by_its_owner_only(tmp_path):
+    nym = _nym("Hans Jensen")
+    _there_and_back(tmp_path, nym, {"d/a.md": "Hans Jensen"})
+    modes = {p.stat().st_mode & 0o777 for p in (tmp_path / "back").rglob("*") if p.is_file()}
+    folders = [tmp_path / "back", tmp_path / "back" / "d"]
+    assert modes == {0o600} and {f.stat().st_mode & 0o777 for f in folders} == {0o700}
+
+
+def test_what_a_killed_run_left_is_removed_and_nothing_else(tmp_path):
+    from nyms.mapping import file_lock
+
+    def partial(digit, locked=True):
+        folder = tmp_path / f".nyms-partial-{digit * 32}"
+        _make(folder, {"Hans Jensen.md": "x"})
+        if locked:
+            (tmp_path / f"{folder.name}.lock").write_bytes(b"")
+        return folder
+
+    dead, running, unlocked = partial("a"), partial("b"), partial("c", locked=False)
+    _make(tmp_path / "in", {"a.md": "x"})
+    with file_lock(tmp_path / f"{running.name}.lock"):
+        pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=_nym())
+    assert not dead.exists() and running.exists() and unlocked.exists()
+    left = {p.name for p in tmp_path.glob("*.lock")} | {
+        p.name for p in tmp_path.glob(".nyms-partial-*.lock")
+    }
+    assert left == {f"{running.name}.lock"}
