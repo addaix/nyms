@@ -43,9 +43,11 @@ from typing import Protocol, runtime_checkable
 from nyms.lexicon import (
     JOB_WORDS,
     LABEL_HEADS,
+    NOBODYS_COMPONENTS,
     NOBODYS_NAMES,
     NOT_GIVEN_NAMES,
     STATUS_WORDS,
+    SURNAME_JOB_WORDS,
     fold_apostrophes,
     name_words,
 )
@@ -349,7 +351,7 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
                 continue
             score = s.score if " " in kept else min(s.score, SINGLE_WORD_SCORE)
             s = replace(s, end=s.start + len(kept), text=kept, score=score, value=None)
-        ended.append(s)
+        ended.append(_without_label(s))  # the cut may have left one last
     return rest + ended
 
 
@@ -359,22 +361,36 @@ def _without_label(span: Span) -> Span:
     name = span.text
     if span.entity_type != "PERSON" or span.detector.startswith("known_"):
         return span
-    words = list(re.finditer(r"\S+", _LABEL_AFTER.sub("", name)))
-    end = len(words)
-    while end and words[end - 1][0].casefold() in JOB_WORDS:
-        end -= 1
-    if end < len(words) and _may_end_a_name([w[0] for w in words[:end]]):
-        words = words[:end]
-    if not words or words[-1].end() == len(name):
+    if span.score < WEAK_SCORE:  # "Direktør\nAnne Holm": the job belongs to the line above
+        above, _, below = name.partition("\n")
+        if below.strip() and _job_or_contact_line(above):
+            below = below.lstrip()
+            return replace(span, start=span.end - len(below), text=below, value=None)
+    kept = _before_job(_LABEL_AFTER.sub("", name), or_part=span.score < WEAK_SCORE)
+    if not kept or kept == name:
         return span
-    end = words[-1].end()
-    return replace(span, end=span.start + end, text=name[:end], value=None)
+    return replace(span, end=span.start + len(kept), text=kept, value=None)
+
+
+def _before_job(name: str, *, or_part: bool = False) -> str:
+    """*name* without the job words it ends in, where what is left may be a whole name
+    (*or_part*: any part of one, "Lindholm\\tDirektør")."""
+    words = list(re.finditer(r"\S+", name))
+    end = len(words)
+    if end and words[-1][0].casefold() not in SURNAME_JOB_WORDS:
+        while end and words[end - 1][0].casefold() in JOB_WORDS:
+            end -= 1
+    whole = or_part or _may_end_a_name([w[0] for w in words[:end]])
+    if not 0 < end < len(words) or not whole:
+        return name
+    return name[: words[end - 1].end()]
 
 
 def _true_postcodes(found: list[Span]) -> list[Span]:
     """*found* without the postcodes that are none: the end of a CPR number, or a number at
     the end of a line, read with the name or street of the next line as its town
-    ("010190-1234\\nMette Holm", "Karen Holm 4711\\nPeter Bangs Vej 73")."""
+    ("010190-1234\\nMette Holm", "Karen Holm 4711\\nPeter Bangs Vej 73"). A town that runs over
+    a line break into a name ("4300 Holbæk\\nEmma Holm") ends above it."""
     if not any(s.entity_type == "POSTCODE_CITY" for s in found):
         return found
     better = _touching(
@@ -387,8 +403,6 @@ def _true_postcodes(found: list[Span]) -> list[Span]:
     )
 
     def is_one(s: Span) -> bool:
-        if s.entity_type != "POSTCODE_CITY":
-            return True
         digits = len(re.match(r"\d*", s.text)[0])
         if any(o.entity_type == "CPR" for o in better(s.start, s.start + 1)):
             return False
@@ -396,7 +410,19 @@ def _true_postcodes(found: list[Span]) -> list[Span]:
         below = s.text[digits : digits + 1] in "\r\n"
         return not (below and any(o.start == town for o in better(town, town + 1)))
 
-    return [s for s in found if is_one(s)]
+    def ended(s: Span) -> Span:
+        for line in re.finditer(r"\n", s.text):
+            at = s.start + line.end()
+            if any(o.start == at and o.entity_type == "PERSON" for o in better(at, at + 1)):
+                kept = s.text[: line.start()].rstrip()
+                return replace(s, end=s.start + len(kept), text=kept, value=None)
+        return s
+
+    return [
+        ended(s) if s.entity_type == "POSTCODE_CITY" else s
+        for s in found
+        if s.entity_type != "POSTCODE_CITY" or is_one(s)
+    ]
 
 
 def _line_by_line(span: Span, text: str) -> list[Span]:
@@ -433,7 +459,11 @@ def _line_by_line(span: Span, text: str) -> list[Span]:
     def whole(line: tuple[int, int, str]) -> tuple[int, int] | None:
         """Where the full name that *line* is, or opens with, stands."""
         m = _NAME_LINE.match(line[2])
-        return (line[0] + m.start("name"), line[0] + m.end("name")) if m and _is_full_name(m["name"]) else None  # fmt: skip
+        if not m:
+            return None
+        name = _before_job(m["name"])  # "Ole Madsen Direktør"
+        start = line[0] + m.start("name")
+        return (start, start + len(name)) if _is_full_name(name) else None
 
     out, sure = [], span.score >= WEAK_SCORE
     start, end = whole(lines[0]) or (0, 0)
@@ -1723,13 +1753,13 @@ def _not_before_a_name(
 
 
 def name_components(
-    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_NAMES
+    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_COMPONENTS
 ) -> dict[str, str]:
     """``{component: full name}`` for the tokens that identify exactly one of *full_names*.
 
     A surname or first name alone stands for the person when no other known name shares it;
-    stop words, short tokens, particles and abbreviations that are nobody's name
-    (*nobodys_names*: ``CEO``, ``Tlf``) never do. Titles that are also surnames (Herr, Sir)
+    stop words, short tokens, particles, abbreviations and jobs that are nobody's name
+    (*nobodys_names*: ``CEO``, ``Tlf``, ``Advokat``) never do. Titles that are also surnames (Herr, Sir)
     stay components: a known "Hugh Herr" is found as "Herr".
 
     >>> name_components(['Rasmus Jensen', 'Mette Jensen'])
@@ -1740,7 +1770,7 @@ def name_components(
 
 
 def compound_parts(
-    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_NAMES
+    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_COMPONENTS
 ) -> frozenset[str]:
     """The parts (casefolded) of the hyphenated words of *full_names*, and a surname's parts
     in a row ("smed jensen" of "Peter Smed-Jensen"). Each stands for itself: "Marie" is not
@@ -1783,7 +1813,7 @@ SHARED_NAME_DETECTOR = "shared_components"
 
 
 def shared_components(
-    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_NAMES
+    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_COMPONENTS
 ) -> frozenset[str]:
     """The words (casefolded) that several of *full_names* share.
 
@@ -1878,7 +1908,7 @@ def known_values_detectors(
         spellings.setdefault(fold_apostrophes(p), []).append(p)
     persons = [same[0] for same in spellings.values()]
     # a name someone declared is a name, whatever the lists say ("Anne Mobil")
-    nobodys = NOBODYS_NAMES - name_words(extra_names)
+    nobodys = NOBODYS_COMPONENTS - name_words(extra_names)
     shared = shared_components(persons, nobodys_names=nobodys)
     # so does a part of a hyphenated name ("Jensen" of "Peter Smed-Jensen")
     shared |= compound_parts(persons, nobodys_names=nobodys)

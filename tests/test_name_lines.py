@@ -152,6 +152,10 @@ def test_a_name_wrapped_after_its_first_names_is_one_person(name):
     [
         ("Hans Jensen Advokat kom.", "Advokat"),
         ("Hans Jensen Senior ringer.", "Senior Engineer"),
+        ("Hans Thomas Direktør kom.", "Direktør"),
+        ("Hans Jensen Advokat\nVestergade 12\n8000 Aarhus C", "Advokat"),
+        ("Hans Jensen Direktør DK 10150817", "Direktør"),
+        ("Hans Jensen Mail\nVestergade 12", "Mail"),
         ("Hans Jensen Mail: a@example.org", "Mail"),
     ],
 )
@@ -183,3 +187,50 @@ def test_a_company_below_an_address_leaves_it_its_house_number(company):
     out = p.pseudonymise(text).text
     assert "47" not in out and "Holbæk" not in out and "Acme" not in out and "Byggeri" not in out
     assert p.reidentify(out).text == text
+
+
+def test_jobs_beside_names_in_a_list_are_nobody():
+    p = _p()
+    text = "Til stede: Hans Thomas Direktør, Ole Madsen Direktør og Anne Holm Konsulent"
+    out = p.pseudonymise(text).text
+    assert p.reidentify(out).text == text and "Madsen" not in out
+
+
+@pytest.mark.parametrize("name", ["Maria Garcia Sales", "Neymar Santos Junior"])
+def test_a_surname_that_is_also_a_job_word_stays_with_its_name(name):
+    out = _p(Policy.strict()).pseudonymise(f"{name} ringede i går.").text
+    assert out == "[PERSON_1] ringede i går."
+
+
+def test_a_job_word_in_a_name_the_caller_gives_is_that_person():
+    out = _p(names=["Olga Direktør"]).pseudonymise("Olga Direktør kom. Direktør ringer.").text
+    assert out == "[PERSON_1] kom. [PERSON_1] ringer."
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Jens Dahl Advokat\nJames von Lindholm\tDirektør, Tlf. 22 77 95 96",
+        "Jens Dahl Advokat\nOle Madsen Direktør\nAnne Holm Konsulent",
+        "Jens Dahl\nOle Madsen Direktør\nAnne Holm, Konsulent",
+    ],
+)
+def test_a_list_of_people_with_their_jobs_is_one_person_a_line(text):
+    p = _p()
+    out = p.pseudonymise(text).text
+    lines = out.split("\n")
+    assert [re.findall(r"PERSON_\d", line) for line in lines] == [
+        [f"PERSON_{i + 1}"] for i in range(len(lines))
+    ]
+    assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("policy", POLICIES, ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "name", ["EMMA HOLM JENSEN", "Emma Holm", "Emma Holm Jensen", "CHRISTIAN HOLM-JENSEN"]
+)
+@pytest.mark.parametrize("below", ["", " FORMAND 120955-5696", "\nAdvokat", ", MOBIL: 47994299"])
+def test_a_town_above_a_name_leaves_the_name_whole(policy, name, below):
+    p, text = _p(policy), f"4300 HOLBÆK\n{name}{below}"
+    out = p.pseudonymise(text).text
+    assert not any(w in out for w in name.split()) and p.reidentify(out).text == text

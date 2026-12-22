@@ -148,6 +148,16 @@ JOB_WORDS = frozenset(
     ).split()
 )
 
+#: Job words that end a real name now and then ("Maria Garcia Sales", "Neymar Santos Junior"):
+#: after a name on its line they stay with it.
+SURNAME_JOB_WORDS = frozenset({"sales", "junior", "engineer", "chief"})
+
+#: Words that alone never stand for a person, whatever name they were read into: "Advokat" is
+#: not "Hans Jensen Advokat" (nyms#114). A name the caller gives is another matter.
+NOBODYS_COMPONENTS = (
+    NOBODYS_NAMES | JOB_WORDS | {"mail", "email", "e-mail", "web", "phone", "telephone", "mobile"}
+)
+
 #: What a cell beside a name says of the person ("Anne  Ja", "Peter  Betalt"): never the
 #: surname a wide gap is read over for.
 STATUS_WORDS = frozenset(
