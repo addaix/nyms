@@ -827,14 +827,29 @@ def _described_name_validate(m: re.Match):
     return _heuristic_score(m)
 
 
+#: How far below an address the letter's greeting is looked for, in characters.
+_GREETING_WITHIN = 1000
+
+
+def _greeted(name: str, text: str, *, after: int) -> bool:
+    """Whether the letter below an address greets the *name* above it, word for word."""
+    return (
+        re.compile(
+            rf"\b(?:kære|hej|dear|hello|hi)\s+{re.escape(name)}(?!\w)", re.IGNORECASE
+        ).search(text, after, after + _GREETING_WITHIN)
+        is not None
+    )
+
+
 def split_name_above(span: Span, text: str) -> list[Span]:
     """An address that runs up into the addressee's name on the line above it, as the two
     it is: the name, and the address from the street line on (nyms#121). The address
     pattern reads "Peter Jensen\\nVej 1" whole, because a street may have several words;
     inside it the name was never known, and stayed in clear wherever it came back.
 
-    Anything else is returned as it is: a line above that is no name by its words (a role, a
-    heading, one word), or that is the end of a sentence and opens with no known first name.
+    Only a line that opens with a listed first name, or that the letter greets below ("Kære
+    Zorbeth Quorndal"), is a name: a heading, a company or a role above a street is not told
+    from an unlisted one. Nor is the start of a street over two lines ("Peter Bangs\\nVej 10").
 
     >>> t = "Peter Smed Jensen\\nVej 1"
     >>> [(s.entity_type, s.text) for s in split_name_above(Span(0, len(t), 'ADDRESS', t, 0.8, 'dk_address'), t)]
@@ -848,7 +863,7 @@ def split_name_above(span: Span, text: str) -> list[Span]:
     cut = m.group("street").rfind("\n")
     name = m.group("street")[: max(cut, 0)]
     words = [w.casefold() for w in name.split()]
-    named = bool(words) and words[0] in bundled_first_names()
+    named = bool(words) and words[0].split("-")[0] in bundled_first_names()
     below = span.start + cut + 1
     street = _DK_ADDRESS.fullmatch(text, below, span.end)
     if (
@@ -863,6 +878,11 @@ def split_name_above(span: Span, text: str) -> list[Span]:
             text[text.rfind("\n", 0, span.start) + 1 : span.start].strip(" \t#*-•>")
             and not named
         )
+        or (
+            words[-1].endswith("s")
+            and re.fullmatch(_DK_STREET_SUFFIX, street.group("street"), re.IGNORECASE)
+        )
+        or not (named or _greeted(name, text, after=span.end))
     ):
         return [span]
     end = span.start + cut

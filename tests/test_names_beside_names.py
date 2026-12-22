@@ -40,6 +40,10 @@ def _clear(outs, *words):
         # an unlisted first name, and one that is a month too
         ("Zorbeth Quorndal\nVej 1\n\nKære Zorbeth Quorndal,", ["Zorbeth", "Quorndal"]),
         ("Jan Vexholt\nVej 1\n\nKære Jan Vexholt,", ["Vexholt"]),
+        (
+            "Anne-Marie Vexholt\nVestergade 2\n\nAnne-Marie Vexholt ringede.",
+            ["Anne", "Vexholt"],
+        ),
     ],
 )
 def test_the_name_above_an_address_is_known_after_it(text, words, policy):
@@ -52,6 +56,13 @@ def test_the_name_above_an_address_is_known_after_it(text, words, policy):
         "Bilag Kontrakt\nVej 1",  # a heading
         "Advokat\nVestergade 12",  # one word
         "Han flyttede til Store Kongens\nGade 4",  # a street over two lines
+        "Mødet flyttes til Peter Bangs\nVej 10, 2000 Frederiksberg",
+        "Christian Winthers\nVej 3",
+        # a company, an association or a heading: nothing says it is a person
+        "Ejerforeningen Solgården\nVestergade 12\n8000 Aarhus C",
+        "Grand Hotel\nVestergade 12",
+        "Main Office\nVestergade 12",
+        "Ny Adresse\nVestergade 12",
         "Nørregade 4",
     ],
 )
