@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=339ea818"></script>
+    <script src="../../_static/documentation_options.js?v=97e62c01"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.86" />
+  <meta name="docsearch:version" content="0.0.87" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -787,6 +787,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">_touching</span><span class="p">,</span>
     <span class="n">phone_readers</span><span class="p">,</span>
     <span class="n">addresses_below_names</span><span class="p">,</span>
+    <span class="n">names_before_values</span><span class="p">,</span>
     <span class="n">HASH_TOKEN_RE</span><span class="p">,</span>
     <span class="n">Detector</span><span class="p">,</span>
     <span class="n">DetectorLike</span><span class="p">,</span>
@@ -1369,6 +1370,41 @@ window.runMermaid = runMermaid;</script>
             <span class="n">lost</span> <span class="o">|=</span> <span class="n">missed</span>
             <span class="n">raw</span> <span class="o">=</span> <span class="n">raw</span> <span class="o">+</span> <span class="n">new</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_with_ranges</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">raw</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""*raw* with every date the policy replaces widened to the range or list it ends</span>
+<span class="sd">        ("3-5, 7 March"): its other days are the same kind of value (nyms#177). A day that</span>
+<span class="sd">        any other span holds, a known value's too, stays that one's; and a date that runs</span>
+<span class="sd">        into another span ("7 June" of "3, 5 and 7 June Street 12") or that the policy would</span>
+<span class="sd">        no longer replace is left as it is. What is moved is widened in :meth:`_transform`.</span>
+<span class="sd">        """</span>
+        <span class="n">parts</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="nb">id</span><span class="p">(</span><span class="n">s</span><span class="p">):</span> <span class="n">found</span>
+            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">raw</span>
+            <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">==</span> <span class="s2">"DATE"</span>
+            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">accepts</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="p">(</span><span class="n">found</span> <span class="o">:=</span> <span class="n">range_parts</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">))</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">parts</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">raw</span>
+        <span class="c1"># a shorter list stored before ("5 and 7 March") holds no day of this one</span>
+        <span class="n">known</span> <span class="o">=</span> <span class="n">detect_raw</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_known</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">names</span><span class="p">))</span>
+        <span class="n">near</span> <span class="o">=</span> <span class="n">_touching</span><span class="p">([</span><span class="o">*</span><span class="n">raw</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">known</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">!=</span> <span class="s2">"DATE"</span><span class="p">)])</span>
+        <span class="n">out</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>  <span class="c1"># where the last widened date ended: two never share a day</span>
+        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="ow">in</span> <span class="n">parts</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span>
+                <span class="n">o</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">==</span> <span class="s2">"DATE"</span> <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">o</span><span class="p">)</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">near</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">_with_free_parts</span><span class="p">(</span>
+                    <span class="n">s</span><span class="p">,</span>
+                    <span class="n">parts</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">s</span><span class="p">)],</span>
+                    <span class="k">lambda</span> <span class="n">part</span><span class="p">:</span> <span class="n">part</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">end</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">o</span> <span class="ow">is</span> <span class="n">s</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">near</span><span class="p">(</span><span class="o">*</span><span class="n">part</span><span class="p">)),</span>
+                <span class="p">)</span>
+                <span class="n">wide</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="n">a</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="n">b</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">[</span><span class="n">a</span><span class="p">:</span><span class="n">b</span><span class="p">])</span>
+                <span class="k">if</span> <span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span> <span class="o">!=</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">accepts</span><span class="p">(</span><span class="n">wide</span><span class="p">):</span>
+                    <span class="n">end</span><span class="p">,</span> <span class="n">s</span> <span class="o">=</span> <span class="n">b</span><span class="p">,</span> <span class="n">wide</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">out</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_stage_one_once</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">raw</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">],</span> <span class="n">lost</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span>
     <span class="p">):</span>
@@ -1388,6 +1424,14 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
 
         <span class="n">replaced</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">decide</span><span class="p">()</span>
+        <span class="c1"># the other values first: a day that one of them holds is not its date's</span>
+        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">replaced</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">!=</span> <span class="s2">"DATE"</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_surrogate_for</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+        <span class="n">widened</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_with_ranges</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">raw</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">widened</span> <span class="o">!=</span> <span class="n">raw</span><span class="p">:</span>
+            <span class="n">raw</span> <span class="o">=</span> <span class="n">widened</span>
+            <span class="n">replaced</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">decide</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">replaced</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_surrogate_for</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
         <span class="c1"># Pass 2: the same, now knowing this document's new values, so every occurrence is</span>
@@ -1494,17 +1538,9 @@ window.runMermaid = runMermaid;</script>
             <span class="k">def</span><span class="w"> </span><span class="nf">is_free</span><span class="p">(</span><span class="n">part</span><span class="p">):</span>
                 <span class="k">return</span> <span class="nb">all</span><span class="p">(</span><span class="n">o</span> <span class="ow">is</span> <span class="n">k</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">near</span><span class="p">(</span><span class="o">*</span><span class="n">part</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_widened</span><span class="p">(</span><span class="o">*</span><span class="n">part</span><span class="p">)</span>
 
-            <span class="n">free</span> <span class="o">=</span> <span class="p">[</span>  <span class="c1"># on each side, up to the first one that is taken</span>
-                <span class="n">part</span>
-                <span class="k">for</span> <span class="n">side</span> <span class="ow">in</span> <span class="p">(</span>
-                    <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">parts</span> <span class="ow">or</span> <span class="p">()</span> <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">k</span><span class="o">.</span><span class="n">start</span><span class="p">],</span>
-                    <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">parts</span> <span class="ow">or</span> <span class="p">()</span> <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">k</span><span class="o">.</span><span class="n">end</span><span class="p">],</span>
-                <span class="p">)</span>
-                <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">takewhile</span><span class="p">(</span><span class="n">is_free</span><span class="p">,</span> <span class="n">side</span><span class="p">)</span>
-            <span class="p">]</span>
-            <span class="k">if</span> <span class="n">free</span><span class="p">:</span>  <span class="c1"># the whole range or list becomes one span, replaced</span>
-                <span class="n">start</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">free</span><span class="p">))</span>
-                <span class="n">end</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">b</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">free</span><span class="p">))</span>
+            <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">_with_free_parts</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">parts</span> <span class="ow">or</span> <span class="p">(),</span> <span class="n">is_free</span><span class="p">)</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">)</span> <span class="o">!=</span> <span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">k</span><span class="o">.</span><span class="n">end</span><span class="p">):</span>
+                <span class="c1"># the whole range or list becomes one span, replaced</span>
                 <span class="n">wide</span> <span class="o">=</span> <span class="n">Span</span><span class="p">(</span>
                     <span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">k</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">text</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">],</span> <span class="n">k</span><span class="o">.</span><span class="n">score</span><span class="p">,</span> <span class="n">k</span><span class="o">.</span><span class="n">detector</span>
                 <span class="p">)</span>
@@ -1750,7 +1786,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">known</span>
                 <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">detector</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">KNOWN_NAME_DETECTORS</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">in_moved</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
             <span class="p">]</span>
-        <span class="n">raw</span> <span class="o">=</span> <span class="n">addresses_below_names</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="o">+</span> <span class="n">known</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="n">names_before_values</span><span class="p">(</span>
+            <span class="n">addresses_below_names</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span> <span class="o">+</span> <span class="n">known</span><span class="p">,</span> <span class="n">text</span><span class="p">),</span>
+            <span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">accepts</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">transforms</span><span class="p">(</span><span class="n">s</span><span class="p">),</span>
+        <span class="p">)</span>
         <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
             <span class="n">accepted</span><span class="p">,</span> <span class="n">rejected</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decide_once</span><span class="p">(</span>
                 <span class="n">text</span><span class="p">,</span>
@@ -2507,6 +2546,18 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_day</span><span class="p">(</span><span class="n">span</span><span class="p">:</span> <span class="n">Span</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Whether a date names no year ("12 May"): in "Room 12 May" it may be a name."""</span>
     <span class="k">return</span> <span class="n">span</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">==</span> <span class="s2">"DATE"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_A_YEAR</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_with_free_parts</span><span class="p">(</span>
+    <span class="n">s</span><span class="p">:</span> <span class="n">Span</span><span class="p">,</span>
+    <span class="n">parts</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]],</span>
+    <span class="n">is_free</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]],</span> <span class="nb">bool</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Where the date *s* starts and ends with the *parts* of its range or list</span>
+<span class="sd">    (:func:`~nyms.quasi.range_parts`), on each side up to the first one that is not free."""</span>
+    <span class="n">sides</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">parts</span> <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">],</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">parts</span> <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">]</span>
+    <span class="n">free</span> <span class="o">=</span> <span class="p">[</span><span class="n">part</span> <span class="k">for</span> <span class="n">side</span> <span class="ow">in</span> <span class="n">sides</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">takewhile</span><span class="p">(</span><span class="n">is_free</span><span class="p">,</span> <span class="n">side</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="nb">min</span><span class="p">([</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">free</span><span class="p">)]),</span> <span class="nb">max</span><span class="p">([</span><span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">b</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">free</span><span class="p">)])</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_dated</span><span class="p">(</span><span class="n">span</span><span class="p">:</span> <span class="n">Span</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>

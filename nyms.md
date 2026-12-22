@@ -1,4 +1,4 @@
-> built 2026-12-22 16:18 UTC from 9dc0d73 (main) · nyms 0.0.86. Details: build_info.json
+> built 2026-12-22 18:33 UTC from 4ee7652 (main) · nyms 0.0.87. Details: build_info.json
 
 # index.html.md
 
@@ -47,6 +47,15 @@ Danish: CPR numbers (the date part must be valid; the pre-2007 modulus-11 check 
 Once a value has been replaced anywhere in a project, every later occurrence is replaced too, including a Danish genitive (`Rasmus Jensens` becomes `[PERSON_1]s`), ALL-CAPS headings, and a surname or first name alone when it identifies exactly one known person (`Jensen blev` becomes `[PERSON_1] blev`, and `M. Holm` does when that person is Mette Holm). One that several known people share stands for itself (`Jensen` gets a token of its own). An identifier inside something the policy keeps (a CPR number in a URL) is still replaced. Pseudonymising already pseudonymised text changes nothing.
 
 It does not find: names it has never seen and the heuristic misses, roles and rare facts that identify without an identifier, inflected compounds, OCR-damaged identifiers. The report’s `kept` list and the `check` command exist so a reader sees what stayed.
+
+Known limits, each pinned by a test (`tests/test_leftover_dates_and_names.py`):
+
+- A first name of two letters is not found alone (`Bo`). Pass such names in `names=`.
+- A place or a firm with two particles is replaced as a person (`Costa de la Luz`). It comes back exactly, unless its last word also stands alone.
+- An unknown first name before a known surname: with `Mette Vexholt` known, `Then Zorb Vexholt came` becomes `Then Zorb [PERSON_1] came`, so `Zorb` stays and the text comes back with `Zorb Mette Vexholt`.
+- A firm without a legal form or a firm word (`Nordlys Tandklinik`), above an address and greeted in the letter, is replaced as a person.
+- Where dates are replaced (`strict`, and `narrative` for one without a year), counts beside a day and month read as more days: `On 3 March, 12 and 14 year olds came` becomes `On [DATE_1] year olds came`, and `12,5 og 7. marts` becomes `[DATE_1]`. Both come back exactly. Three days or more written without blanks do not: `3,5,6 and 7 March` becomes `3,5,6 and [DATE_1]`.
+- A known surname that is a month is a month only before a year and after a day or a word only dates follow (`In May 2024`, `3 May 2024`); elsewhere it is replaced as the name (`On 12 May` and `from May 2024` under `default`, when `Hans May` is known).
 
 ## Choosing what is sensitive
 
@@ -3719,7 +3728,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'de', 'ham', 'sit', 'sin', 'you', 'hun', 'her', 'du', 'he', 'din', 'she'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'din', 'sin', 'you', 'de', 'ham', 'she', 'sit', 'hun', 'her', 'he', 'du'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3733,7 +3742,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'someone', 'somebody', 'brugere', 'sir', 'everybody', 'or', 'bruger', 'admin', 'we', 'nogen', 'patient', 'visitor', 'them', 'managers', 'chefen', 'kære', 'alle', 'applicants', 'hers', 'customer', 'medarbejder', 'employee', 'themselves', 'ansat', 'ingen', 'herself', 'me', 'employees', 'ansatte', 'staff', 'brugeren', 'hende', 'the', 'whom', 'medarbejdere', 'jeg', 'people', 'your', 'afsenderen', 'anyone', 'everyone', 'they', 'modtageren', 'et', 'us', 'afsender', 'navn', 'kunderne', 'who', 'colleague', 'i', 'client', 'kunden', 'member', 'colleagues', 'dem', 'his', 'mit', 'eller', 'jeres', 'ours', 'department', 'mig', 'medarbejderne', 'him', 'users', 'tenant', 'anybody', 'theirs', 'modtager', 'and', 'applicant', 'administrator', 'visitors', 'landlord', 'it', 'manager', 'yours', 'ourselves', 'navnet', 'their', 'nobody', 'yourselves', 'dig', 'brugerne', 'madam', 'recipient', 'dit', 'team', 'os', 'myself', 'jer', 'medarbejderen', 'clients', 'name', 'its', 'a', 'kolleger', 'our', 'vores', 'kunder', 'kollega', 'en', 'kollegaer', 'hendes', 'det', 'patients', 'lederen', 'yourself', 'enhver', 'members', 'kollegaen', 'support', 'user', 'customers', 'himself', 'deres', 'og'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'modtager', 'user', 'eller', 'or', 'navnet', 'manager', 'mig', 'alle', 'kunderne', 'os', 'us', 'hers', 'anyone', 'modtageren', 'afsender', 'hende', 'them', 'en', 'users', 'mit', 'ansat', 'applicant', 'we', 'administrator', 'visitors', 'enhver', 'landlord', 'yourselves', 'dit', 'yourself', 'they', 'staff', 'colleague', 'support', 'everyone', 'vores', 'patient', 'people', 'nobody', 'theirs', 'patients', 'myself', 'kunden', 'brugerne', 'nogen', 'medarbejdere', 'kunder', 'bruger', 'me', 'brugere', 'yours', 'managers', 'customer', 'and', 'deres', 'customers', 'dem', 'whom', 'kollegaen', 'dig', 'recipient', 'madam', 'somebody', 'anybody', 'department', 'our', 'medarbejderne', 'jeres', 'the', 'admin', 'navn', 'herself', 'kollega', 'name', 'jeg', 'jer', 'et', 'everybody', 'their', 'who', 'brugeren', 'its', 'kære', 'his', 'lederen', 'det', 'i', 'hendes', 'ourselves', 'og', 'employees', 'tenant', 'member', 'a', 'ansatte', 'himself', 'team', 'applicants', 'afsenderen', 'medarbejder', 'ours', 'themselves', 'someone', 'medarbejderen', 'kolleger', 'sir', 'colleagues', 'kollegaer', 'him', 'members', 'client', 'chefen', 'visitor', 'employee', 'it', 'ingen', 'clients', 'your'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4786,18 +4795,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 16:18 UTC** from commit 9dc0d73 on branch main, for **nyms 0.0.86** (from pyproject.toml).
+This documentation was built on **2026-12-22 18:33 UTC** from commit 4ee7652 on branch main, for **nyms 0.0.87** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.86) is behind the latest release on PyPI (0.0.87): `pip install nyms` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 9dc0d73f18dd32a547be0160c49af615db9d0880 |
+| Commit              | 4ee76528863f7137587c3946f7bd2c89ac57dd19 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4808,9 +4815,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51106342745                                                                   |
+| Run          | 51136297675                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 9dc0d73f18dd32a547be0160c49af615db9d0880 (in the history of the built commit) |
+| Event commit | 4ee76528863f7137587c3946f7bd2c89ac57dd19 (in the history of the built commit) |
 
 ## Tools
 
@@ -4835,13 +4842,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.87, newer than the documented version (0.0.86).
+Latest release: 0.0.87, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 9dc0d73f18dd32a547be0160c49af615db9d0880
+git checkout 4ee76528863f7137587c3946f7bd2c89ac57dd19
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

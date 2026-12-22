@@ -44,6 +44,15 @@ Once a value has been replaced anywhere in a project, every later occurrence is 
 
 It does not find: names it has never seen and the heuristic misses, roles and rare facts that identify without an identifier, inflected compounds, OCR-damaged identifiers. The report’s `kept` list and the `check` command exist so a reader sees what stayed.
 
+Known limits, each pinned by a test (`tests/test_leftover_dates_and_names.py`):
+
+- A first name of two letters is not found alone (`Bo`). Pass such names in `names=`.
+- A place or a firm with two particles is replaced as a person (`Costa de la Luz`). It comes back exactly, unless its last word also stands alone.
+- An unknown first name before a known surname: with `Mette Vexholt` known, `Then Zorb Vexholt came` becomes `Then Zorb [PERSON_1] came`, so `Zorb` stays and the text comes back with `Zorb Mette Vexholt`.
+- A firm without a legal form or a firm word (`Nordlys Tandklinik`), above an address and greeted in the letter, is replaced as a person.
+- Where dates are replaced (`strict`, and `narrative` for one without a year), counts beside a day and month read as more days: `On 3 March, 12 and 14 year olds came` becomes `On [DATE_1] year olds came`, and `12,5 og 7. marts` becomes `[DATE_1]`. Both come back exactly. Three days or more written without blanks do not: `3,5,6 and 7 March` becomes `3,5,6 and [DATE_1]`.
+- A known surname that is a month is a month only before a year and after a day or a word only dates follow (`In May 2024`, `3 May 2024`); elsewhere it is replaced as the name (`On 12 May` and `from May 2024` under `default`, when `Hans May` is known).
+
 ## Choosing what is sensitive
 
 A `Policy` decides after detection, so the report can say what it saw and kept. `Policy.default()` replaces credentials, persons, CPR, e-mail, phone, addresses, IBAN, bank accounts, case numbers, CVR, organisations and amounts; `Policy.identifiers()` leaves amounts and organisations; `Policy.strict()` replaces everything detected, dates and postcodes included. `include`, `exclude`, per-type `min_score`, `allow` (never replace) and `deny` (always replace) lists refine any of them. The taxonomy behind the types, with tiers and the equivalent Presidio, Google DLP and HIPAA names, is `nyms.taxonomy.ENTITY_TYPES`.
