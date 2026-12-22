@@ -443,14 +443,17 @@ def _cut_below_declared(span: Span, ends: list[int], text: str) -> list[Span]:
 
 def _may_go_on(word: str, text: str, name: int, start: int) -> bool:
     """Whether *word* at *start*, alone below the line of a declared name that starts at
-    *name*, may be one more word of a name. Not an everyday word, and not the first word of a
+    *name*, may be one more word of a name: all of its line, or all before a number
+    ("Trimbolt 23456789"). Not an everyday word, and not the first word of a
     sentence below a line that is nothing but the name, or a greeting and the name ("Kære
     Anne Holm", then "Jeg skriver"), unless it is a listed name."""
-    alone = _LINE_END.match(text, start + len(word))
+    alone = _ALONE.match(text, start + len(word))
     word = word.casefold()
     if word in bundled_first_names() or word in bundled_surnames():
         return True
-    if word in NAME_STOPWORDS | HEADING_WORDS | JOB_WORDS | NOT_NAMES | FORM_WORDS:
+    if word in (
+        NAME_STOPWORDS | HEADING_WORDS | JOB_WORDS | NOT_NAMES | FORM_WORDS | PHONE_WORDS
+    ):
         return False
     before = text[text.rfind("\n", 0, name) + 1 : name]
     in_prose = before.strip(" \t>*_#|•-") and not _LETTER_WORDS.match(before)
@@ -546,7 +549,15 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
                 return parts
             read_again.add(below.start)
             s = below
-        return [*parts, town_ended(s)]
+        last = town_ended(s)
+        parts.append(last)
+        # "2000 Holbæk\nSkov\nPeter" cut to its first line: the street that opens with "Peter"
+        at = s.start + s.text.rfind("\n") + 1
+        if last.end < at and (below := next_street(s, at)):
+            if below.start not in read_again:
+                read_again.add(below.start)
+                parts.append(below)
+        return parts
 
     def town_ended(s: Span) -> Span:
         post = _TOWN_BELOW.search(s.text)
@@ -795,9 +806,10 @@ def _street_below_names(
 def addresses_below_names(found: list[Span], text: str) -> list[Span]:
     """*found* with every address that took in the end of a name on a line above its street
     ("Trimbolt\\nAnne Bergs Allé 143", "Friis\\nCEO\\nNørre Allé 14") started at the line
-    below that name, where the name is known or is the span that wins: what a winner leaves of
-    an address is dropped, and its number would stay in clear. A name read on over that line
-    ends there."""
+    below that name, where the name is known, is the span that wins, or is a full name the
+    address starts inside: what a winner leaves of an address is dropped, and its number would
+    stay in clear, and what an address leaves of a name is no name. A name read on over that
+    line ends there."""
     names = [
         s for s in found if s.entity_type == "PERSON" and s.score >= WEAK_SCORE
     ]
@@ -815,14 +827,24 @@ def addresses_below_names(found: list[Span], text: str) -> list[Span]:
             line.end()
             for n in names_at(s.start, s.start + 1)
             if n.start <= s.start < n.end
-            and default_priority(n) < default_priority(s)
+            and (
+                default_priority(n) < default_priority(s)
+                or (n.start < s.start and " " in n.text)
+            )
             and (line := _LINE_END.match(text, n.end))
         ]
         ends = [end for end in ends if m and end < m.end("street")]
         return max(ends, default=None)
 
     def from_street(s: Span) -> Span:
-        if s.entity_type != "ADDRESS" or "\n" not in s.text:
+        if s.entity_type != "ADDRESS":
+            return s
+        if text[s.start - 1 : s.start] == "\n" and any(
+            n.start < s.start and text[n.end : n.end + 1] in ("s", "S")
+            for n in names_at(s.start, s.start + 1)
+        ):  # "Ole Berg\nLunds Plads 151" beside an Ole Berg Lund
+            streets.add(s.start)
+        if "\n" not in s.text:
             return s
         below = _street_below_names(s, text, known_at) or below_winner(s)
         if not below:
@@ -1704,8 +1726,14 @@ _LABEL_AFTER = re.compile(
 )
 #: Between a name and the number after it: a blank, a comma, a line break.
 _NAME_GAP = re.compile(r"(?:[,:]?[ \t\xa0]{1,2}|[ \t]?\n)$")
+#: What a phone number is said to be, beside the labels of :data:`nyms.lexicon.FORM_WORDS`.
+PHONE_WORDS = frozenset(
+    "arbejde privat direkte lokal lokalnummer kontor hjem hjemme fax omstilling hovednummer"
+    " vagt vagttelefon work home office direct ext extension switchboard cell".split()
+)
 #: Nothing more on the line, and its end.
 _LINE_END = re.compile(r"[ \t\xa0,]*(?:\n|\Z)")
+_ALONE = re.compile(rf"{_LINE_END.pattern}|[.;:]?[ \t]*(?:\n|\Z)|[ \t]+[+(]?\d")
 _NAME_STEP_RE = re.compile(_NAME_STEP)
 #: What a listed first name alone scores.
 SINGLE_WORD_SCORE = 0.85
