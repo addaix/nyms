@@ -9,6 +9,8 @@ nyms.lexicon
    .. autosummary::
    
       BESIDE_NAMES
+      BESIDE_VALUES_AND_NAMES
+      BESIDE_VALUES
       NOBODYS_NAMES
       NOT_GIVEN_NAMES
       LABEL_HEADS

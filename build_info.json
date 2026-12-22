@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T06:12:23Z",
+  "built_at": "2026-12-22T07:15:37Z",
   "package": {
     "name": "nyms",
     "version": "0.0.74",
@@ -9,24 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "81c43ad6b958cc2686e5d5ed4a9f14b224b1b033",
-    "short_commit": "81c43ad",
+    "commit": "85aa0cbb05b33f5e878336219ff2761b2c1be995",
+    "short_commit": "85aa0cb",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/nyms",
-    "commit_url": "https://github.com/addaix/nyms/commit/81c43ad6b958cc2686e5d5ed4a9f14b224b1b033",
+    "commit_url": "https://github.com/addaix/nyms/commit/85aa0cbb05b33f5e878336219ff2761b2c1be995",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/nyms",
-    "sha": "675431402c61295867709abed9dc60c345c1fa37",
+    "sha": "85aa0cbb05b33f5e878336219ff2761b2c1be995",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50987525650",
-    "run_url": "https://github.com/addaix/nyms/actions/runs/50987525650",
+    "run_id": "50997838290",
+    "run_url": "https://github.com/addaix/nyms/actions/runs/50997838290",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,20 +56,20 @@
   },
   "site": {
     "modules_documented": 26,
-    "objects_documented": 312
+    "objects_documented": 314
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.73",
-    "relation": "ahead",
+    "latest": "0.0.75",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout 81c43ad6b958cc2686e5d5ed4a9f14b224b1b033\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout 85aa0cbb05b33f5e878336219ff2761b2c1be995\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.0.74) is ahead of the latest release on PyPI (0.0.73): these docs describe unreleased code."
+      "The documented version (0.0.74) is behind the latest release on PyPI (0.0.75): `pip install nyms` gives newer code than these docs describe."
     ]
   }
 }

@@ -17,6 +17,8 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 
 | [`BESIDE_NAMES`](#nyms.lexicon.BESIDE_NAMES)                 | stored as a value, such a word would be replaced everywhere in the project from then on; stripped from a trimmed piece, and never stored as a leftover name part                                                                                                                                  |
 |-------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`BESIDE_VALUES_AND_NAMES`](#nyms.lexicon.BESIDE_VALUES_AND_NAMES)      | the small words that are no one's name in lower case either (not "per", "to", "om", "ved": given names, some of them among the commonest)                                                                                                                                                         |
+| [`BESIDE_VALUES`](#nyms.lexicon.BESIDE_VALUES)                | a model's span that holds one and a value already moved says nothing more than that value, unless it was read as a person ([`BESIDE_VALUES_AND_NAMES`](#nyms.lexicon.BESIDE_VALUES_AND_NAMES))                                                                                              |
 | [`NOBODYS_NAMES`](#nyms.lexicon.NOBODYS_NAMES)                | Coo is a surname; not Tel, Fax: rare surnames): a value a detector stored with one ("Jensen CEO", "Brown Tlf") never makes a lone "CEO" or "Tlf" stand for that person                                                                                                                            |
 | [`NOT_GIVEN_NAMES`](#nyms.lexicon.NOT_GIVEN_NAMES)              | a trade, a place, a family, a relative, a profession ("Bager Jensen", "Hotel Christiansen", "Familien Jensen", "Overlæge Nielsen").                                                                                                                                                               |
 | [`LABEL_HEADS`](#nyms.lexicon.LABEL_HEADS)                  | ", "Mobile phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as before "Subject:" (nyms#87).                                                                                                                                                                      |
@@ -41,6 +43,20 @@ from then on; stripped from a trimmed piece, and never stored as a leftover name
 
 * **Type:**
   never a name
+
+### nyms.lexicon.BESIDE_VALUES *= frozenset({'about', 'af', 'after', 'at', 'before', 'by', 'ca', 'd', 'den', 'efter', 'for', 'fra', 'from', 'hos', 'i', 'in', 'inden', 'kl', 'med', 'of', 'om', 'on', 'per', 'pr', 'på', 'siden', 'since', 'the', 'til', 'till', 'to', 'until', 'ved'})*
+
+a
+model’s span that holds one and a value already moved says nothing more than that value,
+unless it was read as a person ([`BESIDE_VALUES_AND_NAMES`](#nyms.lexicon.BESIDE_VALUES_AND_NAMES))
+
+* **Type:**
+  small words written beside a date or an amount, in lower case (”hos”, ”den”, ”from”)
+
+### nyms.lexicon.BESIDE_VALUES_AND_NAMES *= frozenset({'den', 'fra', 'from', 'hos', 'kl', 'since', 'til', 'until'})*
+
+the small words that are no one’s name in lower case either (not “per”, “to”, “om”, “ved”:
+given names, some of them among the commonest)
 
 ### nyms.lexicon.JOINING_WORDS *= frozenset({'a', 'and', 'det', 'eller', 'en', 'et', 'og', 'or', 'the'})*
 

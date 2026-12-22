@@ -430,6 +430,12 @@ on purpose: rejecting them would leave a real name in clear, which is worse.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.BESIDE_NAMES" title="nyms.lexicon.BESIDE_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BESIDE_NAMES</span></code></a></p></td>
 <td><p>stored as a value, such a word would be replaced everywhere in the project from then on; stripped from a trimmed piece, and never stored as a leftover name part</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.BESIDE_VALUES_AND_NAMES" title="nyms.lexicon.BESIDE_VALUES_AND_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BESIDE_VALUES_AND_NAMES</span></code></a></p></td>
+<td><p>the small words that are no one's name in lower case either (not &quot;per&quot;, &quot;to&quot;, &quot;om&quot;, &quot;ved&quot;: given names, some of them among the commonest)</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.BESIDE_VALUES" title="nyms.lexicon.BESIDE_VALUES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BESIDE_VALUES</span></code></a></p></td>
+<td><p>a model's span that holds one and a value already moved says nothing more than that value, unless it was read as a person (<a class="reference internal" href="#nyms.lexicon.BESIDE_VALUES_AND_NAMES" title="nyms.lexicon.BESIDE_VALUES_AND_NAMES"><code class="xref py py-data docutils literal notranslate"><span class="pre">BESIDE_VALUES_AND_NAMES</span></code></a>)</p></td>
+</tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.NOBODYS_NAMES" title="nyms.lexicon.NOBODYS_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOBODYS_NAMES</span></code></a></p></td>
 <td><p>Coo is a surname; not Tel, Fax: rare surnames): a value a detector stored with one (&quot;Jensen CEO&quot;, &quot;Brown Tlf&quot;) never makes a lone &quot;CEO&quot; or &quot;Tlf&quot; stand for that person</p></td>
 </tr>
@@ -485,6 +491,26 @@ from then on; stripped from a trimmed piece, and never stored as a leftover name
 <dd class="field-odd"><p>never a name</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.lexicon.BESIDE_VALUES">
+<span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">BESIDE_VALUES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'about',</span> <span class="pre">'af',</span> <span class="pre">'after',</span> <span class="pre">'at',</span> <span class="pre">'before',</span> <span class="pre">'by',</span> <span class="pre">'ca',</span> <span class="pre">'d',</span> <span class="pre">'den',</span> <span class="pre">'efter',</span> <span class="pre">'for',</span> <span class="pre">'fra',</span> <span class="pre">'from',</span> <span class="pre">'hos',</span> <span class="pre">'i',</span> <span class="pre">'in',</span> <span class="pre">'inden',</span> <span class="pre">'kl',</span> <span class="pre">'med',</span> <span class="pre">'of',</span> <span class="pre">'om',</span> <span class="pre">'on',</span> <span class="pre">'per',</span> <span class="pre">'pr',</span> <span class="pre">'på',</span> <span class="pre">'siden',</span> <span class="pre">'since',</span> <span class="pre">'the',</span> <span class="pre">'til',</span> <span class="pre">'till',</span> <span class="pre">'to',</span> <span class="pre">'until',</span> <span class="pre">'ved'})</span></span><a class="headerlink" href="#nyms.lexicon.BESIDE_VALUES" title="Link to this definition">#</a></dt>
+<dd><p>a
+model’s span that holds one and a value already moved says nothing more than that value,
+unless it was read as a person (<a class="reference internal" href="#nyms.lexicon.BESIDE_VALUES_AND_NAMES" title="nyms.lexicon.BESIDE_VALUES_AND_NAMES"><code class="xref py py-data docutils literal notranslate"><span class="pre">BESIDE_VALUES_AND_NAMES</span></code></a>)</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>small words written beside a date or an amount, in lower case (”hos”, ”den”, ”from”)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.lexicon.BESIDE_VALUES_AND_NAMES">
+<span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">BESIDE_VALUES_AND_NAMES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'den',</span> <span class="pre">'fra',</span> <span class="pre">'from',</span> <span class="pre">'hos',</span> <span class="pre">'kl',</span> <span class="pre">'since',</span> <span class="pre">'til',</span> <span class="pre">'until'})</span></span><a class="headerlink" href="#nyms.lexicon.BESIDE_VALUES_AND_NAMES" title="Link to this definition">#</a></dt>
+<dd><p>the small words that are no one’s name in lower case either (not “per”, “to”, “om”, “ved”:
+given names, some of them among the commonest)</p>
 </dd></dl>
 
 <dl class="py data">
@@ -692,6 +718,8 @@ are taken out of them.</p>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.BESIDE_NAMES"><code class="docutils literal notranslate"><span class="pre">BESIDE_NAMES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.BESIDE_VALUES"><code class="docutils literal notranslate"><span class="pre">BESIDE_VALUES</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.BESIDE_VALUES_AND_NAMES"><code class="docutils literal notranslate"><span class="pre">BESIDE_VALUES_AND_NAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.JOINING_WORDS"><code class="docutils literal notranslate"><span class="pre">JOINING_WORDS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.LABEL_HEADS"><code class="docutils literal notranslate"><span class="pre">LABEL_HEADS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NEVER_SURNAMES"><code class="docutils literal notranslate"><span class="pre">NEVER_SURNAMES</span></code></a></li>

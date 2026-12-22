@@ -730,12 +730,26 @@ window.runMermaid = runMermaid;</script>
 
 <span class="n">NAME_TITLES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"Mr"</span><span class="p">,</span> <span class="s2">"Mrs"</span><span class="p">,</span> <span class="s2">"Ms"</span><span class="p">,</span> <span class="s2">"Miss"</span><span class="p">,</span> <span class="s2">"Mx"</span><span class="p">,</span> <span class="s2">"Dr"</span><span class="p">,</span> <span class="s2">"Prof"</span><span class="p">,</span> <span class="s2">"hr"</span><span class="p">,</span> <span class="s2">"fru"</span><span class="p">,</span> <span class="s2">"Hr"</span><span class="p">,</span> <span class="s2">"Fru"</span><span class="p">)</span>
 
+<span class="n">CONJUNCTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="s2">"and og und et or eller"</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+
 <span class="c1">#: never a name: stored as a value, such a word would be replaced everywhere in the project</span>
 <span class="c1">#: from then on; stripped from a trimmed piece, and never stored as a leftover name part</span>
 <span class="n">BESIDE_NAMES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span>
     <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">NAME_TITLES</span><span class="p">,</span> <span class="o">*</span><span class="s2">"Sir Madam Mme Mlle Herr Frau frk"</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
-    <span class="o">+</span> <span class="nb">tuple</span><span class="p">(</span><span class="s2">"and og und et or eller Dear Kære Hi Hej"</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+    <span class="o">+</span> <span class="p">(</span><span class="o">*</span><span class="n">CONJUNCTIONS</span><span class="p">,</span> <span class="o">*</span><span class="s2">"Dear Kære Hi Hej"</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+<span class="p">)</span>
+
+<span class="c1">#: the small words that are no one's name in lower case either (not "per", "to", "om", "ved":</span>
+<span class="c1">#: given names, some of them among the commonest)</span>
+<span class="n">BESIDE_VALUES_AND_NAMES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="s2">"hos den fra kl til from until since"</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+
+<span class="c1">#: small words written beside a date or an amount, in lower case ("hos", "den", "from"): a</span>
+<span class="c1">#: model's span that holds one and a value already moved says nothing more than that value,</span>
+<span class="c1">#: unless it was read as a person (:data:`BESIDE_VALUES_AND_NAMES`)</span>
+<span class="n">BESIDE_VALUES</span> <span class="o">=</span> <span class="n">BESIDE_VALUES_AND_NAMES</span> <span class="o">|</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="s2">"d i på om ved for med af pr ca inden efter siden "</span>
+    <span class="s2">"on at the of by to in till before after about per"</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
 <span class="p">)</span>
 
 <span class="c1">#: abbreviations and labels that are no one's name in any case (not COO: Coo is a surname;</span>
