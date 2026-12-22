@@ -47,7 +47,7 @@ It does not find: names it has never seen and the heuristic misses, roles and ra
 Known limits, each pinned by a test (`tests/test_leftover_dates_and_names.py`):
 
 - A first name of two letters is not found alone (`Bo`). Pass such names in `names=`.
-- A place or a firm with two particles is replaced as a person (`Costa de la Luz`), and comes back exactly.
+- A place or a firm with two particles is replaced as a person (`Costa de la Luz`). It comes back exactly, unless its last word also stands alone.
 - An unknown first name before a known surname: with `Mette Vexholt` known, `Then Zorb Vexholt came` becomes `Then Zorb [PERSON_1] came`, so `Zorb` stays and the text comes back with `Zorb Mette Vexholt`.
 - A firm without a legal form or a firm word (`Nordlys Tandklinik`), above an address and greeted in the letter, is replaced as a person.
 - Where dates are replaced (`strict`, and `narrative` for one without a year), counts beside a day and month read as more days: `On 3 March, 12 and 14 year olds came` becomes `On [DATE_1] year olds came`, and `12,5 og 7. marts` becomes `[DATE_1]`. Both come back exactly. Three days or more written without blanks do not: `3,5,6 and 7 March` becomes `3,5,6 and [DATE_1]`.

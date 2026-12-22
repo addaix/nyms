@@ -160,6 +160,7 @@ def test_two_dates_never_share_a_day():
         ("Hilsen\nMette van der\nQuist", "Hilsen\n[PERSON_1]"),
         ("Bo van der Quist i går", "[PERSON_1] i går"),
         ("Zorb van der Vexholt", "[PERSON_1]"),
+        ("Zorb Dahl van der Holm\nDet var sent", "[PERSON_1]\nDet var sent"),
         ("Zorb van der Vexholt\nMette Holm", "[PERSON_1]\n[PERSON_2]"),
     ],
 )
@@ -177,6 +178,7 @@ def test_a_surname_with_two_particles_is_replaced_whole(policy, text, out):
         ("Mette van der Holm Lund Strandvejen 5", "[PERSON_1] van der [ADDRESS_1]"),
         ("Mette Holm\nde la Cours Vej 7", "[PERSON_1]\nde la [ADDRESS_1]"),
         ("Mette van der Holm DKK 500", "[PERSON_1] [AMOUNT_1]"),
+        ("Med Zorb Dahl van der Holm DKK 500", "Med [PERSON_1] [AMOUNT_1]"),
         ("Peter Holm van der Lund & Berg A/S", "[PERSON_1] van der [ORG_1]"),
         ("12 Baker Street Nordisk van der Byg ApS", "[ADDRESS_1] [PERSON_1] van der [ORG_1]"),
         ("Van der Goes Vej 3 March 1999", "[PERSON_1] [DATE_1]"),

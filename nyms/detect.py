@@ -1628,6 +1628,13 @@ _HEURISTIC_NAME = re.compile(
     rf"(?<![{_UC}{_LC}\-])(?P<name>(?P<first>{_INITIALS}|{_CAP_WORD}){_NSEP}(?P<rest>(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}){{0,2}}))(?![{_UC}{_LC}])"
 )
 
+#: "Zorb Dahl van der Holm", up to the surname: what follows it ("DKK", "Det") would make
+#: :data:`_HEURISTIC_NAME` refuse the whole run (nyms#177).
+_TWO_PARTICLE_NAME = re.compile(
+    rf"(?<![{_UC}{_LC}\-])(?P<name>(?:{_INITIALS}|{_CAP_WORD}){_NSEP}(?:{_CAP_WORD}{_NSEP})?"
+    rf"{_TWO_PARTICLES}{_NSEP}{_CAP_WORD})(?![{_UC}{_LC}])"
+)
+
 #: A trade, a title or a job joined to a surname by a hyphen ("Nurse-Holm"): as often
 #: a surname of two parts ("Bager-Lund"), so it is one value, never cut (nyms#147).
 JOINED_NAME_DETECTOR = "joined_name"
@@ -1822,6 +1829,15 @@ def _heuristic_name_validate(m: re.Match):
     if words <= BESIDE_NAMES | JOB_WORDS and words & BESIDE_NAMES:
         return False  # "Direktør Hr"
     return False if _described_name_validate(m) else _heuristic_score(m)
+
+
+def _two_particle_name_validate(m: re.Match) -> bool:
+    """Whether a run with two particles opens as a name does, not with a word of sentences,
+    headings, trades, forms or firms."""
+    first = m.group("name").split()[0].casefold().rstrip(".")
+    return first not in (
+        NAME_STOPWORDS | HEADING_WORDS | JOB_WORDS | FORM_WORDS | BUSINESS_WORDS
+    )
 
 
 def _described_name_validate(m: re.Match):
@@ -2036,10 +2052,7 @@ def _heuristic_score(m: re.Match):
     first_name = words[0].casefold() in bundled_first_names()
     if words[0].casefold() in HEADING_WORDS:
         return False
-    if (
-        _HAS_TWO_PARTICLES.search(m.group("name"))
-        and words[0].casefold() not in JOB_WORDS | FORM_WORDS | BUSINESS_WORDS
-    ):
+    if _HAS_TWO_PARTICLES.search(m.group("name")) and _two_particle_name_validate(m):
         return 0.5
     # A heading word at the end is also a surname often enough (Price, Parent, Reading,
     # Order): it makes a heading only on a line or label of its own, or in three words or
@@ -2377,6 +2390,14 @@ def default_detectors(
             _HEURISTIC_NAME,
             0.5,
             _heuristic_name_validate,
+            "name",
+        ),
+        Detector(
+            "two_particle_name",
+            "PERSON",
+            _TWO_PARTICLE_NAME,
+            0.5,
+            _two_particle_name_validate,
             "name",
         ),
         Detector(
