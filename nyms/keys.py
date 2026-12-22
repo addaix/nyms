@@ -47,17 +47,17 @@ import warnings
 from functools import lru_cache
 from pathlib import Path
 
-from nyms.errors import OtherRootKeyError, WeakKeyWarning
+from nyms.errors import KeyTextError, OtherRootKeyError, WeakKeyWarning
 
 KEY_BYTES = 32
 DEFAULT_ENV_VAR = "NYMS_KEY"
 DEFAULT_ROOT_ENV_VAR = "NYMS_ROOT_KEY"
 #: shortest root key accepted, in bytes
 MIN_ROOT_KEY_BYTES = 16
-#: what to run for a key nobody can guess (any shell, no other program needed)
+#: what to run for a key nobody can guess
 RANDOM_KEY_COMMAND = 'python -c "import secrets; print(secrets.token_hex(32))"'
-#: a key with fewer different bytes than this was typed: 16 random bytes have about 15, and
-#: fewer than 9 less than once in ten million
+#: a key with fewer different bytes than this, or fewer different steps from one byte to
+#: the next ("00112233..."), was typed: 16 random bytes have about 15 of each
 MIN_DISTINCT_KEY_BYTES = 9
 #: letters that go from one kind (a, A, 1, +) to another at fewer than this share of their
 #: steps are words: about two steps in three do in random base64
@@ -122,19 +122,21 @@ def decode_key(text: str) -> bytes:
     try:
         return base64.b64decode(text, validate=True)
     except (binascii.Error, ValueError) as e:
-        raise ValueError(
-            f"key text is neither hex nor base64; to make a random key: {RANDOM_KEY_COMMAND}"
-        ) from e
+        raise KeyTextError("key text is neither hex nor base64") from e
 
 
 def looks_typed(text: str) -> bool:
     """Whether *text*, a key in hex or base64, looks like one someone typed rather than one
-    a machine drew: few different bytes, bytes that are themselves readable text, or base64
-    that reads as words. It never finds every weak key, and takes a random one of 32 bytes
-    for a typed one less than once in ten thousand.
+    a machine drew: few different bytes or a count ("00112233..."), bytes that are readable
+    text, or base64 that reads as words. It does not find every weak key: base64 that mixes
+    its letters as a password does, or text in another encoding than UTF-8, passes. A random
+    one of 32 bytes is taken for typed less than once in ten thousand, one of 16 bytes in
+    base64 about once in 500.
 
     >>> looks_typed("a" * 32), looks_typed("CorrectHorseBatteryStaple123")
     (True, True)
+    >>> looks_typed("00112233445566778899aabbccddeeff")
+    True
     >>> looks_typed("8f1c0b7ad25e4396f0b81d6c3a9e5274")
     False
     """
@@ -142,13 +144,16 @@ def looks_typed(text: str) -> bool:
     key = decode_key(text)
     if len(set(key)) < MIN_DISTINCT_KEY_BYTES:
         return True
+    steps = {(b - a) % 256 for a, b in zip(key, key[1:])}
+    if len(key) >= MIN_ROOT_KEY_BYTES and len(steps) < MIN_DISTINCT_KEY_BYTES:
+        return True
     try:
-        inner = key.decode("utf-8").strip()
+        inner = " ".join(key.decode("utf-8").split())
     except UnicodeDecodeError:
         inner = ""
-    if inner.replace("\n", " ").isprintable() and inner:
+    if inner and inner.isprintable():
         try:  # a random key written in hex, and that in base64 again, is still random
-            return looks_typed(inner)
+            return len(decode_key(inner)) < MIN_ROOT_KEY_BYTES or looks_typed(inner)
         except ValueError:
             return True
     try:
@@ -165,12 +170,23 @@ def looks_typed(text: str) -> bool:
     return changes < MIN_KIND_CHANGES * (len(kinds) - 1)
 
 
+def _decode_env_key(name: str, text: str) -> bytes:
+    """:func:`decode_key` of the environment variable *name*, named when it cannot be read."""
+    try:
+        return decode_key(text)
+    except KeyTextError as e:
+        raise KeyTextError(
+            f"{name}: {e}; to make a random key: {RANDOM_KEY_COMMAND}"
+        ) from e
+
+
 def _warn_if_typed(text: str, name: str) -> None:
     """Warn when the key in the environment variable *name* looks typed."""
     if looks_typed(text):
         warnings.warn(
-            f"{name} looks typed, not random: whoever gets a pseudonymised folder could "
-            f"guess it from the manifest. To make a random key: {RANDOM_KEY_COMMAND} "
+            f"{name} may have been typed, not drawn at random: whoever gets a pseudonymised "
+            f"folder could then guess it from the manifest. To make a random key: "
+            f"{RANDOM_KEY_COMMAND} "
             "(for new projects: what was made under the key set now needs that key)",
             WeakKeyWarning,
             stacklevel=3,
@@ -378,7 +394,7 @@ def resolve_key(
             f"what was made under it, or {root_env_var} for one key per project"
         )
     if raw:
-        key = decode_key(raw)
+        key = _decode_env_key(env_var, raw)
         _warn_if_typed(raw, env_var)
         return key
     path = key_path(project, key_dir=key_dir)
@@ -414,7 +430,7 @@ def resolve_key(
                 f"project {project!r} is keyed by a passphrase: unset {root_env_var} "
                 "and pass the passphrase"
             )
-        key = derive_project_key(decode_key(root), project)
+        key = derive_project_key(_decode_env_key(root_env_var, root), project)
         _warn_if_typed(root, root_env_var)
         fits = _fits_marker(marker, key)
         if create and fits is None:

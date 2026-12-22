@@ -1,12 +1,13 @@
 """NYMS_ROOT_KEY: one key per project from one secret, and NYMS_KEY left as it was."""
 
 import base64
+import hashlib
 import random
 import warnings
 
 import pytest
 
-from nyms.errors import WeakKeyWarning
+from nyms.errors import KeyTextError, WeakKeyWarning
 from nyms.keys import (
     RANDOM_KEY_COMMAND,
     derive_project_key,
@@ -14,7 +15,7 @@ from nyms.keys import (
     resolve_key,
 )
 
-ROOT = bytes(range(32))
+ROOT = hashlib.sha256(b"a root for these tests").digest()
 
 
 @pytest.fixture(autouse=True)
@@ -34,14 +35,12 @@ def test_projects_get_different_stable_keys_from_the_root(monkeypatch, tmp_path)
     assert sorted(f.name for f in keys.iterdir()) == ["a.root", "b.root"]
     for marker in keys.iterdir():
         content = marker.read_bytes()
-        assert not any(
-            k in content or k.hex().encode() in content for k in (a, b, ROOT)
-        )
+        assert not any(k in content or k.hex().encode() in content for k in (a, b, ROOT))
 
 
 def test_the_derivation_is_fixed():
     # changing it would change every issued key: this value must never move
-    assert derive_project_key(ROOT, "a").hex() == (
+    assert derive_project_key(bytes(range(32)), "a").hex() == (
         "9cf0049dd9c00acd6b2ac21082d47dec92498b2aef7b8292b193b796d2611ff8"
     )
 
@@ -111,9 +110,7 @@ def test_derive_project_key_checks_the_name():
         derive_project_key(ROOT, "Straße")
 
 
-def test_an_empty_nyms_key_is_refused_not_replaced_by_a_random_key(
-    monkeypatch, tmp_path
-):
+def test_an_empty_nyms_key_is_refused_not_replaced_by_a_random_key(monkeypatch, tmp_path):
     monkeypatch.setenv("NYMS_KEY", "  ")
     with pytest.raises(ValueError, match="NYMS_KEY is set but empty"):
         resolve_key("p")
@@ -150,7 +147,7 @@ def test_a_key_file_that_appeared_after_the_root_is_refused(monkeypatch, tmp_pat
     assert resolve_key("p") == key
 
 
-OTHER = bytes(range(32, 64))
+OTHER = hashlib.sha256(b"another root").digest()
 
 
 def _marker(tmp_path, project="p"):
@@ -165,9 +162,7 @@ def test_a_changed_root_is_refused_with_both_ways_out(monkeypatch, tmp_path):
         with pytest.raises(ValueError, match="another NYMS_ROOT_KEY.*p.root away") as e:
             resolve_key("p", create=create)
         assert OTHER.hex() not in str(e.value)
-    assert resolve_key("new") == derive_project_key(
-        OTHER, "new"
-    )  # not a project of ROOT
+    assert resolve_key("new") == derive_project_key(OTHER, "new")  # not a project of ROOT
     monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())  # one way out: the root it was
     assert resolve_key("p") == key
     monkeypatch.setenv("NYMS_ROOT_KEY", OTHER.hex())  # the other: start again
@@ -245,9 +240,7 @@ def test_a_marker_of_an_earlier_version_gets_its_check(eol, monkeypatch, tmp_pat
     marker.parent.mkdir(parents=True)
     marker.write_bytes(_ROOT_MARKER)
     key = resolve_key("p", create=False)
-    assert (
-        marker.read_bytes() == _ROOT_MARKER
-    )  # a run that makes nothing changes nothing
+    assert marker.read_bytes() == _ROOT_MARKER  # a run that makes nothing changes nothing
     assert resolve_key("p") == key
     checked = marker.read_bytes()
     assert checked.startswith(_ROOT_MARKER) and checked.count(b"check: ") == 1
@@ -346,6 +339,11 @@ def test_a_folder_written_under_another_root_says_so_on_the_way_back(
 
 
 TYPED = [
+    "00112233445566778899aabbccddeeff",
+    bytes(range(32)).hex(),
+    "0123456789abcdeffedcba9876543210",
+    b"Tr0ub4dor3Xy2026".hex(),
+    base64.b64encode(b"correct horse\tbattery\r\nstaple\n").decode(),
     "a" * 32,
     "0123456789abcdef" * 2,
     "deadbeef" * 8,
@@ -366,6 +364,7 @@ def test_a_typed_key_warns_and_names_the_command(monkeypatch, name, text):
     monkeypatch.setenv(name, text)
     with pytest.warns(WeakKeyWarning) as caught:
         key = resolve_key("p")
+    assert caught[0].filename == __file__  # it points at the caller
     message = str(caught[0].message)
     assert name in message and RANDOM_KEY_COMMAND in message
     assert text not in message
@@ -376,9 +375,15 @@ def test_a_typed_key_warns_and_names_the_command(monkeypatch, name, text):
 
 def test_a_passphrase_as_a_root_is_refused_with_the_command(monkeypatch):
     monkeypatch.setenv("NYMS_ROOT_KEY", "correct horse battery")
-    with pytest.raises(ValueError) as e:
+    with pytest.raises(KeyTextError, match="NYMS_ROOT_KEY") as e:
         resolve_key("p")
     assert RANDOM_KEY_COMMAND in str(e.value) and "horse" not in str(e.value)
+    # a model that calls the server is not told how to make a key
+    from nyms.mcp_server import _guarded
+
+    with pytest.raises(ValueError) as told:
+        _guarded(resolve_key)("p")
+    assert str(told.value) == "the project's key cannot be read"
 
 
 def test_a_random_key_never_warns():
