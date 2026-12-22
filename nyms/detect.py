@@ -827,18 +827,17 @@ def _described_name_validate(m: re.Match):
     return _heuristic_score(m)
 
 
-#: How far below an address the letter's greeting is looked for, in characters.
-_GREETING_WITHIN = 1000
+#: Last words of a company named after someone ("Peter Hansen Auto"): no surname.
+BUSINESS_WORDS = frozenset(
+    (
+        "auto bank bageri børnehave cafe café forsikring frisør hotel kiosk klinik "
+        "revision skole vvs school shop garage"
+    ).split()
+)
 
 
-def _greeted(name: str, text: str, *, after: int) -> bool:
-    """Whether the letter below an address greets the *name* above it, word for word."""
-    return (
-        re.compile(
-            rf"\b(?:kære|hej|dear|hello|hi)\s+{re.escape(name)}(?!\w)", re.IGNORECASE
-        ).search(text, after, after + _GREETING_WITHIN)
-        is not None
-    )
+#: The second line of a street wrapped in a sentence: "Vej 3", "Andersens Vej 3".
+_WRAPPED_STREET = re.compile(rf"(?:\S*s\s)?{_DK_STREET_SUFFIX}\s\d", re.IGNORECASE)
 
 
 def split_name_above(span: Span, text: str) -> list[Span]:
@@ -847,9 +846,10 @@ def split_name_above(span: Span, text: str) -> list[Span]:
     pattern reads "Peter Jensen\\nVej 1" whole, because a street may have several words;
     inside it the name was never known, and stayed in clear wherever it came back.
 
-    Only a line that opens with a listed first name, or that the letter greets below ("Kære
-    Zorbeth Quorndal"), is a name: a heading, a company or a role above a street is not told
-    from an unlisted one. Nor is the start of a street over two lines ("Peter Bangs\\nVej 10").
+    Only a line that opens with a listed first name is a name: a heading, a company or an
+    association above a street is not told from an unlisted one. A line between the name and
+    the street (a role) stays with the address. The start of a street over two lines ("Peter
+    Bangs\\nVej 10", "på Hans Christian\\nAndersens Vej 3") is no name.
 
     >>> t = "Peter Smed Jensen\\nVej 1"
     >>> [(s.entity_type, s.text) for s in split_name_above(Span(0, len(t), 'ADDRESS', t, 0.8, 'dk_address'), t)]
@@ -860,7 +860,7 @@ def split_name_above(span: Span, text: str) -> list[Span]:
     m = _DK_ADDRESS.fullmatch(text, span.start, span.end)
     if m is None:
         return [span]
-    cut = m.group("street").rfind("\n")
+    cut = m.group("street").find("\n")
     name = m.group("street")[: max(cut, 0)]
     words = [w.casefold() for w in name.split()]
     listed = bool(words) and words[0].split("-")[0] in bundled_first_names()
@@ -878,7 +878,12 @@ def split_name_above(span: Span, text: str) -> list[Span]:
             words[-1].endswith("s")
             and re.fullmatch(_DK_STREET_SUFFIX, street.group("street"), re.IGNORECASE)
         )
-        or not (listed or _greeted(name, text, after=span.end))
+        or not listed
+        or words[-1] in BUSINESS_WORDS
+        or (
+            text[text.rfind("\n", 0, span.start) + 1 : span.start].strip(" \t#*-•>")
+            and _WRAPPED_STREET.match(text, below)
+        )
     ):
         return [span]
     end = span.start + cut
