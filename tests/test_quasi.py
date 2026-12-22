@@ -426,7 +426,11 @@ PLACES = {
 
 def _places(**kw):
     return Pseudonymiser(
-        store={}, key=b"k" * 32, places=PLACES, policy=Policy.default(actions={"POSTCODE_CITY": "generalise"}), **kw
+        store={},
+        key=b"k" * 32,
+        places=PLACES,
+        policy=Policy.default(actions={"POSTCODE_CITY": "generalise"}),
+        **kw,
     )
 
 
@@ -451,9 +455,37 @@ def test_a_town_key_works_and_an_unknown_place_is_replaced_by_a_surrogate():
 
 def test_generalise_needs_a_hierarchy():
     with pytest.raises(ValueError, match="places="):
-        Pseudonymiser(store={}, policy=Policy.default(actions={"POSTCODE_CITY": "generalise"}))
+        Pseudonymiser(
+            store={}, policy=Policy.default(actions={"POSTCODE_CITY": "generalise"})
+        )
 
 
 def test_generalise_applies_to_places_only():
     with pytest.raises(ValueError):
         Policy.default(actions={"DATE": "generalise"})
+
+
+# --------------------------------------------------------------------------- nyms#135
+
+
+@pytest.mark.parametrize("text", ["Mødet 12.03.2024", "Tlf. 12.03.24.56"])
+def test_a_shifted_date_a_stage_2_detector_reads_as_a_phone_round_trips(text):
+    import re as _re
+
+    from nyms import Pseudonymiser
+    from nyms.detect import default_detectors
+    from nyms.policy import Policy
+    from nyms.spans import Span
+
+    def phones_everywhere(t):  # a model that takes any dotted number for a phone
+        for m in _re.finditer(r"\d{2}\.\d{2}\.\d{2,4}", t):
+            yield Span(m.start(), m.end(), "PHONE", m.group(0), 0.9, "stub")
+
+    no_phone = [d for d in default_detectors() if d.entity_type != "PHONE"]
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, policy=Policy.narrative(),
+        detectors=no_phone, post_detectors=[phones_everywhere],
+    )  # fmt: skip
+    out = p.pseudonymise(text).text
+    assert "12.03.2" not in out, out  # still moved
+    assert p.reidentify(out).text == text, out

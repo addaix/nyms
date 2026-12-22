@@ -425,12 +425,15 @@ class Pseudonymiser:
         post_replacements: list[tuple[Span, str]] = []
         if self.post_detectors:
             # a span that runs over a token of stage 1 keeps only what is outside it, so no
-            # token is ever stored as part of a value (it would not come back)
+            # token is ever stored as part of a value (it would not come back); a value
+            # stage 1 moved (a shifted date) is shielded the same way: replaced, it would
+            # come back as moved, never as it was (#135)
             # only tokens nyms issued: a bracketed label the author wrote may hold a name
             post_raw = _outside_tokens(
                 detect_raw(out, self.post_detectors),
                 out,
-                _new_positions(replacements, transformed) + self._issued_positions(out),
+                _new_positions(replacements + transformed, [])
+                + self._issued_positions(out),
             )
             container_names = {detector_name(d) for d in self._containers}
 
@@ -1066,7 +1069,8 @@ def _tolerant_pattern(
 def _new_positions(
     replacements: list[tuple[Span, str]], transformed: list[tuple[Span, str]]
 ) -> list[tuple[int, int]]:
-    """Where the surrogates of *replacements* sit once both lists have been applied."""
+    """Where the new text of *replacements* sits once both lists have been applied (pass
+    every change as *replacements* for the place of each)."""
     surrogates = {id(span) for span, _ in replacements}
     out, shift = [], 0
     for span, new in sorted(replacements + transformed, key=lambda r: r[0].start):
