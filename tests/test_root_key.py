@@ -1,10 +1,21 @@
 """NYMS_ROOT_KEY: one key per project from one secret, and NYMS_KEY left as it was."""
 
+import base64
+import hashlib
+import random
+import warnings
+
 import pytest
 
-from nyms.keys import derive_project_key, resolve_key
+from nyms.errors import KeyTextError, WeakKeyWarning
+from nyms.keys import (
+    RANDOM_KEY_COMMAND,
+    derive_project_key,
+    looks_typed,
+    resolve_key,
+)
 
-ROOT = bytes(range(32))
+ROOT = hashlib.sha256(b"a root for these tests").digest()
 
 
 @pytest.fixture(autouse=True)
@@ -29,7 +40,7 @@ def test_projects_get_different_stable_keys_from_the_root(monkeypatch, tmp_path)
 
 def test_the_derivation_is_fixed():
     # changing it would change every issued key: this value must never move
-    assert derive_project_key(ROOT, "a").hex() == (
+    assert derive_project_key(bytes(range(32)), "a").hex() == (
         "9cf0049dd9c00acd6b2ac21082d47dec92498b2aef7b8292b193b796d2611ff8"
     )
 
@@ -136,7 +147,7 @@ def test_a_key_file_that_appeared_after_the_root_is_refused(monkeypatch, tmp_pat
     assert resolve_key("p") == key
 
 
-OTHER = bytes(range(32, 64))
+OTHER = hashlib.sha256(b"another root").digest()
 
 
 def _marker(tmp_path, project="p"):
@@ -325,3 +336,69 @@ def test_a_folder_written_under_another_root_says_so_on_the_way_back(
         back = reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=q)
     assert back["mapping"] == "other key"
     assert "mette@example.com" in (tmp_path / "back" / "a.txt").read_text()
+
+
+TYPED = [
+    "00112233445566778899aabbccddeeff",
+    bytes(range(32)).hex(),
+    "0123456789abcdeffedcba9876543210",
+    b"Tr0ub4dor3Xy2026".hex(),
+    base64.b64encode(b"correct horse\tbattery\r\nstaple\n").decode(),
+    "a" * 32,
+    "0123456789abcdef" * 2,
+    "deadbeef" * 8,
+    "passwordpasswordpassword",
+    "CorrectHorseBatteryStaple123",
+    "correcthorsebatterystaplecorrect",
+    "mycompanyrootkeyproduction2026==",
+    b"correct horse battery".hex(),
+    base64.b64encode(b"correct horse battery").decode(),
+    base64.b64encode(b"correcthorsebattery1").decode(),
+    base64.b64encode("rødgrød med fløde på".encode()).decode(),
+]
+
+
+@pytest.mark.parametrize("text", TYPED)
+@pytest.mark.parametrize("name", ["NYMS_ROOT_KEY", "NYMS_KEY"])
+def test_a_typed_key_warns_and_names_the_command(monkeypatch, name, text):
+    monkeypatch.setenv(name, text)
+    with pytest.warns(WeakKeyWarning) as caught:
+        key = resolve_key("p")
+    assert caught[0].filename == __file__  # it points at the caller
+    message = str(caught[0].message)
+    assert name in message and RANDOM_KEY_COMMAND in message
+    assert text not in message
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        assert resolve_key("p") == key  # it warns, and changes nothing
+
+
+def test_a_passphrase_as_a_root_is_refused_with_the_command(monkeypatch):
+    monkeypatch.setenv("NYMS_ROOT_KEY", "correct horse battery")
+    with pytest.raises(KeyTextError, match="NYMS_ROOT_KEY") as e:
+        resolve_key("p")
+    assert RANDOM_KEY_COMMAND in str(e.value) and "horse" not in str(e.value)
+    # a model that calls the server is not told how to make a key
+    from nyms.mcp_server import _guarded
+
+    with pytest.raises(ValueError) as told:
+        _guarded(resolve_key)("p")
+    assert str(told.value) == "the project's key cannot be read"
+
+
+def test_a_random_key_never_warns():
+    drawn = random.Random(172)
+    for _ in range(2000):
+        key = drawn.randbytes(32)
+        in_hex = key.hex()
+        in_base64 = base64.b64encode(key).decode()
+        again = base64.b64encode(in_hex.encode()).decode()
+        for text in (in_hex, in_hex.upper(), in_base64, again, f" {in_hex}\n"):
+            assert not looks_typed(text), text
+
+
+def test_a_random_root_gives_no_warning(monkeypatch):
+    monkeypatch.setenv("NYMS_ROOT_KEY", random.Random(1).randbytes(32).hex())
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        resolve_key("p")

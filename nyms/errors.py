@@ -21,5 +21,14 @@ class MappingChangedWarning(UserWarning):
     or set aside since) or another key: check what came back."""
 
 
+class KeyTextError(ValueError):
+    """The text of a key is neither hex nor base64."""
+
+
+class WeakKeyWarning(UserWarning):
+    """The key or root key in the environment may have been typed: it could be guessed from what a
+    pseudonymised folder carries. Make a random one."""
+
+
 class OtherRootKeyError(ValueError):
     """The root key set now is another one than the project was keyed by."""

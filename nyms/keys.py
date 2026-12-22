@@ -43,16 +43,25 @@ import hmac
 import os
 import re
 import secrets
+import warnings
 from functools import lru_cache
 from pathlib import Path
 
-from nyms.errors import OtherRootKeyError
+from nyms.errors import KeyTextError, OtherRootKeyError, WeakKeyWarning
 
 KEY_BYTES = 32
 DEFAULT_ENV_VAR = "NYMS_KEY"
 DEFAULT_ROOT_ENV_VAR = "NYMS_ROOT_KEY"
 #: shortest root key accepted, in bytes
 MIN_ROOT_KEY_BYTES = 16
+#: what to run for a key nobody can guess
+RANDOM_KEY_COMMAND = 'python -c "import secrets; print(secrets.token_hex(32))"'
+#: a key with fewer different bytes than this, or fewer different steps from one byte to
+#: the next ("00112233..."), was typed: 16 random bytes have about 15 of each
+MIN_DISTINCT_KEY_BYTES = 9
+#: letters that go from one kind (a, A, 1, +) to another at fewer than this share of their
+#: steps are words: about two steps in three do in random base64
+MIN_KIND_CHANGES = 0.3
 _PROJECT_KEY_CONTEXT = b"nyms project key v1:"
 _SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2**15, 8, 1
 _SCRYPT_MAXMEM = 2**27  # 128 MiB: 128 * r * n bytes plus headroom
@@ -113,7 +122,75 @@ def decode_key(text: str) -> bytes:
     try:
         return base64.b64decode(text, validate=True)
     except (binascii.Error, ValueError) as e:
-        raise ValueError("key text is neither hex nor base64") from e
+        raise KeyTextError("key text is neither hex nor base64") from e
+
+
+def looks_typed(text: str) -> bool:
+    """Whether *text*, a key in hex or base64, looks like one someone typed rather than one
+    a machine drew: few different bytes or a count ("00112233..."), bytes that are readable
+    text, or base64 that reads as words. It does not find every weak key: base64 that mixes
+    its letters as a password does, or text in another encoding than UTF-8, passes. A random
+    one of 32 bytes is taken for typed less than once in ten thousand, one of 16 bytes in
+    base64 about once in 500.
+
+    >>> looks_typed("a" * 32), looks_typed("CorrectHorseBatteryStaple123")
+    (True, True)
+    >>> looks_typed("00112233445566778899aabbccddeeff")
+    True
+    >>> looks_typed("8f1c0b7ad25e4396f0b81d6c3a9e5274")
+    False
+    """
+    text = text.strip()
+    key = decode_key(text)
+    if len(set(key)) < MIN_DISTINCT_KEY_BYTES:
+        return True
+    steps = {(b - a) % 256 for a, b in zip(key, key[1:])}
+    if len(key) >= MIN_ROOT_KEY_BYTES and len(steps) < MIN_DISTINCT_KEY_BYTES:
+        return True
+    try:
+        inner = " ".join(key.decode("utf-8").split())
+    except UnicodeDecodeError:
+        inner = ""
+    if inner and inner.isprintable():
+        try:  # a random key written in hex, and that in base64 again, is still random
+            return len(decode_key(inner)) < MIN_ROOT_KEY_BYTES or looks_typed(inner)
+        except ValueError:
+            return True
+    try:
+        bytes.fromhex(text)
+        return False
+    except ValueError:
+        pass
+
+    def kind(c: str) -> str:
+        return "a" if c.islower() else "A" if c.isupper() else "1" if c.isdigit() else c
+
+    kinds = [kind(c) for c in text.rstrip("=")]
+    changes = sum(a != b for a, b in zip(kinds, kinds[1:]))
+    return changes < MIN_KIND_CHANGES * (len(kinds) - 1)
+
+
+def _decode_env_key(name: str, text: str) -> bytes:
+    """:func:`decode_key` of the environment variable *name*, named when it cannot be read."""
+    try:
+        return decode_key(text)
+    except KeyTextError as e:
+        raise KeyTextError(
+            f"{name}: {e}; to make a random key: {RANDOM_KEY_COMMAND}"
+        ) from e
+
+
+def _warn_if_typed(text: str, name: str) -> None:
+    """Warn when the key in the environment variable *name* looks typed."""
+    if looks_typed(text):
+        warnings.warn(
+            f"{name} may have been typed, not drawn at random: whoever gets a pseudonymised "
+            f"folder could then guess it from the manifest. To make a random key: "
+            f"{RANDOM_KEY_COMMAND} "
+            "(for new projects: what was made under the key set now needs that key)",
+            WeakKeyWarning,
+            stacklevel=3,
+        )
 
 
 def derive_key(passphrase: str, *, salt: bytes, length: int = KEY_BYTES) -> bytes:
@@ -133,7 +210,8 @@ def derive_project_key(root: bytes, project: str) -> bytes:
     """The key of *project* under the root key *root*: HKDF-SHA256 (RFC 5869) with the
     project name as context, so no project's key reveals the root or another project's.
     The name counts without its letter case, since on a case-insensitive disk two spellings
-    are one store.
+    are one store. (Where they are two stores, both have one key; changing that now would
+    change the key of every project with a capital in its name.)
 
     >>> root = bytes(range(32))
     >>> len(derive_project_key(root, "a")), derive_project_key(root, "a") == derive_project_key(root, "b")
@@ -301,7 +379,8 @@ def resolve_key(
     keyed by a passphrase, when a key or salt would be made for a project the root keys,
     when the root is set for such a project and a key file has appeared since, or
     (:class:`~nyms.errors.OtherRootKeyError`) when the root is another one than the project
-    was keyed by.
+    was keyed by. Warns (:class:`~nyms.errors.WeakKeyWarning`) when the environment's key
+    looks typed (:func:`looks_typed`).
     """
     raw = os.environ.get(env_var) if env_var else None
     root = os.environ.get(root_env_var) if env_var and root_env_var else None
@@ -315,7 +394,9 @@ def resolve_key(
             f"what was made under it, or {root_env_var} for one key per project"
         )
     if raw:
-        return decode_key(raw)
+        key = _decode_env_key(env_var, raw)
+        _warn_if_typed(raw, env_var)
+        return key
     path = key_path(project, key_dir=key_dir)
     marker = path.with_name(f"{project}.root")
 
@@ -349,7 +430,8 @@ def resolve_key(
                 f"project {project!r} is keyed by a passphrase: unset {root_env_var} "
                 "and pass the passphrase"
             )
-        key = derive_project_key(decode_key(root), project)
+        key = derive_project_key(_decode_env_key(root_env_var, root), project)
+        _warn_if_typed(root, root_env_var)
         fits = _fits_marker(marker, key)
         if create and fits is None:
             _mark_rooted(marker, key)

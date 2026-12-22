@@ -34,6 +34,7 @@ from functools import wraps
 from pathlib import Path
 
 from nyms import tools
+from nyms.errors import KeyTextError
 from nyms.keys import _check_project_name
 
 #: Tools every server has; and the ones added only when a ``root`` is configured.
@@ -93,6 +94,7 @@ _SAFE_ERRORS = {
     PermissionError: "path is outside the allowed root",
     FileNotFoundError: "no such file under the root",
     UnicodeDecodeError: "the file is not UTF-8 text",
+    KeyTextError: "the project's key cannot be read",  # how to make one is the host's
     ValueError: None,  # our own messages (size caps) pass through
 }
 
