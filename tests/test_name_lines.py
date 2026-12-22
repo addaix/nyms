@@ -94,3 +94,19 @@ def test_many_lines_take_linear_time():
 
     seconds(50)
     assert seconds(1600) < 12 * seconds(400) + 0.5
+
+
+@pytest.mark.parametrize("tail", [", formand", " 23 45 67 89", ": til stede", ". Han kom."])
+def test_a_name_that_opens_the_next_line_is_another_person(tail):
+    p, text = _p(), f"Anne-Marie Holm Berg\nIb Dahl{tail}\nIb Dahl"
+    out = p.pseudonymise(text).text
+    assert out.startswith("[PERSON_1]\n[PERSON_2]") and out.endswith("\n[PERSON_2]")
+    assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("label", ["Tlf.", "Telefon", "Mobil:", "CVR"])
+def test_a_label_after_a_name_on_its_line_is_no_part_of_it(label):
+    p, number = _p(), "10150817" if label == "CVR" else "23456789"
+    out = p.pseudonymise(f"Jan Jensen\t{label} {number}\nJensens bil.").text
+    assert out.startswith("[PERSON_1]\t") and out.endswith("\n[PERSON_1]s bil.")
+    assert number not in out

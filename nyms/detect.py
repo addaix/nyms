@@ -335,6 +335,8 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
     starts = [start for _, start in cuts]
     ended = []
     for s in names:
+        if (label := _LABEL_AFTER.search(s.text)) and not s.detector.startswith("known_"):
+            s = replace(s, end=s.start + label.start(), text=s.text[: label.start()], value=None)
         i = bisect_left(starts, s.start + 1)
         if i < len(cuts) and cuts[i][1] < s.end:
             kept = _TRAILING.sub("", text[s.start : cuts[i][0]])
@@ -405,8 +407,8 @@ def _line_by_line(span: Span, text: str) -> list[Span]:
         return replace(span, start=start, end=end, text=text[start:end], value=None)
 
     def whole(line: tuple[int, int, str]) -> tuple[int, int] | None:
-        """Where the full name that is all of *line* stands."""
-        m = _NAME_LINE.fullmatch(line[2])
+        """Where the full name that *line* is, or opens with, stands."""
+        m = _NAME_LINE.match(line[2])
         return (line[0] + m.start("name"), line[0] + m.end("name")) if m and _is_full_name(m["name"]) else None  # fmt: skip
 
     out, sure = [], span.score >= WEAK_SCORE
@@ -451,7 +453,7 @@ def _company_below_name(
 
 
 def _is_full_name(name: str) -> bool:
-    """Whether *name*, all of its line, is a person's: a listed first name, then a surname."""
+    """Whether *name*, on a line of its own, is a person's: a listed first name, then a surname."""
     words = [w.casefold().rstrip(".") for w in name.split() if not re.fullmatch(_PARTICLE, w)]
     return (
         words[0].split("-")[0] in bundled_first_names()
@@ -1219,10 +1221,11 @@ BUSINESS_WORDS = frozenset(
 )
 
 
-#: A line that is a full name and nothing else ("- Bent Hansen,").
+#: A line that is a full name, alone or before a mark or a number ("- Bent Hansen, formand",
+#: "Bent Hansen 23 45 67 89").
 _NAME_LINE = re.compile(
     rf"[ \t]*(?:[-*•][ \t]+)?(?P<name>{_CAP_WORD}(?:{_HSPACE}(?:{_PARTICLE}{_HSPACE})?"
-    rf"(?:{_CAP_WORD}|[{_UC}]\.)){{0,3}}{_HSPACE}(?:{_PARTICLE}{_HSPACE})?{_CAP_WORD})[ \t]*[,;.]?[ \t\r]*"
+    rf"(?:{_CAP_WORD}|[{_UC}]\.)){{0,3}}{_HSPACE}(?:{_PARTICLE}{_HSPACE})?{_CAP_WORD})[ \t]*(?=[,;:.(+\d\r]|$)"
 )
 #: The start of a line that says how to reach the person above.
 _CONTACT_LINE = re.compile(
@@ -1342,6 +1345,8 @@ _AFTER_PARTICLE = re.compile(r"(?<=\s)(?:da|af)\s$")
 _TRAILING = re.compile(rf"(?:\s+{_PARTICLE})*\s*$")
 #: "20261014", a date without its marks.
 _PLAIN_DATE = re.compile(r"(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])")
+#: A label read as the last word of the name before it ("Jan Jensen\\tTlf. 23 45 67 89").
+_LABEL_AFTER = re.compile(r"\s+(?:tlf|telefon|mobil|cvr|cpr)$", re.IGNORECASE)
 #: Between a name and the number after it: a blank, a comma, a line break.
 _NAME_GAP = re.compile(r"(?:[,:]?[ \t\xa0]{1,2}|[ \t]?\n)$")
 #: What a listed first name alone scores.
