@@ -24,6 +24,7 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 | [`NOT_NAMES`](#nyms.lexicon.NOT_NAMES)                    | what a trimmed piece loses at its ends                                                                                                                                                                                                                                                            |
 | [`PRONOUNS`](#nyms.lexicon.PRONOUNS)                     | Pronouns and indefinites, English and Danish ("I" is also the Danish plural you).                                                                                                                                                                                                                 |
 | [`ROLE_NOUNS`](#nyms.lexicon.ROLE_NOUNS)                   | Generic role nouns of forms and letters ("Customer", "IT manager", "Kunden").                                                                                                                                                                                                                     |
+| [`STATUS_WORDS`](#nyms.lexicon.STATUS_WORDS)                 | never the surname a wide gap is read over for.                                                                                                                                                                                                                                                    |
 | [`JOINING_WORDS`](#nyms.lexicon.JOINING_WORDS)                | What a model takes for a person though it names no one (nyms#77, measured in docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is dropped by [`nyms.span_detect.GlinerDetector`](nyms.span_detect.html.md#nyms.span_detect.GlinerDetector). |
 | [`PERSON_LOWER_CASE_STOP_WORDS`](#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS) | a model's PERSON span made only of these, written in lower case, is noise (nyms#98).                                                                                                                                                                                                              |
 
@@ -121,6 +122,14 @@ back in lower case through [`PERSON_LOWER_CASE_STOP_WORDS`](#nyms.lexicon.PERSON
 Generic role nouns of forms and letters (“Customer”, “IT manager”, “Kunden”). Left out
 because they are also surnames: partner, dommer, klager, kunde, leder, chef, guest, owner,
 person, sender.
+
+### nyms.lexicon.STATUS_WORDS *= frozenset({'absent', 'active', 'afbud', 'afvist', 'approved', 'attended', 'barsel', 'betalt', 'closed', 'done', 'drift', 'due', 'ferie', 'finance', 'frameldt', 'fravær', 'fri', 'færdig', 'godkendt', 'holiday', 'inactive', 'ja', 'køb', 'lager', 'leave', 'lukket', 'løn', 'mangler', 'maybe', 'måske', 'mødt', 'nej', 'ok', 'open', 'orlov', 'paid', 'pending', 'present', 'rask', 'rejected', 'sales', 'salg', 'sick', 'syg', 'tilmeldt', 'ubetalt', 'udeblevet', 'unpaid', 'yes', 'åben'})*
+
+never the
+surname a wide gap is read over for.
+
+* **Type:**
+  What a cell beside a name says of the person (”Anne  Ja”, ”Peter  Betalt”)
 
 ### nyms.lexicon.name_words(names)
 

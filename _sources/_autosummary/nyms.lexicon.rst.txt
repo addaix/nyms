@@ -16,6 +16,7 @@ nyms.lexicon
       NOT_NAMES
       PRONOUNS
       ROLE_NOUNS
+      STATUS_WORDS
       JOINING_WORDS
       PERSON_LOWER_CASE_STOP_WORDS
    

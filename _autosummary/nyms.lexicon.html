@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=8d9581ea"></script>
+    <script src="../_static/documentation_options.js?v=ba6d0b80"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.71" />
+  <meta name="docsearch:version" content="0.0.72" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -451,10 +451,13 @@ on purpose: rejecting them would leave a real name in clear, which is worse.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.ROLE_NOUNS" title="nyms.lexicon.ROLE_NOUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ROLE_NOUNS</span></code></a></p></td>
 <td><p>Generic role nouns of forms and letters (&quot;Customer&quot;, &quot;IT manager&quot;, &quot;Kunden&quot;).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.JOINING_WORDS" title="nyms.lexicon.JOINING_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JOINING_WORDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.STATUS_WORDS" title="nyms.lexicon.STATUS_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STATUS_WORDS</span></code></a></p></td>
+<td><p>never the surname a wide gap is read over for.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.JOINING_WORDS" title="nyms.lexicon.JOINING_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JOINING_WORDS</span></code></a></p></td>
 <td><p>What a model takes for a person though it names no one (nyms#77, measured in docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is dropped by <a class="reference internal" href="nyms.span_detect.html#nyms.span_detect.GlinerDetector" title="nyms.span_detect.GlinerDetector"><code class="xref py py-class docutils literal notranslate"><span class="pre">nyms.span_detect.GlinerDetector</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS" title="nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS" title="nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></code></a></p></td>
 <td><p>a model's PERSON span made only of these, written in lower case, is noise (nyms#98).</p></td>
 </tr>
 </tbody>
@@ -591,6 +594,18 @@ because they are also surnames: partner, dommer, klager, kunde, leder, chef, gue
 person, sender.</p>
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.lexicon.STATUS_WORDS">
+<span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">STATUS_WORDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'absent',</span> <span class="pre">'active',</span> <span class="pre">'afbud',</span> <span class="pre">'afvist',</span> <span class="pre">'approved',</span> <span class="pre">'attended',</span> <span class="pre">'barsel',</span> <span class="pre">'betalt',</span> <span class="pre">'closed',</span> <span class="pre">'done',</span> <span class="pre">'drift',</span> <span class="pre">'due',</span> <span class="pre">'ferie',</span> <span class="pre">'finance',</span> <span class="pre">'frameldt',</span> <span class="pre">'fravær',</span> <span class="pre">'fri',</span> <span class="pre">'færdig',</span> <span class="pre">'godkendt',</span> <span class="pre">'holiday',</span> <span class="pre">'inactive',</span> <span class="pre">'ja',</span> <span class="pre">'køb',</span> <span class="pre">'lager',</span> <span class="pre">'leave',</span> <span class="pre">'lukket',</span> <span class="pre">'løn',</span> <span class="pre">'mangler',</span> <span class="pre">'maybe',</span> <span class="pre">'måske',</span> <span class="pre">'mødt',</span> <span class="pre">'nej',</span> <span class="pre">'ok',</span> <span class="pre">'open',</span> <span class="pre">'orlov',</span> <span class="pre">'paid',</span> <span class="pre">'pending',</span> <span class="pre">'present',</span> <span class="pre">'rask',</span> <span class="pre">'rejected',</span> <span class="pre">'sales',</span> <span class="pre">'salg',</span> <span class="pre">'sick',</span> <span class="pre">'syg',</span> <span class="pre">'tilmeldt',</span> <span class="pre">'ubetalt',</span> <span class="pre">'udeblevet',</span> <span class="pre">'unpaid',</span> <span class="pre">'yes',</span> <span class="pre">'åben'})</span></span><a class="headerlink" href="#nyms.lexicon.STATUS_WORDS" title="Link to this definition">#</a></dt>
+<dd><p>never the
+surname a wide gap is read over for.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>What a cell beside a name says of the person (”Anne  Ja”, ”Peter  Betalt”)</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.lexicon.name_words">
 <span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">name_words</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">names</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/lexicon.html#name_words"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.lexicon.name_words" title="Link to this definition">#</a></dt>
@@ -667,6 +682,7 @@ are taken out of them.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS"><code class="docutils literal notranslate"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.PRONOUNS"><code class="docutils literal notranslate"><span class="pre">PRONOUNS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.ROLE_NOUNS"><code class="docutils literal notranslate"><span class="pre">ROLE_NOUNS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.STATUS_WORDS"><code class="docutils literal notranslate"><span class="pre">STATUS_WORDS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.name_words"><code class="docutils literal notranslate"><span class="pre">name_words()</span></code></a></li>
 </ul>
   </nav></div>
