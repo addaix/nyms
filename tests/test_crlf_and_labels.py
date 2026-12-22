@@ -6,6 +6,7 @@ import re
 import pytest
 
 from nyms import Pseudonymiser
+from nyms.policy import Policy
 
 
 def _ps():
@@ -328,3 +329,75 @@ def test_an_alias_with_a_leading_space_is_grouped_as_the_word_it_matches():
     p.mapping.alias("ORG", "Acme A/S", " Nord")
     p.mapping.alias("ORG", "Nordlys Holding ApS", "Nord Holding")
     assert p.reidentify("Nord Holding betaler.").text == "Nordlys Holding ApS betaler."
+
+
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+@pytest.mark.parametrize(
+    "texts",
+    [
+        ["Anne  Berg kom."],
+        ["Anne  Berg ringede. Anne Berg kom."],  # was two people, one of them doubled
+        ["Anne Berg kom.", "Anne   Berg ringede."],
+        ["Anne Marie  Berg kom.", "Mette H.  Berg kom."],
+        ["Anne  Berg Jensen ringede. Anne Berg Jensen kom."],
+        ["Hr. Anne  von Berg kom."],
+        ["ANNE  BERG", "Anne\t Bergs bil."],
+    ],
+)
+def test_a_wide_gap_inside_a_name_does_not_split_it(texts, policy):
+    """nyms#125: the surname after two spaces stayed in clear, or came back doubled."""
+    ps = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, policy=getattr(Policy, policy)(), names=[]
+    )
+    for text in texts:
+        out = ps.pseudonymise(text).text
+        assert not re.search(r"Anne|Berg|Marie|Mette|Jensen", out, re.IGNORECASE), out
+        assert ps.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        "Anne Berg  Partner",
+        "Anne Berg  Mette Holm",
+        "Anne  Mette",
+        "Anne  Advokat",
+        "Anne  Telefon: 12345678",
+        "Anne  Januar",
+    ],
+)
+def test_two_columns_of_a_table_are_not_one_name(row):
+    found = {s.text for s in _ps().detect(row)}
+    assert row.split(":")[0] not in found
+    assert row.split("  ")[0] in found
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mette\r\nHolm ringede.",  # the only line end is inside the name
+        "Mette\r\nHolm ringede. Mette Holm kom.",
+        "Vestergade 12,\r\n8000 Aarhus C",
+        "Mette\nHolm ringede.",
+    ],
+)
+def test_a_line_end_inside_a_value_comes_back_as_it_was(text):
+    ps = _ps()
+    out = ps.pseudonymise(text).text
+    assert "\n" not in out
+    assert ps.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "text, token",
+    [
+        ("Jens  Baggesens Vej 12", "[ADDRESS_1]"),
+        ("Anne  Berg\nVestergade 12, 8000 Aarhus C", "[ADDRESS_1]"),
+        ("Anne  Berg ApS skrev.", "[ORG_1]"),
+    ],
+)
+def test_an_address_or_a_company_after_a_wide_gap_keeps_its_words(text, token):
+    ps = _ps()
+    out = ps.pseudonymise(text).text
+    assert not re.search("12|Berg|ApS", out) and token in out
+    assert ps.reidentify(out).text == text

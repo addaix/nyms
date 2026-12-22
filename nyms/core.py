@@ -537,7 +537,11 @@ class Pseudonymiser:
                 for k in post_kept
                 if k.detector not in ("known_values", "surrogates", *container_names)
             ]
-        forms = self._surface_forms([*replacements, *post_replacements])
+        forms = self._surface_forms(
+            [*replacements, *post_replacements],
+            # the output shows its line ends itself, unless every one was inside a value
+            line_end="\r\n" if crlf and "\n" not in out else "\n",
+        )
         key = _digest(out)
         prev = self._forms.pop(key, None)
         if prev is not None and prev != forms:
@@ -685,14 +689,15 @@ class Pseudonymiser:
         return out, unread, inner
 
     def _surface_forms(
-        self, replacements: list[tuple[Span, str]]
+        self, replacements: list[tuple[Span, str]], *, line_end: str = "\n"
     ) -> dict[str, list[str]]:
         """``{surrogate: [form, ...]}``: how each occurrence of a value was written, in
         order, for a surrogate whose occurrences were not all written as its stored original
         (``Mette Holm`` once, ``Mette\nHolm`` later: one value, one surrogate). An occurrence
         that stands for the value under another name (a surname alone) gets the original,
         a genitive its form without the suffix. :meth:`reidentify` uses them only when the
-        surrogate occurs as many times as it has forms, so each lines up with its own."""
+        surrogate occurs as many times as it has forms, so each lines up with its own.
+        A form is written with *line_end* where the value had a line break."""
         forms: dict[str, list[str]] = {}
         for s, _ in sorted(replacements, key=lambda r: r[0].start):
             sur, suffix = self._surrogate_for(s)
@@ -705,7 +710,8 @@ class Pseudonymiser:
                 else s.text
             )
             same = normalise(s.entity_type, surface) == rec.normalised
-            forms.setdefault(sur, []).append(surface.strip() if same else rec.original)
+            form = surface.strip() if same else rec.original
+            forms.setdefault(sur, []).append(form.replace("\n", line_end))
         return {
             sur: fs
             for sur, fs in forms.items()
