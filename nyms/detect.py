@@ -1048,45 +1048,46 @@ def addresses_below_names(found: list[Span], text: str) -> list[Span]:
 def names_before_values(
     found: list[Span], is_hidden: Callable[[Span], bool]
 ) -> list[Span]:
-    """*found* with every guessed name that has a particle ended where it runs into an
-    address, an amount or a date that *is_hidden* ("Mette van der Holm DKK" beside
-    "DKK 500", "Mette von Lund Strandvejen" beside "Lund Strandvejen 5"): the longer name
-    would win, and leave the number in clear (nyms#177)."""
-    values = [
+    """*found* with every guessed name that has two particles ended where it runs into an
+    address, an amount, a date or a firm that *is_hidden* ("Mette van der Holm DKK" beside
+    "DKK 500"): the longer name would win, and leave the number in clear (nyms#177). Not at
+    one that gives way to what else was read there ("Holm 2100" of "Mette van der Holm 2100
+    København"), or the surname would stay in clear."""
+    names = [
         s
         for s in found
-        if s.entity_type in ("ADDRESS", "AMOUNT", "DATE") and is_hidden(s)
+        if s.entity_type == "PERSON" and _HAS_TWO_PARTICLES.search(s.text)
     ]
-    if not values:
+    if not names:
         return found
+    values = [s for s in found if s.entity_type != "PERSON"]
     near = _touching(values)
-    # one that gives way to another ("Goes Vej 3" before "3 March 1999") ends no name
-    values = [
+    ends = [
         v
         for v in values
-        if default_priority(v)
-        == min(default_priority(o) for o in near(v.start, v.end))
+        if v.entity_type in ("ADDRESS", "AMOUNT", "DATE", "ORG")
+        and is_hidden(v)
+        and default_priority(v) == min(map(default_priority, near(v.start, v.end)))
     ]
-    near = _touching(values)
+    near = _touching(ends)
     known = {s.text for s in found if s.detector == "known_values"}
+    guessed = {id(s) for s in names if (s.value or s.text) not in known}
 
-    def ended(s: Span) -> Span:
-        if (
-            s.entity_type != "PERSON"
-            or (s.value or s.text) in known
-            or not _HAS_PARTICLE.search(s.text)
-        ):
+    def ended(s: Span) -> Span | None:
+        if id(s) not in guessed:
             return s
         starts = [
             v.start for v in near(s.start, s.end) if s.start < v.start < s.end < v.end
         ]
         if not starts:
             return s
-        name = _TRAILING.sub("", s.text[: min(starts) - s.start])
+        name = _TRAILING.sub("", " " + s.text[: min(starts) - s.start])[1:]
         name = _PARTICLE_BELOW.sub("", name)
+        if not name:  # "de la Cours Vej" beside "Cours Vej 7"
+            return None
         return replace(s, end=s.start + len(name), text=name, value=None)
 
-    return [ended(s) for s in found]
+    return [e for s in found if (e := ended(s)) is not None]
 
 
 def _number_after_name(found: list[Span], text: str) -> list[Span]:
@@ -2035,7 +2036,10 @@ def _heuristic_score(m: re.Match):
     first_name = words[0].casefold() in bundled_first_names()
     if words[0].casefold() in HEADING_WORDS:
         return False
-    if _HAS_TWO_PARTICLES.search(m.group("name")):
+    if (
+        _HAS_TWO_PARTICLES.search(m.group("name"))
+        and words[0].casefold() not in JOB_WORDS | FORM_WORDS | BUSINESS_WORDS
+    ):
         return 0.5
     # A heading word at the end is also a surname often enough (Price, Parent, Reading,
     # Order): it makes a heading only on a line or label of its own, or in three words or
@@ -2057,11 +2061,10 @@ _STREET_ONLY = re.compile(
 _AFTER_PARTICLE = re.compile(r"(?<=\s)(?:da|af)\s$")
 #: White space and particles a name cannot end with.
 _TRAILING = re.compile(rf"(?:\s+{_PARTICLE})*\s*$")
-_HAS_PARTICLE = re.compile(rf"\s{_PARTICLE}\s")
 #: "\nVan" of "Peter de la Cour\nVan der Goes Vej 3" opens the street, once its rest is one.
 _PARTICLE_BELOW = re.compile(rf"\s*\n\s*(?i:{_PARTICLE})\Z")
-#: Two particles in a row stand in a name ("Zorb van der Quist"), in no heading or sentence.
-_HAS_TWO_PARTICLES = re.compile(rf"\s{_TWO_PARTICLES}\s")
+#: Two particles in a row stand in a name ("Zorb van der Quist"), hardly ever in a heading.
+_HAS_TWO_PARTICLES = re.compile(rf"(?<!\S){_TWO_PARTICLES}\s")
 #: "20261014", a date without its marks.
 _PLAIN_DATE = re.compile(r"(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])")
 #: A label read as the last word of the name before it ("Jan Jensen\\tTlf. 23 45 67 89").

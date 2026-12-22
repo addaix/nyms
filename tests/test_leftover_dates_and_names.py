@@ -114,6 +114,14 @@ def test_a_decimal_before_a_date_is_no_day(policy):
     assert p.reidentify(out).text == text
 
 
+def test_a_shorter_list_stored_before_takes_no_day_of_a_longer_one():
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=Policy.strict())
+    p.pseudonymise("Open 5 and 7 March")
+    out = p.pseudonymise("Open 3, 5 and 7 March")
+    assert out.text == "Open [DATE_2]"
+    assert p.reidentify(out.text).text == "Open 3, 5 and 7 March"
+
+
 def test_a_denied_date_beside_a_list_is_still_replaced():
     policy = Policy.default(deny=["7 march 2024"])
     p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=policy)
@@ -167,16 +175,37 @@ def test_a_surname_with_two_particles_is_replaced_whole(policy, text, out):
             "[PERSON_1]\nVan der [ADDRESS_1]",
         ),
         ("Mette van der Holm Lund Strandvejen 5", "[PERSON_1] van der [ADDRESS_1]"),
-        ("Mette von Lund Strandvejen 5", "[PERSON_1] von [ADDRESS_1]"),
         ("Mette Holm\nde la Cours Vej 7", "[PERSON_1]\nde la [ADDRESS_1]"),
         ("Mette van der Holm DKK 500", "[PERSON_1] [AMOUNT_1]"),
-        ("12 Baker Street Nordisk van der Byg ApS", "[ADDRESS_1] [PERSON_1] [ORG_1]"),
+        ("Peter Holm van der Lund & Berg A/S", "[PERSON_1] van der [ORG_1]"),
+        ("12 Baker Street Nordisk van der Byg ApS", "[ADDRESS_1] [PERSON_1] van der [ORG_1]"),
         ("Van der Goes Vej 3 March 1999", "[PERSON_1] [DATE_1]"),
         ("Mette van der Holm\nMay 3, 2024", "[PERSON_1]\n[DATE_1]"),
     ],
 )
-def test_a_name_with_a_particle_ends_where_another_value_starts(text, out):
+def test_a_name_with_two_particles_ends_where_another_value_starts(text, out):
     assert _run(text, "strict") == out
+
+
+def test_a_street_below_a_known_name_keeps_its_number_hidden():
+    out = _run("Mette Holm\nde la Cours Vej 7", "strict", "Mette Holm")
+    assert out == "[PERSON_1]\nde la [ADDRESS_1]"
+
+
+@POLICIES
+@pytest.mark.parametrize(
+    "name", ["Mette von Holm", "Mette de Lund", "Mette van der Holm"]
+)
+@pytest.mark.parametrize(
+    "rest", [" 2100 København", "\n8000 Aarhus C", " 3. marts 2024", " 20 12 34 56"]
+)
+def test_a_surname_that_could_be_a_street_stays_hidden(policy, name, rest):
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, policy=getattr(Policy, policy)()
+    )
+    out = p.pseudonymise(name + rest).text
+    assert "Holm" not in out and "Lund" not in out
+    assert p.reidentify(out).text == name + rest
 
 
 def test_a_name_does_not_end_at_a_date_that_stays():
@@ -209,6 +238,7 @@ def test_many_replaced_lists_are_read_in_linear_time():
             None,
         ),
         ("strict", [], "Open 3,5,6 and 7 March", "Open 3,5,6 and [DATE_1]", None),
+        ("default", [], "Costa de la Luz er varm", "[PERSON_1] er varm", None),
         (
             "default",
             ["Mette Vexholt"],

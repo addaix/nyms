@@ -658,7 +658,9 @@ class Pseudonymiser:
         }
         if not parts:
             return raw
-        near = _touching([*raw, *detect_raw(text, self._known(self.names))])
+        # a shorter list stored before ("5 and 7 March") holds no day of this one
+        known = detect_raw(text, self._known(self.names))
+        near = _touching([*raw, *(s for s in known if s.entity_type != "DATE")])
         out, end = [], 0  # where the last widened date ended: two never share a day
         for s in sorted(raw, key=lambda s: s.start):
             if id(s) in parts and all(
