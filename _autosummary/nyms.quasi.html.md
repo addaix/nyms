@@ -65,7 +65,7 @@ caller, which tokenises it (fail closed, see [`nyms.core.Pseudonymiser`](nyms.co
 | [`looks_like_code`](#nyms.quasi.looks_like_code)(text, span)                      | Whether an amount span follows a letter or digit and a hyphen (`ABC-1250 kr`, `2023-500 kr`): part of a reference, not an amount to scale.                                                                                                                                                                                                                                                        |
 | [`mask_text`](#nyms.quasi.mask_text)(text[, keep, char])                    | *text* with every letter and digit but the last *keep* replaced by *char*, separators left where they are; `None` when it holds none to mask, or when *keep* would leave nothing hidden (<br/><br/>```<br/>``<br/>```<br/><br/>keep >= \`\` the number of letters and digits): the caller tokenises it. The output has the input's length and shape; for an e-mail the caller collapses the runs. |
 | [`parse_date_text`](#nyms.quasi.parse_date_text)(text)                            | `(date, form)` for a date written in one of the detector's forms, else `None`.                                                                                                                                                                                                                                                                                                                    |
-| [`range_parts`](#nyms.quasi.range_parts)(text, start, end)                    | `(start, end)` of a bare day number written next to the date at `text[start:end]` as the other end of a range or list ("3-5 March", "3 and 5 March", "March 3-5"): it is the same kind of value and must not stay when the date moves.                                                                                                                                                            |
+| [`range_parts`](#nyms.quasi.range_parts)(text, start, end)                    | `(start, end)` of every bare day number written before or after the date at `text[start:end]` in one range or list with it ("3-5 March", "3, 5 and 7 March", "March 3-5"), those before it first, nearest first on each side: they are the same kind of value and must not stay when the date moves.                                                                                              |
 | [`render_date`](#nyms.quasi.render_date)(d, form, \*[, level])                | *d* written the way *form* (from [`parse_date_text()`](#nyms.quasi.parse_date_text)) was; `None` if it cannot be (a date with no year asked for at year level).                                                                                                                                                                                                                   |
 | [`scale_amount_text`](#nyms.quasi.scale_amount_text)(text, factor, \*[, divide])    | *text* (an amount: `12.500 kr.`, `DKK 1.250,50`, `$3,400`) with its number multiplied by *factor* (divided with *divide*), written in the same format: currency, separators and number of decimals as they were.                                                                                                                                                                                  |
 | [`scale_amounts`](#nyms.quasi.scale_amounts)(text, factor, \*[, divide, spans]) | Every amount in *text* scaled: `(new text, how many)`.                                                                                                                                                                                                                                                                                                                                            |
@@ -324,9 +324,10 @@ True
 
 ### nyms.quasi.range_parts(text, start, end)
 
-`(start, end)` of a bare day number written next to the date at
-`text[start:end]` as the other end of a range or list (“3-5 March”, “3 and 5 March”,
-“March 3-5”): it is the same kind of value and must not stay when the date moves.
+`(start, end)` of every bare day number written before or after the date at
+`text[start:end]` in one range or list with it (“3-5 March”, “3, 5 and 7 March”,
+“March 3-5”), those before it first, nearest first on each side: they are the same kind
+of value and must not stay when the date moves.
 
 ```pycon
 >>> t = "from 3.-5. marts 2023"
@@ -335,6 +336,9 @@ True
 >>> t = "March 3-5, 2023"
 >>> [t[a:b] for a, b in range_parts(t, 0, 7)]
 ['5']
+>>> t = "on 3, 5 and 7 March"
+>>> [t[a:b] for a, b in range_parts(t, 12, 19)]
+['5', '3']
 ```
 
 * **Return type:**

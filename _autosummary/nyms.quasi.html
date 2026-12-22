@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=a01ea66b"></script>
+    <script src="../_static/documentation_options.js?v=04662272"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.84" />
+  <meta name="docsearch:version" content="0.0.85" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -521,7 +521,7 @@ caller, which tokenises it (fail closed, see <a class="reference internal" href=
 <td><p><code class="docutils literal notranslate"><span class="pre">(date,</span> <span class="pre">form)</span></code> for a date written in one of the detector's forms, else <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.range_parts" title="nyms.quasi.range_parts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">range_parts</span></code></a>(text, start, end)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">(start,</span> <span class="pre">end)</span></code> of a bare day number written next to the date at <code class="docutils literal notranslate"><span class="pre">text[start:end]</span></code> as the other end of a range or list (&quot;3-5 March&quot;, &quot;3 and 5 March&quot;, &quot;March 3-5&quot;): it is the same kind of value and must not stay when the date moves.</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">(start,</span> <span class="pre">end)</span></code> of every bare day number written before or after the date at <code class="docutils literal notranslate"><span class="pre">text[start:end]</span></code> in one range or list with it (&quot;3-5 March&quot;, &quot;3, 5 and 7 March&quot;, &quot;March 3-5&quot;), those before it first, nearest first on each side: they are the same kind of value and must not stay when the date moves.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.render_date" title="nyms.quasi.render_date"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render_date</span></code></a>(d, form, *[, level])</p></td>
 <td><p><em>d</em> written the way <em>form</em> (from <a class="reference internal" href="#nyms.quasi.parse_date_text" title="nyms.quasi.parse_date_text"><code class="xref py py-func docutils literal notranslate"><span class="pre">parse_date_text()</span></code></a>) was; <code class="docutils literal notranslate"><span class="pre">None</span></code> if it cannot be (a date with no year asked for at year level).</p></td>
@@ -853,15 +853,19 @@ case, ordinal, year or not) so <a class="reference internal" href="#nyms.quasi.r
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.quasi.range_parts">
 <span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">range_parts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#range_parts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.range_parts" title="Link to this definition">#</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">(start,</span> <span class="pre">end)</span></code> of a bare day number written next to the date at
-<code class="docutils literal notranslate"><span class="pre">text[start:end]</span></code> as the other end of a range or list (“3-5 March”, “3 and 5 March”,
-“March 3-5”): it is the same kind of value and must not stay when the date moves.</p>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(start,</span> <span class="pre">end)</span></code> of every bare day number written before or after the date at
+<code class="docutils literal notranslate"><span class="pre">text[start:end]</span></code> in one range or list with it (“3-5 March”, “3, 5 and 7 March”,
+“March 3-5”), those before it first, nearest first on each side: they are the same kind
+of value and must not stay when the date moves.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">t</span> <span class="o">=</span> <span class="s2">"from 3.-5. marts 2023"</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">t</span><span class="p">[</span><span class="n">a</span><span class="p">:</span><span class="n">b</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">range_parts</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="mi">8</span><span class="p">,</span> <span class="mi">21</span><span class="p">)]</span>
 <span class="go">['3']</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">t</span> <span class="o">=</span> <span class="s2">"March 3-5, 2023"</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">t</span><span class="p">[</span><span class="n">a</span><span class="p">:</span><span class="n">b</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">range_parts</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">7</span><span class="p">)]</span>
 <span class="go">['5']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">t</span> <span class="o">=</span> <span class="s2">"on 3, 5 and 7 March"</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">t</span><span class="p">[</span><span class="n">a</span><span class="p">:</span><span class="n">b</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">range_parts</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">19</span><span class="p">)]</span>
+<span class="go">['5', '3']</span>
 </pre></div>
 </div>
 <dl class="field-list simple">

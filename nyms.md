@@ -1,4 +1,4 @@
-> built 2026-12-22 15:27 UTC from 6b0a83d (main) · nyms 0.0.84. Details: build_info.json
+> built 2026-12-22 16:02 UTC from 5f04ef6 (main) · nyms 0.0.85. Details: build_info.json
 
 # index.html.md
 
@@ -3113,7 +3113,7 @@ caller, which tokenises it (fail closed, see [`nyms.core.Pseudonymiser`](_autosu
 | [`looks_like_code`](_autosummary/nyms.quasi.html.md#nyms.quasi.looks_like_code)(text, span)                      | Whether an amount span follows a letter or digit and a hyphen (`ABC-1250 kr`, `2023-500 kr`): part of a reference, not an amount to scale.                                                                                                                                                                                                                                                        |
 | [`mask_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.mask_text)(text[, keep, char])                    | *text* with every letter and digit but the last *keep* replaced by *char*, separators left where they are; `None` when it holds none to mask, or when *keep* would leave nothing hidden (<br/><br/>```<br/>``<br/>```<br/><br/>keep >= \`\` the number of letters and digits): the caller tokenises it. The output has the input's length and shape; for an e-mail the caller collapses the runs. |
 | [`parse_date_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.parse_date_text)(text)                            | `(date, form)` for a date written in one of the detector's forms, else `None`.                                                                                                                                                                                                                                                                                                                    |
-| [`range_parts`](_autosummary/nyms.quasi.html.md#nyms.quasi.range_parts)(text, start, end)                    | `(start, end)` of a bare day number written next to the date at `text[start:end]` as the other end of a range or list ("3-5 March", "3 and 5 March", "March 3-5"): it is the same kind of value and must not stay when the date moves.                                                                                                                                                            |
+| [`range_parts`](_autosummary/nyms.quasi.html.md#nyms.quasi.range_parts)(text, start, end)                    | `(start, end)` of every bare day number written before or after the date at `text[start:end]` in one range or list with it ("3-5 March", "3, 5 and 7 March", "March 3-5"), those before it first, nearest first on each side: they are the same kind of value and must not stay when the date moves.                                                                                              |
 | [`render_date`](_autosummary/nyms.quasi.html.md#nyms.quasi.render_date)(d, form, \*[, level])                | *d* written the way *form* (from [`parse_date_text()`](_autosummary/nyms.quasi.html.md#nyms.quasi.parse_date_text)) was; `None` if it cannot be (a date with no year asked for at year level).                                                                                                                                                                                                                   |
 | [`scale_amount_text`](_autosummary/nyms.quasi.html.md#nyms.quasi.scale_amount_text)(text, factor, \*[, divide])    | *text* (an amount: `12.500 kr.`, `DKK 1.250,50`, `$3,400`) with its number multiplied by *factor* (divided with *divide*), written in the same format: currency, separators and number of decimals as they were.                                                                                                                                                                                  |
 | [`scale_amounts`](_autosummary/nyms.quasi.html.md#nyms.quasi.scale_amounts)(text, factor, \*[, divide, spans]) | Every amount in *text* scaled: `(new text, how many)`.                                                                                                                                                                                                                                                                                                                                            |
@@ -3372,9 +3372,10 @@ True
 
 ### nyms.quasi.range_parts(text, start, end)
 
-`(start, end)` of a bare day number written next to the date at
-`text[start:end]` as the other end of a range or list (“3-5 March”, “3 and 5 March”,
-“March 3-5”): it is the same kind of value and must not stay when the date moves.
+`(start, end)` of every bare day number written before or after the date at
+`text[start:end]` in one range or list with it (“3-5 March”, “3, 5 and 7 March”,
+“March 3-5”), those before it first, nearest first on each side: they are the same kind
+of value and must not stay when the date moves.
 
 ```pycon
 >>> t = "from 3.-5. marts 2023"
@@ -3383,6 +3384,9 @@ True
 >>> t = "March 3-5, 2023"
 >>> [t[a:b] for a, b in range_parts(t, 0, 7)]
 ['5']
+>>> t = "on 3, 5 and 7 March"
+>>> [t[a:b] for a, b in range_parts(t, 12, 19)]
+['5', '3']
 ```
 
 * **Return type:**
@@ -3703,7 +3707,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'sit', 'hun', 'ham', 'you', 'he', 'she', 'de', 'sin', 'du', 'her', 'din'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'du', 'ham', 'she', 'her', 'you', 'din', 'sit', 'de', 'sin', 'hun', 'he'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3717,7 +3721,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'ours', 'our', 'everyone', 'mig', 'medarbejderen', 'hende', 'visitor', 'myself', 'someone', 'et', 'patient', 'theirs', 'medarbejdere', 'brugere', 'yourselves', 'people', 'visitors', 'kære', 'kunderne', 'clients', 'customers', 'colleague', 'client', 'member', 'navnet', 'your', 'hers', 'jeres', 'enhver', 'kollegaer', 'kunden', 'themselves', 'os', 'lederen', 'department', 'hendes', 'afsenderen', 'or', 'somebody', 'me', 'nobody', 'admin', 'employees', 'himself', 'kunder', 'team', 'ourselves', 'yourself', 'i', 'nogen', 'jeg', 'navn', 'medarbejder', 'yours', 'users', 'recipient', 'applicant', 'customer', 'ansat', 'name', 'brugeren', 'colleagues', 'everybody', 'manager', 'user', 'tenant', 'chefen', 'afsender', 'og', 'patients', 'the', 'members', 'mit', 'dit', 'ansatte', 'anyone', 'applicants', 'sir', 'its', 'dig', 'it', 'his', 'medarbejderne', 'us', 'we', 'vores', 'landlord', 'modtageren', 'bruger', 'madam', 'ingen', 'kolleger', 'brugerne', 'modtager', 'det', 'herself', 'anybody', 'dem', 'managers', 'their', 'jer', 'they', 'kollegaen', 'eller', 'who', 'en', 'administrator', 'him', 'them', 'deres', 'employee', 'and', 'alle', 'a', 'kollega', 'whom', 'staff', 'support'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'yourself', 'staff', 'afsenderen', 'someone', 'theirs', 'me', 'myself', 'name', 'tenant', 'clients', 'admin', 'dig', 'navnet', 'jeg', 'kollegaer', 'medarbejder', 'hende', 'who', 'patients', 'chefen', 'himself', 'mit', 'whom', 'brugeren', 'ansat', 'our', 'brugerne', 'manager', 'ourselves', 'it', 'jer', 'enhver', 'modtageren', 'kolleger', 'client', 'medarbejderne', 'or', 'user', 'medarbejdere', 'kære', 'alle', 'support', 'kollegaen', 'anybody', 'bruger', 'nobody', 'ingen', 'managers', 'og', 'applicant', 'people', 'administrator', 'herself', 'your', 'somebody', 'department', 'a', 'members', 'colleague', 'kunder', 'member', 'nogen', 'users', 'i', 'its', 'kunden', 'visitor', 'lederen', 'medarbejderen', 'eller', 'yours', 'patient', 'their', 'we', 'employee', 'mig', 'brugere', 'everyone', 'them', 'themselves', 'kollega', 'sir', 'ansatte', 'visitors', 'dit', 'hers', 'us', 'customers', 'employees', 'team', 'him', 'hendes', 'vores', 'everybody', 'os', 'applicants', 'his', 'afsender', 'et', 'yourselves', 'recipient', 'madam', 'jeres', 'kunderne', 'modtager', 'they', 'anyone', 'the', 'ours', 'colleagues', 'dem', 'en', 'navn', 'det', 'customer', 'deres', 'landlord', 'and'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4770,18 +4774,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 15:27 UTC** from commit 6b0a83d on branch main, for **nyms 0.0.84** (from pyproject.toml).
+This documentation was built on **2026-12-22 16:02 UTC** from commit 5f04ef6 on branch main, for **nyms 0.0.85** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.84) is behind the latest release on PyPI (0.0.85): `pip install nyms` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 6b0a83d3163e44ba8fcf3efa8e59f92da4bba0a0 |
+| Commit              | 5f04ef6bf8e5cc6b31e142ea0f8552003339858e |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4792,9 +4794,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51095024569                                                                   |
+| Run          | 51102974411                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 6b0a83d3163e44ba8fcf3efa8e59f92da4bba0a0 (in the history of the built commit) |
+| Event commit | 5f04ef6bf8e5cc6b31e142ea0f8552003339858e (in the history of the built commit) |
 
 ## Tools
 
@@ -4819,13 +4821,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.85, newer than the documented version (0.0.84).
+Latest release: 0.0.85, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 6b0a83d3163e44ba8fcf3efa8e59f92da4bba0a0
+git checkout 5f04ef6bf8e5cc6b31e142ea0f8552003339858e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

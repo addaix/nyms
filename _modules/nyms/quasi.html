@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=a01ea66b"></script>
+    <script src="../../_static/documentation_options.js?v=04662272"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.84" />
+  <meta name="docsearch:version" content="0.0.85" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1078,14 +1078,28 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_AFTER_RANGE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">r</span><span class="s2">"^\s*(?:-|–|—|&amp;|and|og|to|til)\s*(\d{1,2})(?:st|nd|rd|th|\.)?(?![\d.,]\d)(?!\w)"</span>
 <span class="p">)</span>
+<span class="c1">#: a day after a comma is one only in a list that goes on to its "and" ("March 3, 5 and 7"):</span>
+<span class="c1">#: "March 3, 12 people" is a count</span>
+<span class="n">_AFTER_LIST</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^,\s*(\d{1,2})(?:st|nd|rd|th|\.)?"</span>
+    <span class="sa">r</span><span class="s2">"(?=((?:,\s*\d{1,2}(?:st|nd|rd|th|\.)?)*,?\s*(?:&amp;|and|og)\s*\d{1,2})(?!\d|[.,]\d|\w))"</span>
+<span class="p">)</span>
+<span class="c1">#: the date such a list follows ends with its month or with a day after it; after a year there</span>
+<span class="c1">#: are only counts ("3 March 2024, 12 and 14 year olds")</span>
+<span class="n">_NO_YEAR</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^\W\d_]\.?\s*(?:\d{1,2}(?:st|nd|rd|th|\.)?)?\Z"</span><span class="p">)</span>
+<span class="c1">#: how far beside a day its neighbour in a range or list may stand, in characters, and how</span>
+<span class="c1">#: far on the "and" of a list is looked for</span>
+<span class="n">_RANGE_REACH</span><span class="p">,</span> <span class="n">_LIST_REACH</span> <span class="o">=</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">120</span>
+<span class="n">LAST_DAY</span> <span class="o">=</span> <span class="mi">31</span>
 
 
 <div class="viewcode-block" id="range_parts">
 <a class="viewcode-back" href="../../_autosummary/nyms.quasi.html#nyms.quasi.range_parts">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">range_parts</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sd">"""``(start, end)`` of a bare day number written next to the date at</span>
-<span class="sd">    ``text[start:end]`` as the other end of a range or list ("3-5 March", "3 and 5 March",</span>
-<span class="sd">    "March 3-5"): it is the same kind of value and must not stay when the date moves.</span>
+<span class="w">    </span><span class="sd">"""``(start, end)`` of every bare day number written before or after the date at</span>
+<span class="sd">    ``text[start:end]`` in one range or list with it ("3-5 March", "3, 5 and 7 March",</span>
+<span class="sd">    "March 3-5"), those before it first, nearest first on each side: they are the same kind</span>
+<span class="sd">    of value and must not stay when the date moves.</span>
 
 <span class="sd">    &gt;&gt;&gt; t = "from 3.-5. marts 2023"</span>
 <span class="sd">    &gt;&gt;&gt; [t[a:b] for a, b in range_parts(t, 8, 21)]</span>
@@ -1093,16 +1107,37 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; t = "March 3-5, 2023"</span>
 <span class="sd">    &gt;&gt;&gt; [t[a:b] for a, b in range_parts(t, 0, 7)]</span>
 <span class="sd">    ['5']</span>
+<span class="sd">    &gt;&gt;&gt; t = "on 3, 5 and 7 March"</span>
+<span class="sd">    &gt;&gt;&gt; [t[a:b] for a, b in range_parts(t, 12, 19)]</span>
+<span class="sd">    ['5', '3']</span>
 <span class="sd">    """</span>
-    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="n">m</span> <span class="o">=</span> <span class="n">_BEFORE_RANGE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">start</span> <span class="o">-</span> <span class="mi">12</span><span class="p">)</span> <span class="p">:</span> <span class="n">start</span><span class="p">])</span>
-    <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
-        <span class="n">base</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">start</span> <span class="o">-</span> <span class="mi">12</span><span class="p">)</span>
-        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">base</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">base</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="mi">1</span><span class="p">)))</span>
-    <span class="n">m</span> <span class="o">=</span> <span class="n">_AFTER_RANGE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">end</span> <span class="p">:</span> <span class="n">end</span> <span class="o">+</span> <span class="mi">12</span><span class="p">])</span>
-    <span class="k">if</span> <span class="n">m</span><span class="p">:</span>
-        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">end</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">end</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="mi">1</span><span class="p">)))</span>
-    <span class="k">return</span> <span class="n">out</span></div>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">goes_on</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">side</span><span class="p">:</span> <span class="nb">list</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="c1"># right beside the date any number is hidden; further on, one that can be a day</span>
+        <span class="k">return</span> <span class="n">m</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="ow">not</span> <span class="n">side</span> <span class="ow">or</span> <span class="nb">int</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span> <span class="o">&lt;=</span> <span class="n">LAST_DAY</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">day_list</span><span class="p">(</span><span class="n">at</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The next day of a list that starts at *at*, when all its numbers can be days."""</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">_AFTER_LIST</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">at</span> <span class="p">:</span> <span class="n">at</span> <span class="o">+</span> <span class="n">_LIST_REACH</span><span class="p">])</span> <span class="k">if</span> <span class="n">opens_list</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">m</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">LAST_DAY</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\d+"</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">m</span><span class="p">[</span><span class="mi">2</span><span class="p">])):</span>
+            <span class="k">return</span> <span class="n">m</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="n">opens_list</span> <span class="o">=</span> <span class="n">_NO_YEAR</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">])</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="n">before</span><span class="p">,</span> <span class="n">after</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">start</span> <span class="o">-</span> <span class="n">_RANGE_REACH</span><span class="p">)</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">_BEFORE_RANGE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">base</span><span class="p">:</span><span class="n">start</span><span class="p">])</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">goes_on</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">before</span><span class="p">):</span>
+            <span class="k">break</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="n">base</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">before</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">start</span><span class="p">,</span> <span class="n">base</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="mi">1</span><span class="p">)))</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="n">m</span> <span class="o">=</span> <span class="n">_AFTER_RANGE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">end</span> <span class="p">:</span> <span class="n">end</span> <span class="o">+</span> <span class="n">_RANGE_REACH</span><span class="p">])</span> <span class="ow">or</span> <span class="n">day_list</span><span class="p">(</span><span class="n">end</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">goes_on</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">after</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">before</span> <span class="o">+</span> <span class="n">after</span>
+        <span class="n">after</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">end</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">end</span> <span class="o">+</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(</span><span class="mi">1</span><span class="p">)))</span>
+        <span class="n">end</span> <span class="o">+=</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span></div>
 
 
 

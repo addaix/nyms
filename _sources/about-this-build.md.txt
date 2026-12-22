@@ -5,19 +5,17 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-22 15:27 UTC** from commit <a href="https://github.com/addaix/nyms/commit/6b0a83d3163e44ba8fcf3efa8e59f92da4bba0a0"><code>6b0a83d</code></a> on branch <code>main</code>, for **nyms 0.0.84** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-22 16:02 UTC** from commit <a href="https://github.com/addaix/nyms/commit/5f04ef6bf8e5cc6b31e142ea0f8552003339858e"><code>5f04ef6</code></a> on branch <code>main</code>, for **nyms 0.0.85** (from <code>pyproject.toml</code>).
 
-:::{warning}
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.84) is behind the latest release on PyPI (0.0.85): `pip install nyms` gives newer code than these docs describe.
+:::{note}
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/nyms/commit/6b0a83d3163e44ba8fcf3efa8e59f92da4bba0a0"><code>6b0a83d3163e44ba8fcf3efa8e59f92da4bba0a0</code></a> |
+| Commit | <a href="https://github.com/addaix/nyms/commit/5f04ef6bf8e5cc6b31e142ea0f8552003339858e"><code>5f04ef6bf8e5cc6b31e142ea0f8552003339858e</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -28,9 +26,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>addaix/nyms</code> |
-| Run | <a href="https://github.com/addaix/nyms/actions/runs/51095024569">51095024569</a> |
+| Run | <a href="https://github.com/addaix/nyms/actions/runs/51102974411">51102974411</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>6b0a83d3163e44ba8fcf3efa8e59f92da4bba0a0</code> (in the history of the built commit) |
+| Event commit | <code>5f04ef6bf8e5cc6b31e142ea0f8552003339858e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,13 +53,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.85/">0.0.85</a>, newer than the documented version (0.0.84).
+Latest release: <a href="https://pypi.org/project/nyms/0.0.85/">0.0.85</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 6b0a83d3163e44ba8fcf3efa8e59f92da4bba0a0
+git checkout 5f04ef6bf8e5cc6b31e142ea0f8552003339858e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
