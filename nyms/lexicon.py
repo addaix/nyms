@@ -152,6 +152,10 @@ JOB_WORDS = frozenset(
 #: after a name on its line they stay with it.
 SURNAME_JOB_WORDS = frozenset({"sales", "junior", "engineer", "chief"})
 
+#: Jobs that are surnames too, and too often to be in :data:`JOB_WORDS`: a job only after a
+#: name that already ends in a common surname ("Ole Holm Jensen Partner").
+ROLE_SURNAMES = frozenset({"partner", "leder"})
+
 #: Words that alone never stand for a person, whatever name they were read into: "Advokat" is
 #: not "Hans Jensen Advokat" (nyms#114). A name the caller gives is another matter.
 NOBODYS_COMPONENTS = (
@@ -201,3 +205,90 @@ def fold_apostrophes(text: str) -> str:
     "O'Brien"
     """
     return text.replace("\u2019", "'")
+
+
+def _phrases(listing: str) -> frozenset[str]:
+    """The ``|``-separated phrases of *listing*, blanks collapsed."""
+    return frozenset(" ".join(p.split()) for p in listing.split("|") if p.strip())
+
+
+#: The name of the detector in :mod:`nyms.labelled`.
+LABELLED_NAME_DETECTOR = "labelled_name"
+
+#: Labels a list of people follows.
+PEOPLE_LABELS = _phrases(
+    """deltagere|deltager|til stede|tilstede|fraværende|afbud|vidner|underskrivere|attendees|
+    participants|present|apologies|witnesses|signatories"""
+)
+
+#: Labels only a person follows (nyms#106). Not the labels that often take an organisation
+#: (From, Til, Kunde, Client, Owner, Udlejer, Applicant, Chair, Author, Prepared by): a firm
+#: stored as a person spreads through the project.
+PERSON_LABELS = (
+    PEOPLE_LABELS
+    | _phrases(
+        """navn|fulde navn|fornavn og efternavn|navn og adresse|kontaktperson|referent|mødeleder|
+        ordstyrer|underskrevet af|sagsbehandler|vidne|pårørende|nærmeste pårørende|ægtefælle|
+        værge|patientens navn|name|full name|name and address|contact person|attendee|
+        participant|signed by|caseworker|witness|next of kin|spouse|guardian|patient name"""
+    )
+)
+
+#: Closing lines a sender's name follows, on the next line or after them.
+SIGN_OFFS = _phrases(
+    """med venlig hilsen|venlig hilsen|venlige hilsner|med venlige hilsner|de bedste hilsner|
+    bedste hilsner|bedste hilsen|mange hilsner|kærlig hilsen|kærlige hilsner|hilsen|hilsner|
+    mvh|vh|kh|tak|mange tak|best regards|kind regards|warm regards|warmest regards|regards|
+    best wishes|sincerely|yours sincerely|sincerely yours|yours faithfully|yours truly|
+    cheers|best|thanks|thank you|many thanks|cordialement|bien cordialement"""
+)
+#: Sign-offs that are ordinary words too ("Thanks. Action Items"): with the name on the same
+#: line, only before a comma or "!".
+WORDY_SIGN_OFFS = _phrases("best|thanks|thank you|tak|cheers|regards|hilsen|hilsner|vh|kh")
+
+#: Word endings of a team, a body or a firm ("Kundeservice Teamet", "Acme Holdings").
+ORGANISATION_ENDINGS = tuple(
+    """team teamet teams afdeling afdelingen department dept service services office kontor
+    kontoret sekretariat sekretariatet gruppe gruppen group board bestyrelse bestyrelsen udvalg
+    udvalget committee forening foreningen selskab selskabet holding holdings meeting møde
+    mødet solutions ledelse ledelsen bogholderi praksis ordfører vejleder leder chef""".split()
+)
+
+#: Everyday words a form may hold where a name is asked for ("Navn: Ikke oplyst", "Signed by:
+#: Both Parties"), or a line under a sign-off ("See Attached"), written by hand for nyms. None
+#: is a name of any frequency; a phrase with one is no name read from its place.
+FORM_WORDS = frozenset(
+    """not no none any all every each both either neither other others same see below above
+    attached enclosed following next steps first last middle full given name names surname your
+    our their applicable available provided known unknown required optional pending confirmed
+    anonymous redacted withheld various several parties party board members member staff
+    customer client employee employer guest guests owner tenant landlord company firm
+    organisation organization baby boy girl child mother father parent parents male female
+    action actions items item points point notes note agenda budget report plan project status
+    update summary minutes practice guide list table total new old draft final version sent from
+    please reply contact call email mail phone mobile direct office tel fax address street city
+    country id ref number no nr signature signed print block letters capital here there above
+    test sample example doe placeholder xxx tbd tba lorem ipsum lead leads director directors
+    head president assistant coordinator developer designer specialist advisor adviser intern
+    representative administrator supervisor founder partner partners principal counsel auditor
+    doctor nurse professor teacher editor head marketing finance operations support human
+    resources sir madam whom may concern
+    ikke ingen intet alle hele hver enhver begge parter anden andre samme se nedenfor ovenfor
+    vedlagt vedhæftet følgende næste første sidste fulde navn navne fornavn efternavn mellemnavn
+    dit din jeres vores deres oplyst oplyses senere relevant angivet angives ukendt ukendte
+    udfyldt udfyldes påkrævet valgfri bekræftet anonym anonymt slettet diverse flere medlem
+    medlemmer medarbejder medarbejdere kunde kunden kunder klient klienten patient patienten
+    gæst gæster ejer ejeren lejer lejeren udlejer virksomhed virksomheden firma firmaet barn
+    barnet mor far forælder forældre mand kvinde dreng pige punkter punkt dagsorden referat
+    referatet godkendt godkendelse budget rapport rapporten kvartal plan projekt oversigt liste
+    tabel ialt ny nyt nye gammel udkast endelig sendt fra venligst svar kontakt ring telefon
+    mobil direkte adresse vej by land nummer underskrift underskrevet blokbogstaver her der
+    eksempel prøve besked vigtig vigtigt vigtige emne møde uden bemærkninger bemærkning
+    sekretær konsulent rådgiver koordinator udvikler praktikant repræsentant indehaver jurist
+    læge overlæge sygeplejerske lærer redaktør formand direktøren advokaten marketing økonomi
+    salg drift personale kundeservice daglig teknisk politisk kors cross kirkens novo nordisk
+    lægehuset lægehus skolens kreditor debitor hemmelig beskyttet beskyttede afklaring under
+    weekend god godt glædelig jul nytår påske sommer
+    master fellow employed self talk soon speak happy merry holidays christmas easter year
+    great good looking forward red garden""".split()
+)
