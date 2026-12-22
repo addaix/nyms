@@ -401,3 +401,44 @@ def test_an_address_or_a_company_after_a_wide_gap_keeps_its_words(text, token):
     out = ps.pseudonymise(text).text
     assert not re.search("12|Berg|ApS", out) and token in out
     assert ps.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "text, digits",
+    [
+        ("Anne Marie  DK 10150817", "1015"),
+        ("Kunde: Anne  Berg DK 10150817.", "1015"),
+        ("Vi talte med Anne  da Vestergade 12 blev solgt.", "12|Vestergade"),
+        ("Jens  von Hattens Str\u00e6de 12", "12"),
+        ("12 Elm Way, James  Worthington called.", "12|Elm"),
+        ("5 Mill Lane, Anne  Thompson-Jones", "5|Mill"),
+        ("Anne Marie  Holm & Lund A/S", "Holm|Lund"),
+    ],
+)
+def test_a_wide_gap_never_takes_a_name_from_what_is_no_person(text, digits):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    out = p.pseudonymise(text).text
+    assert not re.search(digits, re.sub(r"\[\w+\]", "", out)), out
+    assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("status", ["Nej", "Ja", "Betalt", "Syg", "Paid", "Yes"])
+def test_a_status_in_the_next_column_is_no_surname(status):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    text = f"Anne  {status}\nPeter  Ja\n\n{status}, det er rigtigt."
+    assert p.reidentify(p.pseudonymise(text).text).text == text
+    assert f"Anne  {status}" not in [r.original for r in p.mapping.records()]
+
+
+def test_texts_that_differ_only_by_line_end_or_gap_come_back():
+    lf, crlf = "Mette\nHolm ringede.", "Mette\r\nHolm ringede."
+    for order in ([lf, crlf], [crlf, lf]):
+        p = Pseudonymiser("t", store={}, key=b"k" * 32)
+        p.pseudonymise("Mette Holm kom.")
+        out = [p.pseudonymise(t).text for t in order][0]
+        assert p.reidentify(out).text == lf
+    q = Pseudonymiser("t", store={}, key=b"k" * 32)
+    wide = q.pseudonymise("Anne  Berg kom.").text
+    assert q.reidentify(wide).text == "Anne  Berg kom."
+    narrow = q.pseudonymise("Anne Berg kom.").text
+    assert q.reidentify(narrow).text == "Anne Berg kom."

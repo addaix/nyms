@@ -43,6 +43,7 @@ from nyms.lexicon import (
     LABEL_HEADS,
     NOBODYS_NAMES,
     NOT_GIVEN_NAMES,
+    STATUS_WORDS,
     fold_apostrophes,
     name_words,
 )
@@ -741,7 +742,7 @@ _SPACED_NAME = re.compile(
     rf"(?<![{_UC}{_LC}\-])(?P<name>(?P<first>{_CAP_WORD})"
     rf"(?:(?:{_HSPACE}(?:{_CAP_WORD}|[{_UC}]\.)){{1,2}}{_WIDE}(?P<one>(?:{_PARTICLE}{_HSPACE})?{_CAP_WORD})(?!{_HSPACE}{_CAP_WORD})"
     rf"|{_WIDE}(?P<rest>(?:{_PARTICLE}{_HSPACE})?{_CAP_WORD}(?:{_HSPACE}{_CAP_WORD}){{0,2}})))"
-    rf"(?![{_UC}{_LC}\-]|\.?{_HSPACE}?:|{_HSPACE}+{_ORG_SUFFIX}(?![{_UC}{_LC}]))"
+    rf"(?![{_UC}{_LC}\-\d]|\.?{_HSPACE}?:|{_HSPACE}+{_ORG_SUFFIX}(?![{_UC}{_LC}]))"
 )
 
 _ORG_NAME = re.compile(
@@ -871,8 +872,9 @@ def _described_name_validate(m: re.Match):
 def _spaced_name_validate(m: re.Match):
     """ "Anne  Berg": a listed first name, a wide gap, then what can be a surname. Two
     columns of a table are no one name: two people ("Anne  Mette", "Anne Berg  Mette Holm"),
-    or a person and a role ("Anne Berg  Partner", "Anne  Advokat"). Where an address starts
-    after the gap ("Jens  Baggesens Vej 12"), it keeps its words."""
+    or a person and a role or a status ("Anne Berg  Partner", "Anne  Betalt"). Where an address starts
+    after the gap ("Jens  Baggesens Vej 12"), it keeps its words; so does
+    anything else that is no person (:meth:`nyms.core.Pseudonymiser._decide`)."""
     before = m.string[max(0, m.start() - 2) : m.start()]
     if before[-1:].isspace() and before[:1].isupper():
         return False  # "B Anne  Berg": the run starts earlier
@@ -880,6 +882,8 @@ def _spaced_name_validate(m: re.Match):
     words = [w.casefold() for w in m.group("name").split()]
     after = (m.group("one") or m.group("rest")).casefold().split()
     middle = words[1 : len(words) - len(after)]
+    while len(after) > 1 and re.fullmatch(_PARTICLE, after[0], re.IGNORECASE):
+        after = after[1:]  # "Anne  da Peter Holm" is two people too
     if (
         words[0].split("-")[0] not in listed
         or words[0] in NAME_STOPWORDS
@@ -889,7 +893,9 @@ def _spaced_name_validate(m: re.Match):
         or _DK_ADDRESS.match(m.string, m.start("one" if m.group("one") else "rest"))
     ):
         return False
-    no_name = NAME_STOPWORDS | HEADING_WORDS | NOBODYS_NAMES | NOT_GIVEN_NAMES
+    no_name = (
+        NAME_STOPWORDS | HEADING_WORDS | NOBODYS_NAMES | NOT_GIVEN_NAMES | STATUS_WORDS
+    )
     return False if any(w in no_name for w in words[1:]) else 0.9
 
 

@@ -545,7 +545,9 @@ class Pseudonymiser:
         key = _digest(out)
         prev = self._forms.pop(key, None)
         if prev is not None and prev != forms:
-            forms = {}  # two texts gave this output: neither's forms, the stored original
+            # two texts gave this output: neither's forms, the stored original; when only
+            # their line ends differ, the text's words with plain ones
+            forms = _lf(forms) if _lf(prev) == _lf(forms) else {}
         # every output gets an entry, even with no forms, so a later text with the same
         # output is seen to collide; (re)inserted last, so eviction drops the oldest
         self._forms[key] = forms
@@ -723,6 +725,8 @@ class Pseudonymiser:
         already issued into its genitive: "Thoma", a name of two people, is not what the
         "Thomas" of "Hr. Thomas" comes from, whose token may be written already."""
         text = s.value or s.text
+        if s.detector == "spaced_name":  # the wide gap is this place's, not the name's
+            text = " ".join(text.split())
         if (
             s.detector == SHARED_NAME_DETECTOR
             and self.mapping.surrogate_of(s.entity_type, text) is None
@@ -829,6 +833,12 @@ class Pseudonymiser:
         only where something cuts it (:meth:`_with_shared`, also for *closed*, *dated* and
         *days*)."""
         raw = list(raw) + detect_raw(text, detectors)
+        # a name read over a wide gap is the reading to give up where anything else was found:
+        # "Anne Marie  DK 10150817" is a VAT number beside a name, "Anne  Holm & Lund A/S" a firm
+        others = [s for s in raw if s.entity_type != "PERSON"]
+        if others:
+            met = _meeting(others, Span.overlaps)
+            raw = [s for s in raw if s.detector != "spaced_name" or not met(s)]
         shared = [
             s
             for s in raw
@@ -1244,6 +1254,11 @@ def _outermost(spans: list[Span]) -> list[Span]:
     return out
 
 
+def _lf(forms: Mapping[str, list[str]]) -> dict[str, list[str]]:
+    """*forms* with every line end written ``\\n``."""
+    return {k: [f.replace("\r\n", "\n") for f in fs] for k, fs in forms.items()}
+
+
 def _crossing(
     others: list[Span], *, starting_before: bool = False
 ) -> Callable[[Span], bool]:
@@ -1255,19 +1270,29 @@ def _crossing(
     >>> crosses(Span(5, 11, "DATE", "12 May")), crosses(Span(8, 11, "PERSON", "May"))
     (True, False)
     """
+
+    def cross(s: Span, o: Span) -> bool:
+        return s.start < o.start < s.end < o.end or (
+            not starting_before and o.start < s.start < o.end < s.end
+        )
+
+    return _meeting(others, cross)
+
+
+def _meeting(
+    others: list[Span], meet: Callable[[Span, Span], bool]
+) -> Callable[[Span], bool]:
+    """A test of whether a span and one of *others* near it pass *meet*, which must be false
+    for two spans that do not overlap."""
     ordered = sorted(others, key=lambda o: o.start)
     starts = [o.start for o in ordered]
     longest = max((o.length for o in ordered), default=0)
 
-    def crosses(s: Span) -> bool:
+    def met(s: Span) -> bool:
         near = range(bisect_left(starts, s.start - longest), bisect_left(starts, s.end))
-        return any(
-            s.start < o.start < s.end < o.end
-            or (not starting_before and o.start < s.start < o.end < s.end)
-            for o in (ordered[i] for i in near)
-        )
+        return any(meet(s, ordered[i]) for i in near)
 
-    return crosses
+    return met
 
 
 def _new_names_across(accepted: list[Span], shared: list[Span]) -> list[Span]:
