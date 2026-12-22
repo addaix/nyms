@@ -136,6 +136,135 @@ def test_a_key_file_that_appeared_after_the_root_is_refused(monkeypatch, tmp_pat
     assert resolve_key("p") == key
 
 
+OTHER = bytes(range(32, 64))
+
+
+def _marker(tmp_path, project="p"):
+    return tmp_path / "cfg" / "nyms" / "keys" / f"{project}.root"
+
+
+def test_a_changed_root_is_refused_with_both_ways_out(monkeypatch, tmp_path):
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    key = resolve_key("p")
+    monkeypatch.setenv("NYMS_ROOT_KEY", OTHER.hex())
+    for create in (True, False):
+        with pytest.raises(ValueError, match="another NYMS_ROOT_KEY.*p.root away") as e:
+            resolve_key("p", create=create)
+        assert OTHER.hex() not in str(e.value)
+    assert resolve_key("new") == derive_project_key(OTHER, "new")  # not a project of ROOT
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())  # one way out: the root it was
+    assert resolve_key("p") == key
+    monkeypatch.setenv("NYMS_ROOT_KEY", OTHER.hex())  # the other: start again
+    _marker(tmp_path).rename(tmp_path / "away")
+    assert resolve_key("p") == derive_project_key(OTHER, "p")
+
+
+def test_the_check_in_a_marker_says_nothing_of_the_key(monkeypatch, tmp_path):
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    a = resolve_key("a")
+    first = _marker(tmp_path, "a").read_text()
+    salt, digest = first.split("check: ")[1].strip().split(":")
+    # neither the key, nor what the key or the root gives without the cost of scrypt
+    import hashlib
+    import hmac
+
+    salt_bytes = bytes.fromhex(salt)
+    cheap = {k.hex() for k in (a, ROOT)}
+    for k in (a, ROOT):
+        cheap |= {
+            hashlib.sha256(k).hexdigest(),
+            hashlib.sha256(salt_bytes + k).hexdigest(),
+            hmac.new(k, salt_bytes, hashlib.sha256).hexdigest(),
+        }
+    assert digest not in cheap and not any(c in first for c in cheap)
+    from nyms.keys import _CHECK_CONTEXT, derive_key
+
+    assert digest == derive_key(a.hex(), salt=_CHECK_CONTEXT + salt_bytes).hex()
+    # and the same key leaves another check each time, so markers cannot be compared
+    _marker(tmp_path, "a").rename(tmp_path / "away")
+    assert resolve_key("a") == a
+    assert digest not in _marker(tmp_path, "a").read_text()
+
+
+@pytest.mark.parametrize("error", [AttributeError, ValueError, MemoryError])
+def test_where_scrypt_cannot_run_a_rooted_project_goes_on(error, monkeypatch, tmp_path):
+    from nyms import keys
+
+    def no_scrypt(*args, **kwargs):
+        raise error("no scrypt here")
+
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    checked = resolve_key("checked")
+    with monkeypatch.context() as m:
+        m.setattr(keys, "derive_key", no_scrypt)
+        keys._key_check.cache_clear()
+        assert resolve_key("checked") == checked
+        key = resolve_key("p")
+        assert _marker(tmp_path).read_bytes() == keys._ROOT_MARKER  # still marked
+    assert resolve_key("p") == key and b"check: " in _marker(tmp_path).read_bytes()
+
+
+def test_of_two_first_runs_under_two_roots_the_second_is_refused(monkeypatch, tmp_path):
+    from nyms import keys
+
+    real = keys._mark_rooted
+
+    def late(marker, key):  # the other run marks the project first
+        real(marker, derive_project_key(OTHER, "p"))
+        real(marker, key)
+
+    monkeypatch.setattr(keys, "_mark_rooted", late)
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    with pytest.raises(ValueError, match="another NYMS_ROOT_KEY"):
+        resolve_key("p")
+
+
+@pytest.mark.parametrize("eol", [b"\n", b"\r\n"])
+def test_a_marker_of_an_earlier_version_gets_its_check(eol, monkeypatch, tmp_path):
+    from nyms.keys import _ROOT_MARKER as LEFT
+
+    _ROOT_MARKER = LEFT.replace(b"\n", eol)
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    marker = _marker(tmp_path)
+    marker.parent.mkdir(parents=True)
+    marker.write_bytes(_ROOT_MARKER)
+    key = resolve_key("p", create=False)
+    assert marker.read_bytes() == _ROOT_MARKER  # a run that makes nothing changes nothing
+    assert resolve_key("p") == key
+    checked = marker.read_bytes()
+    assert checked.startswith(_ROOT_MARKER) and checked.count(b"check: ") == 1
+    assert resolve_key("p") == key and marker.read_bytes() == checked
+    monkeypatch.setenv("NYMS_ROOT_KEY", OTHER.hex())
+    with pytest.raises(ValueError, match="another NYMS_ROOT_KEY"):
+        resolve_key("p")
+
+
+@pytest.mark.parametrize("content", [b"", b"check: \n", b"check: zz:zz\n", b"\xff\x00"])
+def test_a_damaged_marker_refuses_no_one_and_is_left_alone(
+    content, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    marker = _marker(tmp_path)
+    marker.parent.mkdir(parents=True)
+    marker.write_bytes(content)
+    assert resolve_key("p") == derive_project_key(ROOT, "p")
+    assert marker.read_bytes() == content
+
+
+def test_the_check_costs_one_scrypt_per_project_and_process(monkeypatch):
+    from nyms import keys
+
+    calls = []
+    real = keys.derive_key
+    monkeypatch.setattr(
+        keys, "derive_key", lambda *a, **k: calls.append(1) or real(*a, **k)
+    )
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    for _ in range(5):
+        resolve_key("cached")
+    assert len(calls) == 1
+
+
 def test_a_run_that_makes_no_key_leaves_no_marker(monkeypatch, tmp_path):
     monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
     assert resolve_key("p", create=False) == derive_project_key(ROOT, "p")
@@ -174,3 +303,25 @@ def test_a_marker_leaves_the_mode_of_the_callers_folder(monkeypatch, tmp_path):
     monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
     resolve_key("p", key_dir=folder)
     assert (folder / "p.root").exists() and folder.stat().st_mode == before
+
+
+def test_a_folder_written_under_another_root_says_so_on_the_way_back(
+    monkeypatch, tmp_path
+):
+    from nyms.core import Pseudonymiser
+    from nyms.errors import MappingChangedWarning
+    from nyms.tree import pseudonymise_tree, reidentify_tree
+
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "a.txt").write_text("Skriv til mette@example.com\n")
+    store = {}
+    p = Pseudonymiser("p", store=store)
+    assert p.key  # used, so the folder is written under it
+    pseudonymise_tree(tmp_path / "in", tmp_path / "out", pseudonymiser=p)
+    monkeypatch.setenv("NYMS_ROOT_KEY", OTHER.hex())
+    q = Pseudonymiser("p", store=store)
+    with pytest.warns(MappingChangedWarning, match="another key"):
+        back = reidentify_tree(tmp_path / "out", tmp_path / "back", pseudonymiser=q)
+    assert back["mapping"] == "other key"
+    assert "mette@example.com" in (tmp_path / "back" / "a.txt").read_text()
