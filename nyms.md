@@ -1,4 +1,4 @@
-> built 2026-12-22 00:01 UTC from cea9640 (main) · nyms 0.0.63. Details: build_info.json
+> built 2026-12-22 01:05 UTC from b11c010 (main) · nyms 0.0.64. Details: build_info.json
 
 # index.html.md
 
@@ -3265,7 +3265,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'sit', 'du', 'her', 'he', 'she', 'sin', 'ham', 'din', 'you', 'de', 'hun'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'you', 'sit', 'sin', 'her', 'hun', 'din', 'du', 'de', 'ham', 'she', 'he'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3279,7 +3279,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'applicant', 'recipient', 'manager', 'member', 'sir', 'colleague', 'ingen', 'your', 'yourself', 'navn', 'clients', 'users', 'jeg', 'kunder', 'him', 'bruger', 'everyone', 'hers', 'herself', 'nobody', 'brugeren', 'afsender', 'team', 'tenant', 'medarbejderne', 'somebody', 'deres', 'colleagues', 'visitor', 'staff', 'us', 'its', 'who', 'or', 'support', 'dem', 'his', 'og', 'vores', 'dig', 'ansat', 'myself', 'en', 'kunden', 'managers', 'patients', 'hendes', 'enhver', 'landlord', 'kollegaer', 'and', 'det', 'department', 'dit', 'madam', 'our', 'ourselves', 'customers', 'anybody', 'employees', 'ours', 'admin', 'modtager', 'kollegaen', 'navnet', 'ansatte', 'kære', 'hende', 'it', 'anyone', 'whom', 'people', 'lederen', 'himself', 'customer', 'jeres', 'brugere', 'os', 'we', 'themselves', 'their', 'employee', 'mit', 'them', 'kollega', 'eller', 'a', 'modtageren', 'brugerne', 'yourselves', 'user', 'patient', 'jer', 'they', 'medarbejdere', 'medarbejder', 'et', 'i', 'administrator', 'name', 'afsenderen', 'chefen', 'theirs', 'alle', 'the', 'client', 'me', 'kunderne', 'kolleger', 'nogen', 'members', 'applicants', 'yours', 'everybody', 'mig', 'medarbejderen', 'someone', 'visitors'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'bruger', 'brugeren', 'jeres', 'people', 'us', 'et', 'medarbejderne', 'yours', 'det', 'deres', 'patients', 'their', 'kollegaer', 'navnet', 'or', 'brugerne', 'name', 'managers', 'everybody', 'yourself', 'ingen', 'administrator', 'ansatte', 'it', 'client', 'lederen', 'navn', 'modtageren', 'kære', 'customers', 'admin', 'we', 'kunderne', 'kollega', 'dem', 'en', 'his', 'enhver', 'him', 'and', 'kunder', 'os', 'ansat', 'team', 'its', 'dit', 'visitor', 'himself', 'kollegaen', 'vores', 'theirs', 'user', 'colleague', 'ourselves', 'patient', 'afsender', 'medarbejder', 'hende', 'anyone', 'medarbejderen', 'kolleger', 'manager', 'support', 'applicant', 'member', 'medarbejdere', 'alle', 'jer', 'users', 'me', 'nobody', 'dig', 'the', 'staff', 'kunden', 'modtager', 'tenant', 'eller', 'ours', 'employee', 'herself', 'applicants', 'landlord', 'everyone', 'madam', 'them', 'visitors', 'colleagues', 'afsenderen', 'themselves', 'anybody', 'somebody', 'customer', 'members', 'your', 'employees', 'brugere', 'a', 'our', 'recipient', 'hers', 'i', 'sir', 'hendes', 'myself', 'nogen', 'clients', 'they', 'mit', 'chefen', 'someone', 'department', 'who', 'mig', 'yourselves', 'whom', 'jeg', 'og'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4289,18 +4289,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 00:01 UTC** from commit cea9640 on branch main, for **nyms 0.0.63** (from pyproject.toml).
+This documentation was built on **2026-12-22 01:05 UTC** from commit b11c010 on branch main, for **nyms 0.0.64** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.63) is behind the latest release on PyPI (0.0.64): `pip install nyms` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | cea96407178e10e44908845e48fffcc051f6c525 |
+| Commit              | b11c010f611273c81d9a6cb23f76de8ef81e621b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4311,9 +4309,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 50930434561                                                                   |
+| Run          | 50941012317                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | cea96407178e10e44908845e48fffcc051f6c525 (in the history of the built commit) |
+| Event commit | b11c010f611273c81d9a6cb23f76de8ef81e621b (in the history of the built commit) |
 
 ## Tools
 
@@ -4338,13 +4336,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.64, newer than the documented version (0.0.63).
+Latest release: 0.0.64, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout cea96407178e10e44908845e48fffcc051f6c525
+git checkout b11c010f611273c81d9a6cb23f76de8ef81e621b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
