@@ -9,6 +9,7 @@ nyms.tree
    .. autosummary::
    
       MANIFEST_VERSION
+      Spelling
       MAX_MANIFEST_BYTES
       MAPPING_CHECKS
    

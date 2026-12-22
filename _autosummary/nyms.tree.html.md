@@ -19,9 +19,12 @@ the document itself is never copied.
 
 File and folder names get tokens only (a date in a name is not shifted but replaced), from
 the first-pass detectors and from what the project knows, in any letter case, the parts of a
-person’s name included; `_`, `-` and `.` are also read as spaces. \*\*Check names before
-sharing\*\*: a new value no detector sees there stays (`HansJensen.txt`). A known value in a
-name comes back spelt as the mapping knows it. Encodings inside an accepted file (HTML
+person’s name included; `_`, `-` and `.` are also read as spaces, and `20240305` as a
+date. **Check names before sharing**: a new value no detector sees there stays
+(`HansJensen.txt`). A name comes back as it was written (“Jensen, Hans”, “hans_jensen”): the
+manifest says which words of the value each token stood for, in what letter case and with
+which separators, never a value (`_spelling()`). For a file moved or renamed since, or
+without the manifest, a known value comes back spelt as the mapping knows it. Encodings inside an accepted file (HTML
 entities, percent escapes) are not decoded, so what they hide is not seen. Text already shaped like a token in the source
 is taken for one, and is filled in on the way back.
 
@@ -43,10 +46,11 @@ called twice per file.
 
 ### Module Attributes
 
-| [`MANIFEST_VERSION`](#nyms.tree.MANIFEST_VERSION)   | 2 adds `mapping` ([`mapping_state()`](#nyms.tree.mapping_state)); a manifest without it (version 1) restores as before, reported as `"not recorded"`   |
-|---------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`MAX_MANIFEST_BYTES`](#nyms.tree.MAX_MANIFEST_BYTES) | the largest manifest read on the way back; a larger one is "not recorded"                                                                                                 |
-| [`MAPPING_CHECKS`](#nyms.tree.MAPPING_CHECKS)     | what [`reidentify_tree()`](#nyms.tree.reidentify_tree) reports under `mapping`, and the warning for each change                                          |
+| [`MANIFEST_VERSION`](#nyms.tree.MANIFEST_VERSION)   | 2 adds `mapping` ([`mapping_state()`](#nyms.tree.mapping_state)); a manifest without it (version 1) restores as before, reported as `"not recorded"`; 3 adds a file's `spelling`, where a name was written otherwise than the mapping spells it (`_spelling()`)   |
+|---------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`Spelling`](#nyms.tree.Spelling)           | `(offset of the token in the new name, first word of the value, number of words, letter case, separators between them)`                                                                                                                                                              |
+| [`MAX_MANIFEST_BYTES`](#nyms.tree.MAX_MANIFEST_BYTES) | the largest manifest read on the way back; a larger one is "not recorded"                                                                                                                                                                                                            |
+| [`MAPPING_CHECKS`](#nyms.tree.MAPPING_CHECKS)     | what [`reidentify_tree()`](#nyms.tree.reidentify_tree) reports under `mapping`, and the warning for each change                                                                                                                                                     |
 
 ### Functions
 
@@ -55,10 +59,11 @@ called twice per file.
 | [`pseudonymise_tree`](#nyms.tree.pseudonymise_tree)(source, out, \*, pseudonymiser) | Write the pseudonymised copy of *source* into the new folder *out*; return the manifest with `left_out`, the number of entries that were not copied. |
 | [`reidentify_tree`](#nyms.tree.reidentify_tree)(source, out, \*, pseudonymiser)   | Put the originals back into every text file and name of *source* (edited or new files included), writing into the new folder *out*.                  |
 
-### nyms.tree.MANIFEST_VERSION *= 2*
+### nyms.tree.MANIFEST_VERSION *= 3*
 
 2 adds `mapping` ([`mapping_state()`](#nyms.tree.mapping_state)); a manifest without it (version 1) restores
-as before, reported as `"not recorded"`
+as before, reported as `"not recorded"`; 3 adds a file’s `spelling`, where a name was
+written otherwise than the mapping spells it (`_spelling()`)
 
 ### nyms.tree.MAPPING_CHECKS *= mappingproxy({'unchanged': None, 'changed': 'the mapping changed since this folder was written, or it was written in another project: check what came back', 'other key': 'this folder was written under another key of the project: check what came back', 'no key': 'this folder was written under a key or a mapping this project does not have here (or cannot read): check what came back', 'not recorded': None})*
 
@@ -67,6 +72,16 @@ what [`reidentify_tree()`](#nyms.tree.reidentify_tree) reports under `mapping`, 
 ### nyms.tree.MAX_MANIFEST_BYTES *= 67108864*
 
 the largest manifest read on the way back; a larger one is “not recorded”
+
+### nyms.tree.Spelling
+
+`(offset of the token in the new name, first word of
+the value, number of words, letter case, separators between them)`
+
+* **Type:**
+  how one token in a name was written
+
+alias of [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### nyms.tree.mapping_state(p, `*`, nonce=None)
 
@@ -109,7 +124,8 @@ included), writing into the new folder *out*.
 A name whose original would not be one plain path component keeps its token. `mapping`
 in the result compares the mapping with the one *source*’s manifest records (one of
 [`MAPPING_CHECKS`](#nyms.tree.MAPPING_CHECKS)); a change is also issued as a
-[`MappingChangedWarning`](nyms.errors.html.md#nyms.errors.MappingChangedWarning).
+[`MappingChangedWarning`](nyms.errors.html.md#nyms.errors.MappingChangedWarning). What is written is readable by its owner
+only, as the mapping is.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

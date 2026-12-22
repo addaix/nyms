@@ -8,6 +8,7 @@ nyms.errors
 
    .. autosummary::
    
+      DamagedRecordWarning
       DeidentificationError
       MappingChangedWarning
    

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=461c1127"></script>
+    <script src="../_static/documentation_options.js?v=e264953e"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.76" />
+  <meta name="docsearch:version" content="0.0.77" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -422,26 +422,37 @@ store nor send it, and retry later. The message never quotes the text being proc
 <p class="rubric">Exceptions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.errors.DeidentificationError" title="nyms.errors.DeidentificationError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DeidentificationError</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.errors.DamagedRecordWarning" title="nyms.errors.DamagedRecordWarning"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DamagedRecordWarning</span></code></a></p></td>
+<td><p>Records of the mapping could not be read and are left aside: text holding their surrogates is not restored until they are put back from a backup.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.errors.DeidentificationError" title="nyms.errors.DeidentificationError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DeidentificationError</span></code></a></p></td>
 <td><p>Pseudonymisation failed as a whole; no partial result exists.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.errors.MappingChangedWarning" title="nyms.errors.MappingChangedWarning"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MappingChangedWarning</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.errors.MappingChangedWarning" title="nyms.errors.MappingChangedWarning"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MappingChangedWarning</span></code></a></p></td>
 <td><p>What is being restored was written under another state of the mapping (records added or set aside since) or another key: check what came back.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <dl class="py exception">
+<dt class="sig sig-object py" id="nyms.errors.DamagedRecordWarning">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.errors.</span></span><span class="sig-name descname"><span class="pre">DamagedRecordWarning</span></span><a class="reference internal" href="../_modules/nyms/errors.html#DamagedRecordWarning"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.errors.DamagedRecordWarning" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></p>
+<p>Records of the mapping could not be read and are left aside: text holding their
+surrogates is not restored until they are put back from a backup.</p>
+</dd></dl>
+
+<dl class="py exception">
 <dt class="sig sig-object py" id="nyms.errors.DeidentificationError">
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.errors.</span></span><span class="sig-name descname"><span class="pre">DeidentificationError</span></span><a class="reference internal" href="../_modules/nyms/errors.html#DeidentificationError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.errors.DeidentificationError" title="Link to this definition">#</a></dt>
-<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">RuntimeError</span></code></a></p>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">RuntimeError</span></code></p>
 <p>Pseudonymisation failed as a whole; no partial result exists.</p>
 </dd></dl>
 
 <dl class="py exception">
 <dt class="sig sig-object py" id="nyms.errors.MappingChangedWarning">
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.errors.</span></span><span class="sig-name descname"><span class="pre">MappingChangedWarning</span></span><a class="reference internal" href="../_modules/nyms/errors.html#MappingChangedWarning"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.errors.MappingChangedWarning" title="Link to this definition">#</a></dt>
-<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#UserWarning" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></a></p>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></p>
 <p>What is being restored was written under another state of the mapping (records added
 or set aside since) or another key: check what came back.</p>
 </dd></dl>
@@ -495,6 +506,7 @@ or set aside since) or another key: check what came back.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.errors.DamagedRecordWarning"><code class="docutils literal notranslate"><span class="pre">DamagedRecordWarning</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.errors.DeidentificationError"><code class="docutils literal notranslate"><span class="pre">DeidentificationError</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.errors.MappingChangedWarning"><code class="docutils literal notranslate"><span class="pre">MappingChangedWarning</span></code></a></li>
 </ul>

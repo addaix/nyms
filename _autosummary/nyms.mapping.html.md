@@ -51,7 +51,7 @@ True
 | [`MappingStore`](#nyms.mapping.MappingStore)([store, strategy, lock, generation])   | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.                                                               |
 |------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`Record`](#nyms.mapping.Record)(surrogate, original, entity_type, ...)       | One distinct value and its surrogate.                                                                                                             |
-| [`file_lock`](#nyms.mapping.file_lock)(path)                                     | A lock held across processes and threads: `flock` on *path* (POSIX), `msvcrt.locking` on its first byte (Windows), plus a re-entrant thread lock. |
+| [`file_lock`](#nyms.mapping.file_lock)(path, \*[, blocking])                     | A lock held across processes and threads: `flock` on *path* (POSIX), `msvcrt.locking` on its first byte (Windows), plus a re-entrant thread lock. |
 
 ### Exceptions
 
@@ -195,12 +195,13 @@ A `(encode, decode)` codec: Fernet under a key derived from *key*. Needs `crypto
 Fernet (AES-128-CBC with HMAC-SHA-256) is the simplest authenticated encryption the
 `cryptography` package offers; AES-GCM or `age` are the replacements.
 
-### *class* nyms.mapping.file_lock(path)
+### *class* nyms.mapping.file_lock(path, `*`, blocking=True)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 A lock held across processes and threads: `flock` on *path* (POSIX), `msvcrt.locking`
-on its first byte (Windows), plus a re-entrant thread lock.
+on its first byte (Windows), plus a re-entrant thread lock. With `blocking=False`,
+entering it raises `OSError` when another process (or lock object) holds it.
 
 ### nyms.mapping.local_mapping_store(project='default', `*`, rootdir=None, codec=None)
 
