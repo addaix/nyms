@@ -66,6 +66,29 @@ def test_the_parts_of_a_hyphenated_name_are_not_left_in_clear(policy):
     assert not _clear(_run(texts, policy=policy), "Peter", "Smed", "Jensen")
 
 
+@POLICIES
+@pytest.mark.parametrize(
+    "texts",
+    [
+        ["Ib Smed-Jensen og Peter Smed-Jensen kom.", "Vi ringede til Smed-Jensen."],
+        ["Ib Smed-Jensen og Peter Smed-Jensen kom.", "Vi så Smed-Jensens bil i går."],
+    ],
+)
+def test_a_hyphenated_surname_stays_whole(texts, policy):
+    outs = _run(texts, policy=policy)
+    assert re.search(r"(?<!-)\[PERSON_\d+\]", outs[1]) and not _clear(
+        outs, "Smed", "Jensen"
+    )
+
+
+@POLICIES
+def test_the_genitive_of_one_persons_hyphenated_surname_is_that_person(policy):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=getattr(Policy, policy)())
+    token = p.pseudonymise("Ib Smed-Jensen kom.").text.split()[0]
+    out = p.pseudonymise("Vi ringede til Smed-Jensens bror i går.").text
+    assert out == f"Vi ringede til {token}s bror i går."
+
+
 def test_a_part_of_a_hyphenated_name_is_not_taken_for_its_person():
     outs = _run(["Anne-Marie Vexholt kom.", "Marie ringede."])
     assert outs[1].split()[0] != outs[0].split()[0]

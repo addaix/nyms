@@ -70,6 +70,7 @@ from nyms.detect import (
     known_values_detectors,
     normalise_text,
     split_name_above,
+    HYPHENED_NAME_DETECTOR,
     SHARED_NAME_DETECTOR,
     _MONTHS_EN,
     uses_crlf,
@@ -832,11 +833,20 @@ class Pseudonymiser:
         ]
         # "Williams", a name of two people, is not the genitive of a known William
         genitives = {(s.start, s.end - 1) for s in shared if s.text[-1] in "sS"}
+        # and "Smed-Jensen", a known name, is not a smith called Jensen
+        in_compound = _contained_by(
+            [
+                replace(s, end=s.end + 1)  # with a genitive "s"
+                for s in raw
+                if s.detector in KNOWN_NAME_DETECTORS and "-" in s.text
+            ]
+        )
         raw = [
             s
             for s in raw
             if s.detector != SHARED_NAME_DETECTOR
             and not (s.entity_type == "PERSON" and (s.start, s.end) in genitives)
+            and not (s.detector == HYPHENED_NAME_DETECTOR and in_compound(s))
         ]
         # a shared word that is a stored value too, and runs into a date to be moved ("12."
         # after "Lund-May"): :meth:`_with_shared` takes both as one

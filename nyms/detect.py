@@ -829,6 +829,8 @@ def _described_name_validate(m: re.Match):
     return _heuristic_score(m)
 
 
+#: The detector of a name joined by a hyphen to the word that describes it.
+HYPHENED_NAME_DETECTOR = "hyphened_name"
 #: A word joined to a name by a hyphen ("Nurse-Holm").
 _HYPHENED_NAME = re.compile(
     rf"(?<![{_UC}{_LC}\-])(?P<name>(?P<first>{_WORD})-(?P<rest>{_WORD}(?:-{_WORD})?))(?![{_UC}{_LC}\-])"
@@ -1150,7 +1152,7 @@ def default_detectors(
             "rest",
         ),
         Detector(
-            "described_name",
+            HYPHENED_NAME_DETECTOR,
             "PERSON",
             _HYPHENED_NAME,
             0.5,
@@ -1250,7 +1252,11 @@ def compound_parts(
         for w in words:
             parts = w.strip(".,").split("-")
             if len(parts) > 1:
-                out.update(p for p in parts if _may_be_component(p, nobodys_names))
+                out.update(  # a word the name also has whole is its person's already
+                    p
+                    for p in parts
+                    if p not in words and _may_be_component(p, nobodys_names)
+                )
         surname = words[-1].strip(".,").split("-")
         if len(surname) > 1 and all(
             _may_be_component(p, nobodys_names) for p in surname
