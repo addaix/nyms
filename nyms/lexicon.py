@@ -24,6 +24,13 @@ BESIDE_NAMES = frozenset(
     + tuple("and og und et or eller Dear Kære Hi Hej".split())
 )
 
+#: small words written beside a date or an amount, in lower case ("hos", "den", "from"): a
+#: model's span that holds one and a value already moved says nothing more than that value
+BESIDE_VALUES = frozenset(
+    "hos den d kl i på til fra om ved for med af pr ca inden efter siden "
+    "on at the of by from to in until till since before after about per".split()
+)
+
 #: abbreviations and labels that are no one's name in any case (not COO: Coo is a surname;
 #: not Tel, Fax: rare surnames): a value a detector stored with one ("Jensen CEO", "Brown
 #: Tlf") never makes a lone "CEO" or "Tlf" stand for that person

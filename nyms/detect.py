@@ -225,7 +225,10 @@ def detect_raw(
     of the same pass puts a phone on that shape. *phones* names those detectors (default:
     the regex ``PHONE`` detectors among *detectors*), so a set without one keeps the date
     and its digits are still replaced. Their spans are worked out once per pass and
-    forgotten when it ends: no text outlives the call (nyms#133).
+    forgotten when it ends: no text outlives the call (nyms#133). A date that gave way to
+    one of *phones* that is not among *detectors* (it stands in for a detector that may
+    find phones) where no detector then found anything is reported as that phone: its
+    digits are never left out of both (nyms#135).
     A context copied during the pass (an asyncio task a detector starts) holds them
     until it ends."""
     detectors = list(default_detectors() if detectors is None else detectors)
@@ -235,9 +238,40 @@ def detect_raw(
         found: list[Span] = []
         for d in detectors:
             found.extend(d(text))
+        found.extend(_unclaimed_phones(text, detectors, readers, found))
         return found
     finally:
         _PHONE_PASS.reset(token)
+
+
+def _unclaimed_phones(
+    text: str,
+    detectors: list[DetectorLike],
+    readers: tuple[DetectorLike, ...],
+    found: list[Span],
+) -> list[Span]:
+    """The phones of the *readers* that are not among *detectors*, where a date gave way to
+    one and nothing in *found* covers any of it (see :func:`detect_raw`)."""
+    running = {id(d) for d in detectors}
+    stand_ins = [d for d in readers if id(d) not in running]
+    dates = [d for d in detectors if isinstance(d, _DateDetector)]
+    if not stand_ins or not dates:
+        return []
+    phones = [s for d in stand_ins for s in d(text)]
+    if not phones:
+        return []
+    token = _PHONE_PASS.set((tuple(d for d in readers if id(d) in running), {}))
+    try:
+        read_alone = [s for d in dates for s in d(text)]
+    finally:
+        _PHONE_PASS.reset(token)
+    seen = {(s.start, s.end) for s in found if s.entity_type == "DATE"}
+    lost = [s for s in read_alone if (s.start, s.end) not in seen]
+    return [
+        p
+        for p in phones
+        if any(p.contains(s) for s in lost) and not any(p.overlaps(s) for s in found)
+    ]
 
 
 def detect(text: str, detectors: Iterable[DetectorLike] | None = None) -> list[Span]:
