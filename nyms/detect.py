@@ -41,14 +41,17 @@ from importlib import resources
 from typing import Protocol, runtime_checkable
 
 from nyms.lexicon import (
+    JOB_WORDS,
     LABEL_HEADS,
+    NOBODYS_COMPONENTS,
     NOBODYS_NAMES,
     NOT_GIVEN_NAMES,
     STATUS_WORDS,
+    SURNAME_JOB_WORDS,
     fold_apostrophes,
     name_words,
 )
-from nyms.spans import Span, resolve_overlaps
+from nyms.spans import WEAK_SCORE, Span, resolve_overlaps
 from nyms.taxonomy import SURROGATE_TYPE
 
 Validator = Callable[[re.Match], "float | bool | None"]
@@ -231,7 +234,10 @@ def detect_raw(
     find phones) where no detector then found anything is reported as that phone: its
     digits are never left out of both (nyms#135).
     A context copied during the pass (an asyncio task a detector starts) holds them
-    until it ends."""
+    until it ends.
+
+    A name that runs on into a number or a street, and a street that runs up into the name
+    above it, are cut where one ends (:func:`_end_names`)."""
     detectors = list(default_detectors() if detectors is None else detectors)
     readers = phone_readers(detectors) if phones is None else tuple(phones)
     token = _PHONE_PASS.set((readers, {}))
@@ -240,7 +246,7 @@ def detect_raw(
         for d in detectors:
             found.extend(d(text))
         found.extend(_unclaimed_phones(text, detectors, readers, found))
-        return found
+        return _number_after_name(_end_names(found, text), text)
     finally:
         _PHONE_PASS.reset(token)
 
@@ -288,6 +294,343 @@ def _touching(spans: list[Span]):
         return [s for s in near if s.end > start]
 
     return touching
+
+
+def _end_names(found: list[Span], text: str) -> list[Span]:
+    """*found* with the names ended where something else begins. The longer of two spans that
+    overlap wins whole, and what the loser alone covered would stay in clear: here each keeps
+    its own words, so neither has to lose (nyms#154, nyms#155):
+
+    - a VAT number or IBAN: "Anne Berg DK 10150817" is a name, then ``DK 10150817``;
+    - a street after a particle: "Anne da Vestergade 12" is Anne, then a street;
+    - the street on the next line, whichever of the two ran into the other;
+    - the same first name again on the next line: "Dear Mette Jensen", then the address
+      block's "Mette Jensen", is a name twice;
+    - a line of its own below a name (:func:`_line_by_line`).
+
+    A company that ran up into the town of the address above it starts at its own line.
+
+    >>> t = "Anne Berg DK 10150817"
+    >>> [(s.entity_type, s.text) for s in detect(t)]
+    [('PERSON', 'Anne Berg'), ('CVR', 'DK 10150817')]
+    """
+    found = [
+        _without_label(part) for s in _true_postcodes(found) for part in _line_by_line(s, text)
+    ]
+    # a weak name gives way to any of them as it is, and the resolver keeps its words
+    sure = [s.entity_type == "PERSON" and s.score >= WEAK_SCORE for s in found]
+    names = [part for s, name in zip(found, sure) if name for part in _lines(s)]
+    if not names:
+        return found
+    rest = [s for s, name in zip(found, sure) if not name]
+    names_at = _touching(names)
+    addresses_at = _touching([s for s in rest if s.entity_type == "ADDRESS"])
+    cuts: list[tuple[int, int]] = []  # (where a name ends at the latest, where the next starts)
+    for i, s in enumerate(rest):
+        if s.entity_type == "ORG" and "\n" in s.text:
+            below = _company_below_name(s, text, names_at)
+            if below == s.start:
+                below = _company_below_address(s, text, addresses_at)
+            rest[i] = replace(s, start=below, text=text[below : s.end], value=None)
+        elif s.entity_type in ("CVR", "IBAN") and s.score >= WEAK_SCORE:
+            cuts.append((s.start, s.start))
+        elif s.detector == "dk_address":
+            if below := _street_below_names(s, text, names_at):
+                rest[i] = replace(s, start=below, text=text[below : s.end])
+                cuts.append((below - 1, below))
+            elif (at := _street_after_particle(s, text, names_at)) is not None:
+                rest[i] = replace(s, start=at, text=text[at : s.end])
+                cuts.append((at, at))
+    cuts.sort()
+    starts = [start for _, start in cuts]
+    ended = []
+    for s in names:
+        i = bisect_left(starts, s.start + 1)
+        if i < len(cuts) and cuts[i][1] < s.end:
+            kept = _TRAILING.sub("", text[s.start : cuts[i][0]])
+            if not kept:
+                continue
+            score = s.score if " " in kept else min(s.score, SINGLE_WORD_SCORE)
+            s = replace(s, end=s.start + len(kept), text=kept, score=score, value=None)
+        ended.append(_without_label(s))  # the cut may have left one last
+    return rest + ended
+
+
+def _without_label(span: Span) -> Span:
+    """A name without the label or the job read as its last words ("Jan Jensen Tlf",
+    "Hans Jensen Advokat"): a later "Advokat" alone is not that person."""
+    name = span.text
+    if span.entity_type != "PERSON" or span.detector.startswith("known_"):
+        return span
+    if span.score < WEAK_SCORE:  # "Direktør\nAnne Holm": the job belongs to the line above
+        above, _, below = name.partition("\n")
+        if below.strip() and _job_or_contact_line(above):
+            below = below.lstrip()
+            return replace(span, start=span.end - len(below), text=below, value=None)
+    kept = _before_job(_LABEL_AFTER.sub("", name), or_part=span.score < WEAK_SCORE)
+    if not kept or kept == name:
+        return span
+    return replace(span, end=span.start + len(kept), text=kept, value=None)
+
+
+def _before_job(name: str, *, or_part: bool = False) -> str:
+    """*name* without the job words it ends in, where what is left may be a whole name
+    (*or_part*: any part of one, "Lindholm\\tDirektør")."""
+    words = list(re.finditer(r"\S+", name))
+    end = len(words)
+    if end and words[-1][0].casefold() not in SURNAME_JOB_WORDS:
+        while end and words[end - 1][0].casefold() in JOB_WORDS:
+            end -= 1
+    whole = or_part or _may_end_a_name([w[0] for w in words[:end]])
+    if not 0 < end < len(words) or not whole:
+        return name
+    return name[: words[end - 1].end()]
+
+
+def _true_postcodes(found: list[Span]) -> list[Span]:
+    """*found* without the postcodes that are none: the end of a CPR number, or a number at
+    the end of a line, read with the name or street of the next line as its town
+    ("010190-1234\\nMette Holm", "Karen Holm 4711\\nPeter Bangs Vej 73"). A town that runs over
+    a line break into a name ("4300 Holbæk\\nEmma Holm", "4300 Holbæk\\nKære Emma") ends before it."""
+    if not any(s.entity_type == "POSTCODE_CITY" for s in found):
+        return found
+    better = _touching(
+        [
+            s
+            for s in found
+            if s.entity_type in ("CPR", "ADDRESS")
+            or (s.entity_type in ("PERSON", "ORG") and s.score >= WEAK_SCORE)
+        ]
+    )
+
+    def is_one(s: Span) -> bool:
+        digits = len(re.match(r"\d*", s.text)[0])
+        if any(o.entity_type == "CPR" for o in better(s.start, s.start + 1)):
+            return False
+        town = s.start + digits + 1
+        below = s.text[digits : digits + 1] in "\r\n"
+        return not (below and any(o.start == town for o in better(town, town + 1)))
+
+    def ended(s: Span) -> Span:
+        at = s.start + s.text.find("\n") + 1
+        below = [o.start for o in better(at, s.end) if o.entity_type == "PERSON" and o.start >= at]
+        if at == s.start or not below:
+            return s
+        kept = s.text[: min(below) - s.start].rstrip()
+        return replace(s, end=s.start + len(kept), text=kept, value=None)
+
+    return [
+        ended(s) if s.entity_type == "POSTCODE_CITY" else s
+        for s in found
+        if s.entity_type != "POSTCODE_CITY" or is_one(s)
+    ]
+
+
+def _line_by_line(span: Span, text: str) -> list[Span]:
+    """A name that ran over a line break, ended where the line below is read
+    as something else (nyms#114): a job or a contact line (no part of any name, so a later
+    "Advokat" is nobody), another person's full name, or the company a person writes for.
+    Any other line below stays with it, as does everything a caller or the project knows.
+
+    >>> read = lambda t: [(s.entity_type, s.text) for s in detect(t)]
+    >>> read("Hans Jensen\\nAdvokat"), read("Hans Jensen\\nOle Madsen")
+    ([('PERSON', 'Hans Jensen')], [('PERSON', 'Hans Jensen'), ('PERSON', 'Ole Madsen')])
+    """
+    if span.entity_type != "PERSON" or span.detector.startswith("known_"):
+        return [span]
+    if text[max(0, span.start - 1) : span.start] == "\n" and span.detector == "title_name":
+        if all(w.casefold() in JOB_WORDS for w in span.text.split()):
+            return []  # "Advokat\\nFormand": two jobs, not a title and a name
+    if "\n" not in span.text:
+        return [span]
+    lines = []  # (start, end, text) of each line of *text* that *span* touches
+    at = text.rfind("\n", max(0, span.start - LINE_WINDOW), span.start) + 1
+    at = max(at, span.start - LINE_WINDOW)
+    while at < span.end:
+        stop = text.find("\n", at, span.end + LINE_WINDOW)
+        stop = min(len(text), span.end + LINE_WINDOW) if stop < 0 else stop
+        lines.append((at, stop, text[at:stop]))
+        at = stop + 1
+
+    def piece(start: int, end: int) -> Span:
+        start += len(text[start:end]) - len(text[start:end].lstrip())
+        end = start + len(text[start:end].rstrip())
+        return replace(span, start=start, end=end, text=text[start:end], value=None)
+
+    def whole(line: tuple[int, int, str]) -> tuple[int, int] | None:
+        """Where the full name that *line* is, or opens with, stands."""
+        m = _NAME_LINE.match(line[2])
+        if not m:
+            return None
+        name = _before_job(m["name"])  # "Ole Madsen Direktør"
+        start = line[0] + m.start("name")
+        return (start, start + len(name)) if _is_full_name(name) else None
+
+    out, sure = [], span.score >= WEAK_SCORE
+    start, end = whole(lines[0]) or (0, 0)
+    if not start <= span.start < end:  # another name opens the line: "Bo Lund, Ole Madsen"
+        start, end = span.start, min(lines[0][1], span.end)
+    for line in lines[1:]:
+        words = text[start:end].split()
+        full = _may_end_a_name(words)
+        name = whole(line)
+        if _job_or_contact_line(line[2]):
+            if words:
+                out.append(piece(start, end))
+            start = end = line[1]  # what is below that line is read anew
+        elif start == end or full and (name or sure and _ORG_NAME.match(text, line[0])):
+            if start < end:
+                out.append(piece(start, end))
+            start, end = name or (line[0], min(line[1], span.end))
+        else:
+            end = min(line[1], span.end)
+    if not out:
+        return [span]
+    if text[start:end].strip():
+        out.append(piece(start, end))
+    return [p if " " in p.text else replace(p, score=min(p.score, SINGLE_WORD_SCORE)) for p in out]  # fmt: skip
+
+
+def _company_below_name(
+    company: Span, text: str, names_at: Callable[[int, int], list[Span]]
+) -> int:
+    """Where *company* starts once the name of the person who writes for it, on the line
+    above, is left to that person ("Anne Holm\\nAcme ApS"), and those of any more persons
+    on the lines between."""
+    for name in names_at(company.start, company.start + 1):
+        at = text.find("\n", name.end, name.end + LINE_WINDOW) + 1
+        if name.start > company.start or not at or text[name.end : at].strip(" \t\r\n,;."):
+            continue
+        start = company.start
+        while at < company.end:
+            stop = text.find("\n", at, company.end)
+            line = text[at : company.end if stop < 0 else stop]
+            first = at + len(line) - len(line.lstrip())
+            if not _job_or_contact_line(line):
+                if _ORG_NAME.fullmatch(text, first, company.end):
+                    start = first
+                name = _NAME_LINE.fullmatch(line)
+                if not (name and _is_full_name(name["name"]) and names_at(first, first + 1)):
+                    break
+            at += len(line) + 1
+        return start
+    return company.start
+
+
+def _company_below_address(
+    company: Span, text: str, addresses_at: Callable[[int, int], list[Span]]
+) -> int:
+    """Where *company* starts once the town above it is left to its address
+    ("Vestergade 4, 4300 Holbæk\\nNordisk Byg ApS")."""
+    near = addresses_at(company.start, company.start + 1)
+    above = any(a.start < company.start for a in near)
+    at = text.find("\n", company.start, company.end) + 1 if above else 0
+    while at:
+        if _ORG_NAME.fullmatch(text, at, company.end):
+            return at
+        at = text.find("\n", at, company.end) + 1
+    return company.start
+
+
+def _may_end_a_name(words: list[str]) -> bool:
+    """Whether *words* may be a whole name: not when they end in a first name or an initial,
+    whose surname may be on the next line ("Hans Christian\\nAnders Berg")."""
+    last = words[-1].casefold() if len(words) > 1 else ""
+    return bool(last) and not last.endswith(".") and last not in bundled_first_names()
+
+
+def _is_full_name(name: str) -> bool:
+    """Whether *name*, on a line of its own, is a person's: a listed first name, then a surname."""
+    words = [w.casefold().rstrip(".") for w in name.split() if not re.fullmatch(_PARTICLE, w)]
+    return (
+        words[0].split("-")[0] in bundled_first_names()
+        and words[0] not in NOT_GIVEN_NAMES
+        and not any(
+            w in NAME_STOPWORDS or w in HEADING_WORDS or w in JOB_WORDS for w in words[1:]
+        )
+        and words[-1] not in BUSINESS_WORDS | NOBODYS_NAMES
+    )
+
+
+def _lines(span: Span) -> list[Span]:
+    """A name read over a line break, as two where the next line opens with its first word."""
+    first, *_ = span.text.split(None, 1) or [""]
+    again = re.search(rf"\n{re.escape(first)}(?!\S)", span.text, re.IGNORECASE)
+    if not first or not again:
+        return [span]
+    at = again.start()
+    head = span.text[:at].rstrip()
+    below = replace(span, start=span.start + at + 1, text=span.text[at + 1 :])
+    return [
+        replace(span, end=span.start + len(head), text=head, value=None),
+        *_lines(replace(below, value=None)),
+    ]
+
+
+def _street_after_particle(
+    address: Span, text: str, names_at: Callable[[int, int], list[Span]]
+) -> int | None:
+    """Where the street of *address* starts when a name ran over the particle before it into
+    it ("Anne da Vestergade 12"); ``None`` when that may be a name ("von Lindholm 12")."""
+    if not _AFTER_PARTICLE.search(text, max(0, address.start - 5), address.start):
+        return None
+    street = _DK_ADDRESS.match(text, address.start).group("street")
+    words = street.split()
+    if "\n" in street or not _STREET_ONLY.search(words[-1]):
+        return None
+    at = address.start
+    if re.fullmatch(_DK_STREET_SUFFIX, words[-1], re.IGNORECASE):
+        if len(words) != 2:  # "af Berg Baggesens Vej", "da Peter Bangs Vej": who is who?
+            return None
+    else:  # a street in one word: what stands before it is the name's ("af Dahl Strandvejen")
+        at += len(street) - len(words[-1])
+    ran_in = any(s.start < address.start and at < s.end for s in names_at(at, at + 1))
+    return at if ran_in else None
+
+
+def _street_below_names(
+    address: Span, text: str, names_at: Callable[[int, int], list[Span]]
+) -> int | None:
+    """Where the street of *address* starts, when all it holds above its last line is names
+    (*names_at* gives those that touch a range); ``None`` when it stands as it is."""
+    m = _DK_ADDRESS.match(text, address.start)
+    cut = m.group("street").rfind("\n") if m else -1
+    if cut < 0:
+        return None
+    end, below = address.start + cut, address.start + cut + 1
+    line = max(text.rfind("\n", 0, end) + 1, 0)
+    above = [s for s in names_at(address.start, end) if s.end >= end and s.start < end]
+    if not above:
+        return None
+    start = max(line, min(s.start for s in above))
+    if not _is_addressee(start, below, address.end, text):
+        return None
+    pos = address.start  # nothing above the street that no name covers: it would stay in clear
+    for s in sorted(names_at(address.start, end), key=lambda s: s.start):
+        if text[pos : max(pos, s.start)].strip():
+            return None
+        pos = max(pos, s.end)
+    return below if pos >= end else None
+
+
+def _number_after_name(found: list[Span], text: str) -> list[Span]:
+    """*found*, where a Danish phone number or CPR number too plain to be sure of ("23456789",
+    "010190 1234") is one when it stands right after a full name (nyms#105)."""
+    ends = {
+        s.end
+        for s in found
+        if s.entity_type == "PERSON" and s.score >= WEAK_SCORE and len(s.text.split()) > 1
+    }
+
+    def sure(s: Span) -> Span:
+        if s.score >= WEAK_SCORE or s.detector not in ("dk_phone", "cpr"):
+            return s
+        if _PLAIN_DATE.fullmatch(s.text):
+            return s
+        gap = _NAME_GAP.search(text, max(0, s.start - 5), s.start)
+        return replace(s, score=WEAK_SCORE) if gap and gap.start() in ends else s
+
+    return [sure(s) for s in found] if ends else found
 
 
 def detect(text: str, detectors: Iterable[DetectorLike] | None = None) -> list[Span]:
@@ -965,6 +1308,29 @@ BUSINESS_WORDS = frozenset(
 )
 
 
+#: A line that is a full name, alone or before a mark or a number ("- Bent Hansen, formand",
+#: "Bent Hansen 23 45 67 89").
+_NAME_LINE = re.compile(
+    rf"[ \t]*(?:[-*•][ \t]+)?(?P<name>{_CAP_WORD}(?:{_HSPACE}(?:{_PARTICLE}{_HSPACE})?"
+    rf"(?:{_CAP_WORD}|[{_UC}]\.)){{0,3}}{_HSPACE}(?:{_PARTICLE}{_HSPACE})?{_CAP_WORD})[ \t]*(?=[,;:.(+\d\r]|$)"
+)
+#: The start of a line that says how to reach the person above.
+_CONTACT_LINE = re.compile(
+    r"[ \t]*(?:tlf|tel|telefon|telephone|mobil|mobile|mob|phone|fax|e-?mail|mail|direkte|direct|cvr|web)"
+    r"(?:\.|\b)(?:[ \t]*(?:nr|no)\b\.?)?[ \t]*(?:[:+\d(]|[ \t\r]*$)",
+    re.IGNORECASE,
+)
+
+
+def _job_or_contact_line(line: str) -> bool:
+    """A line that names no one: a job ("Advokat", "Senior Engineer") or a way to reach the
+    person ("Tlf. 12 34 56 78")."""
+    words = re.findall(r"[^\W\d_]+", line.casefold())
+    return bool(_CONTACT_LINE.match(line)) or (
+        bool(words) and all(w in JOB_WORDS or w in ("og", "and", "for") for w in words)
+    )
+
+
 #: The second line of a street wrapped in a sentence: "Vej 3", "Andersens Vej 3".
 _WRAPPED_STREET = re.compile(rf"(?:\S*s\s)?{_DK_STREET_SUFFIX}\s\d", re.IGNORECASE)
 
@@ -990,12 +1356,23 @@ def split_name_above(span: Span, text: str) -> list[Span]:
     if m is None:
         return [span]
     cut = m.group("street").find("\n")
-    name = m.group("street")[: max(cut, 0)]
-    words = [w.casefold() for w in name.split()]
+    end, below = span.start + cut, span.start + cut + 1
+    if cut < 0 or not _is_addressee(span.start, below, span.end, text):
+        return [span]
+    return [
+        replace(span, end=end, entity_type="PERSON", text=text[span.start : end]),
+        replace(span, start=below, text=text[below : span.end]),
+    ]
+
+
+def _is_addressee(start: int, below: int, end: int, text: str) -> bool:
+    """Whether *text* has a person's name from *start* to the end of its line, and from
+    *below*, the start of the next line, to *end* a street of its own."""
+    words = [w.casefold() for w in text[start : below - 1].split()]
     listed = bool(words) and words[0].split("-")[0] in bundled_first_names()
-    below = span.start + cut + 1
-    street = _DK_ADDRESS.fullmatch(text, below, span.end)
-    if (
+    street = _DK_ADDRESS.fullmatch(text, below, end)
+    before = text[text.rfind("\n", 0, start) + 1 : start].strip(" \t#*-•>")
+    return not (
         len(words) < 2
         # "Jan" is a month and a first name
         or any(w in NAME_STOPWORDS or w in HEADING_WORDS for w in words[listed:])
@@ -1009,17 +1386,8 @@ def split_name_above(span: Span, text: str) -> list[Span]:
         )
         or not listed
         or words[-1] in BUSINESS_WORDS
-        or (
-            text[text.rfind("\n", 0, span.start) + 1 : span.start].strip(" \t#*-•>")
-            and _WRAPPED_STREET.match(text, below)
-        )
-    ):
-        return [span]
-    end = span.start + cut
-    return [
-        replace(span, end=end, entity_type="PERSON", text=name),
-        replace(span, start=below, text=text[below : span.end]),
-    ]
+        or (before and _WRAPPED_STREET.match(text, below))
+    )
 
 
 def _at_sentence_start(text: str, i: int) -> bool:
@@ -1054,6 +1422,24 @@ def _heuristic_score(m: re.Match):
         return False
     return 0.4 if _at_sentence_start(m.string, m.start()) else 0.5
 
+
+#: Street words that are hardly ever a surname's end ("Vestergade", never "Lindholm").
+_STREET_ONLY = re.compile(
+    r"(?:gaden?|vej(?:en)?|allé|stræde|boulevard|plads)$", re.IGNORECASE
+)
+_AFTER_PARTICLE = re.compile(r"(?<=\s)(?:da|af)\s$")
+#: White space and particles a name cannot end with.
+_TRAILING = re.compile(rf"(?:\s+{_PARTICLE})*\s*$")
+#: "20261014", a date without its marks.
+_PLAIN_DATE = re.compile(r"(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])")
+#: A label read as the last word of the name before it ("Jan Jensen\\tTlf. 23 45 67 89").
+_LABEL_AFTER = re.compile(
+    rf"{_HSPACE}+(?:tlf|tel|telefon|telephone|mobile?|phone|fax|e-?mail|mail|web|cvr|cpr)$", re.IGNORECASE
+)
+#: Between a name and the number after it: a blank, a comma, a line break.
+_NAME_GAP = re.compile(r"(?:[,:]?[ \t\xa0]{1,2}|[ \t]?\n)$")
+#: What a listed first name alone scores.
+SINGLE_WORD_SCORE = 0.85
 
 #: a bundled first name this short ("Ib", "Bo", "Ea") is also a word: it counts only in
 #: Title Case and with a surname (nyms#86)
@@ -1116,7 +1502,7 @@ def gazetteer_detector(
     score: float = 1.0,
     surname_tail: bool = True,
     value_of_name: Callable[[str], str | None] | None = None,
-    single_word_score: float = 0.85,
+    single_word_score: float = SINGLE_WORD_SCORE,
     short_name_letters: int = 0,
 ) -> Detector:
     """A detector for a list of known names (full names or first names), case-insensitive.
@@ -1368,13 +1754,13 @@ def _not_before_a_name(
 
 
 def name_components(
-    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_NAMES
+    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_COMPONENTS
 ) -> dict[str, str]:
     """``{component: full name}`` for the tokens that identify exactly one of *full_names*.
 
     A surname or first name alone stands for the person when no other known name shares it;
-    stop words, short tokens, particles and abbreviations that are nobody's name
-    (*nobodys_names*: ``CEO``, ``Tlf``) never do. Titles that are also surnames (Herr, Sir)
+    stop words, short tokens, particles, abbreviations and jobs that are nobody's name
+    (*nobodys_names*: ``CEO``, ``Tlf``, ``Advokat``) never do. Titles that are also surnames (Herr, Sir)
     stay components: a known "Hugh Herr" is found as "Herr".
 
     >>> name_components(['Rasmus Jensen', 'Mette Jensen'])
@@ -1385,7 +1771,7 @@ def name_components(
 
 
 def compound_parts(
-    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_NAMES
+    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_COMPONENTS
 ) -> frozenset[str]:
     """The parts (casefolded) of the hyphenated words of *full_names*, and a surname's parts
     in a row ("smed jensen" of "Peter Smed-Jensen"). Each stands for itself: "Marie" is not
@@ -1428,7 +1814,7 @@ SHARED_NAME_DETECTOR = "shared_components"
 
 
 def shared_components(
-    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_NAMES
+    full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_COMPONENTS
 ) -> frozenset[str]:
     """The words (casefolded) that several of *full_names* share.
 
@@ -1523,7 +1909,7 @@ def known_values_detectors(
         spellings.setdefault(fold_apostrophes(p), []).append(p)
     persons = [same[0] for same in spellings.values()]
     # a name someone declared is a name, whatever the lists say ("Anne Mobil")
-    nobodys = NOBODYS_NAMES - name_words(extra_names)
+    nobodys = NOBODYS_COMPONENTS - name_words(extra_names)
     shared = shared_components(persons, nobodys_names=nobodys)
     # so does a part of a hyphenated name ("Jensen" of "Peter Smed-Jensen")
     shared |= compound_parts(persons, nobodys_names=nobodys)

@@ -132,6 +132,34 @@ ROLE_NOUNS = frozenset(
     ).split()
 )
 
+#: A line made only of these words, under a name, says what the person does ("Advokat",
+#: "Senior Project Manager"): never part of the name (nyms#114). No word that is also a name
+#: (a test checks the bundled lists), so none of partner, leder, smed, major.
+JOB_WORDS = frozenset(
+    (
+        "advokat advokatfuldmægtig advokatsekretær administrerende direktør vicedirektør "
+        "konsulent chefkonsulent specialkonsulent projektleder afdelingsleder teamleder "
+        "kontorchef økonomichef salgschef personalechef sekretær sagsbehandler "
+        "fuldmægtig formand næstformand kasserer bogholder revisor ingeniør arkitekt "
+        "journalist lawyer solicitor barrister attorney director consultant engineer "
+        "secretary chairman chairwoman chairperson accountant paralegal architect analyst "
+        "officer executive assistant manager senior junior managing deputy project sales "
+        "legal financial chief associate ceo cfo cto"
+    ).split()
+)
+
+#: Job words that end a real name now and then ("Maria Garcia Sales", "Neymar Santos Junior"):
+#: after a name on its line they stay with it.
+SURNAME_JOB_WORDS = frozenset({"sales", "junior", "engineer", "chief"})
+
+#: Words that alone never stand for a person, whatever name they were read into: "Advokat" is
+#: not "Hans Jensen Advokat" (nyms#114). A name the caller gives is another matter.
+NOBODYS_COMPONENTS = (
+    NOBODYS_NAMES
+    | (JOB_WORDS - SURNAME_JOB_WORDS)
+    | {"mail", "email", "e-mail", "web", "phone", "telephone", "mobile"}
+)
+
 #: What a cell beside a name says of the person ("Anne  Ja", "Peter  Betalt"): never the
 #: surname a wide gap is read over for.
 STATUS_WORDS = frozenset(
