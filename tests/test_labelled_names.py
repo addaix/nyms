@@ -188,6 +188,90 @@ def test_a_name_below_a_declared_one_is_another_person():
     assert out == "[PERSON_1]\n[PERSON_2]"
 
 
+def _declared(names, *texts, policy=None):
+    """What *texts* become, one after the other, with *names* declared; each must come back
+    exactly in another process."""
+    ps = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, names=names, policy=policy or Policy()
+    )
+    outs = [ps.pseudonymise(text).text for text in texts]
+    fresh = _ps(records=ps.mapping.records())
+    assert [fresh.reidentify(out).text for out in outs] == list(texts)
+    return outs
+
+
+@pytest.mark.parametrize(
+    ("names", "text", "out"),
+    [
+        (
+            ["Zerlinda Quist"],
+            "Kære Zerlinda Quist\nZerlinda Quists Kontrakt er klar.",
+            "Kære [PERSON_1]\n[PERSON_1]s [PERSON_2] er klar.",
+        ),
+        (
+            ["Zerlinda Quist", "Trimbolt"],
+            "ZERLINDA QUIST MOD TRIMBOLT",
+            "[PERSON_1] MOD [PERSON_2]",
+        ),
+        (
+            ["Zerlinda Quist", "Trimbolt"],
+            "Mødet Med Zerlinda Quist Og Trimbolt I Dag",
+            "Mødet Med [PERSON_1] Og [PERSON_2] I Dag",
+        ),
+        (
+            ["Anne Holm"],
+            "Vi talte med Anne Holm\nTrimbolt i dag.",
+            "Vi talte med [PERSON_1]\n[PERSON_2] i dag.",
+        ),
+        (["Anne Holm"], "Mvh\nAnne Holm\nJensen", "Mvh\n[PERSON_1]\n[PERSON_2]"),
+    ],
+)
+def test_names_beside_and_below_a_declared_one(names, text, out):
+    assert _declared(names, text) == [out]
+
+
+@pytest.mark.parametrize("one", ["Zerlinda", "Quist"])
+def test_a_declared_word_of_a_declared_name_does_not_run_on_below_it(one):
+    signature = "Mvh\nZerlinda Quist\nCEO\nNordisk Byg A/S"
+    outs = _declared([one, "Zerlinda Quist"], signature, "Nordisk ringede. CEO kom.")
+    assert outs == ["Mvh\n[PERSON_1]\nCEO\n[ORG_1]", "Nordisk ringede. CEO kom."]
+
+
+@pytest.mark.parametrize(
+    "below",
+    [
+        "Jeg skriver til dig. Jeg håber, det går.",
+        "The contract is ready. The end.",
+        "Kontrakten er klar. Kontrakten er lang.",
+        "Tlf er lukket. Tlf er nede.",
+        "CEO",
+        "Danmark. I Danmark er det koldt.",
+    ],
+)
+@pytest.mark.parametrize("opening", ["Kære ", "Dear ", "Mvh\n", "", "> ", "- "])
+def test_a_word_below_the_line_of_a_declared_name_is_no_person(below, opening):
+    text = f"{opening}Anne Holm\n{below}"
+    assert _declared(["Anne Holm"], text) == [f"{opening}[PERSON_1]\n{below}"]
+
+
+@pytest.mark.parametrize("street", ["Anne Bergs Allé", "Peter Bangs Vej"])
+@pytest.mark.parametrize("capitals", [False, True])
+def test_the_street_below_a_name_a_label_taught_keeps_its_number(street, capitals):
+    name = "Zerlinda Møller-Vejrup Trimbolt"
+    block = f"{name.upper() if capitals else name}\n{street} 143 A\n1553 København V"
+    for texts in ([f"Navn: {name}", block], [f"{block}\n\nMvh\n{name}"]):
+        ps = _ps()
+        outs = [ps.pseudonymise(text).text for text in texts]
+        assert "143" not in "".join(outs), outs
+
+
+def test_the_street_below_a_name_known_in_two_parts_keeps_its_number():
+    block = "Ayodele Ida Hansen\nSkolevej 159 A, 3000 Helsingør"
+    text = f"Bedste hilsner,\n\nAyodele Ida Hansen Advokat\nCEO\n\n{block}"
+    out, _ = _round_trip(text)
+    assert "159" not in out and "Skolevej" not in out
+
+
 def test_a_declared_name_first_seen_over_a_line_break_is_stored_on_one_line():
     ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Bo Smith"])
     ps.pseudonymise("Sagen mod Bo\nSmith er slut.")
