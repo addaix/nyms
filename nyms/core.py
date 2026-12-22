@@ -1382,9 +1382,7 @@ def _names_to_their_surname(
     listed = bundled_surnames()
     ends = _touching(
         surnames
-        + [
-            s for s in raw if s.entity_type == "PERSON" and s.text.casefold() in listed
-        ]
+        + [s for s in raw if s.entity_type == "PERSON" and s.text.casefold() in listed]
     )
     out = {}
     for s in surnames:

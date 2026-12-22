@@ -2518,9 +2518,8 @@ def known_values_detectors(
         ends = [
             fold_apostrophes(w.casefold()).strip(".,") for w in (words[0], words[-1])
         ]
-        if (
-            all(_may_be_component(w, nobodys) for w in ends)
-            and not shared.issuperset(ends)
+        if all(_may_be_component(w, nobodys) for w in ends) and not shared.issuperset(
+            ends
         ):
             short_forms.add(f"{words[0]} {words[-1]}")
     if tails | short_forms:
