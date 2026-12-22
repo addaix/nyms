@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=cfefb2bf"></script>
+    <script src="../../_static/documentation_options.js?v=6b9736a6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.82" />
+  <meta name="docsearch:version" content="0.0.83" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -817,6 +817,14 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_formerly</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The field as stored, or nothing where it is malformed: a value is still restored."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">tuple</span><span class="p">((</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">was</span><span class="p">))</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">was</span> <span class="ow">in</span> <span class="n">rows</span> <span class="ow">or</span> <span class="p">())</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">()</span>
+
+
 <div class="viewcode-block" id="Record">
 <a class="viewcode-back" href="../../_autosummary/nyms.mapping.html#nyms.Record">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -830,11 +838,24 @@ window.runMermaid = runMermaid;</script>
     <span class="n">strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">created</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>
     <span class="n">aliases</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">tuple</span><span class="p">)</span>
+    <span class="c1">#: ``(number, original)`` of each original this one took the place of: the relink's place</span>
+    <span class="c1">#: among all of the table's (:attr:`MappingStore.relinks`), and what stood here until then</span>
+    <span class="n">formerly</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
         <span class="n">d</span> <span class="o">=</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
         <span class="n">d</span><span class="p">[</span><span class="s2">"aliases"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">aliases</span><span class="p">)</span>
+        <span class="n">d</span><span class="p">[</span><span class="s2">"formerly"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">formerly</span><span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">formerly</span><span class="p">:</span>
+            <span class="k">del</span> <span class="n">d</span><span class="p">[</span><span class="s2">"formerly"</span><span class="p">]</span>
         <span class="k">return</span> <span class="n">d</span>
+
+<div class="viewcode-block" id="Record.original_at">
+<a class="viewcode-back" href="../../_autosummary/nyms.mapping.html#nyms.Record.original_at">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">original_at</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">relinks</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The original when the table had seen *relinks* relinks."""</span>
+        <span class="k">return</span> <span class="nb">next</span><span class="p">((</span><span class="n">was</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">was</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">formerly</span><span class="p">)</span> <span class="k">if</span> <span class="n">n</span> <span class="o">&gt;=</span> <span class="n">relinks</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">original</span><span class="p">)</span></div>
+
 
 <div class="viewcode-block" id="Record.from_dict">
 <a class="viewcode-back" href="../../_autosummary/nyms.mapping.html#nyms.Record.from_dict">[docs]</a>
@@ -855,6 +876,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">},</span>
             <span class="n">created</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)),</span>
             <span class="n">aliases</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"aliases"</span><span class="p">,</span> <span class="p">())),</span>
+            <span class="n">formerly</span><span class="o">=</span><span class="n">_formerly</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"formerly"</span><span class="p">)),</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="s2">"</span><span class="se">\u2019</span><span class="s2">"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">rec</span><span class="o">.</span><span class="n">normalised</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">aliases</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">rec</span>
@@ -918,6 +940,7 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">_counts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">_counts</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_canons</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">_canons</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_damaged</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">_damaged</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_relinks</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">_relinks</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_n_loaded</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">overlay</span><span class="p">)</span>
             <span class="c1"># same content, so the same derived values (compiled detectors) hold until it changes</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_version</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">_version</span>
@@ -929,6 +952,9 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_counts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_canons</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_relinks</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_relinks"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>  <span class="c1"># never falls, whatever is unreadable</span>
+        <span class="c1"># what the table looked like before it was read: a write meanwhile is seen next time</span>
+        <span class="n">size</span><span class="p">,</span> <span class="n">stamp</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generation_stamp</span><span class="p">()</span>
         <span class="n">records</span><span class="p">,</span> <span class="n">failures</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read_all</span><span class="p">()</span>
         <span class="k">for</span> <span class="n">rec</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_index</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
@@ -942,8 +968,7 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_damaged</span> <span class="o">=</span> <span class="n">damaged</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_n_loaded</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_gen_seen</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generation_stamp</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_n_loaded</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_gen_seen</span> <span class="o">=</span> <span class="n">size</span><span class="p">,</span> <span class="n">stamp</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_version</span> <span class="o">+=</span> <span class="mi">1</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_read_all</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Record</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="ne">Exception</span><span class="p">]]:</span>
@@ -980,7 +1005,10 @@ window.runMermaid = runMermaid;</script>
 <span class="w">        </span><span class="sd">"""Tell other processes the table changed (a write that keeps its size shows only here)."""</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_version</span> <span class="o">+=</span> <span class="mi">1</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generation</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_generation</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time_ns</span><span class="p">()))</span>
+            <span class="c1"># one byte longer each time: two writes within one tick of the clock (some 15 ms</span>
+            <span class="c1"># on Windows) leave the same time, but never the same size</span>
+            <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generation</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"ab"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">b</span><span class="s2">"."</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_gen_seen</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generation_stamp</span><span class="p">()</span>
 
     <span class="nd">@property</span>
@@ -1013,6 +1041,7 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">rec</span><span class="o">.</span><span class="n">surrogate</span>
         <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">rec</span><span class="o">.</span><span class="n">aliases</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="o">.</span><span class="n">setdefault</span><span class="p">((</span><span class="n">rec</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">a</span><span class="p">),</span> <span class="n">rec</span><span class="o">.</span><span class="n">surrogate</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_note_relinks</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_counts</span><span class="p">[</span><span class="n">rec</span><span class="o">.</span><span class="n">entity_type</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_counts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_canons</span><span class="p">[</span><span class="n">canon</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">surrogate</span><span class="p">)]</span> <span class="o">=</span> <span class="n">rec</span><span class="o">.</span><span class="n">surrogate</span>
 
@@ -1051,7 +1080,17 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">surrogate</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_damaged</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="n">d</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">surrogate</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">Record</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">if</span> <span class="n">d</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">d</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">rec</span> <span class="o">=</span> <span class="n">Record</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_note_relinks</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>  <span class="c1"># another writer's, on a store that does not say it changed</span>
+        <span class="k">return</span> <span class="n">rec</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_note_relinks</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rec</span><span class="p">:</span> <span class="n">Record</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">seen</span> <span class="o">=</span> <span class="nb">max</span><span class="p">((</span><span class="n">n</span> <span class="o">+</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">rec</span><span class="o">.</span><span class="n">formerly</span><span class="p">),</span> <span class="n">default</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">seen</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">_relinks</span><span class="p">:</span>  <span class="c1"># what was derived from the records is out of date too</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_relinks</span> <span class="o">=</span> <span class="n">seen</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_version</span> <span class="o">+=</span> <span class="mi">1</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">original</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">surrogate</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">rec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">surrogate</span><span class="p">)</span>
@@ -1132,25 +1171,59 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">text</span><span class="p">),</span> <span class="s2">""</span></div>
 
 
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">relinks</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""How many times a record got another original: what a text is written under, to be</span>
+<span class="sd">        given to :meth:`as_of` when its originals are put back."""</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_refresh_if_changed</span><span class="p">()</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_relinks</span>
+
+<div class="viewcode-block" id="MappingStore.as_of">
+<a class="viewcode-back" href="../../_autosummary/nyms.mapping.html#nyms.MappingStore.as_of">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">as_of</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">relinks</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MappingStore</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""This table with the originals it had when it had seen *relinks* relinks (itself</span>
+<span class="sd">        when none came after), to put back a text written then; nothing is written through."""</span>
+        <span class="k">if</span> <span class="n">relinks</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">relinks</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">then</span><span class="p">():</span>
+            <span class="n">records</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">r</span><span class="o">.</span><span class="n">surrogate</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">original</span><span class="o">=</span><span class="n">r</span><span class="o">.</span><span class="n">original_at</span><span class="p">(</span><span class="n">relinks</span><span class="p">))</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
+                <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">records</span><span class="p">()</span>
+            <span class="p">}</span>
+            <span class="k">return</span> <span class="n">MappingStore</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">strategy</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">memo</span><span class="p">((</span><span class="s2">"as of"</span><span class="p">,</span> <span class="n">relinks</span><span class="p">),</span> <span class="n">then</span><span class="p">)</span></div>
+
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_relink</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span> <span class="n">surrogate</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">original</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">norm</span><span class="p">:</span> <span class="nb">str</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""A known genitive form turned out to have a base form: the base is the original."""</span>
-        <span class="n">rec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">surrogate</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">rec</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span>
-        <span class="n">new</span> <span class="o">=</span> <span class="n">Record</span><span class="p">(</span>
-            <span class="n">surrogate</span><span class="p">,</span>
-            <span class="n">original</span><span class="p">,</span>
-            <span class="n">entity_type</span><span class="p">,</span>
-            <span class="n">norm</span><span class="p">,</span>
-            <span class="n">rec</span><span class="o">.</span><span class="n">strategy</span><span class="p">,</span>
-            <span class="n">rec</span><span class="o">.</span><span class="n">created</span><span class="p">,</span>
-            <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">({</span><span class="o">*</span><span class="n">rec</span><span class="o">.</span><span class="n">aliases</span><span class="p">,</span> <span class="n">rec</span><span class="o">.</span><span class="n">normalised</span><span class="p">})),</span>
-        <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">[</span><span class="n">surrogate</span><span class="p">]</span> <span class="o">=</span> <span class="n">new</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="p">[(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">norm</span><span class="p">)]</span> <span class="o">=</span> <span class="n">surrogate</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_touch</span><span class="p">()</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_refresh_if_changed</span><span class="p">()</span>  <span class="c1"># so that no two relinks get one number</span>
+            <span class="n">rec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">surrogate</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">rec</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span>
+            <span class="k">if</span> <span class="n">rec</span><span class="o">.</span><span class="n">normalised</span> <span class="o">==</span> <span class="n">norm</span><span class="p">:</span>  <span class="c1"># another writer was first</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="p">[(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">norm</span><span class="p">)]</span> <span class="o">=</span> <span class="n">surrogate</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_version</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">return</span>
+            <span class="n">new</span> <span class="o">=</span> <span class="n">Record</span><span class="p">(</span>
+                <span class="n">surrogate</span><span class="p">,</span>
+                <span class="n">original</span><span class="p">,</span>
+                <span class="n">entity_type</span><span class="p">,</span>
+                <span class="n">norm</span><span class="p">,</span>
+                <span class="n">rec</span><span class="o">.</span><span class="n">strategy</span><span class="p">,</span>
+                <span class="n">rec</span><span class="o">.</span><span class="n">created</span><span class="p">,</span>
+                <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">({</span><span class="o">*</span><span class="n">rec</span><span class="o">.</span><span class="n">aliases</span><span class="p">,</span> <span class="n">rec</span><span class="o">.</span><span class="n">normalised</span><span class="p">})),</span>
+                <span class="p">(</span><span class="o">*</span><span class="n">rec</span><span class="o">.</span><span class="n">formerly</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_relinks</span><span class="p">,</span> <span class="n">rec</span><span class="o">.</span><span class="n">original</span><span class="p">)),</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">[</span><span class="n">surrogate</span><span class="p">]</span> <span class="o">=</span> <span class="n">new</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_relinks</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="p">[(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">norm</span><span class="p">)]</span> <span class="o">=</span> <span class="n">surrogate</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_touch</span><span class="p">()</span>
 
 <div class="viewcode-block" id="MappingStore.add">
 <a class="viewcode-back" href="../../_autosummary/nyms.mapping.html#nyms.MappingStore.add">[docs]</a>
@@ -1229,6 +1302,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">rec</span><span class="o">.</span><span class="n">strategy</span><span class="p">,</span>
             <span class="n">rec</span><span class="o">.</span><span class="n">created</span><span class="p">,</span>
             <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">({</span><span class="o">*</span><span class="n">rec</span><span class="o">.</span><span class="n">aliases</span><span class="p">,</span> <span class="n">norm</span><span class="p">})),</span>
+            <span class="n">rec</span><span class="o">.</span><span class="n">formerly</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">[</span><span class="n">surrogate</span><span class="p">]</span> <span class="o">=</span> <span class="n">new</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="p">[(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">norm</span><span class="p">)]</span> <span class="o">=</span> <span class="n">surrogate</span>

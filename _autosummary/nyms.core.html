@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=cfefb2bf"></script>
+    <script src="../_static/documentation_options.js?v=6b9736a6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.82" />
+  <meta name="docsearch:version" content="0.0.83" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -530,6 +530,18 @@ unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).
 <dl class="field-list simple">
 </dl>
 <dl class="py method">
+<dt class="sig sig-object py" id="nyms.core.Pseudonymiser.as_of">
+<span class="sig-name descname"><span class="pre">as_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">relinks</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Pseudonymiser.as_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.core.Pseudonymiser.as_of" title="Link to this definition">#</a></dt>
+<dd><p>This pseudonymiser with the originals its mapping had when it had seen <em>relinks</em>
+relinks (<code class="xref py py-meth docutils literal notranslate"><span class="pre">MappingStore.as_of()</span></code>), for putting back a text written then.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#nyms.core.Pseudonymiser" title="nyms.core.Pseudonymiser"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pseudonymiser</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="nyms.core.Pseudonymiser.check">
 <span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Pseudonymiser.check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.core.Pseudonymiser.check" title="Link to this definition">#</a></dt>
 <dd><p>Originals from the mapping that occur in <em>text</em>: what would leak if it were sent.</p>
@@ -575,6 +587,17 @@ than stands there is ignored.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="nyms.core.Pseudonymiser.standing">
+<span class="sig-name descname"><span class="pre">standing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Pseudonymiser.standing"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.core.Pseudonymiser.standing" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(offset,</span> <span class="pre">surrogate)</span></code> of those <a class="reference internal" href="#nyms.core.Pseudonymiser.reidentify" title="nyms.core.Pseudonymiser.reidentify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">reidentify()</span></code></a> numbers for its <em>written</em>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="nyms.core.Pseudonymiser.state_secret">
 <span class="sig-name descname"><span class="pre">state_secret</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">create</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Pseudonymiser.state_secret"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.core.Pseudonymiser.state_secret" title="Link to this definition">#</a></dt>
 <dd><p>A random secret of the project, kept beside its local mapping and never in what is
@@ -598,6 +621,19 @@ words) falls back to the keyed-hash shape.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The shape of the tokens the strategy issues</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="nyms.core.Pseudonymiser.written_forms">
+<span class="sig-name descname"><span class="pre">written_forms</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Pseudonymiser.written_forms"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.core.Pseudonymiser.written_forms" title="Link to this definition">#</a></dt>
+<dd><p>How each occurrence of a value was written in the text <em>result</em> came from, for the
+surrogates where that is not simply the stored original (<code class="xref py py-meth docutils literal notranslate"><span class="pre">_surface_forms()</span></code>), a
+surname alone as itself; a line end is <code class="docutils literal notranslate"><span class="pre">\n</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -731,11 +767,14 @@ Not surrogates, so not in <a class="reference internal" href="#nyms.core.Result.
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.KNOWN_NAME_DETECTORS"><code class="docutils literal notranslate"><span class="pre">KNOWN_NAME_DETECTORS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.PROMOTABLE_TYPES"><code class="docutils literal notranslate"><span class="pre">PROMOTABLE_TYPES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.as_of"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.as_of()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.check"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.check()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.existing_key"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.existing_key()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.reidentify"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.reidentify()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.standing"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.standing()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.state_secret"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.state_secret()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.token_re"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.token_re</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Pseudonymiser.written_forms"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.written_forms()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.core.Reidentified"><code class="docutils literal notranslate"><span class="pre">Reidentified</span></code></a><ul class="nav section-nav flex-column">

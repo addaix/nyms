@@ -173,6 +173,14 @@ Choose the surrogate for a value yourself (before it is first seen).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+#### as_of(relinks)
+
+This table with the originals it had when it had seen *relinks* relinks (itself
+when none came after), to put back a text written then; nothing is written through.
+
+* **Return type:**
+  [`MappingStore`](nyms.mapping.html.md#nyms.mapping.MappingStore)
+
 #### memo(key, factory)
 
 `factory()` computed once per table state: the value derived from the records
@@ -199,6 +207,14 @@ state, not once per call.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Record`](nyms.mapping.html.md#nyms.mapping.Record)]
+
+#### *property* relinks *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+what a text is written under, to be
+given to [`as_of()`](#nyms.MappingStore.as_of) when its originals are put back.
+
+* **Type:**
+  How many times a record got another original
 
 #### resolve(entity_type, text)
 
@@ -330,6 +346,14 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 The facade. See the module docstring for the seams.
 
+#### as_of(relinks)
+
+This pseudonymiser with the originals its mapping had when it had seen *relinks*
+relinks ([`MappingStore.as_of()`](#nyms.MappingStore.as_of)), for putting back a text written then.
+
+* **Return type:**
+  [`Pseudonymiser`](nyms.core.html.md#nyms.core.Pseudonymiser)
+
 #### check(text)
 
 Originals from the mapping that occur in *text*: what would leak if it were sent.
@@ -368,6 +392,13 @@ Holm\`\`) comes back as each occurrence was written; any other text
 * **Return type:**
   [`Reidentified`](nyms.core.html.md#nyms.core.Reidentified)
 
+#### standing(text)
+
+`(offset, surrogate)` of those [`reidentify()`](#nyms.Pseudonymiser.reidentify) numbers for its *written*.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
 #### state_secret(`*`, create=False)
 
 A random secret of the project, kept beside its local mapping and never in what is
@@ -387,6 +418,15 @@ words) falls back to the keyed-hash shape.
 
 * **Type:**
   The shape of the tokens the strategy issues
+
+#### written_forms(result)
+
+How each occurrence of a value was written in the text *result* came from, for the
+surrogates where that is not simply the stored original (`_surface_forms()`), a
+surname alone as itself; a line end is `\n`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### *class* nyms.QiReport(kept_by_type=dict(), per_person=dict(), guesses=list(), probe=None, probe_unparsed=False, unplaced=0)
 

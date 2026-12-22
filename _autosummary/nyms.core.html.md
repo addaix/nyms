@@ -86,6 +86,14 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 The facade. See the module docstring for the seams.
 
+#### as_of(relinks)
+
+This pseudonymiser with the originals its mapping had when it had seen *relinks*
+relinks (`MappingStore.as_of()`), for putting back a text written then.
+
+* **Return type:**
+  [`Pseudonymiser`](#nyms.core.Pseudonymiser)
+
 #### check(text)
 
 Originals from the mapping that occur in *text*: what would leak if it were sent.
@@ -124,6 +132,13 @@ Holm\`\`) comes back as each occurrence was written; any other text
 * **Return type:**
   [`Reidentified`](#nyms.core.Reidentified)
 
+#### standing(text)
+
+`(offset, surrogate)` of those [`reidentify()`](#nyms.core.Pseudonymiser.reidentify) numbers for its *written*.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
 #### state_secret(`*`, create=False)
 
 A random secret of the project, kept beside its local mapping and never in what is
@@ -143,6 +158,15 @@ words) falls back to the keyed-hash shape.
 
 * **Type:**
   The shape of the tokens the strategy issues
+
+#### written_forms(result)
+
+How each occurrence of a value was written in the text *result* came from, for the
+surrogates where that is not simply the stored original (`_surface_forms()`), a
+surname alone as itself; a line end is `\n`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### *class* nyms.core.Reidentified(text, restored, unmatched, ambiguous=list(), dates_shifted_back=0, amounts_scaled_back=0)
 

@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=cfefb2bf"></script>
+    <script src="../_static/documentation_options.js?v=6b9736a6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.82" />
+  <meta name="docsearch:version" content="0.0.83" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -680,6 +680,18 @@ collision with a token already issued. <code class="docutils literal notranslate
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="nyms.MappingStore.as_of">
+<span class="sig-name descname"><span class="pre">as_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">relinks</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/mapping.html#MappingStore.as_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.MappingStore.as_of" title="Link to this definition">#</a></dt>
+<dd><p>This table with the originals it had when it had seen <em>relinks</em> relinks (itself
+when none came after), to put back a text written then; nothing is written through.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="nyms.mapping.html#nyms.mapping.MappingStore" title="nyms.mapping.MappingStore"><code class="xref py py-class docutils literal notranslate"><span class="pre">MappingStore</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="nyms.MappingStore.memo">
 <span class="sig-name descname"><span class="pre">memo</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">factory</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/mapping.html#MappingStore.memo"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.MappingStore.memo" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">factory()</span></code> computed once per table state: the value derived from the records
@@ -716,6 +728,18 @@ state, not once per call.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference internal" href="nyms.mapping.html#nyms.mapping.Record" title="nyms.mapping.Record"><code class="xref py py-class docutils literal notranslate"><span class="pre">Record</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="nyms.MappingStore.relinks">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">relinks</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><a class="headerlink" href="#nyms.MappingStore.relinks" title="Link to this definition">#</a></dt>
+<dd><p>what a text is written under, to be
+given to <a class="reference internal" href="#nyms.MappingStore.as_of" title="nyms.MappingStore.as_of"><code class="xref py py-meth docutils literal notranslate"><span class="pre">as_of()</span></code></a> when its originals are put back.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>How many times a record got another original</p>
 </dd>
 </dl>
 </dd></dl>
@@ -900,6 +924,18 @@ and the <code class="docutils literal notranslate"><span class="pre">keep</span>
 <dl class="field-list simple">
 </dl>
 <dl class="py method">
+<dt class="sig sig-object py" id="nyms.Pseudonymiser.as_of">
+<span class="sig-name descname"><span class="pre">as_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">relinks</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Pseudonymiser.as_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.Pseudonymiser.as_of" title="Link to this definition">#</a></dt>
+<dd><p>This pseudonymiser with the originals its mapping had when it had seen <em>relinks</em>
+relinks (<a class="reference internal" href="#nyms.MappingStore.as_of" title="nyms.MappingStore.as_of"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MappingStore.as_of()</span></code></a>), for putting back a text written then.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="nyms.core.html#nyms.core.Pseudonymiser" title="nyms.core.Pseudonymiser"><code class="xref py py-class docutils literal notranslate"><span class="pre">Pseudonymiser</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="nyms.Pseudonymiser.check">
 <span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Pseudonymiser.check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.Pseudonymiser.check" title="Link to this definition">#</a></dt>
 <dd><p>Originals from the mapping that occur in <em>text</em>: what would leak if it were sent.</p>
@@ -945,6 +981,17 @@ than stands there is ignored.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="nyms.Pseudonymiser.standing">
+<span class="sig-name descname"><span class="pre">standing</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Pseudonymiser.standing"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.Pseudonymiser.standing" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">(offset,</span> <span class="pre">surrogate)</span></code> of those <a class="reference internal" href="#nyms.Pseudonymiser.reidentify" title="nyms.Pseudonymiser.reidentify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">reidentify()</span></code></a> numbers for its <em>written</em>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="nyms.Pseudonymiser.state_secret">
 <span class="sig-name descname"><span class="pre">state_secret</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">create</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Pseudonymiser.state_secret"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.Pseudonymiser.state_secret" title="Link to this definition">#</a></dt>
 <dd><p>A random secret of the project, kept beside its local mapping and never in what is
@@ -968,6 +1015,19 @@ words) falls back to the keyed-hash shape.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The shape of the tokens the strategy issues</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="nyms.Pseudonymiser.written_forms">
+<span class="sig-name descname"><span class="pre">written_forms</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/core.html#Pseudonymiser.written_forms"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.Pseudonymiser.written_forms" title="Link to this definition">#</a></dt>
+<dd><p>How each occurrence of a value was written in the text <em>result</em> came from, for the
+surrogates where that is not simply the stored original (<code class="xref py py-meth docutils literal notranslate"><span class="pre">_surface_forms()</span></code>), a
+surname alone as itself; a line end is <code class="docutils literal notranslate"><span class="pre">\n</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1486,10 +1546,12 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.add"><code class="docutils literal notranslate"><span class="pre">MappingStore.add()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.add_alias_form"><code class="docutils literal notranslate"><span class="pre">MappingStore.add_alias_form()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.alias"><code class="docutils literal notranslate"><span class="pre">MappingStore.alias()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.as_of"><code class="docutils literal notranslate"><span class="pre">MappingStore.as_of()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.memo"><code class="docutils literal notranslate"><span class="pre">MappingStore.memo()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.merge"><code class="docutils literal notranslate"><span class="pre">MappingStore.merge()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.overlay_of"><code class="docutils literal notranslate"><span class="pre">MappingStore.overlay_of()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.records"><code class="docutils literal notranslate"><span class="pre">MappingStore.records()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.relinks"><code class="docutils literal notranslate"><span class="pre">MappingStore.relinks</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.resolve"><code class="docutils literal notranslate"><span class="pre">MappingStore.resolve()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.signature"><code class="docutils literal notranslate"><span class="pre">MappingStore.signature</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.state_digest"><code class="docutils literal notranslate"><span class="pre">MappingStore.state_digest()</span></code></a></li>
@@ -1508,11 +1570,14 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Pseudonymiser"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Pseudonymiser.as_of"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.as_of()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Pseudonymiser.check"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.check()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Pseudonymiser.existing_key"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.existing_key()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Pseudonymiser.reidentify"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.reidentify()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Pseudonymiser.standing"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.standing()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Pseudonymiser.state_secret"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.state_secret()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Pseudonymiser.token_re"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.token_re</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Pseudonymiser.written_forms"><code class="docutils literal notranslate"><span class="pre">Pseudonymiser.written_forms()</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.QiReport"><code class="docutils literal notranslate"><span class="pre">QiReport</span></code></a><ul class="nav section-nav flex-column">

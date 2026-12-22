@@ -85,6 +85,14 @@ Choose the surrogate for a value yourself (before it is first seen).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+#### as_of(relinks)
+
+This table with the originals it had when it had seen *relinks* relinks (itself
+when none came after), to put back a text written then; nothing is written through.
+
+* **Return type:**
+  [`MappingStore`](#nyms.mapping.MappingStore)
+
 #### memo(key, factory)
 
 `factory()` computed once per table state: the value derived from the records
@@ -111,6 +119,14 @@ state, not once per call.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Record`](#nyms.mapping.Record)]
+
+#### *property* relinks *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+what a text is written under, to be
+given to [`as_of()`](#nyms.mapping.MappingStore.as_of) when its originals are put back.
+
+* **Type:**
+  How many times a record got another original
 
 #### resolve(entity_type, text)
 
@@ -156,11 +172,19 @@ aside or pointed at another value, and without *key* nothing in it can be guesse
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### *class* nyms.mapping.Record(surrogate, original, entity_type, normalised, strategy='', created=0.0, aliases=tuple())
+### *class* nyms.mapping.Record(surrogate, original, entity_type, normalised, strategy='', created=0.0, aliases=tuple(), formerly=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One distinct value and its surrogate.
+
+#### formerly *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[int](https://docs.python.org/3/builtins/functions.html#int), [str](https://docs.python.org/3/builtins/stdtypes.html#str)], ...]* *= ()*
+
+the relink’s place
+among all of the table’s ([`MappingStore.relinks`](#nyms.mapping.MappingStore.relinks)), and what stood here until then
+
+* **Type:**
+  `(number, original)` of each original this one took the place of
 
 #### *classmethod* from_dict(d)
 
@@ -169,6 +193,13 @@ The record as stored, its normalised forms as [`normalise()`](#nyms.mapping.norm
 
 * **Return type:**
   [`Record`](#nyms.mapping.Record)
+
+#### original_at(relinks)
+
+The original when the table had seen *relinks* relinks.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### *exception* nyms.mapping.StoreError
 
