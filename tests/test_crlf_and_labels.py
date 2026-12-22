@@ -442,3 +442,52 @@ def test_texts_that_differ_only_by_line_end_or_gap_come_back():
     assert q.reidentify(wide).text == "Anne  Berg kom."
     narrow = q.pseudonymise("Anne Berg kom.").text
     assert q.reidentify(narrow).text == "Anne Berg kom."
+
+
+def _finds(value, entity_type):
+    """A stage-2 detector (a stand-in for a model) that reports *value* wherever it stands."""
+    from nyms.detect import Detector
+
+    return Detector("fake_model", entity_type, re.compile(re.escape(value)), 0.9)
+
+
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative", "identifiers"])
+@pytest.mark.parametrize("gap", ["  ", "\xa0\xa0"])
+@pytest.mark.parametrize(
+    "text, value, entity_type",
+    [
+        ("Vi skrev til Anne{}Holm & Lund i går.", "Holm & Lund", "ORG"),
+        ("Anne{}Berg, 14 kom.", "Berg, 14", "ADDRESS"),
+        ("Anne{}Berg #A77 kom.", "Berg #A77", "ID"),
+        ("Anne{}Vexholt Smith Brown Zorb kom.", "Vexholt Smith Brown Zorb", "PERSON"),
+        ("Anne{}Berg kom.", "Berg", "PERSON"),
+        ("Anne{}Berg kom.", "nothing", "PERSON"),  # the model missed it
+    ],
+)
+def test_a_wide_gap_name_waits_for_the_model_pass(
+    text, value, entity_type, gap, policy
+):
+    text = text.format(gap)
+    make = getattr(Policy, policy) if policy != "default" else Policy.default
+    p = Pseudonymiser(
+        "t",
+        store={},
+        key=b"k" * 32,
+        policy=make(),
+        post_detectors=[_finds(value, entity_type)],
+    )
+    out = p.pseudonymise(text).text
+    clear = re.sub(r"\[\w+\]", "", out)
+    if p.policy.action_for(entity_type) == "replace" and p.policy.accepts(
+        _span(entity_type, value)
+    ):
+        assert not re.search("Lund|Holm|14|A77|Zorb|Berg|Anne", clear), out
+    else:
+        assert "Anne" not in clear, out
+    assert p.reidentify(out).text == text
+
+
+def _span(entity_type, value):
+    from nyms.spans import Span
+
+    return Span(0, len(value), entity_type, value, 0.9, "fake_model")

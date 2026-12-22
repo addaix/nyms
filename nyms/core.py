@@ -398,6 +398,12 @@ class Pseudonymiser:
         # The detectors run once per text (a model detector costs a call): their spans are
         # reused by both passes; only the known-value detectors are rebuilt between passes.
         raw = detect_raw(text, self.detectors)
+        held: list[Span] = []
+        if self.post_detectors:
+            # a name read over a wide gap gives way to what is no person (_decide), and the
+            # model pass may still find that: "Anne  Holm & Lund" is held for stage 2
+            held = [s for s in raw if s.detector == "spaced_name"]
+            raw = [s for s in raw if s.detector != "spaced_name"]
 
         # Pass 1: the detectors plus what the project already knows (its values, the name
         # components of the known parties, its own surrogates); new values enter the mapping.
@@ -457,11 +463,30 @@ class Pseudonymiser:
             # a generalised address holds an issued token: only the text around it is
             # moved text a span may take in (no token is ever part of a stored value)
             moved_at = _around_tokens(moved_at, out, issued_at)
-            post_raw = _over_moved(
-                _outside_tokens(detect_raw(out, self.post_detectors), out, issued_at),
-                out,
-                moved_at,
+            post_found = _outside_tokens(
+                detect_raw(out, self.post_detectors), out, issued_at
             )
+            if held:
+                met = _meeting(
+                    [s for s in [*raw, *replaced] if s.entity_type != "PERSON"],
+                    Span.overlaps,
+                )
+                applied = replacements + transformed
+                # what stage 1 left of each: "Holm" of "Anne  Holm"
+                left = _outside_tokens(
+                    [s for s in held if not met(s)],
+                    text,
+                    _places(s for s, _ in applied),
+                )
+                past = _meeting(
+                    post_found, lambda s, f: s.overlaps(f) and not s.contains(f)
+                )
+                left = [
+                    replace(s, start=a, end=b)
+                    for s, (a, b) in zip(left, _positions_after(left, applied))
+                ]
+                post_found = post_found + [s for s in left if not past(s)]
+            post_raw = _over_moved(post_found, out, moved_at)
             # a span widened over a moved value is always replaced: kept, the part past
             # the moved value would stay in clear (a masked phone's last digits)
             widened = {
