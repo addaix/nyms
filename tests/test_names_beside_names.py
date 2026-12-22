@@ -185,3 +185,47 @@ def test_a_store_written_with_the_other_apostrophe_keeps_its_token():
     store[token] = {**store[token], "normalised": "mette o\u2019brien"}  # as before
     q = Pseudonymiser("t", store=store, key=b"k" * 32)
     assert q.pseudonymise("Mette O'Brien kom.").text == f"{token} kom."
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "O'Hara Smith ringede.",
+        "D'Andre Jensen kom.",
+        "Deltager: D'Andre Jensen",
+        "Deltagere:\nD'Andre Jensen",
+        "Kontakt O'Brien Jensen i dag.",
+        "Zorb O\u2019Brien Jensen kom.",
+    ],
+)
+def test_an_elided_name_is_found_where_a_sentence_opens(text):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    out = p.pseudonymise(text).text
+    assert not re.search("Hara|Smith|Andre|Jensen|Brien", out), out
+    assert p.reidentify(out).text == text
+
+
+def test_a_surname_two_people_share_in_two_spellings_stands_for_itself():
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    text = "Mette O'Brien kom. Jens O\u2019Brien kom. O\u2019Brien ringede."
+    out = p.pseudonymise(text).text
+    assert out == "[PERSON_1] kom. [PERSON_2] kom. [PERSON_3] ringede."
+    assert p.reidentify(out).text == text
+
+
+def test_a_store_with_both_spellings_keeps_both_tokens():
+    curly, straight = "Mette O\u2019Brien", "Mette O'Brien"
+    for order in ([curly, straight], [straight, curly]):
+        store = {}
+        p = Pseudonymiser("t", store=store, key=b"k" * 32)
+        tokens = {}
+        for i, name in enumerate(order, 1):  # as written before the spellings were one
+            tokens[name] = f"[PERSON_{i}]"
+            store[tokens[name]] = {
+                **dict(surrogate=tokens[name], original=name, entity_type="PERSON"),
+                **dict(normalised=name.casefold(), strategy="Counter", aliases=[]),
+            }
+        q = Pseudonymiser("t", store=store, key=b"k" * 32)
+        for name in order:
+            assert q.pseudonymise(f"{name} kom.").text == f"{tokens[name]} kom."
+            assert q.pseudonymise(f"{name.upper()} kom.").text == f"{tokens[name]} kom."

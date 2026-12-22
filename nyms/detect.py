@@ -827,6 +827,25 @@ def _described(m: re.Match) -> bool:
     )
 
 
+#: "O'Hara Smith", from the name itself: the heuristic's run may open one word earlier
+#: ("Kontakt O'Hara Smith"), or score low because it opens a sentence.
+_ELIDED_WORD = re.compile(rf"[ODLdl]['\u2019][{_UC}]")
+_ELIDED_NAME = re.compile(
+    rf"(?<![{_UC}{_LC}\-])(?P<name>(?=[ODLdl]['\u2019]){_CAP_WORD}"
+    rf"(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}){{1,3}})(?![{_UC}{_LC}])"
+)
+
+
+def _elided_name_validate(m: re.Match):
+    """An elided prefix marks a name even where a sentence opens; a heading or a stopword at
+    its end is judged as :func:`_heuristic_score` judges it."""
+    words = m.group("name").split()
+    last = words[-1].casefold()
+    return last not in NAME_STOPWORDS and not (
+        last in HEADING_WORDS and len(words) >= 3
+    )
+
+
 def _heuristic_name_validate(m: re.Match):
     """The heuristic's score for a capitalised run, or ``False``; a run that opens with a
     word that is no given name is :func:`_described_name_validate`'s."""
@@ -970,7 +989,10 @@ def _heuristic_score(m: re.Match):
         return False
     if _is_heading_or_label(m, min_words=3) and not first_name:
         return False
-    return 0.4 if _at_sentence_start(m.string, m.start()) else 0.5
+    if not _at_sentence_start(m.string, m.start()):
+        return 0.5
+    # "Kontakt O'Hara Smith": the name inside is surer than the run (_elided_name_validate)
+    return False if any(map(_ELIDED_WORD.match, words[1:-1])) else 0.4
 
 
 #: a bundled first name this short ("Ib", "Bo", "Ea") is also a word: it counts only in
@@ -1013,6 +1035,15 @@ def bundled_surnames(*languages: str) -> frozenset[str]:
     return _bundled_names("surnames", languages or ("da",))
 
 
+def _either_apostrophe(patterns: Iterable[str]) -> str:
+    """The alternation of *patterns*, a typed apostrophe in them matching either kind.
+
+    >>> _either_apostrophe(["O'Brien", "Holm"]) == "O['\u2019]Brien|Holm"
+    True
+    """
+    return "|".join(patterns).replace("'", "['\u2019]")
+
+
 def gazetteer_detector(
     names: Iterable[str],
     *,
@@ -1049,7 +1080,7 @@ def gazetteer_detector(
     short = [n for n in alts if len(n) <= short_name_letters]
     alts = [n for n in alts if len(n) > short_name_letters]
     # "O'Brien" is found as "O\u2019Brien" too, the way word processors write it
-    alt = "|".join(re.escape(n) for n in alts).replace("'", "['\u2019]") or r"(?!x)x"
+    alt = _either_apostrophe(map(re.escape, alts)) or r"(?!x)x"
     short_alt = ""
     if short:
         titled = sorted({n[:1].upper() + n[1:].lower() for n in short})
@@ -1202,6 +1233,9 @@ def default_detectors(
             _described_name_validate,
             "rest",
         ),
+        Detector(
+            "elided_name", "PERSON", _ELIDED_NAME, 0.5, _elided_name_validate, "name"
+        ),
     ]
     detectors.extend(
         Detector(
@@ -1289,7 +1323,7 @@ def compound_parts(
     ['anne', 'jensen', 'marie', 'smed', 'smed jensen']
     """
     out: set[str] = set()
-    for words in (full.casefold().split() for full in full_names):
+    for words in (fold_apostrophes(full.casefold()).split() for full in full_names):
         if len(words) < 2:
             continue
         for w in words:
@@ -1356,7 +1390,7 @@ def _component_owners(
         if len(words) < 2 or full.casefold() in tails:
             continue
         for w in words:
-            key = w.casefold().strip(".,")
+            key = fold_apostrophes(w.casefold()).strip(".,")
             if _may_be_component(key, nobodys_names):
                 owners.setdefault(key, set()).add(full)
     return owners
@@ -1408,7 +1442,14 @@ def known_values_detectors(
     by_type: dict[str, set[str]] = {}
     for rec in recs:
         by_type.setdefault(rec.entity_type, set()).add(rec.original)
-    persons = by_type.get("PERSON", set()) | {n for n in extra_names if n and n.strip()}
+    # "O'Brien" and "O\u2019Brien" are one name: one spelling of it owns its words
+    persons = {
+        fold_apostrophes(p): p
+        for p in sorted(
+            by_type.get("PERSON", set()) | {n for n in extra_names if n and n.strip()},
+            reverse=True,
+        )
+    }.values()
     # a name someone declared is a name, whatever the lists say ("Anne Mobil")
     nobodys = NOBODYS_NAMES - name_words(extra_names)
     shared = shared_components(persons, nobodys_names=nobodys)
@@ -1422,7 +1463,11 @@ def known_values_detectors(
                     # a shared word stays one when it has been a value of its own
                     values
                     if entity_type == "ORG"
-                    else {v for v in values if v.strip().casefold() not in shared},
+                    else {
+                        v
+                        for v in values
+                        if fold_apostrophes(v.strip().casefold()) not in shared
+                    },
                     name="known_values",
                     entity_type=entity_type,
                     score=score,
@@ -1434,8 +1479,9 @@ def known_values_detectors(
             # short common word declared a name stays out of other text for the same reason
             handles = {v for v in values if _is_handle(v)}
             if handles:
-                alt = "|".join(
-                    re.escape(v) for v in sorted(handles, key=len, reverse=True)
+                alt = _either_apostrophe(
+                    re.escape(fold_apostrophes(v))
+                    for v in sorted(handles, key=len, reverse=True)
                 )
                 out.append(
                     Detector(
@@ -1462,17 +1508,15 @@ def known_values_detectors(
     }
     # a word the project holds as a value of its own ("Holm", after "Hr. Holm") stands for
     # that value, not for a longer name that shares it: the same text, the same token
-    lone = {p.casefold(): p for p in persons if len(p.split()) == 1}
+    lone = {fold_apostrophes(p.casefold()): p for p in persons if len(p.split()) == 1}
     components = {k: lone.get(k, v) for k, v in components.items()}
-    by_word = {fold_apostrophes(k): v for k, v in components.items()}
-    as_shared = {fold_apostrophes(k) for k in shared}
 
     def value_of_component(text: str) -> str | None:
         # a name may itself end in "s": the word as it is first
         word = fold_apostrophes(text.casefold())
-        if word in as_shared:
+        if word in shared:
             return None  # it stands for itself
-        return by_word.get(word, by_word.get(re.sub(r"(?:'s|s)$", "", word)))
+        return components.get(word, components.get(re.sub(r"(?:'s|s)$", "", word)))
 
     # a word that is no given name ("Smed", "Familien") stands for its person only when no
     # capitalised word follows it: before one, it describes that name ("Familien Jensen").
