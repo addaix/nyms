@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-21T22:59:23Z",
+  "built_at": "2026-12-22T00:01:02Z",
   "package": {
     "name": "nyms",
     "version": "0.0.63",
@@ -9,24 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "a484fb05e4aad4cb8c099f6c65feefadcd903d97",
-    "short_commit": "a484fb0",
+    "commit": "cea96407178e10e44908845e48fffcc051f6c525",
+    "short_commit": "cea9640",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/nyms",
-    "commit_url": "https://github.com/addaix/nyms/commit/a484fb05e4aad4cb8c099f6c65feefadcd903d97",
+    "commit_url": "https://github.com/addaix/nyms/commit/cea96407178e10e44908845e48fffcc051f6c525",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/nyms",
-    "sha": "61568b9884585b53f77c541407c960c7c03d7dad",
+    "sha": "cea96407178e10e44908845e48fffcc051f6c525",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50919713249",
-    "run_url": "https://github.com/addaix/nyms/actions/runs/50919713249",
+    "run_id": "50930434561",
+    "run_url": "https://github.com/addaix/nyms/actions/runs/50930434561",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,16 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.62",
-    "relation": "ahead",
+    "latest": "0.0.64",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout a484fb05e4aad4cb8c099f6c65feefadcd903d97\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout cea96407178e10e44908845e48fffcc051f6c525\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.0.63) is ahead of the latest release on PyPI (0.0.62): these docs describe unreleased code."
+      "The documented version (0.0.63) is behind the latest release on PyPI (0.0.64): `pip install nyms` gives newer code than these docs describe."
     ]
   }
 }

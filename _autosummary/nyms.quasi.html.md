@@ -54,7 +54,7 @@ caller, which tokenises it (fail closed, see [`nyms.core.Pseudonymiser`](nyms.co
 | [`amount_spans`](#nyms.quasi.amount_spans)(text)                               | The AMOUNT spans the deterministic amount detector finds in *text*, minus those inside a URL or a code ([`looks_like_code()`](#nyms.quasi.looks_like_code)).                                                                                                                                                                                                                      |
 | [`bucket`](#nyms.quasi.bucket)(x, edges, \*[, fmt])                      | The interval of sorted *edges* that holds *x*, as text; the ends are open (top and bottom coding), so an outlier is not singled out.                                                                                                                                                                                                                                                              |
 | [`date_offset`](#nyms.quasi.date_offset)(key, scope, \*[, max_days, ...])     | The number of days every date in *scope* moves: from HMAC(*key*, scope), between a quarter of *max_days* and *max_days*, either way (never a day or two).                                                                                                                                                                                                                                         |
-| [`date_spans`](#nyms.quasi.date_spans)(text)                                 | The DATE spans the deterministic date detector finds in *text*, minus those inside a URL (a link keeps its date).                                                                                                                                                                                                                                                                                 |
+| [`date_spans`](#nyms.quasi.date_spans)(text, \*[, phones])                   | The DATE spans the deterministic date detector finds in *text*, minus those inside a URL (a link keeps its date).                                                                                                                                                                                                                                                                                 |
 | [`equivalence_classes`](#nyms.quasi.equivalence_classes)(records, quasi)              | How many *records* share each combination of the *quasi* fields.                                                                                                                                                                                                                                                                                                                                  |
 | [`expected_candidates`](#nyms.quasi.expected_candidates)(shares, population)          | People in a *population* expected to match every kept quasi-identifier, given each one's share of the population: `population * product(shares)`.                                                                                                                                                                                                                                                 |
 | [`generalise`](#nyms.quasi.generalise)(value, hierarchy, level)              | *value* replaced by its ancestor *level* steps up *hierarchy* (value -> ancestors from nearest to farthest); level 0 is the value itself, and a level beyond the top gives the top.                                                                                                                                                                                                               |
@@ -159,10 +159,13 @@ True
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### nyms.quasi.date_spans(text)
+### nyms.quasi.date_spans(text, `*`, phones=None)
 
 The DATE spans the deterministic date detector finds in *text*, minus those inside a
-URL (a link keeps its date).
+URL (a link keeps its date). A date inside a four-pair phone shape that one of *phones*
+reads is that phone (default: the default phone detectors); pass the phone readers of
+the pass that found the dates (`nyms.detect.phone_readers()`), so both directions
+see the same dates.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)

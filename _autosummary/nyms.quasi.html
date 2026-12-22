@@ -485,7 +485,7 @@ caller, which tokenises it (fail closed, see <a class="reference internal" href=
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.date_offset" title="nyms.quasi.date_offset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">date_offset</span></code></a>(key, scope, *[, max_days, ...])</p></td>
 <td><p>The number of days every date in <em>scope</em> moves: from HMAC(<em>key</em>, scope), between a quarter of <em>max_days</em> and <em>max_days</em>, either way (never a day or two).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.date_spans" title="nyms.quasi.date_spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">date_spans</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.quasi.date_spans" title="nyms.quasi.date_spans"><code class="xref py py-obj docutils literal notranslate"><span class="pre">date_spans</span></code></a>(text, *[, phones])</p></td>
 <td><p>The DATE spans the deterministic date detector finds in <em>text</em>, minus those inside a URL (a link keeps its date).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.quasi.equivalence_classes" title="nyms.quasi.equivalence_classes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">equivalence_classes</span></code></a>(records, quasi)</p></td>
@@ -659,9 +659,12 @@ weekdays (and business-day reasoning), at the cost of seven times fewer offsets.
 
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.quasi.date_spans">
-<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">date_spans</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#date_spans"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.date_spans" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.quasi.</span></span><span class="sig-name descname"><span class="pre">date_spans</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">phones</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/quasi.html#date_spans"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.quasi.date_spans" title="Link to this definition">#</a></dt>
 <dd><p>The DATE spans the deterministic date detector finds in <em>text</em>, minus those inside a
-URL (a link keeps its date).</p>
+URL (a link keeps its date). A date inside a four-pair phone shape that one of <em>phones</em>
+reads is that phone (default: the default phone detectors); pass the phone readers of
+the pass that found the dates (<code class="xref py py-func docutils literal notranslate"><span class="pre">nyms.detect.phone_readers()</span></code>), so both directions
+see the same dates.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a></span></p>

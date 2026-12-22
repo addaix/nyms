@@ -1,4 +1,4 @@
-> built 2026-12-21 22:59 UTC from a484fb0 (main) · nyms 0.0.63. Details: build_info.json
+> built 2026-12-22 00:01 UTC from cea9640 (main) · nyms 0.0.63. Details: build_info.json
 
 # index.html.md
 
@@ -2664,7 +2664,7 @@ caller, which tokenises it (fail closed, see [`nyms.core.Pseudonymiser`](_autosu
 | [`amount_spans`](_autosummary/nyms.quasi.html.md#nyms.quasi.amount_spans)(text)                               | The AMOUNT spans the deterministic amount detector finds in *text*, minus those inside a URL or a code ([`looks_like_code()`](_autosummary/nyms.quasi.html.md#nyms.quasi.looks_like_code)).                                                                                                                                                                                                                      |
 | [`bucket`](_autosummary/nyms.quasi.html.md#nyms.quasi.bucket)(x, edges, \*[, fmt])                      | The interval of sorted *edges* that holds *x*, as text; the ends are open (top and bottom coding), so an outlier is not singled out.                                                                                                                                                                                                                                                              |
 | [`date_offset`](_autosummary/nyms.quasi.html.md#nyms.quasi.date_offset)(key, scope, \*[, max_days, ...])     | The number of days every date in *scope* moves: from HMAC(*key*, scope), between a quarter of *max_days* and *max_days*, either way (never a day or two).                                                                                                                                                                                                                                         |
-| [`date_spans`](_autosummary/nyms.quasi.html.md#nyms.quasi.date_spans)(text)                                 | The DATE spans the deterministic date detector finds in *text*, minus those inside a URL (a link keeps its date).                                                                                                                                                                                                                                                                                 |
+| [`date_spans`](_autosummary/nyms.quasi.html.md#nyms.quasi.date_spans)(text, \*[, phones])                   | The DATE spans the deterministic date detector finds in *text*, minus those inside a URL (a link keeps its date).                                                                                                                                                                                                                                                                                 |
 | [`equivalence_classes`](_autosummary/nyms.quasi.html.md#nyms.quasi.equivalence_classes)(records, quasi)              | How many *records* share each combination of the *quasi* fields.                                                                                                                                                                                                                                                                                                                                  |
 | [`expected_candidates`](_autosummary/nyms.quasi.html.md#nyms.quasi.expected_candidates)(shares, population)          | People in a *population* expected to match every kept quasi-identifier, given each one's share of the population: `population * product(shares)`.                                                                                                                                                                                                                                                 |
 | [`generalise`](_autosummary/nyms.quasi.html.md#nyms.quasi.generalise)(value, hierarchy, level)              | *value* replaced by its ancestor *level* steps up *hierarchy* (value -> ancestors from nearest to farthest); level 0 is the value itself, and a level beyond the top gives the top.                                                                                                                                                                                                               |
@@ -2769,10 +2769,13 @@ True
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### nyms.quasi.date_spans(text)
+### nyms.quasi.date_spans(text, `*`, phones=None)
 
 The DATE spans the deterministic date detector finds in *text*, minus those inside a
-URL (a link keeps its date).
+URL (a link keeps its date). A date inside a four-pair phone shape that one of *phones*
+reads is that phone (default: the default phone detectors); pass the phone readers of
+the pass that found the dates (`nyms.detect.phone_readers()`), so both directions
+see the same dates.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
@@ -3262,7 +3265,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'din', 'her', 'de', 'ham', 'you', 'sin', 'du', 'sit', 'hun', 'he', 'she'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'sit', 'du', 'her', 'he', 'she', 'sin', 'ham', 'din', 'you', 'de', 'hun'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3276,7 +3279,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'visitors', 'deres', 'admin', 'and', 'applicant', 'himself', 'managers', 'yourselves', 'ours', 'staff', 'him', 'us', 'alle', 'nogen', 'me', 'medarbejderne', 'kunder', 'kollegaer', 'et', 'your', 'herself', 'patients', 'they', 'the', 'whom', 'team', 'clients', 'kunderne', 'dit', 'landlord', 'lederen', 'en', 'kære', 'ansatte', 'det', 'i', 'someone', 'kolleger', 'colleague', 'its', 'administrator', 'employees', 'sir', 'medarbejdere', 'member', 'employee', 'manager', 'visitor', 'navn', 'dig', 'myself', 'medarbejderen', 'applicants', 'hendes', 'anyone', 'themselves', 'people', 'brugerne', 'hers', 'ourselves', 'them', 'brugere', 'jer', 'modtager', 'support', 'client', 'somebody', 'who', 'user', 'we', 'bruger', 'their', 'members', 'recipient', 'name', 'customers', 'or', 'yourself', 'anybody', 'navnet', 'patient', 'everybody', 'kollega', 'os', 'users', 'nobody', 'department', 'yours', 'eller', 'theirs', 'medarbejder', 'jeres', 'modtageren', 'dem', 'vores', 'mit', 'colleagues', 'enhver', 'his', 'hende', 'chefen', 'jeg', 'a', 'our', 'ingen', 'ansat', 'brugeren', 'mig', 'everyone', 'afsenderen', 'customer', 'afsender', 'kollegaen', 'madam', 'it', 'kunden', 'tenant', 'og'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'applicant', 'recipient', 'manager', 'member', 'sir', 'colleague', 'ingen', 'your', 'yourself', 'navn', 'clients', 'users', 'jeg', 'kunder', 'him', 'bruger', 'everyone', 'hers', 'herself', 'nobody', 'brugeren', 'afsender', 'team', 'tenant', 'medarbejderne', 'somebody', 'deres', 'colleagues', 'visitor', 'staff', 'us', 'its', 'who', 'or', 'support', 'dem', 'his', 'og', 'vores', 'dig', 'ansat', 'myself', 'en', 'kunden', 'managers', 'patients', 'hendes', 'enhver', 'landlord', 'kollegaer', 'and', 'det', 'department', 'dit', 'madam', 'our', 'ourselves', 'customers', 'anybody', 'employees', 'ours', 'admin', 'modtager', 'kollegaen', 'navnet', 'ansatte', 'kære', 'hende', 'it', 'anyone', 'whom', 'people', 'lederen', 'himself', 'customer', 'jeres', 'brugere', 'os', 'we', 'themselves', 'their', 'employee', 'mit', 'them', 'kollega', 'eller', 'a', 'modtageren', 'brugerne', 'yourselves', 'user', 'patient', 'jer', 'they', 'medarbejdere', 'medarbejder', 'et', 'i', 'administrator', 'name', 'afsenderen', 'chefen', 'theirs', 'alle', 'the', 'client', 'me', 'kunderne', 'kolleger', 'nogen', 'members', 'applicants', 'yours', 'everybody', 'mig', 'medarbejderen', 'someone', 'visitors'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4286,18 +4289,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 22:59 UTC** from commit a484fb0 on branch main, for **nyms 0.0.63** (from pyproject.toml).
+This documentation was built on **2026-12-22 00:01 UTC** from commit cea9640 on branch main, for **nyms 0.0.63** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.63) is ahead of the latest release on PyPI (0.0.62): these docs describe unreleased code.
+- The documented version (0.0.63) is behind the latest release on PyPI (0.0.64): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | a484fb05e4aad4cb8c099f6c65feefadcd903d97 |
+| Commit              | cea96407178e10e44908845e48fffcc051f6c525 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4308,9 +4311,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 50919713249                                                                   |
+| Run          | 50930434561                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 61568b9884585b53f77c541407c960c7c03d7dad (in the history of the built commit) |
+| Event commit | cea96407178e10e44908845e48fffcc051f6c525 (in the history of the built commit) |
 
 ## Tools
 
@@ -4335,13 +4338,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.62, older than the documented version (0.0.63).
+Latest release: 0.0.64, newer than the documented version (0.0.63).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout a484fb05e4aad4cb8c099f6c65feefadcd903d97
+git checkout cea96407178e10e44908845e48fffcc051f6c525
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

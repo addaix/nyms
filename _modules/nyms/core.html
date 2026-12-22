@@ -772,6 +772,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">cached_property</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.detect</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">phone_readers</span><span class="p">,</span>
     <span class="n">HASH_TOKEN_RE</span><span class="p">,</span>
     <span class="n">DetectorLike</span><span class="p">,</span>
     <span class="n">default_detectors</span><span class="p">,</span>
@@ -1163,7 +1164,9 @@ window.runMermaid = runMermaid;</script>
 
             <span class="n">moved</span> <span class="o">=</span> <span class="n">transformed</span> <span class="ow">or</span> <span class="n">unread</span>
             <span class="n">regex_found</span> <span class="o">=</span> <span class="p">{</span>
-                <span class="s2">"DATE"</span><span class="p">:</span> <span class="n">date_spans</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="k">if</span> <span class="n">moved</span> <span class="k">else</span> <span class="p">[],</span>
+                <span class="s2">"DATE"</span><span class="p">:</span> <span class="n">date_spans</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">phones</span><span class="o">=</span><span class="n">phone_readers</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">detectors</span><span class="p">))</span>
+                <span class="k">if</span> <span class="n">moved</span>
+                <span class="k">else</span> <span class="p">[],</span>
                 <span class="s2">"AMOUNT"</span><span class="p">:</span> <span class="n">amount_spans</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="k">if</span> <span class="n">moved</span> <span class="k">else</span> <span class="p">[],</span>
             <span class="p">}</span>
 
@@ -1547,7 +1550,7 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="n">text</span><span class="p">,</span> <span class="mi">0</span>
         <span class="n">spans</span> <span class="o">=</span> <span class="p">[</span>  <span class="c1"># an allow-listed date was sent as it is</span>
             <span class="n">s</span>
-            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">date_spans</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">date_spans</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">phones</span><span class="o">=</span><span class="n">phone_readers</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">detectors</span><span class="p">))</span>
             <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">allow</span>
         <span class="p">]</span>
         <span class="k">return</span> <span class="n">shift_dates</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">_date_offset</span><span class="p">(</span><span class="n">action</span><span class="p">),</span> <span class="n">spans</span><span class="o">=</span><span class="n">spans</span><span class="p">)</span>
