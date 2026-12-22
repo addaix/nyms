@@ -81,13 +81,18 @@ from nyms.detect import (
     detect_raw,
     detector_entity_type,
     detector_name,
+    is_joined_name,
     is_listed_surname,
+    JOINED_NAME_DETECTOR,
+    NAME_STOPWORDS,
     PLACED_NAME_YIELDS_TO,
     known_values_detectors,
     lone_surnames_last,
     normalise_text,
     split_name_above,
     SHARED_NAME_DETECTOR,
+    _CAP_WORD,
+    _HSPACE,
     _MONTHS_EN,
     uses_crlf,
 )
@@ -130,9 +135,11 @@ from nyms.lexicon import (
     BESIDE_VALUES_AND_NAMES as _BESIDE_VALUES_AND_NAMES,
     CONJUNCTIONS as _CONJUNCTIONS,
     FORM_WORDS,
+    JOB_WORDS,
     LISTED_SURNAME_DETECTOR,
     NAME_TITLES,
     NOBODYS_COMPONENTS,
+    NOT_GIVEN_NAMES,
     NOT_NAMES,
     name_words,
 )
@@ -436,7 +443,8 @@ class Pseudonymiser:
             # a name read over a wide gap gives way to what is no person (_decide), and the
             # model pass may still find that: "Anne  Holm & Lund" is held for stage 2
             # so is a surname read alone: a model may know the first name before it
-            later = ("spaced_name", LISTED_SURNAME_DETECTOR)
+            # and "Bager-Lund", which it may know as the end of "Price Bager-Lund"
+            later = ("spaced_name", LISTED_SURNAME_DETECTOR, JOINED_NAME_DETECTOR)
             held = [s for s in raw if s.detector in later]
             raw = [s for s in raw if s.detector not in later]
 
@@ -1098,7 +1106,7 @@ class Pseudonymiser:
             if s.detector in ("known_values", "known_components")
             and s.entity_type == "PERSON"
             and (s.value or s.text).casefold() == s.text.casefold()
-            and s.text.casefold() in bundled_surnames()
+            and (s.text.casefold() in bundled_surnames() or is_joined_name(s.text))
             and any(
                 n.length > s.length and n.contains(s) for n in in_name(s.start, s.end)
             )
@@ -1248,6 +1256,8 @@ class Pseudonymiser:
                 whole_ones=with_shared,
             )
         accepted = _parts_before_their_name(accepted, text)
+        if not with_shared:
+            accepted = _without_parts_beside_a_name(accepted, rejected, text)
         inside = _contained_by(accepted)
         return accepted, [k for k in rejected if not inside(k)]
 
@@ -1540,6 +1550,45 @@ def _parts_before_their_name(accepted: list[Span], text: str) -> list[Span]:
         ):
             out[i] = replace(s, value=None)
     return out
+
+
+#: A capitalised word right before or right after a place, on its line.
+_WORD_BEFORE = re.compile(rf"(?<![\w\-'\u2019.])(?P<word>{_CAP_WORD}){_HSPACE}\Z")
+_WORD_AFTER = re.compile(rf"{_HSPACE}(?P<word>{_CAP_WORD})(?![\w\-'\u2019])")
+_WORD_WINDOW = 40
+#: Capitalised words that say nothing of a first name beside a surname.
+_BESIDE_A_NAME = NAME_STOPWORDS | JOB_WORDS | NOT_NAMES | NOT_GIVEN_NAMES | FORM_WORDS
+
+
+def _without_parts_beside_a_name(
+    accepted: list[Span], rejected: list[Span], text: str
+) -> list[Span]:
+    """*accepted* without the lone words of known people that a capitalised word stands beside
+    which nothing covers: in "Zorb Vexholt", beside a known Mette Vexholt, a model has to see
+    both words to read the name (nyms#148). The model pass replaces what it leaves."""
+    # a run too weak to be a name covers nothing
+    taken = _touching([*accepted, *(s for s in rejected if s.entity_type != "PERSON")])
+
+    def is_free_name(m: re.Match | None) -> bool:
+        return (
+            m is not None
+            and not taken(*m.span("word"))
+            and m["word"].casefold() not in _BESIDE_A_NAME
+        )
+
+    return [
+        s
+        for s in accepted
+        if s.entity_type != "PERSON"
+        or s.detector not in ("known_components", "known_values")
+        or " " in s.text
+        or not (
+            is_free_name(
+                _WORD_BEFORE.search(text, max(0, s.start - _WORD_WINDOW), s.start)
+            )
+            or is_free_name(_WORD_AFTER.match(text, s.end, s.end + _WORD_WINDOW))
+        )
+    ]
 
 
 def _names_to_their_surname(

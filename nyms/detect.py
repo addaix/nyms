@@ -41,7 +41,9 @@ from importlib import resources
 from typing import Protocol, runtime_checkable
 
 from nyms.lexicon import (
+    ASSOCIATION_ENDINGS,
     BESIDE_NAMES,
+    CONJUNCTIONS,
     FORM_WORDS,
     NOT_NAMES,
     JOB_WORDS,
@@ -51,6 +53,8 @@ from nyms.lexicon import (
     NOBODYS_COMPONENTS,
     NOBODYS_NAMES,
     NOT_GIVEN_NAMES,
+    ORGANISATION_ENDINGS,
+    ROLE_NOUNS,
     ROLE_SURNAMES,
     STATUS_WORDS,
     SURNAME_JOB_WORDS,
@@ -255,7 +259,8 @@ def detect_raw(
         for d in detectors:
             found.extend(d(text))
         found.extend(_unclaimed_phones(text, detectors, readers, found))
-        ended = _number_after_name(_end_names(found, text), text)
+        ended = [_with_initials_above(s, text) for s in _end_names(found, text)]
+        ended = _number_after_name(ended, text)
         placed = _placed_names_last([_without_genitive(s) for s in ended])
         return lone_surnames_last(placed)
     finally:
@@ -741,7 +746,16 @@ def _line_by_line(span: Span, text: str) -> list[Span]:
             if words:
                 out.append(piece(start, end))
             start = end = line[1]  # what is below that line is read anew
-        elif start == end or full and (name or sure and _ORG_NAME.match(text, line[0])):
+        elif (
+            start == end
+            or full
+            and (
+                name
+                or _is_nobody(text[line[0] : min(line[1], span.end)])
+                or sure
+                and _ORG_NAME.match(text, line[0])
+            )
+        ):  # "Hans Holm", then "Budget Godkendt"
             if start < end:
                 out.append(piece(start, end))
             start, end = name or (line[0], min(line[1], span.end))
@@ -798,6 +812,15 @@ def _company_below_address(
             return at
         at = text.find("\n", at, company.end) + 1
     return company.start
+
+
+def _is_nobody(name: str) -> bool:
+    """Whether *name* is several words, every one an everyday word of forms and headings
+    ("Budget Godkendt"): no person, whatever its shape."""
+    words = name.casefold().split()
+    return len(words) > 1 and all(
+        w in FORM_WORDS or w in HEADING_WORDS or w in NAME_STOPWORDS for w in words
+    )
 
 
 def _may_end_a_name(words: list[str]) -> bool:
@@ -861,36 +884,103 @@ def _street_after_particle(
     return at if ran_in else None
 
 
+def _is_nobodys_line(line: str) -> bool:
+    """Whether *line* names no person: it says only what the person above or below it is
+    ("Modtager", "Lejer:", "Direktør"), or it is an association ("Boligforeningen Fremtiden")."""
+    words = re.findall(r"[^\W\d_]+", line.casefold())
+    return bool(words) and (
+        words[0].endswith(ASSOCIATION_ENDINGS)
+        or all(
+            w in ROLE_NOUNS
+            or w in FORM_WORDS
+            or w in JOB_WORDS
+            or w in NOT_NAMES
+            or w in NAME_STOPWORDS
+            for w in words
+        )
+    )
+
+
 def _street_below_names(
     address: Span, text: str, names_at: Callable[[int, int], list[Span]]
 ) -> int | None:
     """Where the street of *address* starts, when all it holds above its last line is names
-    (*names_at* gives those that touch a range); ``None`` when it stands as it is."""
+    (*names_at* gives those that touch a range) and lines that name no one
+    (:func:`_is_nobodys_line`); ``None`` when it stands as it is."""
     m = _DK_ADDRESS.match(text, address.start)
     cut = m.group("street").rfind("\n") if m else -1
     if cut < 0:
         return None
     end, below = address.start + cut, address.start + cut + 1
-    line = max(text.rfind("\n", 0, end) + 1, 0)
-    above = [s for s in names_at(address.start, end) if s.end >= end and s.start < end]
-    if not above:
+
+    def names_no_one(start: int, stop: int) -> bool:
+        """Every line from *start* to *stop*, read whole, names no person."""
+        first = max(text.rfind("\n", max(0, start - LINE_WINDOW), start) + 1, 0)
+        lines = text[first:stop].strip("\n").split("\n")
+        return all(not line.strip() or _is_nobodys_line(line) for line in lines)
+
+    names = sorted(names_at(address.start, end), key=lambda s: s.start)
+    if not names:
         return None
+    last = max(s.end for s in names)
+    if last < end:  # "Mette Lund\nUdlejer\nVestergade 12": a role between the two
+        line_end = text.find("\n", last, end)
+        if line_end < 0 or text[last:line_end].strip(" \t,"):
+            return None
+        if not names_no_one(line_end + 1, end):
+            return None
+        name_end = line_end
+    else:
+        name_end = end
+    line = max(text.rfind("\n", 0, name_end) + 1, 0)
+    above = [s for s in names if s.end >= min(last, name_end) and s.start < name_end]
     start = max(line, min(s.start for s in above))
     placed = any(
-        s.end == end
+        s.end == min(last, name_end)
         and s.detector in (LABELLED_NAME_DETECTOR, "known_names", "known_values")
         for s in above
     )
-    if not _is_addressee(start, below, address.end, text, is_name=placed):
+    if not _is_addressee(
+        start, below, address.end, text, is_name=placed, name_end=name_end
+    ):
         return None
     pos = (
         address.start
     )  # nothing above the street that no name covers: it would stay in clear
-    for s in sorted(names_at(address.start, end), key=lambda s: s.start):
-        if text[pos : max(pos, s.start)].strip():
+    for s in names:
+        gap = text[pos : max(pos, s.start)]
+        if gap.strip() and not (gap.endswith("\n") and names_no_one(pos, s.start)):
             return None
         pos = max(pos, s.end)
-    return below if pos >= end else None
+    return below
+
+
+def _with_initials_above(address: Span, text: str) -> Span:
+    """*address* with the initials its street opens with where they stand apart from it: at the
+    end of the line above ("H.C.\\nAndersens Boulevard 27") or before a wide gap ("A.  Strandvej
+    12"), nyms#73. Not what a letter numbers ("Bilag A."), a letter alone on its line, which is
+    a heading, or the district of a town ("8000 Aarhus C.").
+
+    >>> t = "Vi bor på H.C.\\nAndersens Boulevard 27"
+    >>> [s.text for s in detect(t)]
+    ['H.C.\\nAndersens Boulevard 27']
+    """
+    if address.detector != "dk_address":
+        return address
+    before = _INITIALS_APART.search(text, max(0, address.start - 20), address.start)
+    if not before:
+        return address
+    start = before.start()
+    lead_in = text[text.rfind("\n", max(0, start - 60), start) + 1 : start].strip(" \t")
+    if _LETTERED.search(text, max(0, start - 12), start) or (
+        "\n" in before[0]
+        and (
+            (not lead_in and before[0].count(".") < 2)
+            or _TOWN_ENDS.search(text, max(0, start - 60), start)
+        )
+    ):
+        return address
+    return replace(address, start=start, text=text[start : address.end])
 
 
 def addresses_below_names(found: list[Span], text: str) -> list[Span]:
@@ -1195,7 +1285,8 @@ _LC = re.escape(_latin_letters("Ll"))
 #: A capitalised word (``Jensen``, ``Anne-Marie``) or an all-capitals one (``JENSEN``), as in
 #: headings; a single capital letter is not a word (so ``N`` in ``København N`` is a suffix).
 #: Either half may open with an elided prefix (``O'Brien``, ``d'Angelo``, ``Holm-O'Brien``).
-_ELIDED = r"(?:[ODLdl]['\u2019])?"
+#: "McDonald" and "MacLeod" have one too, a MacBook is none (nyms#114).
+_ELIDED = rf"(?:[ODLdl]['\u2019]|Mc(?=[{_UC}])|Mac(?=[{_UC}][{_LC}])(?!Book|Port|Mini|Pro|Studio))?"
 _CAP_WORD = (
     rf"(?:{_ELIDED}[{_UC}][{_LC}]+(?:-{_ELIDED}[{_UC}][{_LC}]+)?"
     rf"|{_ELIDED}[{_UC}]{{2,}}(?:-{_ELIDED}[{_UC}]{{2,}})?)"
@@ -1482,6 +1573,55 @@ _HEURISTIC_NAME = re.compile(
     rf"(?<![{_UC}{_LC}\-])(?P<name>(?P<first>{_INITIALS}|{_CAP_WORD}){_NSEP}(?P<rest>(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}){{0,2}}))(?![{_UC}{_LC}])"
 )
 
+#: A trade, a title or a job joined to a surname by a hyphen ("Nurse-Holm"): as often
+#: a surname of two parts ("Bager-Lund"), so it is one value, never cut (nyms#147).
+JOINED_NAME_DETECTOR = "joined_name"
+_JOINED_NAME = re.compile(
+    rf"(?<![\w\-'\u2019&@/.])(?P<name>(?P<first>[{_UC}][{_UC}{_LC}]+)-(?P<rest>[{_UC}][{_UC}{_LC}]+))"
+    rf"(?=(?:['\u2019]?s)?(?![\w\-'\u2019@/]|\.\w))"
+)
+
+
+#: Words that a hyphen joins to a thing and not to a surname ("Hotel-Booking", "Senior-Level").
+_JOINED_TO_THINGS = frozenset(
+    "hotel kro kroen restaurant café cafe bageri gården gård familien familie familierne family"
+    " families sales senior junior managing deputy project legal financial chief associate"
+    " executive administrerende".split()
+)
+#: What a hyphen joins to a job without a name ("Nurse-Led Clinic").
+_JOINED_NO_NAMES = frozenset(
+    "led run based style patient assisted involved approved level only like friendly owned".split()
+)
+
+
+def _joined_name_validate(m: re.Match) -> bool:
+    before, after = m.group("first").casefold(), m.group("rest").casefold()
+    if m.group("first").isupper() and len(before) < 4:
+        return False  # a code ("MRS-REK")
+    return (
+        before in (NOT_GIVEN_NAMES | JOB_WORDS | BESIDE_NAMES) - CONJUNCTIONS
+        and before not in _JOINED_TO_THINGS
+        and not after.endswith(ORGANISATION_ENDINGS)
+        and not any(
+            after in words
+            for words in (
+                *(NAME_STOPWORDS, HEADING_WORDS, BUSINESS_WORDS, FORM_WORDS),
+                *(JOB_WORDS, NOT_GIVEN_NAMES, BESIDE_NAMES, _JOINED_NO_NAMES),
+            )
+        )
+    )
+
+
+def is_joined_name(name: str) -> bool:
+    """Whether *name* is a trade or a title joined to a surname.
+
+    >>> [is_joined_name(n) for n in ("Nurse-Holm", "Nurse-Led", "Anne-Holm")]
+    [True, False, False]
+    """
+    m = _JOINED_NAME.fullmatch(name)
+    return bool(m and _joined_name_validate(m))
+
+
 _ORG_SUFFIX = r"(?:ApS|A/S|I/S|IVS|K/S|P/S|Ltd\.?|Limited|Inc\.?|LLC|LLP|PLC|GmbH|AG|SA|S\.A\.|BV|B\.V\.|AB|AS|ASA|Oy|Oyj|Corp\.?|Co\.|Holding|Fonden|Foundation)"
 
 #: A name typed with a wide gap between two of its words ("Anne  Berg", "Anne Marie  Berg",
@@ -1673,6 +1813,17 @@ _LETTERED = re.compile(
 _INITIALS_BEFORE = re.compile(rf"(?<![\w.\-'\u2019])(?:[{_UC}]\.{_HSPACE}?){{1,3}}\Z")
 
 
+#: Initials that stand apart from the word after them: a line break, a wide gap or a
+#: zero-width space between.
+_INITIALS_APART = re.compile(
+    rf"(?<![\w.\-'\u2019])(?:[{_UC}]\.(?:{_HSPACE}|\u200b){{0,3}}){{1,3}}(?:\n{_HSPACE}{{0,3}})?\Z"
+)
+#: A postcode and its town, before its district.
+_TOWN_ENDS = re.compile(
+    rf"\d{{4}}{_HSPACE}{_CAP_WORD}(?:{_HSPACE}{_CAP_WORD})?{_HSPACE}\Z"
+)
+
+
 #: Last words of a company named after someone ("Peter Hansen Auto"): no surname.
 BUSINESS_WORDS = frozenset(
     (
@@ -1752,12 +1903,19 @@ def split_name_above(span: Span, text: str) -> list[Span]:
 
 
 def _is_addressee(
-    start: int, below: int, end: int, text: str, *, is_name: bool = False
+    start: int,
+    below: int,
+    end: int,
+    text: str,
+    *,
+    is_name: bool = False,
+    name_end: int | None = None,
 ) -> bool:
     """Whether *text* has a person's name from *start* to the end of its line, and from
     *below*, the start of the next line, to *end* a street of its own. With *is_name* the
-    line was read as a name already, from its place."""
-    written = text[start : below - 1].split()
+    line was read as a name already, from its place. *name_end* is where that line ends,
+    when a role stands between it and the street."""
+    written = text[start : below - 1 if name_end is None else name_end].split()
     # "der" of "Rasmus van der Berg" is no word of a sentence
     particles = {
         i
@@ -2150,6 +2308,10 @@ def default_detectors(
             "rest",
         ),
         Detector(
+            *(JOINED_NAME_DETECTOR, "PERSON", _JOINED_NAME, 0.5),
+            *(_joined_name_validate, "name"),
+        ),
+        Detector(
             "elided_name", "PERSON", _ELIDED_NAME, 0.5, _elided_name_validate, "name"
         ),
     ]
@@ -2208,15 +2370,22 @@ def _on_one_line(name: str) -> str | None:
 
 
 def _not_before_a_name(
-    validate: Validator, *, value_of: Callable[[str], str | None]
+    validate: Validator,
+    *,
+    value_of: Callable[[str], str | None],
+    is_person: Callable[[str, int], bool] = lambda text, at: False,
 ) -> Validator:
     """*validate*, refusing a match where it opens a run that ``described_name`` takes
     ("Smed" in "Smed Hansen": the word describes the surname after it, with the same
     pattern, particles and line breaks included), unless every word of that surname stands
     for the same known person as the match (*value_of*: "Smed Jensen" after "Peter Smed
-    Jensen")."""
+    Jensen"); and one before a token that stands for a person (*is_person*, of a text and a
+    place): that is such a run, replaced once already."""
 
     def refuse_before_a_name(m: re.Match):
+        gap = re.match(_HSPACE, m.string[m.end() : m.end() + 1])
+        if gap and is_person(m.string, m.end() + 1):
+            return False
         run = _HEURISTIC_NAME.match(m.string, m.start("name"))
         if run is not None and run.start("first") == m.start("name"):
             if _described_name_validate(run) is not False:
@@ -2336,8 +2505,8 @@ def _component_owners(
     }
     for full in full_names:
         words = full.split()
-        if len(words) < 2 or full.casefold() in tails:
-            continue
+        if len(words) < 2 or full.casefold() in tails or _is_nobody(full):
+            continue  # a phrase read as a name spreads no word of it (nyms#114)
         for w in words:
             key = fold_apostrophes(w.casefold()).strip(".,")
             if _may_be_component(key, nobodys_names):
@@ -2476,6 +2645,12 @@ def known_values_detectors(
     # capitalised word follows it: before one, it describes that name ("Familien Jensen").
     # A shared one the project holds as a value of its own is a name there too ("Smed CEO")
     describing = shared & NOT_GIVEN_NAMES - lone.keys()
+    kind_of = {r.surrogate: r.entity_type for r in recs}
+
+    def is_person(text: str, at: int) -> bool:
+        token = token_re.match(text, at) or HASH_TOKEN_RE.match(text, at)
+        return bool(token) and kind_of.get(token[0]) == "PERSON"
+
     for detector, part, followed in (
         ("known_components", components.keys() - NOT_GIVEN_NAMES, True),
         ("known_components", components.keys() & NOT_GIVEN_NAMES, False),
@@ -2495,7 +2670,10 @@ def known_values_detectors(
         )
         if not followed:
             d = replace(
-                d, validate=_not_before_a_name(d.validate, value_of=value_of_component)
+                d,
+                validate=_not_before_a_name(
+                    d.validate, value_of=value_of_component, is_person=is_person
+                ),
             )
         out.append(d)
     # the tail of a known name that opens with a word that is no given name ("Smed Jensen"

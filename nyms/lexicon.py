@@ -255,6 +255,12 @@ ORGANISATION_ENDINGS = tuple(
     mødet solutions ledelse ledelsen bogholderi praksis ordfører vejleder leder chef""".split()
 )
 
+#: Word endings of an association's name in the definite form ("Boligforeningen Fremtiden",
+#: "Grundejerlauget Solbakken"), beside those: a name on a line that opens with one is no person.
+ASSOCIATION_ENDINGS = ORGANISATION_ENDINGS + tuple(
+    "lauget klubben skolen kirken banken fonden rådet nævnet huset menigheden".split()
+)
+
 #: Everyday words a form may hold where a name is asked for ("Navn: Ikke oplyst", "Signed by:
 #: Both Parties"), or a line under a sign-off ("See Attached"), written by hand for nyms. None
 #: is a name of any frequency; a phrase with one is no name read from its place.
