@@ -272,7 +272,8 @@ def _unclaimed_phones(
     return [
         p
         for p in phones
-        if not taken(p.start, p.end) and any(p.contains(s) for s in lost(p.start, p.end))
+        if not taken(p.start, p.end)
+        and any(p.contains(s) for s in lost(p.start, p.end))
     ]
 
 

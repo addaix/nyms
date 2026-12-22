@@ -512,9 +512,7 @@ class Pseudonymiser:
 
             moved = transformed or unread
             regex_found = {
-                "DATE": date_spans(out, phones=self._phones)
-                if moved
-                else [],
+                "DATE": date_spans(out, phones=self._phones) if moved else [],
                 "AMOUNT": amount_spans(out) if moved else [],
             }
 
@@ -526,9 +524,7 @@ class Pseudonymiser:
                     closed=closed,
                     dated=dated,
                     days=days,
-                    moved=[
-                        (a, b) for a, b, _ in moved_at if not _is_words(out[a:b])
-                    ],
+                    moved=[(a, b) for a, b, _ in moved_at if not _is_words(out[a:b])],
                 )
                 found = [s for s in found if s.detector not in container_names]
                 # a date or amount the model found and the regex did not ("the spring of
