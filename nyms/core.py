@@ -57,10 +57,11 @@ from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, is_dataclass, replace
 from functools import cached_property
+from types import MappingProxyType
 
 from nyms.detect import (
     phone_readers,
-    streets_below_known_names,
+    addresses_below_names,
     HASH_TOKEN_RE,
     DetectorLike,
     default_detectors,
@@ -880,7 +881,7 @@ class Pseudonymiser:
                 for s in known
                 if s.detector not in KNOWN_NAME_DETECTORS or not in_moved(s)
             ]
-        raw = streets_below_known_names(list(raw) + known, text)
+        raw = addresses_below_names(list(raw) + known, text)
         # a name read over a wide gap is the reading to give up where anything else was found:
         # "Anne Marie  DK 10150817" is a VAT number beside a name, "Anne  Holm & Lund A/S" a firm
         others = [s for s in raw if s.entity_type != "PERSON"]
@@ -1032,12 +1033,17 @@ class Pseudonymiser:
         inside = _contained_by(accepted)
         return accepted, [k for k in rejected if not inside(k)]
 
-    def reidentify(self, text: str) -> Reidentified:
+    def reidentify(
+        self, text: str, *, written: Mapping[int, tuple[str, str]] = MappingProxyType({})
+    ) -> Reidentified:
         """Put the originals back in *text* (a model's answer, or the pseudonymised text
         itself). When *text* is exactly what this pseudonymiser recently returned (the
         document's own round trip), a value it wrote in more than one way (``Mette Holm``,
         then ``Mette\nHolm``) comes back as each occurrence was written; any other text
-        gets the stored original."""
+        gets the stored original. *written* says it for single places, by the number of the
+        surrogate among those in *text* that stand exactly as they were issued, from 0:
+        ``{number: (surrogate, how it was written)}``; one that names another surrogate
+        than stands there is ignored."""
         # a value written over two lines comes back with the line ends of the text it goes into
         crlf = uses_crlf(text)
         own = self._forms.get(_digest(text.replace("\r\n", "\n")), {})
@@ -1090,8 +1096,10 @@ class Pseudonymiser:
                     counts[sur] = counts.get(sur, 0) + 1
             forms = {k: v for k, v in own.items() if counts.get(k) == len(v)}
 
+        number = -1
+
         def sub(m: re.Match) -> str:
-            nonlocal count
+            nonlocal count, number
             hit = m.group(0)
             if m.lastgroup in ("titled", "alone"):
                 titled = m.lastgroup == "titled"
@@ -1113,7 +1121,10 @@ class Pseudonymiser:
             if original is None:
                 return hit
             count += 1
+            number += hit in exact
             original = as_written(surrogate_of(m), original)
+            if hit in exact and written.get(number, ("",))[0] == hit:
+                original = written[number][1]
             return original.replace("\n", "\r\n") if crlf else original
 
         restored = pattern.sub(sub, text)
@@ -1594,10 +1605,11 @@ def _tolerant_pattern(
     for s in sorted(surrogates, key=len, reverse=True):
         if s.startswith("##") and s.endswith("##") and len(s) > 4:
             # a keyed-hash token: one or more hashes may be lost, case may change, and the
-            # bare ``TYPE_digest`` still identifies it (the digest is unique by construction)
+            # bare ``TYPE_digest`` still identifies it (the digest is unique by construction);
+            # a "#" the text has right before a whole token ("#Hans Jensen") is the text's
             pieces = [re.escape(p) for p in canon(s).split("_")]
             loose = r"[\s_\-]*".join(pieces)
-            glued.append(rf"#{{1,3}}\s*(?i:{loose})#{{0,2}}")
+            glued.append(rf"(?!#+{re.escape(s)})#{{1,3}}\s*(?i:{loose})#{{0,2}}")
             worded.append(rf"(?i:{loose})(?![\w])")
         elif s.startswith("[") and s.endswith("]"):
             pieces = [re.escape(p) for p in canon(s).split("_")]

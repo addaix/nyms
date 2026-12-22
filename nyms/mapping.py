@@ -514,7 +514,9 @@ class file_lock:
         try:
             import fcntl
 
-            fcntl.flock(self._fh, fcntl.LOCK_EX | (0 if self.blocking else fcntl.LOCK_NB))
+            fcntl.flock(
+                self._fh, fcntl.LOCK_EX | (0 if self.blocking else fcntl.LOCK_NB)
+            )
         except ImportError:  # Windows
             import msvcrt
 
