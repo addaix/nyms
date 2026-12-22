@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=6eb1e6b8"></script>
+    <script src="../../_static/documentation_options.js?v=cac962a1"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.68" />
+  <meta name="docsearch:version" content="0.0.69" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -904,6 +904,22 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">_guard</span><span class="p">(</span><span class="n">project</span><span class="p">,</span> <span class="n">call</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_runs_alone</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*text* cannot be joined with others: a separator is read in it, or across its end and</span>
+<span class="sd">    the start of the separator that would follow it (it ends in part of one, nyms#117), so</span>
+<span class="sd">    the split would cut in the wrong place; or it ends in a lone "\\r", which would read as</span>
+<span class="sd">    one "\\r\\n" with the separator's line break (nyms#110). Line ends are compared as the</span>
+<span class="sd">    detectors see them.</span>
+
+<span class="sd">    &gt;&gt;&gt; _runs_alone("Hello"), _runs_alone("a" + BATCH_SEPARATOR), _runs_alone("a" + BATCH_SEPARATOR[:-1])</span>
+<span class="sd">    (False, True, True)</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">text</span> <span class="o">+</span> <span class="n">BATCH_SEPARATOR</span><span class="p">)</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">BATCH_SEPARATOR</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_run_joined</span><span class="p">(</span><span class="n">group</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">project</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">learn</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">detection</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""The group joined into one text, run on an overlay; ``None`` if the parts do not come</span>
 <span class="sd">    back aligned (then nothing was written). Under *learn*, the overlay's new records are</span>
@@ -1002,9 +1018,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">group</span><span class="p">,</span> <span class="n">size</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
 
     <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">texts</span><span class="p">:</span>
-        <span class="c1"># on its own: the separator in it would make the parts ambiguous, and a lone "\r"</span>
-        <span class="c1"># at its end would read as one "\r\n" with the separator's line break (nyms#110)</span>
-        <span class="k">if</span> <span class="n">BATCH_SEPARATOR</span> <span class="ow">in</span> <span class="n">t</span> <span class="ow">or</span> <span class="n">t</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"</span><span class="se">\r</span><span class="s2">"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">_runs_alone</span><span class="p">(</span><span class="n">t</span><span class="p">):</span>
             <span class="n">flush</span><span class="p">()</span>
             <span class="n">out</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">_run</span><span class="p">([</span><span class="n">t</span><span class="p">],</span> <span class="n">project</span><span class="p">,</span> <span class="n">learn</span><span class="o">=</span><span class="n">learn</span><span class="p">,</span> <span class="n">detection</span><span class="o">=</span><span class="n">detection</span><span class="p">))</span>
             <span class="k">continue</span>
