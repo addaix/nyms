@@ -112,6 +112,73 @@ def test_a_name_read_beside_a_moved_date_is_known_alone(written, reported):
 
 
 @pytest.mark.parametrize(
+    "name", ["per jensen", "jens per", "per", "Or Levy", "Or", "kim to", "Herr"]
+)
+@pytest.mark.parametrize("order", ["12.03.2024 {}", "{} 12.03.2024"])
+def test_a_small_word_that_is_a_name_is_no_small_word(name, order):
+    text = f"set {order.format(name)} kom."
+    p = _p(
+        Policy.narrative(),
+        post_detectors=[_model((order.format(name).replace("12.03.2024", r"[\d.]{10}"), "PERSON"))],
+    )
+    out = p.pseudonymise(text).text
+    assert not any(w in out.split() for w in name.split()), out
+    assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("month", ["April", "May"])
+def test_a_person_named_like_a_month_is_not_read_in_a_shifted_date(month):
+    text = f"On March 12th, 2024 {month} called. " + " ".join(
+        f"Closed on {m} 14th, 2024." for m in ("January", "February", "March")
+    )
+    p = _p(
+        Policy.narrative(),
+        post_detectors=[_model((r"\d{4} " + month + " called", "X"), (rf"(?<=\d )\b{month}\b(?= called)", "PERSON"))],
+    )
+    out = p.pseudonymise(text).text
+    assert f"{month} called" not in out, out
+    assert p.reidentify(out).text == text
+
+
+def test_a_known_number_is_not_read_in_a_shifted_date():
+    p = _p(Policy.narrative(), post_detectors=[_model((r"kode \d{4}", "PHONE"))])
+    for year in range(2020, 2027):
+        p.pseudonymise(f"Tast kode {year} nu.")
+    text = "Mødet 12.03.2024 er flyttet."
+    out = p.pseudonymise(text).text
+    assert "[" not in out and p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("score", [0.3, 0.85])
+def test_a_name_beside_a_moved_date_is_replaced_whatever_its_score(score):
+    def model(text):
+        return [
+            Span(m.start(), m.end(), "PERSON", m.group(), score, "model")
+            for m in re.finditer(r"[\d.]{10} xavro", text)
+        ]
+
+    out = _p(Policy.narrative(), post_detectors=[model]).pseudonymise(
+        "Set 12.03.2024 xavro nu."
+    )
+    assert "xavro" not in out.text
+
+
+def test_a_name_another_reading_goes_on_from_is_hidden_with_the_date():
+    found = _model((r"[\d.]{10} xavro", "PERSON"), (r"xavro quentil", "ORG"))
+    out = _p(Policy.narrative(), post_detectors=[found]).pseudonymise(
+        "Set 12.03.2024 xavro quentil nu."
+    )
+    assert "xavro" not in out.text and "quentil" not in out.text
+
+
+def test_marks_beside_a_moved_date_are_no_text():
+    p = _p(Policy.narrative(), post_detectors=[_model((r"_+[\d.]{10}_+", "DATE"))])
+    text = "Dato __12.03.2024__ nu."
+    out = p.pseudonymise(text).text
+    assert "[" not in out and p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
     "text, reported",
     [
         ("Ring 12.03.2024 xavro 56 nu.", r"[\d.]{10} xavro 56"),  # digits: hidden whole

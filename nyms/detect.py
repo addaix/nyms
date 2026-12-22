@@ -33,6 +33,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from contextvars import ContextVar
+from bisect import bisect_left
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
@@ -266,12 +267,26 @@ def _unclaimed_phones(
     finally:
         _PHONE_PASS.reset(token)
     seen = {(s.start, s.end) for s in found if s.entity_type == "DATE"}
-    lost = [s for s in read_alone if (s.start, s.end) not in seen]
+    lost = _touching([s for s in read_alone if (s.start, s.end) not in seen])
+    taken = _touching(found)
     return [
         p
         for p in phones
-        if any(p.contains(s) for s in lost) and not any(p.overlaps(s) for s in found)
+        if not taken(p.start, p.end) and any(p.contains(s) for s in lost(p.start, p.end))
     ]
+
+
+def _touching(spans: list[Span]):
+    """A function giving the spans of *spans* that overlap a range (a bisection, not a scan)."""
+    ordered = sorted(spans, key=lambda s: s.start)
+    starts = [s.start for s in ordered]
+    longest = max((s.length for s in ordered), default=0)
+
+    def touching(start: int, end: int) -> list[Span]:
+        near = ordered[bisect_left(starts, start - longest) : bisect_left(starts, end)]
+        return [s for s in near if s.end > start]
+
+    return touching
 
 
 def detect(text: str, detectors: Iterable[DetectorLike] | None = None) -> list[Span]:

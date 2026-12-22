@@ -24,11 +24,16 @@ BESIDE_NAMES = frozenset(
     + tuple("and og und et or eller Dear Kære Hi Hej".split())
 )
 
+#: the small words that are no one's name in lower case either (not "per", "to", "om", "ved":
+#: given names, some of them among the commonest)
+BESIDE_VALUES_AND_NAMES = frozenset("hos den fra kl til from until since".split())
+
 #: small words written beside a date or an amount, in lower case ("hos", "den", "from"): a
-#: model's span that holds one and a value already moved says nothing more than that value
-BESIDE_VALUES = frozenset(
-    "hos den d kl i på til fra om ved for med af pr ca inden efter siden "
-    "on at the of by from to in until till since before after about per".split()
+#: model's span that holds one and a value already moved says nothing more than that value,
+#: unless it was read as a person (:data:`BESIDE_VALUES_AND_NAMES`)
+BESIDE_VALUES = BESIDE_VALUES_AND_NAMES | frozenset(
+    "d i på om ved for med af pr ca inden efter siden "
+    "on at the of by to in till before after about per".split()
 )
 
 #: abbreviations and labels that are no one's name in any case (not COO: Coo is a surname;
