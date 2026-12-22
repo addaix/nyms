@@ -64,7 +64,7 @@ Types a date beats outright when they overlap it (the date detector is the more 
 How many recently pseudonymised texts keep their per-occurrence forms (see
 [`Pseudonymiser.reidentify()`](#nyms.core.Pseudonymiser.reidentify)).
 
-### nyms.core.KNOWN_NAME_DETECTORS *= frozenset({'known_components', 'known_names', 'known_values'})*
+### nyms.core.KNOWN_NAME_DETECTORS *= frozenset({'known_components', 'known_names', 'known_values', 'shared_components'})*
 
 exact, so a known name
 inside a kept span (“2023 Hans Jensen” read as a postcode and town) is still replaced.

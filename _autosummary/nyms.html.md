@@ -545,7 +545,9 @@ Detectors for what a project already knows: its values, their name components, i
   boundaries, genitive), everything else literally;
 - for persons, each component (first name or surname) that identifies exactly one known
   person, standing for the full name (`Span.value`), scored above a lone first name from
-  the bundled list so the known person wins;
+  the bundled list so the known person wins; a component several known persons share
+  stands for itself (`shared_components()`, under a detector name of its own,
+  `SHARED_NAME_DETECTOR`: it may be part of an unknown person’s name);
 - every surrogate already issued, as `SURROGATE_TYPE`, so the project’s own
   surrogates are never re-detected as names when pseudonymised text is processed again.
   *token_re* is the shape of the tokens the project’s strategy issues

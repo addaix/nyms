@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=cac962a1"></script>
+    <script src="../../_static/documentation_options.js?v=29ed05f3"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.69" />
+  <meta name="docsearch:version" content="0.0.70" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1883,6 +1883,34 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; name_components(['Rasmus Jensen', 'Mette Jensen'])</span>
 <span class="sd">    {'rasmus': 'Rasmus Jensen', 'mette': 'Mette Jensen'}</span>
 <span class="sd">    """</span>
+    <span class="n">owners</span> <span class="o">=</span> <span class="n">_component_owners</span><span class="p">(</span><span class="n">full_names</span><span class="p">,</span> <span class="n">nobodys_names</span><span class="o">=</span><span class="n">nobodys_names</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">v</span><span class="p">))</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">owners</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">}</span>
+
+
+<span class="c1">#: The detector of :func:`shared_components`.</span>
+<span class="n">SHARED_NAME_DETECTOR</span> <span class="o">=</span> <span class="s2">"shared_components"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">shared_components</span><span class="p">(</span>
+    <span class="n">full_names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">nobodys_names</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">NOBODYS_NAMES</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The words (casefolded) that several of *full_names* share.</span>
+
+<span class="sd">    Such a word alone says which name but not which person: it stands for itself, as a</span>
+<span class="sd">    value of its own, never for one of them and never left in clear (nyms#119, nyms#122).</span>
+<span class="sd">    The same words are left out as by :func:`name_components`.</span>
+
+<span class="sd">    &gt;&gt;&gt; sorted(shared_components(['Rasmus Jensen', 'Mette JENSEN', 'Mette Holm']))</span>
+<span class="sd">    ['jensen', 'mette']</span>
+<span class="sd">    """</span>
+    <span class="n">owners</span> <span class="o">=</span> <span class="n">_component_owners</span><span class="p">(</span><span class="n">full_names</span><span class="p">,</span> <span class="n">nobodys_names</span><span class="o">=</span><span class="n">nobodys_names</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">owners</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_component_owners</span><span class="p">(</span>
+    <span class="n">full_names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">nobodys_names</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""``{component: the full names it is a word of}``."""</span>
     <span class="n">owners</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">full_names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">full_names</span><span class="p">)</span>
     <span class="c1"># a name that is the tail of a longer known name ("Smed Jensen" of "Peter Smed Jensen")</span>
@@ -1907,7 +1935,7 @@ window.runMermaid = runMermaid;</script>
             <span class="p">):</span>
                 <span class="k">continue</span>
             <span class="n">owners</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">full</span><span class="p">)</span>
-    <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">v</span><span class="p">))</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">owners</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">}</span>
+    <span class="k">return</span> <span class="n">owners</span>
 
 
 <span class="c1">#: The shape of a :class:`nyms.surrogates.KeyedHash` token (default template).</span>
@@ -1946,7 +1974,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">      boundaries, genitive), everything else literally;</span>
 <span class="sd">    - for persons, each component (first name or surname) that identifies exactly one known</span>
 <span class="sd">      person, standing for the full name (``Span.value``), scored above a lone first name from</span>
-<span class="sd">      the bundled list so the known person wins;</span>
+<span class="sd">      the bundled list so the known person wins; a component several known persons share</span>
+<span class="sd">      stands for itself (:func:`shared_components`, under a detector name of its own,</span>
+<span class="sd">      :data:`SHARED_NAME_DETECTOR`: it may be part of an unknown person's name);</span>
 <span class="sd">    - every surrogate already issued, as :data:`SURROGATE_TYPE`, so the project's own</span>
 <span class="sd">      surrogates are never re-detected as names when pseudonymised text is processed again.</span>
 <span class="sd">      *token_re* is the shape of the tokens the project's strategy issues</span>
@@ -1956,12 +1986,19 @@ window.runMermaid = runMermaid;</script>
     <span class="n">by_type</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">rec</span> <span class="ow">in</span> <span class="n">recs</span><span class="p">:</span>
         <span class="n">by_type</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">original</span><span class="p">)</span>
+    <span class="n">persons</span> <span class="o">=</span> <span class="n">by_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PERSON"</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span> <span class="o">|</span> <span class="p">{</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">extra_names</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">and</span> <span class="n">n</span><span class="o">.</span><span class="n">strip</span><span class="p">()}</span>
+    <span class="c1"># a name someone declared is a name, whatever the lists say ("Anne Mobil")</span>
+    <span class="n">nobodys</span> <span class="o">=</span> <span class="n">NOBODYS_NAMES</span> <span class="o">-</span> <span class="n">name_words</span><span class="p">(</span><span class="n">extra_names</span><span class="p">)</span>
+    <span class="n">shared</span> <span class="o">=</span> <span class="n">shared_components</span><span class="p">(</span><span class="n">persons</span><span class="p">,</span> <span class="n">nobodys_names</span><span class="o">=</span><span class="n">nobodys</span><span class="p">)</span>
     <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Detector</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">entity_type</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">by_type</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
         <span class="k">if</span> <span class="n">entity_type</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"PERSON"</span><span class="p">,</span> <span class="s2">"ORG"</span><span class="p">):</span>
             <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                 <span class="n">gazetteer_detector</span><span class="p">(</span>
-                    <span class="n">values</span><span class="p">,</span>
+                    <span class="c1"># a shared word stays one when it has been a value of its own</span>
+                    <span class="n">values</span>
+                    <span class="k">if</span> <span class="n">entity_type</span> <span class="o">==</span> <span class="s2">"ORG"</span>
+                    <span class="k">else</span> <span class="p">{</span><span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">values</span> <span class="k">if</span> <span class="n">v</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">shared</span><span class="p">},</span>
                     <span class="n">name</span><span class="o">=</span><span class="s2">"known_values"</span><span class="p">,</span>
                     <span class="n">entity_type</span><span class="o">=</span><span class="n">entity_type</span><span class="p">,</span>
                     <span class="n">score</span><span class="o">=</span><span class="n">score</span><span class="p">,</span>
@@ -1994,34 +2031,33 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">score</span><span class="p">,</span>
                 <span class="p">)</span>
             <span class="p">)</span>
-    <span class="n">persons</span> <span class="o">=</span> <span class="n">by_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PERSON"</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span> <span class="o">|</span> <span class="p">{</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">extra_names</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">and</span> <span class="n">n</span><span class="o">.</span><span class="n">strip</span><span class="p">()}</span>
-    <span class="c1"># a name someone declared is a name, whatever the lists say ("Anne Mobil")</span>
-    <span class="n">components</span> <span class="o">=</span> <span class="n">name_components</span><span class="p">(</span>
-        <span class="n">persons</span><span class="p">,</span> <span class="n">nobodys_names</span><span class="o">=</span><span class="n">NOBODYS_NAMES</span> <span class="o">-</span> <span class="n">name_words</span><span class="p">(</span><span class="n">extra_names</span><span class="p">)</span>
-    <span class="p">)</span>
+    <span class="n">components</span> <span class="o">=</span> <span class="n">name_components</span><span class="p">(</span><span class="n">persons</span><span class="p">,</span> <span class="n">nobodys_names</span><span class="o">=</span><span class="n">nobodys</span><span class="p">)</span>
     <span class="c1"># a word the project holds as a value of its own ("Holm", after "Hr. Holm") stands for</span>
     <span class="c1"># that value, not for a longer name that shares it: the same text, the same token</span>
     <span class="n">lone</span> <span class="o">=</span> <span class="p">{</span><span class="n">p</span><span class="o">.</span><span class="n">casefold</span><span class="p">():</span> <span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">persons</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">==</span> <span class="mi">1</span><span class="p">}</span>
     <span class="n">components</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">lone</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">components</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
-    <span class="c1"># a word that is no given name ("Smed", "Familien") stands for its person only when no</span>
-    <span class="c1"># capitalised word follows it: before one, it describes that name ("Familien Jensen")</span>
-    <span class="n">described</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">components</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">NOT_GIVEN_NAMES</span><span class="p">}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">value_of_component</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">components</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
-            <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:'s|’s|s)$"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">text</span><span class="o">.</span><span class="n">casefold</span><span class="p">()),</span>
-            <span class="n">components</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">casefold</span><span class="p">()),</span>
-        <span class="p">)</span>
+        <span class="n">word</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span>  <span class="c1"># a name may itself end in "s": the word as it is first</span>
+        <span class="k">if</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">shared</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>  <span class="c1"># it stands for itself</span>
+        <span class="k">return</span> <span class="n">components</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">word</span><span class="p">,</span> <span class="n">components</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:'s|’s|s)$"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">word</span><span class="p">)))</span>
 
-    <span class="k">for</span> <span class="n">part</span><span class="p">,</span> <span class="n">followed</span> <span class="ow">in</span> <span class="p">(</span>
-        <span class="p">(</span><span class="n">components</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">-</span> <span class="n">described</span><span class="o">.</span><span class="n">keys</span><span class="p">(),</span> <span class="kc">True</span><span class="p">),</span>
-        <span class="p">(</span><span class="n">described</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
+    <span class="c1"># a word that is no given name ("Smed", "Familien") stands for its person only when no</span>
+    <span class="c1"># capitalised word follows it: before one, it describes that name ("Familien Jensen").</span>
+    <span class="c1"># A shared one the project holds as a value of its own is a name there too ("Smed CEO")</span>
+    <span class="n">describing</span> <span class="o">=</span> <span class="n">shared</span> <span class="o">&amp;</span> <span class="n">NOT_GIVEN_NAMES</span> <span class="o">-</span> <span class="n">lone</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">detector</span><span class="p">,</span> <span class="n">part</span><span class="p">,</span> <span class="n">followed</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="p">(</span><span class="s2">"known_components"</span><span class="p">,</span> <span class="n">components</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">-</span> <span class="n">NOT_GIVEN_NAMES</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
+        <span class="p">(</span><span class="s2">"known_components"</span><span class="p">,</span> <span class="n">components</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">&amp;</span> <span class="n">NOT_GIVEN_NAMES</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">SHARED_NAME_DETECTOR</span><span class="p">,</span> <span class="n">shared</span> <span class="o">-</span> <span class="n">describing</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">SHARED_NAME_DETECTOR</span><span class="p">,</span> <span class="n">describing</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
     <span class="p">):</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">part</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="n">d</span> <span class="o">=</span> <span class="n">gazetteer_detector</span><span class="p">(</span>
             <span class="n">part</span><span class="p">,</span>
-            <span class="n">name</span><span class="o">=</span><span class="s2">"known_components"</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">detector</span><span class="p">,</span>
             <span class="n">entity_type</span><span class="o">=</span><span class="s2">"PERSON"</span><span class="p">,</span>
             <span class="n">score</span><span class="o">=</span><span class="mf">0.95</span><span class="p">,</span>
             <span class="n">surname_tail</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>

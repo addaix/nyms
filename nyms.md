@@ -1,4 +1,4 @@
-> built 2026-12-22 02:44 UTC from 00e7bbb (main) · nyms 0.0.69. Details: build_info.json
+> built 2026-12-22 04:49 UTC from 1e00a40 (main) · nyms 0.0.70. Details: build_info.json
 
 # index.html.md
 
@@ -44,7 +44,7 @@ Content is positional text or `--path` (a file, or `-` for stdin), never guessed
 
 Danish: CPR numbers (the date part must be valid; the pre-2007 modulus-11 check only raises confidence, because numbers issued since October 2007 need not pass it), CVR numbers (modulus-11 and context), DK VAT numbers, phone numbers, bank account numbers (registreringsnummer and kontonummer), IBAN (mod-97), street addresses with floor and postcode, postcode and town, amounts (`12.500 kr.`, `DKK 12.500`, `36.000,-`), dates, court and journal numbers. English: addresses, phone numbers, amounts (`£4,250.00`, `$5,000`), dates. Both: e-mail, URLs, IBAN, credentials (API keys, tokens, private keys), organisation names by legal form (`ApS`, `A/S`, `Ltd`, `GmbH`), names after a title (`Hr.`, `advokat`, `Mr`, `Dr`), names from a bundled Danish and English first-name list (with Statistics Denmark’s most common Danish first names; its most common surnames ship as data, `nyms.detect.bundled_surnames()`), names you pass in (`names=`), and a low-confidence heuristic for capitalised sequences.
 
-Once a value has been replaced anywhere in a project, every later occurrence is replaced too, including a Danish genitive (`Rasmus Jensens` becomes `[PERSON_1]s`), ALL-CAPS headings, and a surname or first name alone when it identifies exactly one known person (`Jensen blev` becomes `[PERSON_1] blev`). An identifier inside something the policy keeps (a CPR number in a URL) is still replaced. Pseudonymising already pseudonymised text changes nothing.
+Once a value has been replaced anywhere in a project, every later occurrence is replaced too, including a Danish genitive (`Rasmus Jensens` becomes `[PERSON_1]s`), ALL-CAPS headings, and a surname or first name alone when it identifies exactly one known person (`Jensen blev` becomes `[PERSON_1] blev`). One that several known people share stands for itself (`Jensen` gets a token of its own). An identifier inside something the policy keeps (a CPR number in a URL) is still replaced. Pseudonymising already pseudonymised text changes nothing.
 
 It does not find: names it has never seen and the heuristic misses, roles and rare facts that identify without an identifier, inflected compounds, OCR-damaged identifiers. The report’s `kept` list and the `check` command exist so a reader sees what stayed.
 
@@ -118,7 +118,7 @@ detectors, post = detection_detectors("deterministic+claude")
 p = Pseudonymiser("case-2026", detectors=detectors, post_detectors=post)
 ```
 
-The Claude pass needs the `claude` extra (`nyms[claude]`): it goes through [aix](https://github.com/thorwhalen/aix)’s isolated `claude -p` call (no API key, no tools, no session kept). Ollama needs only a running server on this machine (`OLLAMA_HOST`; model `qwen3.6:35b-a3b-coding` by default). Jev reads `TYPESAFE_API_KEY`. A model pass that fails raises `nyms.errors.DeidentificationError` and returns nothing partial. Measured false-negative and false-positive rates of each set-up, on a synthetic labelled set of e-mail and chat messages, are in [`docs/research/detectors-measured-2026-12-02.md`](docs/research/detectors-measured-2026-12-02.md); the evaluation reruns with `python misc/eval/detectors.py`.
+A name that several known people share (`Jensen`) is shown to the model pass as it is, because it may be part of a name nobody knows yet (`Zorb Jensen`); what the model does not report is replaced after it. The Claude pass needs the `claude` extra (`nyms[claude]`): it goes through [aix](https://github.com/thorwhalen/aix)’s isolated `claude -p` call (no API key, no tools, no session kept). Ollama needs only a running server on this machine (`OLLAMA_HOST`; model `qwen3.6:35b-a3b-coding` by default). Jev reads `TYPESAFE_API_KEY`. A model pass that fails raises `nyms.errors.DeidentificationError` and returns nothing partial. Measured false-negative and false-positive rates of each set-up, on a synthetic labelled set of e-mail and chat messages, are in [`docs/research/detectors-measured-2026-12-02.md`](docs/research/detectors-measured-2026-12-02.md); the evaluation reruns with `python misc/eval/detectors.py`.
 
 ## Whole folders
 
@@ -744,7 +744,9 @@ Detectors for what a project already knows: its values, their name components, i
   boundaries, genitive), everything else literally;
 - for persons, each component (first name or surname) that identifies exactly one known
   person, standing for the full name (`Span.value`), scored above a lone first name from
-  the bundled list so the known person wins;
+  the bundled list so the known person wins; a component several known persons share
+  stands for itself (`shared_components()`, under a detector name of its own,
+  `SHARED_NAME_DETECTOR`: it may be part of an unknown person’s name);
 - every surrogate already issued, as `SURROGATE_TYPE`, so the project’s own
   surrogates are never re-detected as names when pseudonymised text is processed again.
   *token_re* is the shape of the tokens the project’s strategy issues
@@ -1138,7 +1140,7 @@ Types a date beats outright when they overlap it (the date detector is the more 
 How many recently pseudonymised texts keep their per-occurrence forms (see
 [`Pseudonymiser.reidentify()`](_autosummary/nyms.core.html.md#nyms.core.Pseudonymiser.reidentify)).
 
-### nyms.core.KNOWN_NAME_DETECTORS *= frozenset({'known_components', 'known_names', 'known_values'})*
+### nyms.core.KNOWN_NAME_DETECTORS *= frozenset({'known_components', 'known_names', 'known_values', 'shared_components'})*
 
 exact, so a known name
 inside a kept span (“2023 Hans Jensen” read as a postcode and town) is still replaced.
@@ -3265,7 +3267,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'he', 'din', 'hun', 'ham', 'she', 'de', 'du', 'sin', 'you', 'her', 'sit'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'her', 'sit', 'you', 'hun', 'du', 'ham', 'she', 'de', 'sin', 'he', 'din'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3279,7 +3281,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'themselves', 'nobody', 'vores', 'nogen', 'anyone', 'sir', 'client', 'kære', 'applicants', 'myself', 'anybody', 'afsender', 'brugeren', 'employees', 'theirs', 'og', 'customers', 'applicant', 'brugerne', 'visitor', 'admin', 'colleague', 'medarbejderen', 'employee', 'brugere', 'name', 'chefen', 'himself', 'members', 'our', 'visitors', 'or', 'its', 'herself', 'recipient', 'users', 'who', 'dig', 'bruger', 'kunderne', 'us', 'and', 'medarbejdere', 'me', 'et', 'everyone', 'medarbejderne', 'somebody', 'member', 'mit', 'everybody', 'him', 'someone', 'ansatte', 'os', 'ingen', 'madam', 'mig', 'deres', 'yourself', 'clients', 'we', 'afsenderen', 'department', 'administrator', 'their', 'landlord', 'customer', 'ansat', 'managers', 'kollegaen', 'en', 'enhver', 'kollegaer', 'jeres', 'user', 'modtager', 'team', 'people', 'det', 'hende', 'medarbejder', 'jeg', 'hers', 'they', 'ourselves', 'navnet', 'kunden', 'yours', 'yourselves', 'whom', 'jer', 'support', 'navn', 'it', 'staff', 'a', 'eller', 'his', 'colleagues', 'kolleger', 'i', 'the', 'modtageren', 'manager', 'tenant', 'alle', 'dem', 'lederen', 'ours', 'your', 'kollega', 'them', 'patient', 'patients', 'hendes', 'dit', 'kunder'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'its', 'manager', 'anybody', 'visitors', 'mit', 'medarbejderne', 'alle', 'nogen', 'people', 'applicants', 'modtageren', 'him', 'us', 'chefen', 'ansat', 'os', 'ourselves', 'kunder', 'users', 'kolleger', 'modtager', 'name', 'herself', 'staff', 'team', 'afsender', 'his', 'hers', 'madam', 'vores', 'applicant', 'the', 'whom', 'everyone', 'lederen', 'a', 'dem', 'user', 'eller', 'deres', 'colleagues', 'anyone', 'recipient', 'tenant', 'afsenderen', 'i', 'bruger', 'medarbejder', 'or', 'og', 'ingen', 'client', 'visitor', 'nobody', 'hendes', 'medarbejdere', 'colleague', 'our', 'kunderne', 'customer', 'they', 'dig', 'customers', 'members', 'myself', 'patients', 'navnet', 'somebody', 'employee', 'yours', 'navn', 'himself', 'managers', 'yourself', 'their', 'someone', 'clients', 'admin', 'me', 'et', 'jer', 'your', 'en', 'it', 'yourselves', 'kunden', 'jeg', 'theirs', 'sir', 'everybody', 'jeres', 'enhver', 'brugeren', 'department', 'medarbejderen', 'themselves', 'them', 'det', 'ansatte', 'dit', 'we', 'brugerne', 'employees', 'brugere', 'member', 'patient', 'support', 'kollegaer', 'landlord', 'who', 'kollega', 'hende', 'mig', 'and', 'kære', 'kollegaen', 'ours', 'administrator'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4289,18 +4291,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 02:44 UTC** from commit 00e7bbb on branch main, for **nyms 0.0.69** (from pyproject.toml).
+This documentation was built on **2026-12-22 04:49 UTC** from commit 1e00a40 on branch main, for **nyms 0.0.70** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.69) is behind the latest release on PyPI (0.0.70): `pip install nyms` gives newer code than these docs describe.
+- The documented version (0.0.70) is behind the latest release on PyPI (0.0.71): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 00e7bbb95a034dd320764a96b019a7d959c1834c |
+| Commit              | 1e00a40b975df001f059f36924377dce74a0fc4d |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4311,9 +4313,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 50956190580                                                                   |
+| Run          | 50975061950                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 00e7bbb95a034dd320764a96b019a7d959c1834c (in the history of the built commit) |
+| Event commit | 1e00a40b975df001f059f36924377dce74a0fc4d (in the history of the built commit) |
 
 ## Tools
 
@@ -4338,13 +4340,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.70, newer than the documented version (0.0.69).
+Latest release: 0.0.71, newer than the documented version (0.0.70).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 00e7bbb95a034dd320764a96b019a7d959c1834c
+git checkout 1e00a40b975df001f059f36924377dce74a0fc4d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

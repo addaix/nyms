@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=cac962a1"></script>
+    <script src="../_static/documentation_options.js?v=29ed05f3"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.69" />
+  <meta name="docsearch:version" content="0.0.70" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -1193,7 +1193,9 @@ a surname after it: alone, or in capitals, it is a word (“Bo i en lejlighed”
 boundaries, genitive), everything else literally;</p></li>
 <li><p>for persons, each component (first name or surname) that identifies exactly one known
 person, standing for the full name (<code class="docutils literal notranslate"><span class="pre">Span.value</span></code>), scored above a lone first name from
-the bundled list so the known person wins;</p></li>
+the bundled list so the known person wins; a component several known persons share
+stands for itself (<code class="xref py py-func docutils literal notranslate"><span class="pre">shared_components()</span></code>, under a detector name of its own,
+<code class="xref py py-data docutils literal notranslate"><span class="pre">SHARED_NAME_DETECTOR</span></code>: it may be part of an unknown person’s name);</p></li>
 <li><p>every surrogate already issued, as <code class="xref py py-data docutils literal notranslate"><span class="pre">SURROGATE_TYPE</span></code>, so the project’s own
 surrogates are never re-detected as names when pseudonymised text is processed again.
 <em>token_re</em> is the shape of the tokens the project’s strategy issues
