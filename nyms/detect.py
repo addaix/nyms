@@ -256,7 +256,7 @@ def detect_raw(
             found.extend(d(text))
         found.extend(_unclaimed_phones(text, detectors, readers, found))
         ended = _number_after_name(_end_names(found, text), text)
-        return _lone_surnames_last(_placed_names_last(ended))
+        return lone_surnames_last(_placed_names_last(ended))
     finally:
         _PHONE_PASS.reset(token)
 
@@ -327,10 +327,14 @@ def _placed_names_last(found: list[Span]) -> list[Span]:
     ]
 
 
-def _lone_surnames_last(found: list[Span]) -> list[Span]:
+def lone_surnames_last(
+    found: list[Span],
+    accepts: Callable[[Span], bool] = lambda s: s.score >= PLACED_NAME_YIELDS_TO,
+) -> list[Span]:
     """*found* without the surnames read alone (:func:`_listed_surname`) that belong to a
     longer name, there or elsewhere in the text: "Jensens" after "Jan Jensen" is that Jan's,
-    which what the project knows says (:func:`known_value_detectors`)."""
+    which what the project knows says (:func:`known_value_detectors`), and so is "J. Jensen",
+    but not "P. Jensen". The names that count are those that *accepts* takes."""
     if not any(s.detector == LISTED_SURNAME_DETECTOR for s in found):
         return found
     names = [
@@ -338,23 +342,28 @@ def _lone_surnames_last(found: list[Span]) -> list[Span]:
         for s in found
         if s.entity_type == "PERSON"
         and s.detector != LISTED_SURNAME_DETECTOR
-        and s.score >= PLACED_NAME_YIELDS_TO
+        and accepts(s)
     ]
-    words = set()
+    given: dict[str, list[list[str]]] = {}  # {surname: the names before it, per person}
     for s in names:
-        last = [w.casefold() for w in re.split(r"[\s\-]+", s.value or s.text)[1:]]
-        words.update(last, (w.removesuffix("s").rstrip("'\u2019") for w in last))
-    near = _touching(names)
+        words = [w for w in re.split(r"[\s\-]+", (s.value or s.text).casefold()) if w]
+        for i, word in enumerate(words[1:], 1):
+            given.setdefault(word, []).append(words[:i])
+
+    def is_theirs(s: Span) -> bool:
+        *initials, surname = re.findall(r"[^\W_]+", s.text.casefold())
+        owners = given.get(surname, ())
+        return any(not initials or _initials_of(initials, g) for g in owners)
+
     return [
-        s
-        for s in found
-        if s.detector != LISTED_SURNAME_DETECTOR
-        or not (
-            s.text.split()[-1].casefold() in words
-            and "." not in s.text
-            or any(o.overlaps(s) for o in near(s.start, s.end))
-        )
+        s for s in found if s.detector != LISTED_SURNAME_DETECTOR or not is_theirs(s)
     ]
+
+
+def _initials_of(initials: list[str], given: list[str]) -> bool:
+    """Whether *initials* are those of the names *given*: the first of them first."""
+    letters = [w[0] for w in given]
+    return initials[0] == letters[0] and set(initials) <= set(letters)
 
 
 def _end_names(found: list[Span], text: str) -> list[Span]:
@@ -448,10 +457,11 @@ def _with_initials(span: Span, text: str) -> Span | None:
         fold_apostrophes(span.text).casefold()
     ):
         return None
-    given = [w[0].casefold() for w in re.split(r"[\s\-]+", span.value)[:-1] if w]
-    initials = re.findall(r"\w", before[0].casefold())
-    if initials[0] != given[0] or not set(initials) <= set(given):
+    given = [w for w in re.split(r"[\s\-]+", span.value.casefold())[:-1] if w]
+    if not _initials_of(re.findall(r"\w", before[0].casefold()), given):
         return None
+    if _LETTERED.search(text, max(0, before.start() - 12), before.start()):
+        return None  # "bilag A. Holm ringede"
     return replace(span, start=before.start(), text=text[before.start() : span.end])
 
 
@@ -1572,7 +1582,8 @@ def _title_name_validate(m: re.Match):
 def _heuristic_name_validate(m: re.Match):
     """The heuristic's score for a capitalised run, or ``False``; a run that opens with a
     word that is no given name is :func:`_described_name_validate`'s."""
-    if m.group("name").split()[-1].casefold() in BESIDE_NAMES:
+    words = {w.casefold() for w in m.group("name").split()}
+    if words <= BESIDE_NAMES | JOB_WORDS and words & BESIDE_NAMES:
         return False  # "Direktør Hr"
     return False if _described_name_validate(m) else _heuristic_score(m)
 
@@ -1588,8 +1599,10 @@ def _described_name_validate(m: re.Match):
         for w in m.group("rest").split()
         if not re.fullmatch(_PARTICLE, w, re.IGNORECASE)
     ]
-    if not rest or rest[0].casefold() in NAME_STOPWORDS | BESIDE_NAMES:
+    if not rest or rest[0].casefold() in NAME_STOPWORDS:
         return False
+    if all(w.casefold() in BESIDE_NAMES for w in rest):
+        return False  # "Direktør Hr"
     return _heuristic_score(m)
 
 
@@ -1623,6 +1636,12 @@ def _spaced_name_validate(m: re.Match):
     return False if any(w in no_name for w in words[1:]) else 0.9
 
 
+#: What a letter numbers: "bilag A."
+_LETTERED = re.compile(
+    r"\b(?:bilag|litra|punkt|pkt\.?|afsnit|opgang|bygning|annex|appendix|section|exhibit"
+    r"|schedule)[ \t\xa0]\Z",
+    re.IGNORECASE,
+)
 #: The initials that end where a surname starts.
 _INITIALS_BEFORE = re.compile(rf"(?<![\w.\-'\u2019])(?:[{_UC}]\.{_HSPACE}?){{1,3}}\Z")
 
@@ -2236,9 +2255,14 @@ def compound_parts(
     return frozenset(out)
 
 
+#: Initials written together ("H.C.", "a.p").
+_DOTTED = re.compile(r"(?:\w\.)+\w?")
+
+
 def _may_be_component(word: str, nobodys_names: frozenset[str]) -> bool:
     return not (
         len(word) < 3
+        or _DOTTED.fullmatch(word)  # "H.C." is the start of many a name
         or word in NAME_STOPWORDS
         or word in nobodys_names
         or re.fullmatch(_PARTICLE, word)

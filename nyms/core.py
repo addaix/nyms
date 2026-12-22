@@ -60,6 +60,8 @@ from functools import cached_property
 from types import MappingProxyType
 
 from nyms.detect import (
+    bundled_surnames,
+    _touching,
     phone_readers,
     addresses_below_names,
     HASH_TOKEN_RE,
@@ -70,6 +72,7 @@ from nyms.detect import (
     detector_entity_type,
     detector_name,
     known_values_detectors,
+    lone_surnames_last,
     normalise_text,
     split_name_above,
     SHARED_NAME_DETECTOR,
@@ -489,12 +492,16 @@ class Pseudonymiser:
                     Span.overlaps,
                 )
                 applied = replacements + transformed
+                places = _places(s for s, _ in applied)
+                # "P." of "P. Jensen", whose surname a known person has, is no name
+                taken = _meeting([s for s, _ in applied], Span.overlaps)
+                held = [
+                    s
+                    for s in held
+                    if s.detector != LISTED_SURNAME_DETECTOR or not taken(s)
+                ]
                 # what stage 1 left of each: "Holm" of "Anne  Holm"
-                left = _outside_tokens(
-                    [s for s in held if not met(s)],
-                    text,
-                    _places(s for s, _ in applied),
-                )
+                left = _outside_tokens([s for s in held if not met(s)], text, places)
                 past = _meeting(
                     post_found, lambda s, f: s.overlaps(f) and not s.contains(f)
                 )
@@ -897,8 +904,29 @@ class Pseudonymiser:
                 for s in raw
                 if s.entity_type != "PERSON" or self.policy.accepts(s) or not cuts(s)
             ]
-        # nor does it hide a surname that is one by itself ("Zerlinda Hansen" at the start of
-        # a sentence is too weak, "Hansen" is not)
+        # a surname this policy reads in a longer name is that person's
+        read = [
+            s
+            for s in raw
+            if s.entity_type == "PERSON"
+            and s.detector not in KNOWN_NAME_DETECTORS
+            and self.policy.accepts(s)
+        ]
+        as_read = {id(s) for s in read}
+        raw = lone_surnames_last(raw, lambda s: id(s) in as_read)
+        # and one an earlier text had alone does not cut that name ("Zerlinda Hansen" once
+        # "Hansen" is stored)
+        in_name = _touching([s for s in read if " " in s.text])
+        raw = [
+            s
+            for s in raw
+            if s.detector != "known_values"
+            or s.entity_type != "PERSON"
+            or s.text.casefold() not in bundled_surnames()
+            or not any(n.length > s.length and n.contains(s) for n in in_name(s.start, s.end))
+        ]
+        # nor does a run too weak hide a surname that is one by itself ("Zerlinda Hansen"
+        # at the start of a sentence is too weak, "Hansen" is not)
         lone = [s for s in raw if s.detector == LISTED_SURNAME_DETECTOR]
         if lone:
             meets = _meeting(lone, Span.overlaps)

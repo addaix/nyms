@@ -4,6 +4,8 @@ The word before a listed surname never becomes part of a name: at the start of a
 after a trade, a firm or a place, nothing says it is a given name, and it would stand for that
 person from then on. All text here is synthetic."""
 
+import re
+
 import pytest
 
 from nyms.core import Pseudonymiser
@@ -56,6 +58,11 @@ def test_a_listed_surname_alone_is_hidden_and_the_word_before_it_stays(text, out
         "Hos Jensens Bøfhus spiste vi.",
         "Se jensen i ordbogen.",
         "Jensensgade er lang.",
+        "Hansen & Søn leverede varen.",
+        "Skriv til @Jensen på kanalen.",
+        "Holm&Hansen leverede varen.",
+        "Se sager/Jensen for mere.",
+        "Filen hedder Jensen.md og ligger her.",
     ],
 )
 def test_what_is_no_one_s_surname_stays(text):
@@ -77,8 +84,6 @@ def test_a_longer_reading_wins(text, out):
 
 
 def test_a_model_s_reading_wins_over_a_listed_surname():
-    import re
-
     model = Detector("model", "ORG", re.compile("Galleri Nielsen"), 0.85)
     outs, kept = _run("Galleri Nielsen åbner.", post_detectors=[model])
     assert outs == ["[ORG_1] åbner."] and kept == ["Galleri Nielsen"]
@@ -115,6 +120,9 @@ def test_listed_surnames_are_danish_data():
         ("M. Holm ringede.", "[PERSON_1] ringede."),
         ("Kære M. Holm", "Kære [PERSON_1]"),
         ("Vi så M. K. Holm.", "Vi så [PERSON_1]."),
+        ("Vi så M. P. Holm.", "Vi så M. P. [PERSON_1]."),
+        ("J.-M. Holm kom.", "J.-M. [PERSON_1] kom."),
+        ("Se bilag M. Holm ringede.", "Se bilag M. [PERSON_1] ringede."),
         ("K. Holm kom.", "K. [PERSON_1] kom."),  # someone else's initial, or none
         ("se bilag B. Holm ringede.", "se bilag B. [PERSON_1] ringede."),
     ],
@@ -139,3 +147,97 @@ def test_a_surname_with_initials_above_a_company_is_hidden(policy):
 )
 def test_two_titles_are_no_name(text):
     assert _run(text, policy=Policy.strict()) == ([text], [])
+
+
+NOTHING = Detector("nothing", "ORG", re.compile("(?!x)x"), 0.85)
+
+
+@pytest.mark.parametrize("second_stage", [[], [NOTHING]])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mette Jensen kom. M. Jensen gik.",
+        "Mette Jensen kom. Jensen gik. M. Jensen gik.",
+        "M. Jensen skrev. Mette Jensen kom.",
+    ],
+)
+def test_the_initial_and_surname_of_a_person_of_the_text_are_that_person(
+    text, second_stage
+):
+    (out,), kept = _run(text, exact=False, post_detectors=second_stage)
+    assert "Jensen" not in out and kept == ["Mette Jensen"]
+
+
+def test_a_surname_after_the_genitive_of_a_name_is_hidden():
+    (out,), _ = _run("Mette Jensens bil. Jensen gik.")
+    assert "Jensen" not in out
+
+
+def test_another_initial_is_another_person():
+    (out,), kept = _run("Mette Jensen kom. P. Jensen gik.")
+    assert out == "[PERSON_1] kom. [PERSON_2] gik." and kept[1] == "P. Jensen"
+
+
+@pytest.mark.parametrize("names", [[], ["Mette Jensen"]])
+def test_no_letter_is_stored_when_a_second_stage_follows(names):
+    outs, kept = _run(
+        "Mette Jensen gik. P. Jensen kom.",
+        "Bilag P er vedlagt. P-plads. Punkt P.",
+        names=names,
+        exact=False,
+        post_detectors=[NOTHING],
+    )
+    assert outs[1] == "Bilag P er vedlagt. P-plads. Punkt P." and "P" not in kept
+
+
+@pytest.mark.parametrize(
+    "texts",
+    [
+        ["H.C. Andersen skrev eventyr. H.C. Ørsted opdagede elektromagnetismen."],
+        ["C.F. Møller tegnede. C.F. Tietgen betalte."],
+        ["P.S. Hansen kom. P.S. Husk nøglen."],
+        ["Karen Møller kom. A.P. Møller kom.", "A.P. Lund kom. Se A.P"],
+    ],
+)
+def test_dotted_initials_stand_for_no_one(texts):
+    outs, _ = _run(*texts)
+    assert re.search(r"(H\.C|C\.F|P\.S|A\.P)\.? \w|A\.P\Z", outs[-1])
+
+
+@pytest.mark.parametrize(
+    ("text", "policy"),
+    [
+        ("Sent by Quorndahl Vexholt\nHi all", Policy()),
+        ("From: Quorndahl Vexholt\nHi all", Policy.strict()),
+        ("Skrevet af Quorndahl Vexholt\nHej alle", Policy.strict()),
+        ("Vi talte med Quorndahl Vexholt Hi all, how are you.", Policy()),
+        ("Vi mødte Quorndahl Miss i dag.", Policy()),
+    ],
+)
+def test_a_name_that_runs_into_a_greeting_or_a_title_is_hidden(text, policy):
+    (out,), _ = _run(text, policy=policy)
+    assert "Quorndahl" not in out and "Vexholt" not in out
+
+
+@pytest.mark.parametrize("name", ["Zerlinda Hansen", "Kunden Jensen"])
+def test_a_policy_that_reads_the_whole_name_keeps_its_surname_with_it(name):
+    text = f"{name} ringede. {name.split()[1]} gik."
+    (out,), _ = _run(text, policy=Policy.strict(), exact=False)
+    assert out == "[PERSON_1] ringede. [PERSON_1] gik."
+
+
+def test_a_surname_stored_alone_does_not_cut_a_later_full_name():
+    outs, kept = _run(
+        "Zerlinda Hansen ringede.",
+        "Vi talte med Zerlinda Hansen i dag. Zerlinda Hansens bil. Hansen gik.",
+    )
+    assert outs[0] == "Zerlinda [PERSON_1] ringede."
+    assert outs[1] == (
+        "Vi talte med [PERSON_2] i dag. [PERSON_2]s bil. [PERSON_1] gik."
+    )
+    assert kept == ["Hansen", "Zerlinda Hansen"]
+
+
+def test_a_company_with_a_surname_is_no_person_where_companies_stay():
+    text = "Jensen ApS ringede. Hansen Holding A/S svarede."
+    assert _run(text, policy=Policy.narrative()) == ([text], [])
