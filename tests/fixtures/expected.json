@@ -13,7 +13,8 @@
     "must_replace": [
       "Eleanor Whitfield", "14 Rosemary Lane, Oxford, OX2 6QR", "£4,250.00",
       "GB29 NWBK 6016 1331 9268 19", "eleanor.whitfield@example.org", "+44 7700 900123",
-      "James Harrison", "$5,000", "Samuel Okafor", "2026-CL-00917", "Thessaly Quorncroft"
+      "James Harrison", "$5,000", "Samuel Okafor", "2026-CL-00917", "Thessaly Quorncroft",
+      "Zorb Dahl van der Quorn"
     ],
     "must_detect_kept": ["3 February 2026", "2026-03-05", "March 12, 2026", "1st April 2026"]
   },

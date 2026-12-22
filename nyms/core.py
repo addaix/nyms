@@ -73,6 +73,7 @@ from nyms.detect import (
     _touching,
     phone_readers,
     addresses_below_names,
+    names_before_values,
     HASH_TOKEN_RE,
     Detector,
     DetectorLike,
@@ -641,6 +642,41 @@ class Pseudonymiser:
             lost |= missed
             raw = raw + new
 
+    def _with_ranges(self, text: str, raw: list[Span]) -> list[Span]:
+        """*raw* with every date the policy replaces widened to the range or list it ends
+        ("3-5, 7 March"): its other days are the same kind of value (nyms#177). A day that
+        any other span holds, a known value's too, stays that one's; and a date that runs
+        into another span ("7 June" of "3, 5 and 7 June Street 12") or that the policy would
+        no longer replace is left as it is. What is moved is widened in :meth:`_transform`.
+        """
+        parts = {
+            id(s): found
+            for s in raw
+            if s.entity_type == "DATE"
+            and self.policy.accepts(s)
+            and (found := range_parts(text, s.start, s.end))
+        }
+        if not parts:
+            return raw
+        # a shorter list stored before ("5 and 7 March") holds no day of this one
+        known = detect_raw(text, self._known(self.names))
+        near = _touching([*raw, *(s for s in known if s.entity_type != "DATE")])
+        out, end = [], 0  # where the last widened date ended: two never share a day
+        for s in sorted(raw, key=lambda s: s.start):
+            if id(s) in parts and all(
+                o.entity_type == "DATE" or s.contains(o) for o in near(s.start, s.end)
+            ):
+                a, b = _with_free_parts(
+                    s,
+                    parts[id(s)],
+                    lambda part: part[0] >= end and all(o is s for o in near(*part)),
+                )
+                wide = replace(s, start=a, end=b, text=text[a:b])
+                if (a, b) != (s.start, s.end) and self.policy.accepts(wide):
+                    end, s = b, wide
+            out.append(s)
+        return out
+
     def _stage_one_once(
         self, text: str, raw: list[Span], lost: Collection[tuple[int, int]]
     ):
@@ -660,6 +696,14 @@ class Pseudonymiser:
             )
 
         replaced, _ = decide()
+        # the other values first: a day that one of them holds is not its date's
+        for s in replaced:
+            if s.entity_type != "DATE":
+                self._surrogate_for(s)
+        widened = self._with_ranges(text, raw)
+        if widened != raw:
+            raw = widened
+            replaced, _ = decide()
         for s in replaced:
             self._surrogate_for(s)
         # Pass 2: the same, now knowing this document's new values, so every occurrence is
@@ -766,17 +810,9 @@ class Pseudonymiser:
             def is_free(part):
                 return all(o is k for o in near(*part)) and not is_widened(*part)
 
-            free = [  # on each side, up to the first one that is taken
-                part
-                for side in (
-                    [x for x in parts or () if x[1] <= k.start],
-                    [x for x in parts or () if x[0] >= k.end],
-                )
-                for part in takewhile(is_free, side)
-            ]
-            if free:  # the whole range or list becomes one span, replaced
-                start = min(k.start, *(a for a, _ in free))
-                end = max(k.end, *(b for _, b in free))
+            start, end = _with_free_parts(k, parts or (), is_free)
+            if (start, end) != (k.start, k.end):
+                # the whole range or list becomes one span, replaced
                 wide = Span(
                     start, end, k.entity_type, text[start:end], k.score, k.detector
                 )
@@ -1016,7 +1052,10 @@ class Pseudonymiser:
                 for s in known
                 if s.detector not in KNOWN_NAME_DETECTORS or not in_moved(s)
             ]
-        raw = addresses_below_names(list(raw) + known, text)
+        raw = names_before_values(
+            addresses_below_names(list(raw) + known, text),
+            lambda s: self.policy.accepts(s) or self.policy.transforms(s),
+        )
         while True:
             accepted, rejected = self._decide_once(
                 text,
@@ -1763,6 +1802,18 @@ def _dates_in_phones(phones: list[Span], dates: list[Span], text: str) -> set[in
 def _is_day(span: Span) -> bool:
     """Whether a date names no year ("12 May"): in "Room 12 May" it may be a name."""
     return span.entity_type == "DATE" and not _A_YEAR.search(span.text)
+
+
+def _with_free_parts(
+    s: Span,
+    parts: Iterable[tuple[int, int]],
+    is_free: Callable[[tuple[int, int]], bool],
+) -> tuple[int, int]:
+    """Where the date *s* starts and ends with the *parts* of its range or list
+    (:func:`~nyms.quasi.range_parts`), on each side up to the first one that is not free."""
+    sides = [x for x in parts if x[1] <= s.start], [x for x in parts if x[0] >= s.end]
+    free = [part for side in sides for part in takewhile(is_free, side)]
+    return min([s.start, *(a for a, _ in free)]), max([s.end, *(b for _, b in free)])
 
 
 def _is_dated(span: Span) -> bool:

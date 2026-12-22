@@ -1045,6 +1045,51 @@ def addresses_below_names(found: list[Span], text: str) -> list[Span]:
     return [to_line_end(s) for s in found] if starts else found
 
 
+def names_before_values(
+    found: list[Span], is_hidden: Callable[[Span], bool]
+) -> list[Span]:
+    """*found* with every guessed name that has two particles ended where it runs into an
+    address, an amount, a date or a firm that *is_hidden* ("Mette van der Holm DKK" beside
+    "DKK 500"): the longer name would win, and leave the number in clear (nyms#177). Not at
+    one that gives way to what else was read there ("Holm 2100" of "Mette van der Holm 2100
+    København"), or the surname would stay in clear."""
+    names = [
+        s
+        for s in found
+        if s.entity_type == "PERSON" and _HAS_TWO_PARTICLES.search(s.text)
+    ]
+    if not names:
+        return found
+    values = [s for s in found if s.entity_type != "PERSON"]
+    near = _touching(values)
+    ends = [
+        v
+        for v in values
+        if v.entity_type in ("ADDRESS", "AMOUNT", "DATE", "ORG")
+        and is_hidden(v)
+        and default_priority(v) == min(map(default_priority, near(v.start, v.end)))
+    ]
+    near = _touching(ends)
+    known = {s.text for s in found if s.detector == "known_values"}
+    guessed = {id(s) for s in names if (s.value or s.text) not in known}
+
+    def ended(s: Span) -> Span | None:
+        if id(s) not in guessed:
+            return s
+        starts = [
+            v.start for v in near(s.start, s.end) if s.start < v.start < s.end < v.end
+        ]
+        if not starts:
+            return s
+        name = _TRAILING.sub("", " " + s.text[: min(starts) - s.start])[1:]
+        name = _PARTICLE_BELOW.sub("", name)
+        if not name:  # "de la Cours Vej" beside "Cours Vej 7"
+            return None
+        return replace(s, end=s.start + len(name), text=name, value=None)
+
+    return [e for s in found if (e := ended(s)) is not None]
+
+
 def _number_after_name(found: list[Span], text: str) -> list[Span]:
     """*found*, where a Danish phone number or CPR number too plain to be sure of ("23456789",
     "010190 1234") is one when it stands right after a full name (nyms#105), or after that
@@ -1078,7 +1123,8 @@ def _number_after_name(found: list[Span], text: str) -> list[Span]:
 
 def detect(text: str, detectors: Iterable[DetectorLike] | None = None) -> list[Span]:
     """Run *detectors* (default: :func:`default_detectors`) and resolve overlaps."""
-    found = resolve_overlaps(addresses_below_names(detect_raw(text, detectors), text))
+    found = addresses_below_names(detect_raw(text, detectors), text)
+    found = resolve_overlaps(names_before_values(found, lambda s: True))
     return [part for span in found for part in split_name_above(span, text)]
 
 
@@ -1321,7 +1367,10 @@ _NSEP = rf"(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL}))"
 _INITIALS = (  # a blank, or one line break not into a label and never a blank line
     rf"(?:[{_UC}]\.(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL})(?!{_HSPACE}*[\r\n]))?){{1,3}}"
 )
-_PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
+#: What stands before a surname in small letters; two together are one ("van der Quist").
+_TWO_PARTICLES = rf"(?:v[ao]n{_HSPACE}de[rn]?|de{_HSPACE}la)"
+_ONE_PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
+_PARTICLE = rf"(?:{_TWO_PARTICLES}|{_ONE_PARTICLE})"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
 _NAME_STEP = rf"{_NSEP}(?:{_PARTICLE}{_NSEP})?(?:{_CAP_WORD}|[{_UC}]\.)"
@@ -1579,6 +1628,13 @@ _HEURISTIC_NAME = re.compile(
     rf"(?<![{_UC}{_LC}\-])(?P<name>(?P<first>{_INITIALS}|{_CAP_WORD}){_NSEP}(?P<rest>(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}){{0,2}}))(?![{_UC}{_LC}])"
 )
 
+#: "Zorb Dahl van der Holm", up to the surname: what follows it ("DKK", "Det") would make
+#: :data:`_HEURISTIC_NAME` refuse the whole run (nyms#177).
+_TWO_PARTICLE_NAME = re.compile(
+    rf"(?<![{_UC}{_LC}\-])(?P<name>(?:{_INITIALS}|{_CAP_WORD}){_NSEP}(?:{_CAP_WORD}{_NSEP})?"
+    rf"{_TWO_PARTICLES}{_NSEP}{_CAP_WORD})(?![{_UC}{_LC}])"
+)
+
 #: A trade, a title or a job joined to a surname by a hyphen ("Nurse-Holm"): as often
 #: a surname of two parts ("Bager-Lund"), so it is one value, never cut (nyms#147).
 JOINED_NAME_DETECTOR = "joined_name"
@@ -1657,7 +1713,7 @@ _SPACED_NAME = re.compile(
 )
 
 _ORG_NAME = re.compile(
-    rf"(?<![{_UC}{_LC}\-])(?P<name>{_CAP_WORD}(?:{_NSEP}(?:(?:&|og|and|{_PARTICLE}){_NSEP})?{_CAP_WORD}){{0,4}}{_NSEP}{_ORG_SUFFIX})(?![{_UC}{_LC}])"
+    rf"(?<![{_UC}{_LC}\-])(?P<name>{_CAP_WORD}(?:{_NSEP}(?:(?:&|og|and|{_ONE_PARTICLE}){_NSEP})?{_CAP_WORD}){{0,4}}{_NSEP}{_ORG_SUFFIX})(?![{_UC}{_LC}])"
 )
 
 #: Capitalised words that start or end a sequence which is not a person's name.
@@ -1773,6 +1829,15 @@ def _heuristic_name_validate(m: re.Match):
     if words <= BESIDE_NAMES | JOB_WORDS and words & BESIDE_NAMES:
         return False  # "Direktør Hr"
     return False if _described_name_validate(m) else _heuristic_score(m)
+
+
+def _two_particle_name_validate(m: re.Match) -> bool:
+    """Whether a run with two particles opens as a name does, not with a word of sentences,
+    headings, trades, forms or firms."""
+    first = m.group("name").split()[0].casefold().rstrip(".")
+    return first not in (
+        NAME_STOPWORDS | HEADING_WORDS | JOB_WORDS | FORM_WORDS | BUSINESS_WORDS
+    )
 
 
 def _described_name_validate(m: re.Match):
@@ -1987,6 +2052,8 @@ def _heuristic_score(m: re.Match):
     first_name = words[0].casefold() in bundled_first_names()
     if words[0].casefold() in HEADING_WORDS:
         return False
+    if _HAS_TWO_PARTICLES.search(m.group("name")) and _two_particle_name_validate(m):
+        return 0.5
     # A heading word at the end is also a surname often enough (Price, Parent, Reading,
     # Order): it makes a heading only on a line or label of its own, or in three words or
     # more that do not open with a first name. "Tom Parent called" stays a name; a phrase
@@ -2007,6 +2074,10 @@ _STREET_ONLY = re.compile(
 _AFTER_PARTICLE = re.compile(r"(?<=\s)(?:da|af)\s$")
 #: White space and particles a name cannot end with.
 _TRAILING = re.compile(rf"(?:\s+{_PARTICLE})*\s*$")
+#: "\nVan" of "Peter de la Cour\nVan der Goes Vej 3" opens the street, once its rest is one.
+_PARTICLE_BELOW = re.compile(rf"\s*\n\s*(?i:{_PARTICLE})\Z")
+#: Two particles in a row stand in a name ("Zorb van der Quist"), hardly ever in a heading.
+_HAS_TWO_PARTICLES = re.compile(rf"(?<!\S){_TWO_PARTICLES}\s")
 #: "20261014", a date without its marks.
 _PLAIN_DATE = re.compile(r"(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])")
 #: A label read as the last word of the name before it ("Jan Jensen\\tTlf. 23 45 67 89").
@@ -2322,6 +2393,14 @@ def default_detectors(
             "name",
         ),
         Detector(
+            "two_particle_name",
+            "PERSON",
+            _TWO_PARTICLE_NAME,
+            0.5,
+            _two_particle_name_validate,
+            "name",
+        ),
+        Detector(
             "described_name",
             "PERSON",
             _HEURISTIC_NAME,
@@ -2428,6 +2507,35 @@ def _not_before_a_name(
         return validate(m)
 
     return refuse_before_a_name
+
+
+#: A month with its year (never the start of a phone number or an amount), and what only dates
+#: open with before one ("In May 2024", "3 May 2024"): together no surname, unlike "Zorb May
+#: 2024". "Signed by May 2024" and "to May 2000 Frederiksberg" may be the person: replaced.
+_MONTH_AND_YEAR = re.compile(
+    rf"{_MONTHS_EN}\s(?:19|20)\d\d(?!\w|[ ./-]?\d|\s?(?i:kr|dkk|eur|usd|gbp)\b|,-)"
+)
+_OPENS_A_DATE = re.compile(
+    r"(?<!\w)(?:(?i:in|since|until|till|during|early|late|mid)"
+    r"|\d{1,2}(?:st|nd|rd|th|\.)?)\s\Z"
+)
+#: the longest text _OPENS_A_DATE reads ("during "), and the character before it
+_OPENS_A_DATE_REACH = 8
+
+
+def _not_in_a_date(validate: Validator) -> Validator:
+    """*validate*, refusing a word that is a month there ("May" of a known "Hans May" in "In
+    May 2024"): replaced, it would come back as "In Hans May 2024" (nyms#177)."""
+
+    def refuse_a_month(m: re.Match):
+        start = m.start("name")
+        if _MONTH_AND_YEAR.match(m.string, start) and _OPENS_A_DATE.search(
+            m.string[max(0, start - _OPENS_A_DATE_REACH) : start]
+        ):
+            return False
+        return validate(m)
+
+    return refuse_a_month
 
 
 def name_components(
@@ -2709,6 +2817,8 @@ def known_values_detectors(
                     d.validate, value_of=value_of_component, is_person=is_person
                 ),
             )
+        if detector == "known_components":
+            d = replace(d, validate=_not_in_a_date(d.validate))
         out.append(d)
     # the tail of a known name that opens with a word that is no given name ("Smed Jensen"
     # of "Peter Smed Jensen") is matched whole, standing for itself: described_name would
