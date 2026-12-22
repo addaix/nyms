@@ -53,6 +53,7 @@ import hashlib
 import re
 import unicodedata
 from collections import Counter as _Counter
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, is_dataclass, replace
 from functools import cached_property
@@ -704,17 +705,29 @@ class Pseudonymiser:
         accepted, rejected = self.policy.split(
             w for w in winners if w.entity_type != SURROGATE_TYPE
         )
+        # spans that may be promoted out of a rejected one, by start: each rejected span looks
+        # only at those starting inside it, not at every raw span (nyms#91)
+        promotable = [
+            s
+            for s in raw
+            if _promotable(s)
+            or s.detector in self._model_names
+            or s.detector in KNOWN_NAME_DETECTORS
+        ]
+        by_start = sorted(range(len(promotable)), key=lambda i: promotable[i].start)
+        starts = [promotable[i].start for i in by_start]
         for k in rejected:
+            within = sorted(  # in raw's order, as before
+                by_start[j]
+                for j in range(
+                    bisect_left(starts, k.start), bisect_right(starts, k.end)
+                )
+                if promotable[by_start[j]].end <= k.end
+            )
             inner = [
                 s
-                for s in raw
-                if (
-                    _promotable(s)
-                    or s.detector in self._model_names
-                    or s.detector in KNOWN_NAME_DETECTORS
-                )
-                and k.contains(s)
-                and s.length < k.length
+                for s in (promotable[i] for i in within)
+                if s.length < k.length
                 and (
                     self.policy.accepts(s)
                     or (
@@ -726,8 +739,8 @@ class Pseudonymiser:
             ]  # a masked type inside a kept container is replaced by a surrogate (fail closed)
             accepted.extend(resolve_overlaps(inner, not_names=self._not_names))
         accepted = resolve_overlaps(accepted, not_names=self._not_names)
-        kept = [k for k in rejected if not any(a.contains(k) for a in accepted)]
-        return accepted, kept
+        inside = _contained_by(accepted)
+        return accepted, [k for k in rejected if not inside(k)]
 
     def reidentify(self, text: str) -> Reidentified:
         """Put the originals back in *text* (a model's answer, or the pseudonymised text
@@ -963,6 +976,28 @@ class _Same:
 
     span: Span
     origin: Span
+
+
+def _contained_by(spans: list[Span]) -> Callable[[Span], bool]:
+    """A test of whether some span of *spans* contains a span: one bisection over *spans*
+    sorted by start, with the furthest end reached so far (nyms#91: not a scan per span).
+
+    >>> inside = _contained_by([Span(0, 3, "X", "abc"), Span(1, 5, "X", "abcd")])
+    >>> inside(Span(2, 4, "X", "ab")), inside(Span(2, 6, "X", "abcd")), inside(Span(0, 0, "X", ""))
+    (True, False, True)
+    """
+    ordered = sorted(spans, key=lambda s: s.start)
+    starts, ends, furthest = [], [], -1
+    for s in ordered:
+        furthest = max(furthest, s.end)
+        starts.append(s.start)
+        ends.append(furthest)
+
+    def inside(span: Span) -> bool:
+        i = bisect_right(starts, span.start)
+        return i > 0 and ends[i - 1] >= span.end
+
+    return inside
 
 
 def _promotable(span: Span) -> bool:
