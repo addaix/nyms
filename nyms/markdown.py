@@ -88,7 +88,9 @@ def link_targets(text: str) -> list[tuple[int, int, bool]]:
     found = list(_inline(text))
     for m in _OTHERS.finditer(text):
         kind = m.lastgroup
-        found.append((*m.span(kind), kind in ("angle", "double", "single", "code", "wiki")))
+        found.append(
+            (*m.span(kind), kind in ("angle", "double", "single", "code", "wiki"))
+        )
     apart: list[tuple[int, int, bool]] = []
     for start, end, spaces in sorted(found, key=lambda t: (t[0], -t[1])):
         if start < end and (not apart or start >= apart[-1][1]):
