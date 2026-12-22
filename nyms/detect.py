@@ -489,8 +489,12 @@ _PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
 _NAME_STEP = rf"{_NSEP}(?:{_PARTICLE}{_NSEP})?(?:{_CAP_WORD}|[{_UC}]\.)"
 _NAME_TAIL = rf"(?:{_NAME_STEP}){{0,3}}"
-#: In capitals a word between two names looks like one of them ("ANNE HOLM OG PETER BERG").
-_BETWEEN_NAMES = r"(?i:og|and|samt)"
+#: In capitals a word between two names looks like one of them ("ANNE HOLM OG PETER BERG",
+#: "FRA PETER BERG TIL METTE HOLM"). Where a name's tail stops at one of these it must stop at
+#: all of them, or the next name's tail swallows the first name of the third.
+_BETWEEN_NAMES = (
+    r"(?i:og|and|samt|eller|or|til|to|fra|from|mod|vs|v|ved|med|with|om|about|for|af|by)"
+)
 
 # --------------------------------------------------------------------------- patterns
 
@@ -1093,15 +1097,21 @@ def gazetteer_detector(
     alts = [n for n in alts if len(n) > short_name_letters]
     # "O'Brien" is found as "O\u2019Brien" too, the way word processors write it
     alt = _either_apostrophe(map(re.escape, alts)) or r"(?!x)x"
-    short_alt = ""
+    short_alt, listed = "", rf"(?i:{alt})"
     if short:
         titled = sorted({n[:1].upper() + n[1:].lower() for n in short})
-        short_alt = (
-            f"|(?:{'|'.join(map(re.escape, titled))})(?=-[{_UC}]|{_HSPACE}+[{_UC}])"
-        )
+        names_ = "|".join(map(re.escape, titled))
+        before = rf"(?=-[{_UC}]|{_HSPACE}+(?:[ODLdl]['\u2019])?[{_UC}])"
+        short_alt = f"|(?P<short>{names_}){before}"
+        listed = rf"(?:{listed}|(?:{names_}){before})"
     # the tail never runs over a conjunction into the next listed name
-    next_name = rf"{_NSEP}{_BETWEEN_NAMES}{_NSEP}(?i:{alt})(?![{_UC}{_LC}])"
-    tail = rf"(?:(?!{next_name}){_NAME_STEP}){{0,3}}" if surname_tail else ""
+    next_name = rf"{_NSEP}{_BETWEEN_NAMES}{_NSEP}{listed}(?![{_UC}{_LC}])"
+    step = rf"(?:(?!{next_name}){_NAME_STEP})"
+    tail = rf"{step}{{0,3}}" if surname_tail else ""
+    if tail and short:
+        # a short name alone is refused: before a conjunction it keeps that word, and the
+        # next name is left whole ("Bo And", "Anne")
+        tail = rf"(?(short)(?:(?={next_name}){_NAME_STEP}|{tail})|{tail})"
     # The list is matched case-insensitively (headings are upper case) but the head must start
     # with a capital: "jan" in "1. jan. 2024" is a month, "Jan" is a name. A genitive "s" after
     # the name is matched but left outside the span.

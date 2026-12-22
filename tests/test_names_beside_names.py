@@ -283,3 +283,43 @@ def test_a_known_name_with_a_small_elided_prefix_is_found_alone():
     p = Pseudonymiser("t", store={}, key=b"k" * 32)
     out = p.pseudonymise("METTE D'ANGELO OG PETER HOLM\n\nKære d'Angelo,").text
     assert "ngelo" not in out and "HOLM" not in out
+
+
+@POLICIES
+@pytest.mark.parametrize(
+    "text",
+    [
+        "SKØDE FRA ANNE OG PETER BERG TIL METTE HOLM",
+        "SKØDE FRA ANNE OG PETER BERG TIL SOFIE BERG",
+        "ANNE OG PETER BERG MOD METTE HOLM",
+        "ANNE OG PETER BERG VED METTE HOLM",
+        "Letter From Anne And Peter Berg To Mette Holm",
+        "Bo Og Mette Holm Flytter",
+        "Dear Bo And Anne",
+        "Dear Anne And Bo Berg",
+        "Bo Og Peter Van Der Holm",
+    ],
+)
+def test_words_between_names_in_capitals_leave_no_name_in_clear(text, policy):
+    outs = _run([text], policy=policy)
+    names = "ANNE|PETER|METTE|SOFIE|BERG|HOLM|Anne|Peter|Mette|Berg|Holm|Bo"
+    assert _clear(outs, *names.split("|")) == []
+
+
+@POLICIES
+def test_a_short_first_name_before_an_elided_surname_is_its_own_person(policy):
+    outs = _run(["Mette d'Angelo kom.", "Vi så Bo d'Angelo i går."], policy=policy)
+    assert outs == ["[PERSON_1] kom.", "Vi så [PERSON_2] i går."]
+
+
+def test_a_genitive_takes_the_spelling_it_is_written_in():
+    store: dict = {}
+    names = ["Mette O\u2019Brien", "Mette O'Brien"]
+    first = Pseudonymiser("t", store=store, key=b"k" * 32, names=names)
+    text = "Mette O\u2019Brien kom. Mette O'Brien kom. Mette O\u2019Briens bil."
+    out = first.pseudonymise(text).text
+    assert first.reidentify(out).text == text
+    later = Pseudonymiser("t", store=store, key=b"k" * 32, names=names)
+    out = later.pseudonymise("Mette O\u2019Briens bil.").text
+    fresh = Pseudonymiser("t", store=store, key=b"k" * 32)
+    assert fresh.reidentify(out).text == "Mette O\u2019Briens bil."

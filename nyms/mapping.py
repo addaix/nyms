@@ -335,7 +335,7 @@ class MappingStore:
         if entity_type in _NAME_TYPES:
             for suffix in _GENITIVE_SUFFIXES:
                 if norm.endswith(suffix) and len(norm) > len(suffix) + 1:
-                    base = self._by_value.get((entity_type, norm[: -len(suffix)]))
+                    base = self._held(entity_type, text.strip()[: -len(suffix)])
                     if base is not None:
                         return base, text[-len(suffix) :]
                 genitive = self._by_value.get((entity_type, norm + suffix))
