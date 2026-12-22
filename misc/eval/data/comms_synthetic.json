@@ -907,5 +907,70 @@
   "optional": [
    "Nørreport"
   ]
+ },
+ {
+  "id": "m053",
+  "channel": "email",
+  "lang": "da",
+  "text": "Zerlinda Hansen ringede i morges. Hun vil have papirerne inden fredag.",
+  "sensitive": [
+   {
+    "text": "Zerlinda Hansen",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m054",
+  "channel": "email",
+  "lang": "da",
+  "text": "Sagsbehandler: Quintus Larsen\nAfdeling: Byggeri og miljø\n\nVi vender tilbage i næste uge.",
+  "sensitive": [
+   {
+    "text": "Quintus Larsen",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m055",
+  "channel": "chat",
+  "lang": "da",
+  "text": "Ifølge Pedersen er tidsplanen holdt, så vi kan gå videre.",
+  "sensitive": [
+   {
+    "text": "Pedersen",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m056",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Bager Jensen leverer kagerne til festen på fredag.",
+  "sensitive": [
+   {
+    "text": "Jensen",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "m057",
+  "channel": "email",
+  "lang": "en",
+  "text": "Thanks for the update. Ms Thorvaldsen will join the call on Monday.",
+  "sensitive": [
+   {
+    "text": "Thorvaldsen",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
  }
 ]
