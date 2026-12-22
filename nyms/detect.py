@@ -305,11 +305,15 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
       block's "Mette Jensen", is a name twice;
     - a line of its own below a name (:func:`_line_by_line`).
 
+    A company that ran up into the town of the address above it starts at its own line.
+
     >>> t = "Anne Berg DK 10150817"
     >>> [(s.entity_type, s.text) for s in detect(t)]
     [('PERSON', 'Anne Berg'), ('CVR', 'DK 10150817')]
     """
-    found = [part for s in _true_postcodes(found) for part in _line_by_line(s, text)]
+    found = [
+        _without_label(part) for s in _true_postcodes(found) for part in _line_by_line(s, text)
+    ]
     # a weak name gives way to any of them as it is, and the resolver keeps its words
     sure = [s.entity_type == "PERSON" and s.score >= WEAK_SCORE for s in found]
     names = [part for s, name in zip(found, sure) if name for part in _lines(s)]
@@ -317,10 +321,13 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
         return found
     rest = [s for s, name in zip(found, sure) if not name]
     names_at = _touching(names)
+    addresses_at = _touching([s for s in rest if s.entity_type == "ADDRESS"])
     cuts: list[tuple[int, int]] = []  # (where a name ends at the latest, where the next starts)
     for i, s in enumerate(rest):
         if s.entity_type == "ORG" and "\n" in s.text:
             below = _company_below_name(s, text, names_at)
+            if below == s.start:
+                below = _company_below_address(s, text, addresses_at)
             rest[i] = replace(s, start=below, text=text[below : s.end], value=None)
         elif s.entity_type in ("CVR", "IBAN") and s.score >= WEAK_SCORE:
             cuts.append((s.start, s.start))
@@ -335,8 +342,6 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
     starts = [start for _, start in cuts]
     ended = []
     for s in names:
-        if (label := _LABEL_AFTER.search(s.text)) and not s.detector.startswith("known_"):
-            s = replace(s, end=s.start + label.start(), text=s.text[: label.start()], value=None)
         i = bisect_left(starts, s.start + 1)
         if i < len(cuts) and cuts[i][1] < s.end:
             kept = _TRAILING.sub("", text[s.start : cuts[i][0]])
@@ -346,6 +351,24 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
             s = replace(s, end=s.start + len(kept), text=kept, score=score, value=None)
         ended.append(s)
     return rest + ended
+
+
+def _without_label(span: Span) -> Span:
+    """A name without the label or the job read as its last words ("Jan Jensen Tlf",
+    "Hans Jensen Advokat"): a later "Advokat" alone is not that person."""
+    name = span.text
+    if span.entity_type != "PERSON" or span.detector.startswith("known_"):
+        return span
+    words = list(re.finditer(r"\S+", _LABEL_AFTER.sub("", name)))
+    end = len(words)
+    while end and words[end - 1][0].casefold() in JOB_WORDS:
+        end -= 1
+    if end < len(words) and _may_end_a_name([w[0] for w in words[:end]]):
+        words = words[:end]
+    if not words or words[-1].end() == len(name):
+        return span
+    end = words[-1].end()
+    return replace(span, end=span.start + end, text=name[:end], value=None)
 
 
 def _true_postcodes(found: list[Span]) -> list[Span]:
@@ -359,7 +382,7 @@ def _true_postcodes(found: list[Span]) -> list[Span]:
             s
             for s in found
             if s.entity_type in ("CPR", "ADDRESS")
-            or (s.entity_type == "PERSON" and s.score >= WEAK_SCORE)
+            or (s.entity_type in ("PERSON", "ORG") and s.score >= WEAK_SCORE)
         ]
     )
 
@@ -386,11 +409,12 @@ def _line_by_line(span: Span, text: str) -> list[Span]:
     >>> read("Hans Jensen\\nAdvokat"), read("Hans Jensen\\nOle Madsen")
     ([('PERSON', 'Hans Jensen')], [('PERSON', 'Hans Jensen'), ('PERSON', 'Ole Madsen')])
     """
-    if (
-        "\n" not in span.text
-        or span.entity_type != "PERSON"
-        or span.detector.startswith("known_")
-    ):
+    if span.entity_type != "PERSON" or span.detector.startswith("known_"):
+        return [span]
+    if text[max(0, span.start - 1) : span.start] == "\n" and span.detector == "title_name":
+        if all(w.casefold() in JOB_WORDS for w in span.text.split()):
+            return []  # "Advokat\\nFormand": two jobs, not a title and a name
+    if "\n" not in span.text:
         return [span]
     lines = []  # (start, end, text) of each line of *text* that *span* touches
     at = text.rfind("\n", max(0, span.start - LINE_WINDOW), span.start) + 1
@@ -412,13 +436,16 @@ def _line_by_line(span: Span, text: str) -> list[Span]:
         return (line[0] + m.start("name"), line[0] + m.end("name")) if m and _is_full_name(m["name"]) else None  # fmt: skip
 
     out, sure = [], span.score >= WEAK_SCORE
-    start, end = whole(lines[0]) or (span.start, min(lines[0][1], span.end))
-    start = min(start, span.start)
+    start, end = whole(lines[0]) or (0, 0)
+    if not start <= span.start < end:  # another name opens the line: "Bo Lund, Ole Madsen"
+        start, end = span.start, min(lines[0][1], span.end)
     for line in lines[1:]:
-        full = len(text[start:end].split()) > 1
+        words = text[start:end].split()
+        full = _may_end_a_name(words)
         name = whole(line)
-        if full and _job_or_contact_line(line[2]):
-            out.append(piece(start, end))
+        if _job_or_contact_line(line[2]):
+            if words:
+                out.append(piece(start, end))
             start = end = line[1]  # what is below that line is read anew
         elif start == end or full and (name or sure and _ORG_NAME.match(text, line[0])):
             if start < end:
@@ -437,19 +464,48 @@ def _company_below_name(
     company: Span, text: str, names_at: Callable[[int, int], list[Span]]
 ) -> int:
     """Where *company* starts once the name of the person who writes for it, on the line
-    above, is left to that person ("Anne Holm\\nAcme ApS")."""
+    above, is left to that person ("Anne Holm\\nAcme ApS"), and those of any more persons
+    on the lines between."""
     for name in names_at(company.start, company.start + 1):
         at = text.find("\n", name.end, name.end + LINE_WINDOW) + 1
         if name.start > company.start or not at or text[name.end : at].strip(" \t\r\n,;."):
             continue
+        start = company.start
         while at < company.end:
             stop = text.find("\n", at, company.end)
             line = text[at : company.end if stop < 0 else stop]
+            first = at + len(line) - len(line.lstrip())
             if not _job_or_contact_line(line):
-                at += len(line) - len(line.lstrip())
-                return at if _ORG_NAME.fullmatch(text, at, company.end) else company.start
+                if _ORG_NAME.fullmatch(text, first, company.end):
+                    start = first
+                name = _NAME_LINE.fullmatch(line)
+                if not (name and _is_full_name(name["name"]) and names_at(first, first + 1)):
+                    break
             at += len(line) + 1
+        return start
     return company.start
+
+
+def _company_below_address(
+    company: Span, text: str, addresses_at: Callable[[int, int], list[Span]]
+) -> int:
+    """Where *company* starts once the town above it is left to its address
+    ("Vestergade 4, 4300 Holbæk\\nNordisk Byg ApS")."""
+    near = addresses_at(company.start, company.start + 1)
+    above = any(a.start < company.start for a in near)
+    at = text.find("\n", company.start, company.end) + 1 if above else 0
+    while at:
+        if _ORG_NAME.fullmatch(text, at, company.end):
+            return at
+        at = text.find("\n", at, company.end) + 1
+    return company.start
+
+
+def _may_end_a_name(words: list[str]) -> bool:
+    """Whether *words* may be a whole name: not when they end in a first name or an initial,
+    whose surname may be on the next line ("Hans Christian\\nAnders Berg")."""
+    last = words[-1].casefold() if len(words) > 1 else ""
+    return bool(last) and not last.endswith(".") and last not in bundled_first_names()
 
 
 def _is_full_name(name: str) -> bool:
@@ -1346,7 +1402,9 @@ _TRAILING = re.compile(rf"(?:\s+{_PARTICLE})*\s*$")
 #: "20261014", a date without its marks.
 _PLAIN_DATE = re.compile(r"(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])")
 #: A label read as the last word of the name before it ("Jan Jensen\\tTlf. 23 45 67 89").
-_LABEL_AFTER = re.compile(r"\s+(?:tlf|telefon|mobil|cvr|cpr)$", re.IGNORECASE)
+_LABEL_AFTER = re.compile(
+    rf"{_HSPACE}+(?:tlf|tel|telefon|telephone|mobile?|phone|fax|e-?mail|mail|web|cvr|cpr)$", re.IGNORECASE
+)
 #: Between a name and the number after it: a blank, a comma, a line break.
 _NAME_GAP = re.compile(r"(?:[,:]?[ \t\xa0]{1,2}|[ \t]?\n)$")
 #: What a listed first name alone scores.

@@ -110,3 +110,76 @@ def test_a_label_after_a_name_on_its_line_is_no_part_of_it(label):
     out = p.pseudonymise(f"Jan Jensen\t{label} {number}\nJensens bil.").text
     assert out.startswith("[PERSON_1]\t") and out.endswith("\n[PERSON_1]s bil.")
     assert number not in out
+
+
+@pytest.mark.parametrize("policy", POLICIES, ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Hans Jensen, Ole Madsen\nAdvokat",
+        "Hans Jensen, Ole Madsen\nAnne Holm, Bo Lund\nKaren Berg, Lars Dahl",
+        "Hans Jensen;Ole Madsen\nAnne Holm;Bo Lund\nKaren Berg;Lars Dahl",
+        "Hans Jensen, Vestergade 12, Ole Madsen\nTlf. 23 45 67 89",
+        "Dear Peter\nO'Brien\nWilliam Christensen\nHansen & Young Ltd har skrevet.",
+        "Mvh\nAnne Holm\nHans Jensen\nOlsen Byg ApS",
+    ],
+)
+def test_every_name_above_another_line_is_hidden(policy, text):
+    p = _p(policy)
+    out = p.pseudonymise(text).text
+    people = "Hans Ole Madsen Anne Bo Lund Karen Berg Lars Dahl Peter Brien William Christensen"
+    assert not [w for w in people.split() if re.search(rf"\b{w}\b", out)]
+    assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Hans Christian\nAnders Berg",
+        "Mary Elizabeth\nScott Taylor",
+        "Anne K.\nMarie Holm",
+        "Anne Sofie\nMarie Jensen",
+    ],
+)
+def test_a_name_wrapped_after_its_first_names_is_one_person(name):
+    p, text = _p(), f"Vi talte med {name}, formand."
+    out = p.pseudonymise(text).text
+    assert out == "Vi talte med [PERSON_1], formand." and p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "said, below",
+    [
+        ("Hans Jensen Advokat kom.", "Advokat"),
+        ("Hans Jensen Senior ringer.", "Senior Engineer"),
+        ("Hans Jensen Mail: a@example.org", "Mail"),
+    ],
+)
+def test_a_job_read_with_one_name_is_not_that_person_later(said, below):
+    p, text = _p(), f"Mvh\nOle Madsen\n{below}"
+    p.pseudonymise(said)
+    out = p.pseudonymise(text).text
+    assert out == f"Mvh\n[PERSON_2]\n{below}" and p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("name", ["Hans\nJensen", "Hr. Jensen", "Hans", "Anne K."])
+def test_job_lines_end_a_short_name_too(name):
+    p, text = _p(), f"Mvh\n{name}\nAdvokat\nFormand\n\nKonsulent"
+    out = p.pseudonymise(text).text
+    assert out.endswith("[PERSON_1]\nAdvokat\nFormand\n\nKonsulent")
+    assert p.reidentify(out).text == text
+
+
+def test_a_number_at_a_line_end_takes_no_company_or_name_as_its_town():
+    p, text = _p(), "Postboks 4711\nAcme Ltd\nHans Jensen\nHans Jensen ringer."
+    out = p.pseudonymise(text).text
+    assert out == "Postboks 4711\n[ORG_1]\n[PERSON_1]\n[PERSON_1] ringer."
+    assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("company", ["Nordisk Byggeri Consulting ApS", "Acme ApS"])
+def test_a_company_below_an_address_leaves_it_its_house_number(company):
+    p, text = _p(), f"Mette Holm\nVestergade 47, 4300 Holbæk\n{company}\nHej"
+    out = p.pseudonymise(text).text
+    assert "47" not in out and "Holbæk" not in out and "Acme" not in out and "Byggeri" not in out
+    assert p.reidentify(out).text == text
