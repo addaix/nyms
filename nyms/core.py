@@ -556,9 +556,7 @@ class Pseudonymiser:
                 )
                 if untouched:
                     ids = {id(k) for k in untouched}
-                    found = resolve_overlaps(
-                        found + untouched, **self._no_names
-                    )
+                    found = resolve_overlaps(found + untouched, **self._no_names)
                     kept_here = [k for k in kept_here if id(k) not in ids]
                 return found, kept_here
 

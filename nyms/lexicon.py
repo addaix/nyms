@@ -224,14 +224,11 @@ PEOPLE_LABELS = _phrases(
 #: Labels only a person follows (nyms#106). Not the labels that often take an organisation
 #: (From, Til, Kunde, Client, Owner, Udlejer, Applicant, Chair, Author, Prepared by): a firm
 #: stored as a person spreads through the project.
-PERSON_LABELS = (
-    PEOPLE_LABELS
-    | _phrases(
-        """navn|fulde navn|fornavn og efternavn|navn og adresse|kontaktperson|referent|mødeleder|
+PERSON_LABELS = PEOPLE_LABELS | _phrases(
+    """navn|fulde navn|fornavn og efternavn|navn og adresse|kontaktperson|referent|mødeleder|
         ordstyrer|underskrevet af|sagsbehandler|vidne|pårørende|nærmeste pårørende|ægtefælle|
         værge|patientens navn|name|full name|name and address|contact person|attendee|
         participant|signed by|caseworker|witness|next of kin|spouse|guardian|patient name"""
-    )
 )
 
 #: Closing lines a sender's name follows, on the next line or after them.
@@ -244,7 +241,9 @@ SIGN_OFFS = _phrases(
 )
 #: Sign-offs that are ordinary words too ("Thanks. Action Items"): with the name on the same
 #: line, only before a comma or "!".
-WORDY_SIGN_OFFS = _phrases("best|thanks|thank you|tak|cheers|regards|hilsen|hilsner|vh|kh")
+WORDY_SIGN_OFFS = _phrases(
+    "best|thanks|thank you|tak|cheers|regards|hilsen|hilsner|vh|kh"
+)
 
 #: Word endings of a team, a body or a firm ("Kundeservice Teamet", "Acme Holdings").
 ORGANISATION_ENDINGS = tuple(

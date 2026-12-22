@@ -175,5 +175,6 @@ def _capitalised(name: str) -> list[str]:
 
 def _may_be_a_name(name: str) -> bool:
     return not any(
-        w in _NOT_NAME_WORDS or w.endswith(ORGANISATION_ENDINGS) for w in _capitalised(name)
+        w in _NOT_NAME_WORDS or w.endswith(ORGANISATION_ENDINGS)
+        for w in _capitalised(name)
     )

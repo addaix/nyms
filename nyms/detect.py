@@ -348,7 +348,9 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
         {
             s.end
             for s in found
-            if s.detector == "known_names" and " " in s.text and text[s.end : s.end + 1] == "\n"
+            if s.detector == "known_names"
+            and " " in s.text
+            and text[s.end : s.end + 1] == "\n"
         }
     )
     found = [
@@ -452,7 +454,12 @@ def _may_go_on(word: str, text: str, name: int, start: int) -> bool:
     if word in bundled_first_names() or word in bundled_surnames():
         return True
     if word in (
-        NAME_STOPWORDS | HEADING_WORDS | JOB_WORDS | NOT_NAMES | FORM_WORDS | PHONE_WORDS
+        NAME_STOPWORDS
+        | HEADING_WORDS
+        | JOB_WORDS
+        | NOT_NAMES
+        | FORM_WORDS
+        | PHONE_WORDS
     ):
         return False
     before = text[text.rfind("\n", 0, name) + 1 : name]
@@ -641,7 +648,9 @@ def _line_by_line(span: Span, text: str) -> list[Span]:
         words = text[start:end].split()
         full = _may_end_a_name(words)
         name = whole(line)
-        if opening := _LETTER_WORDS.match(line[2]):  # "Tak for sidst.", "Kære Anne Holm"
+        if opening := _LETTER_WORDS.match(
+            line[2]
+        ):  # "Tak for sidst.", "Kære Anne Holm"
             if words:
                 out.append(piece(start, end))
             below = line[0] + opening.end()
@@ -789,7 +798,8 @@ def _street_below_names(
         return None
     start = max(line, min(s.start for s in above))
     placed = any(
-        s.end == end and s.detector in (LABELLED_NAME_DETECTOR, "known_names", "known_values")
+        s.end == end
+        and s.detector in (LABELLED_NAME_DETECTOR, "known_names", "known_values")
         for s in above
     )
     if not _is_addressee(start, below, address.end, text, is_name=placed):
@@ -811,9 +821,7 @@ def addresses_below_names(found: list[Span], text: str) -> list[Span]:
     address starts inside: what a winner leaves of an address is dropped, and its number would
     stay in clear, and what an address leaves of a name is no name. A name read on over that
     line ends there."""
-    names = [
-        s for s in found if s.entity_type == "PERSON" and s.score >= WEAK_SCORE
-    ]
+    names = [s for s in found if s.entity_type == "PERSON" and s.score >= WEAK_SCORE]
     if not names:
         return found
     names_at = _touching(names)
@@ -1834,9 +1842,7 @@ def gazetteer_detector(
     alts = [n for n in alts if len(n) > short_name_letters]
     # "O'Brien" is found as "O\u2019Brien" too, the way word processors write it
     # and a name of several words over a line break ("Bo\\nSmith")
-    alt = _either_apostrophe(
-        re.escape(n).replace(r"\ ", r"[ \n]") for n in alts
-    )
+    alt = _either_apostrophe(re.escape(n).replace(r"\ ", r"[ \n]") for n in alts)
     alt = alt or r"(?!x)x"
     short_alt, listed = "", rf"(?i:{alt})"
     if short:
@@ -1846,7 +1852,8 @@ def gazetteer_detector(
         short_alt = f"|(?P<short>{names_}){before}"
         listed = rf"(?:{listed}|(?:{names_}){before})"
     others = sorted(
-        {fold_apostrophes(n.strip()) for n in next_names if n.strip()} - {*alts, *short},
+        {fold_apostrophes(n.strip()) for n in next_names if n.strip()}
+        - {*alts, *short},
         key=len,
         reverse=True,
     )
@@ -2050,7 +2057,9 @@ def default_detectors(
                         value_of_name=None if over_lines else _on_one_line,
                     )
                 )
-        if full:  # what may be a name below it is read as any guess is: anything else wins
+        if (
+            full
+        ):  # what may be a name below it is read as any guess is: anything else wins
             detectors.append(
                 gazetteer_detector(
                     full, name="below_known_name", score=0.5, next_names=names
