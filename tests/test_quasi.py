@@ -588,3 +588,16 @@ def test_a_widened_span_takes_in_a_span_of_another_type_it_overlaps():
     out = p.pseudonymise(text).text
     assert "xavro" not in out and "quentil" not in out, out
     assert p.reidentify(out).text == text, out
+
+
+def test_two_dates_widened_into_the_same_range_part_never_overlap():
+    """nyms#139: "...-13-29, 1 March 2021": both dates widen over "29"; the second keeps its
+    own extent (still replaced), so the replacements never overlap."""
+    from nyms import Pseudonymiser
+    from nyms.policy import Policy
+
+    text = "Mødet 2001-09-13-29, 1 March 2021 slut."
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=Policy.narrative())
+    out = p.pseudonymise(text).text
+    assert "2001" not in out and "March 2021" not in out and "29," not in out, out
+    assert p.reidentify(out).text == text, out

@@ -587,6 +587,9 @@ class Pseudonymiser:
         """
         out, unread, inner = [], [], set()
         others = [*replaced, *kept]
+        widened: list[
+            Span
+        ] = []  # ranges taken so far: two never share a character (#139)
         for k in kept:
             if not self.policy.transforms(k):
                 continue
@@ -603,8 +606,9 @@ class Pseudonymiser:
                 if not any(
                     o is not k and wide.overlaps(o) and not k.contains(o)
                     for o in others
-                ):
+                ) and not any(wide.overlaps(w) for w in widened):
                     s = wide
+                    widened.append(wide)
             absorbed = {id(r) for r in replaced if s.contains(r)}
             if parts or absorbed:
                 inner |= absorbed
