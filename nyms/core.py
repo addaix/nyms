@@ -73,6 +73,7 @@ from nyms.detect import (
     _touching,
     phone_readers,
     addresses_below_names,
+    names_before_values,
     HASH_TOKEN_RE,
     Detector,
     DetectorLike,
@@ -619,7 +620,6 @@ class Pseudonymiser:
         undone = self.policy.action_for("DATE") in _UNDONE_ON_REIDENTIFY
         seen = {(s.start, s.end) for s in raw if s.entity_type == "DATE"}
         lost: set[tuple[int, int]] = set()
-        raw = self._with_ranges(text, raw)
         while True:
             found = self._stage_one_once(text, raw, lost)
             _, _, transformed, _, replacements, out = found
@@ -645,20 +645,33 @@ class Pseudonymiser:
     def _with_ranges(self, text: str, raw: list[Span]) -> list[Span]:
         """*raw* with every date the policy replaces widened to the range or list it ends
         ("3-5, 7 March"): its other days are the same kind of value (nyms#177). A day that
-        any other span holds stays that one's. What is moved is widened in
-        :meth:`_transform`."""
-        near = _touching(raw)
+        any other span holds, a known value's too, stays that one's; and a date that runs
+        into another span ("7 June" of "3, 5 and 7 June Street 12") or that the policy would
+        no longer replace is left as it is. What is moved is widened in :meth:`_transform`.
+        """
+        parts = {
+            id(s): found
+            for s in raw
+            if s.entity_type == "DATE"
+            and self.policy.accepts(s)
+            and (found := range_parts(text, s.start, s.end))
+        }
+        if not parts:
+            return raw
+        near = _touching([*raw, *detect_raw(text, self._known(self.names))])
         out, end = [], 0  # where the last widened date ended: two never share a day
         for s in sorted(raw, key=lambda s: s.start):
-            if s.entity_type == "DATE" and self.policy.accepts(s):
+            if id(s) in parts and all(
+                o.entity_type == "DATE" or s.contains(o) for o in near(s.start, s.end)
+            ):
                 a, b = _with_free_parts(
                     s,
-                    range_parts(text, s.start, s.end),
+                    parts[id(s)],
                     lambda part: part[0] >= end and all(o is s for o in near(*part)),
                 )
-                if (a, b) != (s.start, s.end):
-                    end = b
-                    s = replace(s, start=a, end=b, text=text[a:b])
+                wide = replace(s, start=a, end=b, text=text[a:b])
+                if (a, b) != (s.start, s.end) and self.policy.accepts(wide):
+                    end, s = b, wide
             out.append(s)
         return out
 
@@ -681,6 +694,14 @@ class Pseudonymiser:
             )
 
         replaced, _ = decide()
+        # the other values first: a day that one of them holds is not its date's
+        for s in replaced:
+            if s.entity_type != "DATE":
+                self._surrogate_for(s)
+        widened = self._with_ranges(text, raw)
+        if widened != raw:
+            raw = widened
+            replaced, _ = decide()
         for s in replaced:
             self._surrogate_for(s)
         # Pass 2: the same, now knowing this document's new values, so every occurrence is
@@ -1029,7 +1050,10 @@ class Pseudonymiser:
                 for s in known
                 if s.detector not in KNOWN_NAME_DETECTORS or not in_moved(s)
             ]
-        raw = addresses_below_names(list(raw) + known, text)
+        raw = names_before_values(
+            addresses_below_names(list(raw) + known, text),
+            lambda s: self.policy.accepts(s) or self.policy.transforms(s),
+        )
         while True:
             accepted, rejected = self._decide_once(
                 text,

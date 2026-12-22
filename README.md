@@ -46,11 +46,11 @@ It does not find: names it has never seen and the heuristic misses, roles and ra
 
 Known limits, each pinned by a test (`tests/test_leftover_dates_and_names.py`):
 
-- A first name of two letters is not found alone (`Bo`), nor a full name whose first name is in no list when the policy keeps weak guesses (`Bo van der Quist` under `default` and `narrative`; `strict` replaces it). Pass such names in `names=`.
+- A first name of two letters is not found alone (`Bo`). Pass such names in `names=`.
 - An unknown first name before a known surname: with `Mette Vexholt` known, `Then Zorb Vexholt came` becomes `Then Zorb [PERSON_1] came`, so `Zorb` stays and the text comes back with `Zorb Mette Vexholt`.
 - A firm without a legal form or a firm word (`Nordlys Tandklinik`), above an address and greeted in the letter, is replaced as a person.
-- Counts right after a day and month without a year read as more days: `On 3 March, 12 and 14 year olds came` becomes `On [DATE_1] year olds came`. It comes back exactly.
-- A known surname that is a month is a month only after a word dates open with and before a year (`In May 2024`, `3 May 2024`); elsewhere it is replaced as the name (`On 12 May` under `default`, when `Hans May` is known).
+- Where dates are replaced (`strict`, and `narrative` for one without a year), counts beside a day and month read as more days: `On 3 March, 12 and 14 year olds came` becomes `On [DATE_1] year olds came`, and `12,5 og 7. marts` becomes `[DATE_1]`. Both come back exactly. Three days or more written without blanks do not: `3,5,6 and 7 March` becomes `3,5,6 and [DATE_1]`.
+- A known surname that is a month is a month only before a year and after a day or a word only dates follow (`In May 2024`, `3 May 2024`); elsewhere it is replaced as the name (`On 12 May` and `from May 2024` under `default`, when `Hans May` is known).
 
 ## Choosing what is sensitive
 

@@ -1045,6 +1045,50 @@ def addresses_below_names(found: list[Span], text: str) -> list[Span]:
     return [to_line_end(s) for s in found] if starts else found
 
 
+def names_before_values(
+    found: list[Span], is_hidden: Callable[[Span], bool]
+) -> list[Span]:
+    """*found* with every guessed name that has a particle ended where it runs into an
+    address, an amount or a date that *is_hidden* ("Mette van der Holm DKK" beside
+    "DKK 500", "Mette von Lund Strandvejen" beside "Lund Strandvejen 5"): the longer name
+    would win, and leave the number in clear (nyms#177)."""
+    values = [
+        s
+        for s in found
+        if s.entity_type in ("ADDRESS", "AMOUNT", "DATE") and is_hidden(s)
+    ]
+    if not values:
+        return found
+    near = _touching(values)
+    # one that gives way to another ("Goes Vej 3" before "3 March 1999") ends no name
+    values = [
+        v
+        for v in values
+        if default_priority(v)
+        == min(default_priority(o) for o in near(v.start, v.end))
+    ]
+    near = _touching(values)
+    known = {s.text for s in found if s.detector == "known_values"}
+
+    def ended(s: Span) -> Span:
+        if (
+            s.entity_type != "PERSON"
+            or (s.value or s.text) in known
+            or not _HAS_PARTICLE.search(s.text)
+        ):
+            return s
+        starts = [
+            v.start for v in near(s.start, s.end) if s.start < v.start < s.end < v.end
+        ]
+        if not starts:
+            return s
+        name = _TRAILING.sub("", s.text[: min(starts) - s.start])
+        name = _PARTICLE_BELOW.sub("", name)
+        return replace(s, end=s.start + len(name), text=name, value=None)
+
+    return [ended(s) for s in found]
+
+
 def _number_after_name(found: list[Span], text: str) -> list[Span]:
     """*found*, where a Danish phone number or CPR number too plain to be sure of ("23456789",
     "010190 1234") is one when it stands right after a full name (nyms#105), or after that
@@ -1078,7 +1122,8 @@ def _number_after_name(found: list[Span], text: str) -> list[Span]:
 
 def detect(text: str, detectors: Iterable[DetectorLike] | None = None) -> list[Span]:
     """Run *detectors* (default: :func:`default_detectors`) and resolve overlaps."""
-    found = resolve_overlaps(addresses_below_names(detect_raw(text, detectors), text))
+    found = addresses_below_names(detect_raw(text, detectors), text)
+    found = resolve_overlaps(names_before_values(found, lambda s: True))
     return [part for span in found for part in split_name_above(span, text)]
 
 
@@ -1322,9 +1367,9 @@ _INITIALS = (  # a blank, or one line break not into a label and never a blank l
     rf"(?:[{_UC}]\.(?:{_HSPACE}|(?:\r\n?|\n)(?!{_LABEL})(?!{_HSPACE}*[\r\n]))?){{1,3}}"
 )
 #: What stands before a surname in small letters; two together are one ("van der Quist").
-_PARTICLE = (
-    rf"(?:v[ao]n{_HSPACE}de[rn]?|de{_HSPACE}la|von|van|de|der|den|af|la|le|du|di|da)"
-)
+_TWO_PARTICLES = rf"(?:v[ao]n{_HSPACE}de[rn]?|de{_HSPACE}la)"
+_ONE_PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
+_PARTICLE = rf"(?:{_TWO_PARTICLES}|{_ONE_PARTICLE})"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
 _NAME_STEP = rf"{_NSEP}(?:{_PARTICLE}{_NSEP})?(?:{_CAP_WORD}|[{_UC}]\.)"
@@ -1660,7 +1705,7 @@ _SPACED_NAME = re.compile(
 )
 
 _ORG_NAME = re.compile(
-    rf"(?<![{_UC}{_LC}\-])(?P<name>{_CAP_WORD}(?:{_NSEP}(?:(?:&|og|and|{_PARTICLE}){_NSEP})?{_CAP_WORD}){{0,4}}{_NSEP}{_ORG_SUFFIX})(?![{_UC}{_LC}])"
+    rf"(?<![{_UC}{_LC}\-])(?P<name>{_CAP_WORD}(?:{_NSEP}(?:(?:&|og|and|{_ONE_PARTICLE}){_NSEP})?{_CAP_WORD}){{0,4}}{_NSEP}{_ORG_SUFFIX})(?![{_UC}{_LC}])"
 )
 
 #: Capitalised words that start or end a sequence which is not a person's name.
@@ -1990,6 +2035,8 @@ def _heuristic_score(m: re.Match):
     first_name = words[0].casefold() in bundled_first_names()
     if words[0].casefold() in HEADING_WORDS:
         return False
+    if _HAS_TWO_PARTICLES.search(m.group("name")):
+        return 0.5
     # A heading word at the end is also a surname often enough (Price, Parent, Reading,
     # Order): it makes a heading only on a line or label of its own, or in three words or
     # more that do not open with a first name. "Tom Parent called" stays a name; a phrase
@@ -2010,6 +2057,11 @@ _STREET_ONLY = re.compile(
 _AFTER_PARTICLE = re.compile(r"(?<=\s)(?:da|af)\s$")
 #: White space and particles a name cannot end with.
 _TRAILING = re.compile(rf"(?:\s+{_PARTICLE})*\s*$")
+_HAS_PARTICLE = re.compile(rf"\s{_PARTICLE}\s")
+#: "\nVan" of "Peter de la Cour\nVan der Goes Vej 3" opens the street, once its rest is one.
+_PARTICLE_BELOW = re.compile(rf"\s*\n\s*(?i:{_PARTICLE})\Z")
+#: Two particles in a row stand in a name ("Zorb van der Quist"), in no heading or sentence.
+_HAS_TWO_PARTICLES = re.compile(rf"\s{_TWO_PARTICLES}\s")
 #: "20261014", a date without its marks.
 _PLAIN_DATE = re.compile(r"(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])")
 #: A label read as the last word of the name before it ("Jan Jensen\\tTlf. 23 45 67 89").
@@ -2433,11 +2485,14 @@ def _not_before_a_name(
     return refuse_before_a_name
 
 
-#: A month with its year, and what dates open with before one ("In May 2024", "3 May 2024"):
-#: together no surname, unlike "Zorb May 2024".
-_MONTH_AND_YEAR = re.compile(rf"{_MONTHS_EN}\s(?:19|20)\d\d(?!\w|[ -]?\d)")
+#: A month with its year (never the start of a phone number or an amount), and what only dates
+#: open with before one ("In May 2024", "3 May 2024"): together no surname, unlike "Zorb May
+#: 2024". "Signed by May 2024" and "to May 2000 Frederiksberg" may be the person: replaced.
+_MONTH_AND_YEAR = re.compile(
+    rf"{_MONTHS_EN}\s(?:19|20)\d\d(?!\w|[ ./-]?\d|\s?(?i:kr|dkk|eur|usd|gbp)\b|,-)"
+)
 _OPENS_A_DATE = re.compile(
-    r"(?<!\w)(?:(?i:in|since|until|till|during|early|late|mid|of|from|to|by|before|after)"
+    r"(?<!\w)(?:(?i:in|since|until|till|during|early|late|mid)"
     r"|\d{1,2}(?:st|nd|rd|th|\.)?)\s\Z"
 )
 #: the longest text _OPENS_A_DATE reads ("during "), and the character before it

@@ -337,9 +337,9 @@ def shift_dates(
     return apply_replacements(text, out), len(out)
 
 
-#: ("3,5 and 7 March" is a list too, written without blanks; "12.500,50" is a number)
+#: ("3,5 and 7 March" is a list too, written without blanks; "12.500,50" and "37,5" are numbers)
 _BEFORE_RANGE = re.compile(
-    r"(?:(?<![\w.,])|(?<=(?<![\w.,])\d,)|(?<=(?<![\w.,])\d\d,))(\d{1,2})(?:st|nd|rd|th|\.)?\s*(?:-|–|—|&|,|and|og|to|til)\s*$"
+    r"(?:(?<![\w.,])|(?<=(?<![\w.,])[1-9],)|(?<=(?<![\w.,])[12]\d,)|(?<=(?<![\w.,])3[01],))(\d{1,2})(?:st|nd|rd|th|\.)?\s*(?:-|–|—|&|,|and|og|to|til)\s*$"
 )
 _AFTER_RANGE = re.compile(
     r"^\s*(?:-|–|—|&|and|og|to|til)\s*(\d{1,2})(?:st|nd|rd|th|\.)?(?![\d.,]\d)(?!\w)"
