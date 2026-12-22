@@ -347,8 +347,11 @@ _AFTER_RANGE = re.compile(
 #: "March 3, 12 people" is a count
 _AFTER_LIST = re.compile(
     r"^,\s*(\d{1,2})(?:st|nd|rd|th|\.)?"
-    r"(?=(?:,\s*\d{1,2}(?:st|nd|rd|th|\.)?)*,?\s*(?:&|and|og)\s*\d{1,2}(?!\d|[.,]\d|\w))"
+    r"(?=((?:,\s*\d{1,2}(?:st|nd|rd|th|\.)?)*,?\s*(?:&|and|og)\s*\d{1,2})(?!\d|[.,]\d|\w))"
 )
+#: the date such a list follows: a month, then a day; after a year there are only counts
+#: ("3 March 2024, 12 and 14 year olds")
+_MONTH_THEN_DAY = re.compile(r"[^\W\d_]\.?\s*\d{1,2}(?:st|nd|rd|th|\.)?\Z")
 #: how far beside a day its neighbour in a range or list may stand, in characters, and how
 #: far on the "and" of a list is looked for
 _RANGE_REACH, _LIST_REACH = 12, 120
@@ -376,6 +379,14 @@ def range_parts(text: str, start: int, end: int) -> list[tuple[int, int]]:
         # right beside the date any number is hidden; further on, one that can be a day
         return m is not None and (not side or int(m.group(1)) <= LAST_DAY)
 
+    def day_list(at: int) -> re.Match | None:
+        """The next day of a list that starts at *at*, when all its numbers can be days."""
+        m = _AFTER_LIST.match(text[at : at + _LIST_REACH]) if opens_list else None
+        if m and all(int(n) <= LAST_DAY for n in re.findall(r"\d+", m[1] + m[2])):
+            return m
+        return None
+
+    opens_list = _MONTH_THEN_DAY.search(text[start:end]) is not None
     before, after = [], []
     while True:
         base = max(0, start - _RANGE_REACH)
@@ -385,9 +396,7 @@ def range_parts(text: str, start: int, end: int) -> list[tuple[int, int]]:
         start = base + m.start(1)
         before.append((start, base + m.end(1)))
     while True:
-        m = _AFTER_RANGE.match(text[end : end + _RANGE_REACH]) or _AFTER_LIST.match(
-            text[end : end + _LIST_REACH]
-        )
+        m = _AFTER_RANGE.match(text[end : end + _RANGE_REACH]) or day_list(end)
         if not goes_on(m, after):
             return before + after
         after.append((end + m.start(1), end + m.end(1)))

@@ -45,6 +45,26 @@ def test_the_last_pair_of_a_phone_is_no_day(policy, phone, after):
     assert p.reidentify(out).text == text
 
 
+@pytest.mark.parametrize(
+    "text", ["Ferie 20-21-22-23 juli 2024 nu", "Tlf. 20 12 34 56 juli 2024 nu"]
+)
+@pytest.mark.parametrize("policy", POLICIES[1:], ids=lambda p: p.name)
+def test_the_month_and_year_after_a_phone_are_a_date(policy, text):
+    p = _p(policy)
+    outs = [p.pseudonymise(text).text for _ in range(2)]
+    assert outs == [f"{text.split()[0]} [PHONE_1] [DATE_1] nu"] * 2
+    assert p.reidentify(outs[0]).text == text
+
+
+def test_a_date_behind_one_that_is_read_again_is_not_left():
+    p = _p(Policy.default(actions={"DATE": "month"}), "Hans May")
+    for text in (
+        "Hans May 25.10.59 April 15, 1972",
+        "Hans May\n25.10.24 June 15, 2024",
+    ):
+        assert " 15," not in p.pseudonymise(text).text
+
+
 @by_name
 def test_the_first_pair_of_a_phone_is_no_day(policy):
     p = _p(policy)
@@ -63,6 +83,11 @@ def test_the_first_pair_of_a_phone_is_no_day(policy):
         "20/03/2007.1974-12-26 kom",
         "Tlf. 20 12 34 56 12 juni 2024",
         "May 12 2024 kom",
+        "Lokale 20 21 22 23. juni 2024",
+        "Score 21 15 25 23rd June 2024",
+        "Hold\n20\n21\n22\n12 juni 2024",
+        "Id\t20\t12\t34\t12. juni 2024",
+        "Mødet er 10.11.12.13. juni 2024",
     ],
 )
 def test_a_date_beside_digits_is_still_a_date(text):
@@ -136,6 +161,24 @@ def test_a_count_after_a_date_is_no_day_of_a_list():
 
 
 @pytest.mark.parametrize(
+    "text, count",
+    [
+        ("On 3 March 2024, 12 and 14 year olds came", ", 12 and 14 year"),
+        ("Den 3. marts 2024, 1 og 2. sal", ", 1 og 2. sal"),
+        ("On 3 March 2024, 10 and 20% were paid.", ", 10 and 20%"),
+        ("On March 3, 12 and 45 people came.", ", 12 and 45 people"),
+        ("Den 3. marts 2024, 5 og 40 personer kom.", ", 5 og 40 personer"),
+    ],
+)
+def test_counts_after_a_date_are_no_list_of_days(text, count):
+    p = _p(Policy.narrative())
+    outs = [p.pseudonymise(text).text for _ in range(2)]
+    assert count in outs[0] and outs[1] == outs[0]
+    assert p.pseudonymise(outs[0]).text.endswith(outs[0].split(",", 1)[1])
+    assert p.reidentify(outs[0]).text == text
+
+
+@pytest.mark.parametrize(
     "days",
     [
         "8., 11., 11. og 30. maj",
@@ -149,6 +192,25 @@ def test_the_same_list_again_gives_the_same_token(days):
     text = f"Den {days}, og 5. {days}"
     outs = [p.pseudonymise(text).text for _ in range(3)]
     assert outs == [outs[0]] * 3
+
+
+@pytest.mark.parametrize(
+    "unit, tail",
+    [
+        ("Hans May\n12. juni 2024. ", ""),
+        ("3 May 2024. ", "1, " * 3000 + "3 March 2023"),
+    ],
+)
+def test_many_dates_are_moved_in_linear_time(unit, tail):
+    def seconds(n):
+        p = _p(Policy.narrative(), "Hans May")
+        text = unit * n + tail[: len(tail) * n // 3000]
+        began = time.process_time()
+        p.pseudonymise(text)
+        return time.process_time() - began
+
+    seconds(100)
+    assert seconds(3000) < 8 * max(seconds(750), 0.05)
 
 
 def test_a_long_list_of_numbers_is_read_in_linear_time():
