@@ -60,6 +60,7 @@
    documents
    errors
    keys
+   labelled
    lexicon
    mapping
    markdown

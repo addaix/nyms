@@ -86,13 +86,14 @@ the same length).
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)
 
-### nyms.spans.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}), not_names=frozenset({'and', 'att', 'attn', 'ceo', 'cfo', 'cto', 'dear', 'dr', 'eller', 'emne', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mobil', 'mr', 'mrs', 'ms', 'mvh', 'mx', 'og', 'or', 'prof', 'sir', 'subject', 'telefon', 'tlf', 'und', 'vedr', 'vedrørende'}))
+### nyms.spans.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}), not_names=frozenset({'and', 'att', 'attn', 'ceo', 'cfo', 'cto', 'dear', 'dr', 'eller', 'emne', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mobil', 'mr', 'mrs', 'ms', 'mvh', 'mx', 'og', 'or', 'prof', 'sir', 'subject', 'telefon', 'tlf', 'und', 'vedr', 'vedrørende'}), nobodys=frozenset({'accountant', 'administrerende', 'advokat', 'advokatfuldmægtig', 'advokatsekretær', 'afdelingsleder', 'analyst', 'architect', 'arkitekt', 'assistant', 'associate', 'attorney', 'barrister', 'bogholder', 'ceo', 'cfo', 'chairman', 'chairperson', 'chairwoman', 'chefkonsulent', 'consultant', 'cto', 'deputy', 'director', 'direktør', 'e-mail', 'email', 'executive', 'financial', 'formand', 'fuldmægtig', 'ingeniør', 'journalist', 'kasserer', 'konsulent', 'kontorchef', 'lawyer', 'legal', 'mail', 'manager', 'managing', 'mobil', 'mobile', 'næstformand', 'officer', 'paralegal', 'personalechef', 'phone', 'project', 'projektleder', 'revisor', 'sagsbehandler', 'salgschef', 'secretary', 'sekretær', 'senior', 'solicitor', 'specialkonsulent', 'teamleder', 'telefon', 'telephone', 'tlf', 'vicedirektør', 'web', 'økonomichef'}))
 
 Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.
 
 A losing span whose type is in *trim_types* is cut back to the parts outside the winners
 rather than dropped, so a name that runs into an address is still pseudonymised. The
-words of *not_names* (casefolded) are stripped from the ends of what is left.
+words of *not_names* (casefolded) are stripped from the ends of what is left, and a piece
+of a name that is only words of *nobodys* (a job: “Konsulent”) is no one’s.
 
 ```pycon
 >>> s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]

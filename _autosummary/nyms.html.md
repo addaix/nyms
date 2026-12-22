@@ -519,7 +519,7 @@ Run *detectors* (default: [`default_detectors()`](#nyms.default_detectors)) and 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Span`](nyms.spans.html.md#nyms.spans.Span)]
 
-### nyms.gazetteer_detector(names, `*`, name='gazetteer', entity_type='PERSON', score=1.0, surname_tail=True, value_of_name=None, single_word_score=0.85, short_name_letters=0)
+### nyms.gazetteer_detector(names, `*`, name='gazetteer', entity_type='PERSON', score=1.0, surname_tail=True, value_of_name=None, single_word_score=0.85, short_name_letters=0, tail_over_lines=True, next_names=())
 
 A detector for a list of known names (full names or first names), case-insensitive.
 
@@ -529,7 +529,7 @@ whether it is a genitive of a known value. *value_of_name* may map the matched t
 canonical value it stands for (a surname to the full name). A first word of at most
 *short_name_letters* letters (“Ib”, “Bo”, “Ea”) is a name only in Title Case and with
 a surname after it: alone, or in capitals, it is a word (“Bo i en lejlighed”, “IB”,
-“EA Games”).
+“EA Games”). With *tail_over_lines* false the surname must be on its line. A tail ends before a conjunction and one of *names* or *next_names*.
 
 ```pycon
 >>> d = gazetteer_detector(['Rasmus'])
@@ -625,13 +625,14 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### nyms.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}), not_names=frozenset({'and', 'att', 'attn', 'ceo', 'cfo', 'cto', 'dear', 'dr', 'eller', 'emne', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mobil', 'mr', 'mrs', 'ms', 'mvh', 'mx', 'og', 'or', 'prof', 'sir', 'subject', 'telefon', 'tlf', 'und', 'vedr', 'vedrørende'}))
+### nyms.resolve_overlaps(spans, \*, priority=<function default_priority>, trim_types=frozenset({'PERSON'}), not_names=frozenset({'and', 'att', 'attn', 'ceo', 'cfo', 'cto', 'dear', 'dr', 'eller', 'emne', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mobil', 'mr', 'mrs', 'ms', 'mvh', 'mx', 'og', 'or', 'prof', 'sir', 'subject', 'telefon', 'tlf', 'und', 'vedr', 'vedrørende'}), nobodys=frozenset({'accountant', 'administrerende', 'advokat', 'advokatfuldmægtig', 'advokatsekretær', 'afdelingsleder', 'analyst', 'architect', 'arkitekt', 'assistant', 'associate', 'attorney', 'barrister', 'bogholder', 'ceo', 'cfo', 'chairman', 'chairperson', 'chairwoman', 'chefkonsulent', 'consultant', 'cto', 'deputy', 'director', 'direktør', 'e-mail', 'email', 'executive', 'financial', 'formand', 'fuldmægtig', 'ingeniør', 'journalist', 'kasserer', 'konsulent', 'kontorchef', 'lawyer', 'legal', 'mail', 'manager', 'managing', 'mobil', 'mobile', 'næstformand', 'officer', 'paralegal', 'personalechef', 'phone', 'project', 'projektleder', 'revisor', 'sagsbehandler', 'salgschef', 'secretary', 'sekretær', 'senior', 'solicitor', 'specialkonsulent', 'teamleder', 'telefon', 'telephone', 'tlf', 'vicedirektør', 'web', 'økonomichef'}))
 
 Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.
 
 A losing span whose type is in *trim_types* is cut back to the parts outside the winners
 rather than dropped, so a name that runs into an address is still pseudonymised. The
-words of *not_names* (casefolded) are stripped from the ends of what is left.
+words of *not_names* (casefolded) are stripped from the ends of what is left, and a piece
+of a name that is only words of *nobodys* (a job: “Konsulent”) is no one’s.
 
 ```pycon
 >>> s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]
@@ -664,28 +665,29 @@ two words identify about 1.7 million values and three about 2.2 billion.
 
 ### Modules
 
-| [`addresses`](nyms.addresses.html.md#module-nyms.addresses)       | Candidate generators for whole street addresses: what a judging model needs to be shown.                                                             |
-|----------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`core`](nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                                                                                |
-| [`data`](nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                                                                                 |
-| [`detection`](nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.                                                             |
-| [`documents`](nyms.documents.html.md#module-nyms.documents)       | The text of a document file, for reading only: a `.docx` with the standard library, a `.pdf` with `pypdf` (the `pdf` extra).                         |
-| [`errors`](nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                                                                           |
-| [`keys`](nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.                                                                  |
-| [`lexicon`](nyms.lexicon.html.md#module-nyms.lexicon)           | Words that stand beside a person's name without being part of it.                                                                                    |
-| [`mapping`](nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.                                                                 |
-| [`markdown`](nyms.markdown.html.md#module-nyms.markdown)         | Where a Markdown text holds links, and the YAML at its top.                                                                                          |
-| [`mcp_server`](nyms.mcp_server.html.md#module-nyms.mcp_server)     | An MCP server over [`nyms.tools`](nyms.tools.html.md#module-nyms.tools), with its own allow-list (`pip install nyms[mcp]`). |
-| [`model_detect`](nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam.                                                            |
-| [`policy`](nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.                                                              |
-| [`probe`](nyms.probe.html.md#module-nyms.probe)               | How identifying the text remains: the quasi-identifiers a run kept, and an optional model's guesses.                                                 |
-| [`quasi`](nyms.quasi.html.md#module-nyms.quasi)               | Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted.                                                |
-| [`routes`](nyms.routes.html.md#module-nyms.routes)             | Model routes by data class: which kind of model may see which data, and on what terms.                                                               |
-| [`settings`](nyms.settings.html.md#module-nyms.settings)         | Per-project settings: how a project pseudonymises when the caller says nothing more.                                                                 |
-| [`span_detect`](nyms.span_detect.html.md#module-nyms.span_detect)   | A span-classification model as a detector (GLiNER): labels spans directly, on this machine.                                                          |
-| [`spans`](nyms.spans.html.md#module-nyms.spans)               | Spans: where a detector found something, and how findings are merged and applied.                                                                    |
-| [`surrogates`](nyms.surrogates.html.md#module-nyms.surrogates)     | Surrogate (pseudonym) generation: what replaces a detected value.                                                                                    |
-| [`taxonomy`](nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.                                                                   |
-| [`text`](nyms.text.html.md#module-nyms.text)                 | The functions other programs call: text in, text out, one function per direction.                                                                    |
-| [`tools`](nyms.tools.html.md#module-nyms.tools)               | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.                                                                     |
-| [`tree`](nyms.tree.html.md#module-nyms.tree)                 | A folder in, a pseudonymised sibling folder and a manifest out, and the way back.                                                                    |
+| [`addresses`](nyms.addresses.html.md#module-nyms.addresses)       | Candidate generators for whole street addresses: what a judging model needs to be shown.                                                                                                                                                      |
+|----------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`core`](nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                                                                                                                                                                         |
+| [`data`](nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                                                                                                                                                                          |
+| [`detection`](nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.                                                                                                                                                      |
+| [`documents`](nyms.documents.html.md#module-nyms.documents)       | The text of a document file, for reading only: a `.docx` with the standard library, a `.pdf` with `pypdf` (the `pdf` extra).                                                                                                                  |
+| [`errors`](nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                                                                                                                                                                    |
+| [`keys`](nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.                                                                                                                                                           |
+| [`labelled`](nyms.labelled.html.md#module-nyms.labelled)         | Names nobody knows, read from their place: after a label only a person follows ("Navn: Zerlinda Markovitz", a "Deltagere:" list) or after the close of a letter ("Med venlig hilsen", then the name on the next line), nyms#106 and nyms#123. |
+| [`lexicon`](nyms.lexicon.html.md#module-nyms.lexicon)           | Words that stand beside a person's name without being part of it.                                                                                                                                                                             |
+| [`mapping`](nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.                                                                                                                                                          |
+| [`markdown`](nyms.markdown.html.md#module-nyms.markdown)         | Where a Markdown text holds links, and the YAML at its top.                                                                                                                                                                                   |
+| [`mcp_server`](nyms.mcp_server.html.md#module-nyms.mcp_server)     | An MCP server over [`nyms.tools`](nyms.tools.html.md#module-nyms.tools), with its own allow-list (`pip install nyms[mcp]`).                                                                                          |
+| [`model_detect`](nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam.                                                                                                                                                     |
+| [`policy`](nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.                                                                                                                                                       |
+| [`probe`](nyms.probe.html.md#module-nyms.probe)               | How identifying the text remains: the quasi-identifiers a run kept, and an optional model's guesses.                                                                                                                                          |
+| [`quasi`](nyms.quasi.html.md#module-nyms.quasi)               | Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted.                                                                                                                                         |
+| [`routes`](nyms.routes.html.md#module-nyms.routes)             | Model routes by data class: which kind of model may see which data, and on what terms.                                                                                                                                                        |
+| [`settings`](nyms.settings.html.md#module-nyms.settings)         | Per-project settings: how a project pseudonymises when the caller says nothing more.                                                                                                                                                          |
+| [`span_detect`](nyms.span_detect.html.md#module-nyms.span_detect)   | A span-classification model as a detector (GLiNER): labels spans directly, on this machine.                                                                                                                                                   |
+| [`spans`](nyms.spans.html.md#module-nyms.spans)               | Spans: where a detector found something, and how findings are merged and applied.                                                                                                                                                             |
+| [`surrogates`](nyms.surrogates.html.md#module-nyms.surrogates)     | Surrogate (pseudonym) generation: what replaces a detected value.                                                                                                                                                                             |
+| [`taxonomy`](nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.                                                                                                                                                            |
+| [`text`](nyms.text.html.md#module-nyms.text)                 | The functions other programs call: text in, text out, one function per direction.                                                                                                                                                             |
+| [`tools`](nyms.tools.html.md#module-nyms.tools)               | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.                                                                                                                                                              |
+| [`tree`](nyms.tree.html.md#module-nyms.tree)                 | A folder in, a pseudonymised sibling folder and a manifest out, and the way back.                                                                                                                                                             |

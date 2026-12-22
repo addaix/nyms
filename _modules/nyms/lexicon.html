@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=0a7e36fc"></script>
+    <script src="../../_static/documentation_options.js?v=ae06b2e5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.78" />
+  <meta name="docsearch:version" content="0.0.79" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -869,6 +869,10 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: after a name on its line they stay with it.</span>
 <span class="n">SURNAME_JOB_WORDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"sales"</span><span class="p">,</span> <span class="s2">"junior"</span><span class="p">,</span> <span class="s2">"engineer"</span><span class="p">,</span> <span class="s2">"chief"</span><span class="p">})</span>
 
+<span class="c1">#: Jobs that are surnames too, and too often to be in :data:`JOB_WORDS`: a job only after a</span>
+<span class="c1">#: name that already ends in a common surname ("Ole Holm Jensen Partner").</span>
+<span class="n">ROLE_SURNAMES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"partner"</span><span class="p">,</span> <span class="s2">"leder"</span><span class="p">})</span>
+
 <span class="c1">#: Words that alone never stand for a person, whatever name they were read into: "Advokat" is</span>
 <span class="c1">#: not "Hans Jensen Advokat" (nyms#114). A name the caller gives is another matter.</span>
 <span class="n">NOBODYS_COMPONENTS</span> <span class="o">=</span> <span class="p">(</span>
@@ -921,6 +925,93 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\u2019</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"'"</span><span class="p">)</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_phrases</span><span class="p">(</span><span class="n">listing</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The ``|``-separated phrases of *listing*, blanks collapsed."""</span>
+    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">listing</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"|"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+
+
+<span class="c1">#: The name of the detector in :mod:`nyms.labelled`.</span>
+<span class="n">LABELLED_NAME_DETECTOR</span> <span class="o">=</span> <span class="s2">"labelled_name"</span>
+
+<span class="c1">#: Labels a list of people follows.</span>
+<span class="n">PEOPLE_LABELS</span> <span class="o">=</span> <span class="n">_phrases</span><span class="p">(</span>
+<span class="w">    </span><span class="sd">"""deltagere|deltager|til stede|tilstede|fraværende|afbud|vidner|underskrivere|attendees|</span>
+<span class="sd">    participants|present|apologies|witnesses|signatories"""</span>
+<span class="p">)</span>
+
+<span class="c1">#: Labels only a person follows (nyms#106). Not the labels that often take an organisation</span>
+<span class="c1">#: (From, Til, Kunde, Client, Owner, Udlejer, Applicant, Chair, Author, Prepared by): a firm</span>
+<span class="c1">#: stored as a person spreads through the project.</span>
+<span class="n">PERSON_LABELS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">PEOPLE_LABELS</span>
+    <span class="o">|</span> <span class="n">_phrases</span><span class="p">(</span>
+<span class="w">        </span><span class="sd">"""navn|fulde navn|fornavn og efternavn|navn og adresse|kontaktperson|referent|mødeleder|</span>
+<span class="sd">        ordstyrer|underskrevet af|sagsbehandler|vidne|pårørende|nærmeste pårørende|ægtefælle|</span>
+<span class="sd">        værge|patientens navn|name|full name|name and address|contact person|attendee|</span>
+<span class="sd">        participant|signed by|caseworker|witness|next of kin|spouse|guardian|patient name"""</span>
+    <span class="p">)</span>
+<span class="p">)</span>
+
+<span class="c1">#: Closing lines a sender's name follows, on the next line or after them.</span>
+<span class="n">SIGN_OFFS</span> <span class="o">=</span> <span class="n">_phrases</span><span class="p">(</span>
+<span class="w">    </span><span class="sd">"""med venlig hilsen|venlig hilsen|venlige hilsner|med venlige hilsner|de bedste hilsner|</span>
+<span class="sd">    bedste hilsner|bedste hilsen|mange hilsner|kærlig hilsen|kærlige hilsner|hilsen|hilsner|</span>
+<span class="sd">    mvh|vh|kh|tak|mange tak|best regards|kind regards|warm regards|warmest regards|regards|</span>
+<span class="sd">    best wishes|sincerely|yours sincerely|sincerely yours|yours faithfully|yours truly|</span>
+<span class="sd">    cheers|best|thanks|thank you|many thanks|cordialement|bien cordialement"""</span>
+<span class="p">)</span>
+<span class="c1">#: Sign-offs that are ordinary words too ("Thanks. Action Items"): with the name on the same</span>
+<span class="c1">#: line, only before a comma or "!".</span>
+<span class="n">WORDY_SIGN_OFFS</span> <span class="o">=</span> <span class="n">_phrases</span><span class="p">(</span><span class="s2">"best|thanks|thank you|tak|cheers|regards|hilsen|hilsner|vh|kh"</span><span class="p">)</span>
+
+<span class="c1">#: Word endings of a team, a body or a firm ("Kundeservice Teamet", "Acme Holdings").</span>
+<span class="n">ORGANISATION_ENDINGS</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+<span class="w">    </span><span class="sd">"""team teamet teams afdeling afdelingen department dept service services office kontor</span>
+<span class="sd">    kontoret sekretariat sekretariatet gruppe gruppen group board bestyrelse bestyrelsen udvalg</span>
+<span class="sd">    udvalget committee forening foreningen selskab selskabet holding holdings meeting møde</span>
+<span class="sd">    mødet solutions ledelse ledelsen bogholderi praksis ordfører vejleder leder chef"""</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<span class="p">)</span>
+
+<span class="c1">#: Everyday words a form may hold where a name is asked for ("Navn: Ikke oplyst", "Signed by:</span>
+<span class="c1">#: Both Parties"), or a line under a sign-off ("See Attached"), written by hand for nyms. None</span>
+<span class="c1">#: is a name of any frequency; a phrase with one is no name read from its place.</span>
+<span class="n">FORM_WORDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+<span class="w">    </span><span class="sd">"""not no none any all every each both either neither other others same see below above</span>
+<span class="sd">    attached enclosed following next steps first last middle full given name names surname your</span>
+<span class="sd">    our their applicable available provided known unknown required optional pending confirmed</span>
+<span class="sd">    anonymous redacted withheld various several parties party board members member staff</span>
+<span class="sd">    customer client employee employer guest guests owner tenant landlord company firm</span>
+<span class="sd">    organisation organization baby boy girl child mother father parent parents male female</span>
+<span class="sd">    action actions items item points point notes note agenda budget report plan project status</span>
+<span class="sd">    update summary minutes practice guide list table total new old draft final version sent from</span>
+<span class="sd">    please reply contact call email mail phone mobile direct office tel fax address street city</span>
+<span class="sd">    country id ref number no nr signature signed print block letters capital here there above</span>
+<span class="sd">    test sample example doe placeholder xxx tbd tba lorem ipsum lead leads director directors</span>
+<span class="sd">    head president assistant coordinator developer designer specialist advisor adviser intern</span>
+<span class="sd">    representative administrator supervisor founder partner partners principal counsel auditor</span>
+<span class="sd">    doctor nurse professor teacher editor head marketing finance operations support human</span>
+<span class="sd">    resources sir madam whom may concern</span>
+<span class="sd">    ikke ingen intet alle hele hver enhver begge parter anden andre samme se nedenfor ovenfor</span>
+<span class="sd">    vedlagt vedhæftet følgende næste første sidste fulde navn navne fornavn efternavn mellemnavn</span>
+<span class="sd">    dit din jeres vores deres oplyst oplyses senere relevant angivet angives ukendt ukendte</span>
+<span class="sd">    udfyldt udfyldes påkrævet valgfri bekræftet anonym anonymt slettet diverse flere medlem</span>
+<span class="sd">    medlemmer medarbejder medarbejdere kunde kunden kunder klient klienten patient patienten</span>
+<span class="sd">    gæst gæster ejer ejeren lejer lejeren udlejer virksomhed virksomheden firma firmaet barn</span>
+<span class="sd">    barnet mor far forælder forældre mand kvinde dreng pige punkter punkt dagsorden referat</span>
+<span class="sd">    referatet godkendt godkendelse budget rapport rapporten kvartal plan projekt oversigt liste</span>
+<span class="sd">    tabel ialt ny nyt nye gammel udkast endelig sendt fra venligst svar kontakt ring telefon</span>
+<span class="sd">    mobil direkte adresse vej by land nummer underskrift underskrevet blokbogstaver her der</span>
+<span class="sd">    eksempel prøve besked vigtig vigtigt vigtige emne møde uden bemærkninger bemærkning</span>
+<span class="sd">    sekretær konsulent rådgiver koordinator udvikler praktikant repræsentant indehaver jurist</span>
+<span class="sd">    læge overlæge sygeplejerske lærer redaktør formand direktøren advokaten marketing økonomi</span>
+<span class="sd">    salg drift personale kundeservice daglig teknisk politisk kors cross kirkens novo nordisk</span>
+<span class="sd">    lægehuset lægehus skolens kreditor debitor hemmelig beskyttet beskyttede afklaring under</span>
+<span class="sd">    weekend god godt glædelig jul nytår påske sommer</span>
+<span class="sd">    master fellow employed self talk soon speak happy merry holidays christmas easter year</span>
+<span class="sd">    great good looking forward red garden"""</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<span class="p">)</span>
 </pre></div>
 
                 </article>

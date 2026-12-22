@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=0a7e36fc"></script>
+    <script src="../../_static/documentation_options.js?v=ae06b2e5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.78" />
+  <meta name="docsearch:version" content="0.0.79" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1037,7 +1037,9 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_WORD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^\W_]+"</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_spelled</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">first</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">case</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">gaps</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_spelled</span><span class="p">(</span>
+    <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">first</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">count</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">case</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">gaps</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The words of *value* that a :func:`_spelling` says, or ``None`` when it does not fit</span>
 <span class="sd">    (a manifest is only a file in a folder: anyone may have changed it)."""</span>
     <span class="n">words</span> <span class="o">=</span> <span class="n">_WORD</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
@@ -1098,7 +1100,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">out</span> <span class="o">+</span> <span class="n">stem</span><span class="p">[</span><span class="n">done</span><span class="p">:],</span> <span class="n">spellings</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">runs</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_restore_name</span><span class="p">(</span><span class="n">stem</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="n">Pseudonymiser</span><span class="p">,</span> <span class="n">spellings</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">]</span> <span class="o">=</span> <span class="p">{})</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_restore_name</span><span class="p">(</span>
+    <span class="n">stem</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="n">Pseudonymiser</span><span class="p">,</span> <span class="n">spellings</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Tokens back to their values, as *spellings* (by the token's offset) says they were</span>
 <span class="sd">    written; nothing else in a name is touched (no date moves)."""</span>
     <span class="n">originals</span> <span class="o">=</span> <span class="n">_originals</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
@@ -1221,7 +1225,11 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_parts_of</span><span class="p">(</span>
-    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">first</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">last</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">original</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">replaced</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span>
+    <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">first</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">last</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">original</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">replaced</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Parts</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""``target[first:last]`` (the text pass's output) as :data:`Parts` of a token that stands</span>
 <span class="sd">    for *original*, or ``None`` when nothing here says it exactly. *replaced* is what the text</span>
@@ -1255,7 +1263,11 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_joined</span><span class="p">(</span>
-    <span class="n">parts</span><span class="p">:</span> <span class="n">Parts</span><span class="p">,</span> <span class="n">original</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">originals</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">as_written</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">parts</span><span class="p">:</span> <span class="n">Parts</span><span class="p">,</span>
+    <span class="n">original</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">originals</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">as_written</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">""":data:`Parts` as the text they stand for: what the text pass had made of it, or with</span>
 <span class="sd">    *as_written* what it read; and the words each token of the text pass in it stood for, by</span>
@@ -1339,13 +1351,16 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">_runs</span><span class="p">(</span><span class="n">plain</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">_target_findings</span><span class="p">(</span><span class="n">plain</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">known</span><span class="p">))</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_surrogate_in_link</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="n">Pseudonymiser</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_surrogate_in_link</span><span class="p">(</span>
+    <span class="n">p</span><span class="p">:</span> <span class="n">Pseudonymiser</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">""":meth:`MappingStore.resolve` for a name in a link target, except that it leaves what</span>
 <span class="sd">    the texts already use as it is: "Mette Holm" in a link does not turn the "Mette Holms" of</span>
 <span class="sd">    a text, whose token is written, into a genitive."""</span>
     <span class="n">known</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">surrogate_of</span>
     <span class="k">if</span> <span class="n">known</span><span class="p">(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
-        <span class="n">known</span><span class="p">(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">value</span> <span class="o">+</span> <span class="n">genitive</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">genitive</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"s"</span><span class="p">,</span> <span class="s2">"'s"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\u2019</span><span class="s2">s"</span><span class="p">)</span>
+        <span class="n">known</span><span class="p">(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">value</span> <span class="o">+</span> <span class="n">genitive</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">for</span> <span class="n">genitive</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"s"</span><span class="p">,</span> <span class="s2">"'s"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\u2019</span><span class="s2">s"</span><span class="p">)</span>
     <span class="p">):</span>
         <span class="k">return</span> <span class="n">p</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">value</span><span class="p">),</span> <span class="s2">""</span>
     <span class="k">return</span> <span class="n">p</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
@@ -1364,10 +1379,16 @@ window.runMermaid = runMermaid;</script>
     <span class="n">placed</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
         <span class="n">_</span><span class="p">,</span> <span class="n">suffix</span> <span class="o">=</span> <span class="n">_surrogate_in_link</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
-        <span class="n">first</span><span class="p">,</span> <span class="n">stop</span> <span class="o">=</span> <span class="n">back</span><span class="p">[</span><span class="n">at</span><span class="p">[</span><span class="n">start</span><span class="p">]],</span> <span class="n">at</span><span class="p">[</span><span class="n">start</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">plain</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]</span><span class="o">.</span><span class="n">removesuffix</span><span class="p">(</span><span class="n">suffix</span><span class="p">))]</span>
+        <span class="n">first</span><span class="p">,</span> <span class="n">stop</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">back</span><span class="p">[</span><span class="n">at</span><span class="p">[</span><span class="n">start</span><span class="p">]],</span>
+            <span class="n">at</span><span class="p">[</span><span class="n">start</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">plain</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]</span><span class="o">.</span><span class="n">removesuffix</span><span class="p">(</span><span class="n">suffix</span><span class="p">))],</span>
+        <span class="p">)</span>
         <span class="n">last</span> <span class="o">=</span> <span class="n">back</span><span class="p">[</span><span class="n">stop</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span>  <span class="c1"># where its last character stands</span>
         <span class="n">last</span> <span class="o">=</span> <span class="n">inside</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">last</span><span class="p">,</span> <span class="n">last</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">first</span> <span class="o">&lt;</span> <span class="n">b</span> <span class="ow">and</span> <span class="n">a</span> <span class="o">&lt;</span> <span class="n">last</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">first</span> <span class="o">&lt;=</span> <span class="n">a</span> <span class="o">&lt;</span> <span class="n">b</span> <span class="o">&lt;=</span> <span class="n">last</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">replaced</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="n">first</span> <span class="o">&lt;</span> <span class="n">b</span> <span class="ow">and</span> <span class="n">a</span> <span class="o">&lt;</span> <span class="n">last</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">first</span> <span class="o">&lt;=</span> <span class="n">a</span> <span class="o">&lt;</span> <span class="n">b</span> <span class="o">&lt;=</span> <span class="n">last</span>
+            <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">replaced</span>
+        <span class="p">):</span>
             <span class="k">continue</span>
         <span class="n">placed</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">first</span><span class="p">,</span> <span class="n">last</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">,</span> <span class="n">value</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">placed</span>
@@ -1528,8 +1549,12 @@ window.runMermaid = runMermaid;</script>
         <span class="n">undone</span> <span class="o">=</span> <span class="n">_NEW_LINK</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span>
             <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">_any_surrogate</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">without_blanks</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="n">undone</span>
         <span class="p">)</span>
-    <span class="n">result</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">reidentify</span><span class="p">(</span><span class="n">undone</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">crlf</span> <span class="k">else</span> <span class="n">undone</span><span class="p">,</span> <span class="n">written</span><span class="o">=</span><span class="n">written</span><span class="p">)</span>
-    <span class="n">count</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">_any_surrogate</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">))</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">_any_surrogate</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">undone</span><span class="p">))</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">reidentify</span><span class="p">(</span>
+        <span class="n">undone</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">crlf</span> <span class="k">else</span> <span class="n">undone</span><span class="p">,</span> <span class="n">written</span><span class="o">=</span><span class="n">written</span>
+    <span class="p">)</span>
+    <span class="n">count</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">_any_surrogate</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">))</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span>
+        <span class="n">_any_surrogate</span><span class="p">(</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">undone</span><span class="p">)</span>
+    <span class="p">)</span>
     <span class="k">return</span> <span class="n">replace</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">restored</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">restored</span> <span class="o">+</span> <span class="nb">max</span><span class="p">(</span><span class="n">count</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
 
 
@@ -1555,7 +1580,9 @@ window.runMermaid = runMermaid;</script>
             <span class="k">yield</span> <span class="n">unicodedata</span><span class="o">.</span><span class="n">normalize</span><span class="p">(</span><span class="s2">"NFC"</span><span class="p">,</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"path"</span><span class="p">]),</span> <span class="n">entry</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_recorded_spellings</span><span class="p">(</span><span class="n">manifest</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">]]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_recorded_spellings</span><span class="p">(</span>
+    <span class="n">manifest</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""``{(path, component): {offset: spelling}}`` from a manifest; what is malformed in it is</span>
 <span class="sd">    left out."""</span>
     <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
@@ -1787,7 +1814,9 @@ window.runMermaid = runMermaid;</script>
         <span class="n">key</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">_folded</span><span class="p">,</span> <span class="n">parts</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">files</span><span class="p">:</span>
             <span class="n">both</span> <span class="o">=</span> <span class="s2">" and "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">((</span><span class="n">files</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="n">path</span><span class="p">)))</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"two source files would both be written under one name: </span><span class="si">{</span><span class="n">both</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"two source files would both be written under one name: </span><span class="si">{</span><span class="n">both</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
         <span class="n">files</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">path</span>
         <span class="n">folders</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="n">key</span><span class="p">[:</span><span class="n">i</span><span class="p">]:</span> <span class="n">path</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">key</span><span class="p">))})</span>
     <span class="k">if</span> <span class="n">both</span> <span class="o">:=</span> <span class="n">files</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">&amp;</span> <span class="n">folders</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
@@ -1826,7 +1855,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    kill it does not. The lock file gets the name that is looked for only once it is held. On</span>
 <span class="sd">    a disk without locks there is no such file, and a partial folder is never cleaned."""</span>
     <span class="n">lock</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">staging</span><span class="si">}</span><span class="s2">.lock"</span><span class="p">)</span>
-    <span class="n">fresh</span> <span class="o">=</span> <span class="n">lock</span> <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"nt"</span> <span class="k">else</span> <span class="n">Path</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">staging</span><span class="si">}</span><span class="s2">.new"</span><span class="p">)</span>  <span class="c1"># Windows: no open renames</span>
+    <span class="n">fresh</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">lock</span> <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"nt"</span> <span class="k">else</span> <span class="n">Path</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">staging</span><span class="si">}</span><span class="s2">.new"</span><span class="p">)</span>
+    <span class="p">)</span>  <span class="c1"># Windows: no open renames</span>
     <span class="n">held</span> <span class="o">=</span> <span class="n">file_lock</span><span class="p">(</span><span class="n">fresh</span><span class="p">)</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">held</span><span class="o">.</span><span class="fm">__enter__</span><span class="p">()</span>
@@ -1863,7 +1894,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">failed</span><span class="p">,</span> <span class="n">failure</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="kc">None</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">with</span> <span class="n">_alive</span><span class="p">(</span><span class="n">staging</span><span class="p">):</span>
-            <span class="n">_write_staged</span><span class="p">(</span><span class="n">staging</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">files</span><span class="p">,</span> <span class="n">folder_mode</span><span class="o">=</span><span class="n">folder_mode</span><span class="p">,</span> <span class="n">file_mode</span><span class="o">=</span><span class="n">file_mode</span><span class="p">)</span>
+            <span class="n">_write_staged</span><span class="p">(</span>
+                <span class="n">staging</span><span class="p">,</span> <span class="n">out</span><span class="p">,</span> <span class="n">files</span><span class="p">,</span> <span class="n">folder_mode</span><span class="o">=</span><span class="n">folder_mode</span><span class="p">,</span> <span class="n">file_mode</span><span class="o">=</span><span class="n">file_mode</span>
+            <span class="p">)</span>
     <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="n">failed</span><span class="p">,</span> <span class="n">failure</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="n">e</span><span class="o">.</span><span class="n">errno</span>
     <span class="k">if</span> <span class="n">failed</span><span class="p">:</span>  <span class="c1"># raised here so that no path travels with the error</span>

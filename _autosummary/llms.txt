@@ -14,6 +14,7 @@
 - [nyms.documents](nyms.documents.html.md): The text of a document file, for reading only: a .docx with the standard library, a
 - [nyms.errors](nyms.errors.html.md): The one error a caller of the functions other programs call has to handle.
 - [nyms.keys](nyms.keys.html.md): Key management for a single user or a small team: where the project’s secret lives.
+- [nyms.labelled](nyms.labelled.html.md): Names nobody knows, read from their place: after a label only a person follows
 - [nyms.lexicon](nyms.lexicon.html.md): Words that stand beside a person’s name without being part of it.
 - [nyms.mapping](nyms.mapping.html.md): The reversible mapping store: surrogate &lt;-&gt; original, per project, on a dol store.
 - [nyms.markdown](nyms.markdown.html.md): Where a Markdown text holds links, and the YAML at its top.

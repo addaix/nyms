@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=0a7e36fc"></script>
+    <script src="../../_static/documentation_options.js?v=ae06b2e5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.78" />
+  <meta name="docsearch:version" content="0.0.79" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -737,7 +737,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">replace</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.lexicon</span><span class="w"> </span><span class="kn">import</span> <span class="n">BESIDE_NAMES</span><span class="p">,</span> <span class="n">NAME_TITLES</span><span class="p">,</span> <span class="n">NOT_NAMES</span>  <span class="c1"># noqa: F401  (BESIDE_NAMES, NAME_TITLES: re-exported)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.lexicon</span><span class="w"> </span><span class="kn">import</span> <span class="n">BESIDE_NAMES</span><span class="p">,</span> <span class="n">NAME_TITLES</span><span class="p">,</span> <span class="n">NOBODYS_COMPONENTS</span><span class="p">,</span> <span class="n">NOT_NAMES</span>  <span class="c1"># noqa: F401  (BESIDE_NAMES, NAME_TITLES: re-exported)</span>
 
 
 <div class="viewcode-block" id="Span">
@@ -861,6 +861,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">ch</span><span class="o">.</span><span class="n">isalnum</span><span class="p">()</span> <span class="k">for</span> <span class="n">ch</span> <span class="ow">in</span> <span class="n">gap</span><span class="p">)</span>
 
 
+<span class="n">_GENITIVE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"['\u2019]?[sS](?![^\W\d_])"</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_trim_loser</span><span class="p">(</span>
     <span class="n">span</span><span class="p">:</span> <span class="n">Span</span><span class="p">,</span> <span class="n">chosen</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">not_names</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">NOT_NAMES</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]:</span>
@@ -883,6 +886,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="o">*</span><span class="n">sides</span> <span class="ow">in</span> <span class="n">pieces</span><span class="p">:</span>
         <span class="n">same</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">sides</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">and</span> <span class="n">c</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">==</span> <span class="n">span</span><span class="o">.</span><span class="n">entity_type</span><span class="p">]</span>
+        <span class="c1"># "s Kontrakt" of "Zerlinda Quists Kontrakt": the genitive is the name's before it</span>
+        <span class="k">if</span> <span class="n">sides</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="n">same</span> <span class="ow">and</span> <span class="p">(</span><span class="n">s</span> <span class="o">:=</span> <span class="n">_GENITIVE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">span</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="n">a</span> <span class="o">-</span> <span class="n">span</span><span class="o">.</span><span class="n">start</span><span class="p">)):</span>
+            <span class="n">a</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="o">+</span> <span class="n">span</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span>
         <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">_strip_ends</span><span class="p">(</span>
             <span class="n">span</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="n">a</span> <span class="o">-</span> <span class="n">span</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">b</span> <span class="o">-</span> <span class="n">span</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">not_names</span><span class="o">=</span><span class="n">not_names</span>
         <span class="p">)</span>
@@ -944,12 +950,14 @@ window.runMermaid = runMermaid;</script>
     <span class="n">priority</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Span</span><span class="p">],</span> <span class="nb">tuple</span><span class="p">]</span> <span class="o">=</span> <span class="n">default_priority</span><span class="p">,</span>
     <span class="n">trim_types</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">TRIMMABLE_TYPES</span><span class="p">,</span>
     <span class="n">not_names</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">NOT_NAMES</span><span class="p">,</span>
+    <span class="n">nobodys</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">NOBODYS_COMPONENTS</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Span</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Keep a non-overlapping subset of *spans*, best first by *priority*, in text order.</span>
 
 <span class="sd">    A losing span whose type is in *trim_types* is cut back to the parts outside the winners</span>
 <span class="sd">    rather than dropped, so a name that runs into an address is still pseudonymised. The</span>
-<span class="sd">    words of *not_names* (casefolded) are stripped from the ends of what is left.</span>
+<span class="sd">    words of *not_names* (casefolded) are stripped from the ends of what is left, and a piece</span>
+<span class="sd">    of a name that is only words of *nobodys* (a job: "Konsulent") is no one's.</span>
 
 <span class="sd">    &gt;&gt;&gt; s = [Span(0, 4, 'A', 'aaaa', 0.5), Span(2, 6, 'B', 'bbbb', 0.9), Span(8, 9, 'C', 'c')]</span>
 <span class="sd">    &gt;&gt;&gt; [x.entity_type for x in resolve_overlaps(s)]</span>
@@ -1014,6 +1022,10 @@ window.runMermaid = runMermaid;</script>
         <span class="k">for</span> <span class="n">rest</span> <span class="ow">in</span> <span class="n">_trim_loser</span><span class="p">(</span>
             <span class="n">piece</span><span class="p">,</span> <span class="n">hard</span><span class="p">,</span> <span class="n">not_names</span><span class="o">=</span><span class="n">not_names</span>
         <span class="p">):</span>  <span class="c1"># always shorter than *piece*: this ends</span>
+            <span class="k">if</span> <span class="n">rest</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">==</span> <span class="s2">"PERSON"</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span>
+                <span class="n">w</span> <span class="ow">in</span> <span class="n">nobodys</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">rest</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+            <span class="p">):</span>
+                <span class="k">continue</span>
             <span class="n">heapq</span><span class="o">.</span><span class="n">heappush</span><span class="p">(</span><span class="n">queue</span><span class="p">,</span> <span class="p">(</span><span class="n">priority</span><span class="p">(</span><span class="n">rest</span><span class="p">),</span> <span class="n">count</span><span class="p">,</span> <span class="n">rest</span><span class="p">,</span> <span class="kc">True</span><span class="p">))</span>
             <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
     <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">chosen</span><span class="p">)</span></div>

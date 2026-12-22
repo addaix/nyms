@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="_static/documentation_options.js?v=0a7e36fc"></script>
+    <script src="_static/documentation_options.js?v=ae06b2e5"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.78" />
+  <meta name="docsearch:version" content="0.0.79" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -975,6 +975,8 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/nyms.lexicon.html#nyms.lexicon.fold_apostrophes">fold_apostrophes() (in module nyms.lexicon)</a>
 </li>
+      <li><a href="_autosummary/nyms.lexicon.html#nyms.lexicon.FORM_WORDS">FORM_WORDS (in module nyms.lexicon)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.core.html#nyms.core.FORMS_KEPT">FORMS_KEPT (in module nyms.core)</a>
@@ -1097,6 +1099,10 @@ window.runMermaid = runMermaid;</script>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.lexicon.html#nyms.lexicon.LABEL_HEADS">LABEL_HEADS (in module nyms.lexicon)</a>
 </li>
+      <li><a href="_autosummary/nyms.lexicon.html#nyms.lexicon.LABELLED_NAME_DETECTOR">LABELLED_NAME_DETECTOR (in module nyms.lexicon)</a>
+</li>
+      <li><a href="_autosummary/nyms.labelled.html#nyms.labelled.LabelledNames">LabelledNames (class in nyms.labelled)</a>
+</li>
       <li><a href="_autosummary/nyms.markdown.html#nyms.markdown.link_targets">link_targets() (in module nyms.markdown)</a>
 </li>
       <li><a href="_autosummary/nyms.span_detect.html#nyms.span_detect.GlinerDetector.load">load() (nyms.span_detect.GlinerDetector method)</a>
@@ -1107,10 +1113,10 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/nyms.routes.html#nyms.routes.load_table">load_table() (in module nyms.routes)</a>
 </li>
-      <li><a href="_autosummary/nyms.model_detect.html#nyms.model_detect.local_detector">local_detector() (in module nyms.model_detect)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/nyms.model_detect.html#nyms.model_detect.local_detector">local_detector() (in module nyms.model_detect)</a>
+</li>
       <li><a href="_autosummary/nyms.html#nyms.local_mapping_store">local_mapping_store() (in module nyms)</a>
 
       <ul>
@@ -1170,6 +1176,10 @@ window.runMermaid = runMermaid;</script>
       <li><a href="_autosummary/nyms.quasi.html#nyms.quasi.MASK_KEEP">MASK_KEEP (in module nyms.quasi)</a>
 </li>
       <li><a href="_autosummary/nyms.quasi.html#nyms.quasi.mask_text">mask_text() (in module nyms.quasi)</a>
+</li>
+      <li><a href="_autosummary/nyms.labelled.html#nyms.labelled.MAX_LINE">MAX_LINE (in module nyms.labelled)</a>
+</li>
+      <li><a href="_autosummary/nyms.labelled.html#nyms.labelled.MAX_LISTED">MAX_LISTED (in module nyms.labelled)</a>
 </li>
       <li><a href="_autosummary/nyms.addresses.html#nyms.addresses.MAX_LOCALITY_PARTS">MAX_LOCALITY_PARTS (in module nyms.addresses)</a>
 </li>
@@ -1236,6 +1246,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/nyms.errors.html#module-nyms.errors">nyms.errors</a>
 </li>
         <li><a href="_autosummary/nyms.keys.html#module-nyms.keys">nyms.keys</a>
+</li>
+        <li><a href="_autosummary/nyms.labelled.html#module-nyms.labelled">nyms.labelled</a>
 </li>
         <li><a href="_autosummary/nyms.lexicon.html#module-nyms.lexicon">nyms.lexicon</a>
 </li>
@@ -1373,6 +1385,13 @@ window.runMermaid = runMermaid;</script>
 </li>
       </ul></li>
       <li>
+    nyms.labelled
+
+      <ul>
+        <li><a href="_autosummary/nyms.labelled.html#module-nyms.labelled">module</a>
+</li>
+      </ul></li>
+      <li>
     nyms.lexicon
 
       <ul>
@@ -1501,6 +1520,8 @@ window.runMermaid = runMermaid;</script>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.model_detect.html#nyms.model_detect.ollama_complete">ollama_complete() (in module nyms.model_detect)</a>
 </li>
+      <li><a href="_autosummary/nyms.lexicon.html#nyms.lexicon.ORGANISATION_ENDINGS">ORGANISATION_ENDINGS (in module nyms.lexicon)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.mapping.html#nyms.mapping.MappingStore.overlay_of">overlay_of() (nyms.mapping.MappingStore class method)</a>
@@ -1527,12 +1548,16 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/nyms.documents.html#nyms.documents.pdf_text">pdf_text() (in module nyms.documents)</a>
 </li>
+      <li><a href="_autosummary/nyms.lexicon.html#nyms.lexicon.PEOPLE_LABELS">PEOPLE_LABELS (in module nyms.lexicon)</a>
+</li>
       <li><a href="_autosummary/nyms.probe.html#nyms.probe.QiReport.per_person">per_person (nyms.probe.QiReport attribute)</a>
 
       <ul>
         <li><a href="_autosummary/nyms.html#nyms.QiReport.per_person">(nyms.QiReport attribute)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/nyms.lexicon.html#nyms.lexicon.PERSON_LABELS">PERSON_LABELS (in module nyms.lexicon)</a>
+</li>
       <li><a href="_autosummary/nyms.lexicon.html#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS">PERSON_LOWER_CASE_STOP_WORDS (in module nyms.lexicon)</a>
 </li>
       <li><a href="_autosummary/nyms.tools.html#nyms.tools.policies">policies() (in module nyms.tools)</a>
@@ -1551,10 +1576,10 @@ window.runMermaid = runMermaid;</script>
       </ul></li>
       <li><a href="_autosummary/nyms.addresses.html#nyms.addresses.postcode_end">postcode_end() (in module nyms.addresses)</a>
 </li>
-      <li><a href="_autosummary/nyms.keys.html#nyms.keys.private_secret">private_secret() (in module nyms.keys)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="_autosummary/nyms.keys.html#nyms.keys.private_secret">private_secret() (in module nyms.keys)</a>
+</li>
       <li><a href="_autosummary/nyms.probe.html#nyms.probe.QiReport.probe">probe (nyms.probe.QiReport attribute)</a>
 
       <ul>
@@ -1703,6 +1728,8 @@ window.runMermaid = runMermaid;</script>
       </ul></li>
       <li><a href="_autosummary/nyms.lexicon.html#nyms.lexicon.ROLE_NOUNS">ROLE_NOUNS (in module nyms.lexicon)</a>
 </li>
+      <li><a href="_autosummary/nyms.lexicon.html#nyms.lexicon.ROLE_SURNAMES">ROLE_SURNAMES (in module nyms.lexicon)</a>
+</li>
       <li><a href="_autosummary/nyms.routes.html#nyms.routes.route_rule">route_rule() (in module nyms.routes)</a>
 </li>
       <li><a href="_autosummary/nyms.routes.html#nyms.routes.RouteDecision">RouteDecision (class in nyms.routes)</a>
@@ -1717,6 +1744,8 @@ window.runMermaid = runMermaid;</script>
 </li>
       <li><a href="_autosummary/nyms.quasi.html#nyms.quasi.scale_amounts">scale_amounts() (in module nyms.quasi)</a>
 </li>
+      <li><a href="_autosummary/nyms.labelled.html#nyms.labelled.LabelledNames.score">score (nyms.labelled.LabelledNames attribute)</a>
+</li>
       <li><a href="_autosummary/nyms.tools.html#nyms.tools.settings">settings() (in module nyms.tools)</a>
 </li>
       <li><a href="_autosummary/nyms.core.html#nyms.core.SHIELD_TYPES">SHIELD_TYPES (in module nyms.core)</a>
@@ -1724,6 +1753,8 @@ window.runMermaid = runMermaid;</script>
       <li><a href="_autosummary/nyms.quasi.html#nyms.quasi.shift_date_text">shift_date_text() (in module nyms.quasi)</a>
 </li>
       <li><a href="_autosummary/nyms.quasi.html#nyms.quasi.shift_dates">shift_dates() (in module nyms.quasi)</a>
+</li>
+      <li><a href="_autosummary/nyms.lexicon.html#nyms.lexicon.SIGN_OFFS">SIGN_OFFS (in module nyms.lexicon)</a>
 </li>
       <li><a href="_autosummary/nyms.mapping.html#nyms.mapping.MappingStore.signature">signature (nyms.mapping.MappingStore property)</a>
 
@@ -1745,14 +1776,14 @@ window.runMermaid = runMermaid;</script>
       </ul></li>
       <li><a href="_autosummary/nyms.tree.html#nyms.tree.Spelling">Spelling (in module nyms.tree)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.html#nyms.Policy.split">split() (nyms.Policy method)</a>
 
       <ul>
         <li><a href="_autosummary/nyms.policy.html#nyms.policy.Policy.split">(nyms.policy.Policy method)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="_autosummary/nyms.quasi.html#nyms.quasi.split_address_tail">split_address_tail() (in module nyms.quasi)</a>
 </li>
       <li><a href="_autosummary/nyms.mapping.html#nyms.mapping.MappingStore.state_digest">state_digest() (nyms.mapping.MappingStore method)</a>
@@ -1911,6 +1942,8 @@ window.runMermaid = runMermaid;</script>
         <li><a href="_autosummary/nyms.surrogates.html#nyms.surrogates.words_from_bytes">(in module nyms.surrogates)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/nyms.lexicon.html#nyms.lexicon.WORDY_SIGN_OFFS">WORDY_SIGN_OFFS (in module nyms.lexicon)</a>
+</li>
       <li><a href="_autosummary/nyms.model_detect.html#nyms.model_detect.ModelDetector.workers">workers (nyms.model_detect.ModelDetector attribute)</a>
 </li>
   </ul></td>

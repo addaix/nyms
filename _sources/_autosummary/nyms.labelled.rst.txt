@@ -1,0 +1,19 @@
+nyms.labelled
+=============
+
+.. automodule:: nyms.labelled
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MAX_LISTED
+      MAX_LINE
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      LabelledNames
+   
