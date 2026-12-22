@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T01:34:23Z",
+  "built_at": "2026-12-22T01:39:23Z",
   "package": {
     "name": "nyms",
-    "version": "0.0.66",
+    "version": "0.0.67",
     "display_name": "nyms",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "709b6457cf3eb32ecf39b90d483abc10ff39487f",
-    "short_commit": "709b645",
+    "commit": "805649b5169e85cce2a68ea4fd0f7d85dae9bfdb",
+    "short_commit": "805649b",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/nyms",
-    "commit_url": "https://github.com/addaix/nyms/commit/709b6457cf3eb32ecf39b90d483abc10ff39487f",
+    "commit_url": "https://github.com/addaix/nyms/commit/805649b5169e85cce2a68ea4fd0f7d85dae9bfdb",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/nyms",
-    "sha": "709b6457cf3eb32ecf39b90d483abc10ff39487f",
+    "sha": "805649b5169e85cce2a68ea4fd0f7d85dae9bfdb",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50945475704",
-    "run_url": "https://github.com/addaix/nyms/actions/runs/50945475704",
+    "run_id": "50946266609",
+    "run_url": "https://github.com/addaix/nyms/actions/runs/50946266609",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.66",
+    "latest": "0.0.67",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout 709b6457cf3eb32ecf39b90d483abc10ff39487f\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout 805649b5169e85cce2a68ea4fd0f7d85dae9bfdb\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,
