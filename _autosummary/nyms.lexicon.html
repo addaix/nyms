@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=04662272"></script>
+    <script src="../_static/documentation_options.js?v=339ea818"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.85" />
+  <meta name="docsearch:version" content="0.0.86" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -501,7 +501,10 @@ on purpose: rejecting them would leave a real name in clear, which is worse.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.ORGANISATION_ENDINGS" title="nyms.lexicon.ORGANISATION_ENDINGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ORGANISATION_ENDINGS</span></code></a></p></td>
 <td><p>Word endings of a team, a body or a firm (&quot;Kundeservice Teamet&quot;, &quot;Acme Holdings&quot;).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.FORM_WORDS" title="nyms.lexicon.FORM_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FORM_WORDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.ASSOCIATION_ENDINGS" title="nyms.lexicon.ASSOCIATION_ENDINGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ASSOCIATION_ENDINGS</span></code></a></p></td>
+<td><p>Word endings of an association's name in the definite form (&quot;Boligforeningen Fremtiden&quot;, &quot;Grundejerlauget Solbakken&quot;), beside those: a name on a line that opens with one is no person.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.FORM_WORDS" title="nyms.lexicon.FORM_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FORM_WORDS</span></code></a></p></td>
 <td><p>Ikke oplyst&quot;, &quot;Signed by: Both Parties&quot;), or a line under a sign-off (&quot;See Attached&quot;), written by hand for nyms.</p></td>
 </tr>
 </tbody>
@@ -519,6 +522,13 @@ on purpose: rejecting them would leave a real name in clear, which is worse.</p>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.lexicon.ASSOCIATION_ENDINGS">
+<span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">ASSOCIATION_ENDINGS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('team',</span> <span class="pre">'teamet',</span> <span class="pre">'teams',</span> <span class="pre">'afdeling',</span> <span class="pre">'afdelingen',</span> <span class="pre">'department',</span> <span class="pre">'dept',</span> <span class="pre">'service',</span> <span class="pre">'services',</span> <span class="pre">'office',</span> <span class="pre">'kontor',</span> <span class="pre">'kontoret',</span> <span class="pre">'sekretariat',</span> <span class="pre">'sekretariatet',</span> <span class="pre">'gruppe',</span> <span class="pre">'gruppen',</span> <span class="pre">'group',</span> <span class="pre">'board',</span> <span class="pre">'bestyrelse',</span> <span class="pre">'bestyrelsen',</span> <span class="pre">'udvalg',</span> <span class="pre">'udvalget',</span> <span class="pre">'committee',</span> <span class="pre">'forening',</span> <span class="pre">'foreningen',</span> <span class="pre">'selskab',</span> <span class="pre">'selskabet',</span> <span class="pre">'holding',</span> <span class="pre">'holdings',</span> <span class="pre">'meeting',</span> <span class="pre">'møde',</span> <span class="pre">'mødet',</span> <span class="pre">'solutions',</span> <span class="pre">'ledelse',</span> <span class="pre">'ledelsen',</span> <span class="pre">'bogholderi',</span> <span class="pre">'praksis',</span> <span class="pre">'ordfører',</span> <span class="pre">'vejleder',</span> <span class="pre">'leder',</span> <span class="pre">'chef',</span> <span class="pre">'lauget',</span> <span class="pre">'klubben',</span> <span class="pre">'skolen',</span> <span class="pre">'kirken',</span> <span class="pre">'banken',</span> <span class="pre">'fonden',</span> <span class="pre">'rådet',</span> <span class="pre">'nævnet',</span> <span class="pre">'huset',</span> <span class="pre">'menigheden')</span></span><a class="headerlink" href="#nyms.lexicon.ASSOCIATION_ENDINGS" title="Link to this definition">#</a></dt>
+<dd><p>Word endings of an association’s name in the definite form (“Boligforeningen Fremtiden”,
+“Grundejerlauget Solbakken”), beside those: a name on a line that opens with one is no person.</p>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="nyms.lexicon.BESIDE_NAMES">
 <span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">BESIDE_NAMES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'and',</span> <span class="pre">'dear',</span> <span class="pre">'dr',</span> <span class="pre">'eller',</span> <span class="pre">'et',</span> <span class="pre">'frau',</span> <span class="pre">'frk',</span> <span class="pre">'fru',</span> <span class="pre">'hej',</span> <span class="pre">'herr',</span> <span class="pre">'hi',</span> <span class="pre">'hr',</span> <span class="pre">'kære',</span> <span class="pre">'madam',</span> <span class="pre">'miss',</span> <span class="pre">'mlle',</span> <span class="pre">'mme',</span> <span class="pre">'mr',</span> <span class="pre">'mrs',</span> <span class="pre">'ms',</span> <span class="pre">'mx',</span> <span class="pre">'og',</span> <span class="pre">'or',</span> <span class="pre">'prof',</span> <span class="pre">'sir',</span> <span class="pre">'und'})</span></span><a class="headerlink" href="#nyms.lexicon.BESIDE_NAMES" title="Link to this definition">#</a></dt>
@@ -857,6 +867,7 @@ are taken out of them.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.ASSOCIATION_ENDINGS"><code class="docutils literal notranslate"><span class="pre">ASSOCIATION_ENDINGS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.BESIDE_NAMES"><code class="docutils literal notranslate"><span class="pre">BESIDE_NAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.BESIDE_VALUES"><code class="docutils literal notranslate"><span class="pre">BESIDE_VALUES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.BESIDE_VALUES_AND_NAMES"><code class="docutils literal notranslate"><span class="pre">BESIDE_VALUES_AND_NAMES</span></code></a></li>

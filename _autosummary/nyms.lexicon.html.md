@@ -40,6 +40,7 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 | [`SIGN_OFFS`](#nyms.lexicon.SIGN_OFFS)                    | Closing lines a sender's name follows, on the next line or after them.                                                                                                                                                                                                                            |
 | [`WORDY_SIGN_OFFS`](#nyms.lexicon.WORDY_SIGN_OFFS)              | with the name on the same line, only before a comma or "!".                                                                                                                                                                                                                                       |
 | [`ORGANISATION_ENDINGS`](#nyms.lexicon.ORGANISATION_ENDINGS)         | Word endings of a team, a body or a firm ("Kundeservice Teamet", "Acme Holdings").                                                                                                                                                                                                                |
+| [`ASSOCIATION_ENDINGS`](#nyms.lexicon.ASSOCIATION_ENDINGS)          | Word endings of an association's name in the definite form ("Boligforeningen Fremtiden", "Grundejerlauget Solbakken"), beside those: a name on a line that opens with one is no person.                                                                                                           |
 | [`FORM_WORDS`](#nyms.lexicon.FORM_WORDS)                   | Ikke oplyst", "Signed by: Both Parties"), or a line under a sign-off ("See Attached"), written by hand for nyms.                                                                                                                                                                                  |
 
 ### Functions
@@ -47,6 +48,11 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 | [`fold_apostrophes`](#nyms.lexicon.fold_apostrophes)(text)   | *text* with the typographic apostrophe, which word processors put in for the typed one, as the typed one: "O’Brien" and "O'Brien" are one name.                                                         |
 |---------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`name_words`](#nyms.lexicon.name_words)(names)        | The words of *names*, casefolded and split at anything not a letter (as a trimmed piece is): a name someone declared ("Anne Mobil") outranks this module's lists, so these words are taken out of them. |
+
+### nyms.lexicon.ASSOCIATION_ENDINGS *= ('team', 'teamet', 'teams', 'afdeling', 'afdelingen', 'department', 'dept', 'service', 'services', 'office', 'kontor', 'kontoret', 'sekretariat', 'sekretariatet', 'gruppe', 'gruppen', 'group', 'board', 'bestyrelse', 'bestyrelsen', 'udvalg', 'udvalget', 'committee', 'forening', 'foreningen', 'selskab', 'selskabet', 'holding', 'holdings', 'meeting', 'møde', 'mødet', 'solutions', 'ledelse', 'ledelsen', 'bogholderi', 'praksis', 'ordfører', 'vejleder', 'leder', 'chef', 'lauget', 'klubben', 'skolen', 'kirken', 'banken', 'fonden', 'rådet', 'nævnet', 'huset', 'menigheden')*
+
+Word endings of an association’s name in the definite form (“Boligforeningen Fremtiden”,
+“Grundejerlauget Solbakken”), beside those: a name on a line that opens with one is no person.
 
 ### nyms.lexicon.BESIDE_NAMES *= frozenset({'and', 'dear', 'dr', 'eller', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mr', 'mrs', 'ms', 'mx', 'og', 'or', 'prof', 'sir', 'und'})*
 

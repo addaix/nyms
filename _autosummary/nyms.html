@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=04662272"></script>
+    <script src="../_static/documentation_options.js?v=339ea818"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.85" />
+  <meta name="docsearch:version" content="0.0.86" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -1251,7 +1251,7 @@ a surname after it: alone, or in capitals, it is a word (“Bo i en lejlighed”
 
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.known_values_detectors">
-<span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">known_values_detectors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">extra_names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">token_re</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">re.compile('##[A-Z][A-Z_]*_[0-9a-f]{6,}##')</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/detect.html#known_values_detectors"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.known_values_detectors" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">known_values_detectors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">extra_names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">token_re</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">re.compile('##[A-Z][A-Z_]*_[0-9a-f]{6,}##')</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trades_before_tokens</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/detect.html#known_values_detectors"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.known_values_detectors" title="Link to this definition">#</a></dt>
 <dd><p>Detectors for what a project already knows: its values, their name components, its surrogates.</p>
 <ul class="simple">
 <li><p>every original in the mapping, by type: names through <a class="reference internal" href="#nyms.gazetteer_detector" title="nyms.gazetteer_detector"><code class="xref py py-func docutils literal notranslate"><span class="pre">gazetteer_detector()</span></code></a> (word
@@ -1266,6 +1266,8 @@ surrogates are never re-detected as names when pseudonymised text is processed a
 <em>token_re</em> is the shape of the tokens the project’s strategy issues
 (<code class="docutils literal notranslate"><span class="pre">strategy.token_re</span></code>), so tokens issued elsewhere are protected too.</p></li>
 </ul>
+<p>With <em>trades_before_tokens</em> a known word that is a trade too (“Smed”) is left alone right
+before a person’s token: an earlier run left it there, describing that person.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference internal" href="#nyms.Detector" title="nyms.detect.Detector"><code class="xref py py-class docutils literal notranslate"><span class="pre">Detector</span></code></a>]</span></p>
@@ -1420,7 +1422,7 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
 <td><p>Key management for a single user or a small team: where the project's secret lives.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="nyms.labelled.html#module-nyms.labelled" title="nyms.labelled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">labelled</span></code></a></p></td>
-<td><p>Names nobody knows, read from their place: after a label only a person follows (&quot;Navn: Zerlinda Markovitz&quot;, a &quot;Deltagere:&quot; list) or after the close of a letter (&quot;Med venlig hilsen&quot;, then the name on the next line), nyms#106 and nyms#123.</p></td>
+<td><p>Names nobody knows, read from their place: after a label only a person follows (&quot;Navn: Zerlinda Markovitz&quot;, a &quot;Deltagere:&quot; list), after the close of a letter (&quot;Med venlig hilsen&quot;, then the name on the next line), nyms#106 and nyms#123, or above the street of the person the letter greets (nyms#149).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="nyms.lexicon.html#module-nyms.lexicon" title="nyms.lexicon"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lexicon</span></code></a></p></td>
 <td><p>Words that stand beside a person's name without being part of it.</p></td>

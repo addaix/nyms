@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=04662272"></script>
+    <script src="../_static/documentation_options.js?v=339ea818"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.85" />
+  <meta name="docsearch:version" content="0.0.86" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -417,8 +417,9 @@
   <section id="module-nyms.labelled">
 <span id="nyms-labelled"></span><h1>nyms.labelled<a class="headerlink" href="#module-nyms.labelled" title="Link to this heading">#</a></h1>
 <p>Names nobody knows, read from their place: after a label only a person follows
-(“Navn: Zerlinda Markovitz”, a “Deltagere:” list) or after the close of a letter (“Med venlig
-hilsen”, then the name on the next line), nyms#106 and nyms#123.</p>
+(“Navn: Zerlinda Markovitz”, a “Deltagere:” list), after the close of a letter (“Med venlig
+hilsen”, then the name on the next line), nyms#106 and nyms#123, or above the street of the
+person the letter greets (nyms#149).</p>
 <p>The words of such a name are in no list, so the place is all there is to go by, and a form may
 hold something else there (“Navn: Ikke oplyst”, “Attendees: Sales Director”). So a name here is
 one line or part of one, two to four words, none of them an everyday word, a job or a heading.
@@ -430,6 +431,8 @@ It is also only ever added: where another detector already reads a name, that re
 <span class="go">['Zerlinda Markovitz']</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">LabelledNames</span><span class="p">()(</span><span class="s2">"Name: Not Applicable"</span><span class="p">)</span>
 <span class="go">[]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">LabelledNames</span><span class="p">()(</span><span class="s2">"Zorbeth Quorndal</span><span class="se">\n</span><span class="s2">Vestergade 12</span><span class="se">\n\n</span><span class="s2">Kære Zorbeth,"</span><span class="p">)]</span>
+<span class="go">['Zorbeth Quorndal']</span>
 </pre></div>
 </div>
 <p class="rubric">Module Attributes</p>

@@ -32,6 +32,7 @@ nyms.lexicon
       SIGN_OFFS
       WORDY_SIGN_OFFS
       ORGANISATION_ENDINGS
+      ASSOCIATION_ENDINGS
       FORM_WORDS
    
    .. rubric:: Functions

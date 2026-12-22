@@ -1,8 +1,9 @@
 # nyms.labelled
 
 Names nobody knows, read from their place: after a label only a person follows
-(“Navn: Zerlinda Markovitz”, a “Deltagere:” list) or after the close of a letter (“Med venlig
-hilsen”, then the name on the next line), nyms#106 and nyms#123.
+(“Navn: Zerlinda Markovitz”, a “Deltagere:” list), after the close of a letter (“Med venlig
+hilsen”, then the name on the next line), nyms#106 and nyms#123, or above the street of the
+person the letter greets (nyms#149).
 
 The words of such a name are in no list, so the place is all there is to go by, and a form may
 hold something else there (“Navn: Ikke oplyst”, “Attendees: Sales Director”). So a name here is
@@ -17,6 +18,8 @@ It is also only ever added: where another detector already reads a name, that re
 ['Zerlinda Markovitz']
 >>> LabelledNames()("Name: Not Applicable")
 []
+>>> [s.text for s in LabelledNames()("Zorbeth Quorndal\nVestergade 12\n\nKære Zorbeth,")]
+['Zorbeth Quorndal']
 ```
 
 ### Module Attributes

@@ -1,4 +1,4 @@
-> built 2026-12-22 16:02 UTC from 5f04ef6 (main) · nyms 0.0.85. Details: build_info.json
+> built 2026-12-22 16:18 UTC from 9dc0d73 (main) · nyms 0.0.86. Details: build_info.json
 
 # index.html.md
 
@@ -118,7 +118,7 @@ detectors, post = detection_detectors("deterministic+claude")
 p = Pseudonymiser("case-2026", detectors=detectors, post_detectors=post)
 ```
 
-A name that several known people share (`Jensen`) is shown to the model pass as it is, because it may be part of a name nobody knows yet (`Zorb Jensen`); what the model does not report is replaced after it. The Claude pass needs the `claude` extra (`nyms[claude]`): it goes through [aix](https://github.com/thorwhalen/aix)’s isolated `claude -p` call (no API key, no tools, no session kept). Ollama needs only a running server on this machine (`OLLAMA_HOST`; model `qwen3.6:35b-a3b-coding` by default). Jev reads `TYPESAFE_API_KEY`. A model pass that fails raises `nyms.errors.DeidentificationError` and returns nothing partial. Measured false-negative and false-positive rates of each set-up, on a synthetic labelled set of e-mail and chat messages, are in [`docs/research/detectors-measured-2026-12-02.md`](docs/research/detectors-measured-2026-12-02.md); the evaluation reruns with `python misc/eval/detectors.py`.
+A name that several known people share (`Jensen`) is shown to the model pass as it is, because it may be part of a name nobody knows yet (`Zorb Jensen`). So is a known person’s surname or first name with another capitalised word beside it that nothing replaced (`Zorb Vexholt`, where Mette Vexholt is known), and a trade joined to a surname (`Bager-Lund`). What the model does not report is replaced after it. The Claude pass needs the `claude` extra (`nyms[claude]`): it goes through [aix](https://github.com/thorwhalen/aix)’s isolated `claude -p` call (no API key, no tools, no session kept). Ollama needs only a running server on this machine (`OLLAMA_HOST`; model `qwen3.6:35b-a3b-coding` by default). Jev reads `TYPESAFE_API_KEY`. A model pass that fails raises `nyms.errors.DeidentificationError` and returns nothing partial. Measured false-negative and false-positive rates of each set-up, on a synthetic labelled set of e-mail and chat messages, are in [`docs/research/detectors-measured-2026-12-02.md`](docs/research/detectors-measured-2026-12-02.md); the evaluation reruns with `python misc/eval/detectors.py`.
 
 ## Whole folders
 
@@ -783,7 +783,7 @@ a surname after it: alone, or in capitals, it is a word (“Bo i en lejlighed”
 * **Return type:**
   [`Detector`](_autosummary/nyms.html.md#nyms.Detector)
 
-### nyms.known_values_detectors(records, `*`, extra_names=(), score=1.0, token_re=re.compile('##[A-Z][A-Z_]\*_[0-9a-f]{6,}##'))
+### nyms.known_values_detectors(records, `*`, extra_names=(), score=1.0, token_re=re.compile('##[A-Z][A-Z_]\*_[0-9a-f]{6,}##'), trades_before_tokens=True)
 
 Detectors for what a project already knows: its values, their name components, its surrogates.
 
@@ -798,6 +798,9 @@ Detectors for what a project already knows: its values, their name components, i
   surrogates are never re-detected as names when pseudonymised text is processed again.
   *token_re* is the shape of the tokens the project’s strategy issues
   (`strategy.token_re`), so tokens issued elsewhere are protected too.
+
+With *trades_before_tokens* a known word that is a trade too (“Smed”) is left alone right
+before a person’s token: an earlier run left it there, describing that person.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Detector`](_autosummary/nyms.html.md#nyms.Detector)]
@@ -908,32 +911,32 @@ two words identify about 1.7 million values and three about 2.2 billion.
 
 ### Modules
 
-| [`addresses`](_autosummary/nyms.addresses.html.md#module-nyms.addresses)       | Candidate generators for whole street addresses: what a judging model needs to be shown.                                                                                                                                                      |
-|----------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`core`](_autosummary/nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                                                                                                                                                                         |
-| [`data`](_autosummary/nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                                                                                                                                                                          |
-| [`detection`](_autosummary/nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.                                                                                                                                                      |
-| [`documents`](_autosummary/nyms.documents.html.md#module-nyms.documents)       | The text of a document file, for reading only: a `.docx` with the standard library, a `.pdf` with `pypdf` (the `pdf` extra).                                                                                                                  |
-| [`errors`](_autosummary/nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                                                                                                                                                                    |
-| [`keys`](_autosummary/nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.                                                                                                                                                           |
-| [`labelled`](_autosummary/nyms.labelled.html.md#module-nyms.labelled)         | Names nobody knows, read from their place: after a label only a person follows ("Navn: Zerlinda Markovitz", a "Deltagere:" list) or after the close of a letter ("Med venlig hilsen", then the name on the next line), nyms#106 and nyms#123. |
-| [`lexicon`](_autosummary/nyms.lexicon.html.md#module-nyms.lexicon)           | Words that stand beside a person's name without being part of it.                                                                                                                                                                             |
-| [`mapping`](_autosummary/nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.                                                                                                                                                          |
-| [`markdown`](_autosummary/nyms.markdown.html.md#module-nyms.markdown)         | Where a Markdown text holds links, and the YAML at its top.                                                                                                                                                                                   |
-| [`mcp_server`](_autosummary/nyms.mcp_server.html.md#module-nyms.mcp_server)     | An MCP server over [`nyms.tools`](_autosummary/nyms.tools.html.md#module-nyms.tools), with its own allow-list (`pip install nyms[mcp]`).                                                                                          |
-| [`model_detect`](_autosummary/nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam.                                                                                                                                                     |
-| [`policy`](_autosummary/nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.                                                                                                                                                       |
-| [`probe`](_autosummary/nyms.probe.html.md#module-nyms.probe)               | How identifying the text remains: the quasi-identifiers a run kept, and an optional model's guesses.                                                                                                                                          |
-| [`quasi`](_autosummary/nyms.quasi.html.md#module-nyms.quasi)               | Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted.                                                                                                                                         |
-| [`routes`](_autosummary/nyms.routes.html.md#module-nyms.routes)             | Model routes by data class: which kind of model may see which data, and on what terms.                                                                                                                                                        |
-| [`settings`](_autosummary/nyms.settings.html.md#module-nyms.settings)         | Per-project settings: how a project pseudonymises when the caller says nothing more.                                                                                                                                                          |
-| [`span_detect`](_autosummary/nyms.span_detect.html.md#module-nyms.span_detect)   | A span-classification model as a detector (GLiNER): labels spans directly, on this machine.                                                                                                                                                   |
-| [`spans`](_autosummary/nyms.spans.html.md#module-nyms.spans)               | Spans: where a detector found something, and how findings are merged and applied.                                                                                                                                                             |
-| [`surrogates`](_autosummary/nyms.surrogates.html.md#module-nyms.surrogates)     | Surrogate (pseudonym) generation: what replaces a detected value.                                                                                                                                                                             |
-| [`taxonomy`](_autosummary/nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.                                                                                                                                                            |
-| [`text`](_autosummary/nyms.text.html.md#module-nyms.text)                 | The functions other programs call: text in, text out, one function per direction.                                                                                                                                                             |
-| [`tools`](_autosummary/nyms.tools.html.md#module-nyms.tools)               | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.                                                                                                                                                              |
-| [`tree`](_autosummary/nyms.tree.html.md#module-nyms.tree)                 | A folder in, a pseudonymised sibling folder and a manifest out, and the way back.                                                                                                                                                             |
+| [`addresses`](_autosummary/nyms.addresses.html.md#module-nyms.addresses)       | Candidate generators for whole street addresses: what a judging model needs to be shown.                                                                                                                                                                                                                    |
+|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`core`](_autosummary/nyms.core.html.md#module-nyms.core)                 | The facade: detect, pseudonymise, re-identify, check.                                                                                                                                                                                                                                                       |
+| [`data`](_autosummary/nyms.data.html.md#module-nyms.data)                 | Bundled data files (data), shipped inside the wheel.                                                                                                                                                                                                                                                        |
+| [`detection`](_autosummary/nyms.detection.html.md#module-nyms.detection)       | Named detection set-ups: which detectors run first, which run on the pseudonymised text.                                                                                                                                                                                                                    |
+| [`documents`](_autosummary/nyms.documents.html.md#module-nyms.documents)       | The text of a document file, for reading only: a `.docx` with the standard library, a `.pdf` with `pypdf` (the `pdf` extra).                                                                                                                                                                                |
+| [`errors`](_autosummary/nyms.errors.html.md#module-nyms.errors)             | The one error a caller of the functions other programs call has to handle.                                                                                                                                                                                                                                  |
+| [`keys`](_autosummary/nyms.keys.html.md#module-nyms.keys)                 | Key management for a single user or a small team: where the project's secret lives.                                                                                                                                                                                                                         |
+| [`labelled`](_autosummary/nyms.labelled.html.md#module-nyms.labelled)         | Names nobody knows, read from their place: after a label only a person follows ("Navn: Zerlinda Markovitz", a "Deltagere:" list), after the close of a letter ("Med venlig hilsen", then the name on the next line), nyms#106 and nyms#123, or above the street of the person the letter greets (nyms#149). |
+| [`lexicon`](_autosummary/nyms.lexicon.html.md#module-nyms.lexicon)           | Words that stand beside a person's name without being part of it.                                                                                                                                                                                                                                           |
+| [`mapping`](_autosummary/nyms.mapping.html.md#module-nyms.mapping)           | The reversible mapping store: surrogate <-> original, per project, on a `dol` store.                                                                                                                                                                                                                        |
+| [`markdown`](_autosummary/nyms.markdown.html.md#module-nyms.markdown)         | Where a Markdown text holds links, and the YAML at its top.                                                                                                                                                                                                                                                 |
+| [`mcp_server`](_autosummary/nyms.mcp_server.html.md#module-nyms.mcp_server)     | An MCP server over [`nyms.tools`](_autosummary/nyms.tools.html.md#module-nyms.tools), with its own allow-list (`pip install nyms[mcp]`).                                                                                                                                                        |
+| [`model_detect`](_autosummary/nyms.model_detect.html.md#module-nyms.model_detect) | Model-based detectors: a language model decides what is sensitive, at the detectors seam.                                                                                                                                                                                                                   |
+| [`policy`](_autosummary/nyms.policy.html.md#module-nyms.policy)             | The sensitivity policy: which detected spans get replaced, which are kept and reported.                                                                                                                                                                                                                     |
+| [`probe`](_autosummary/nyms.probe.html.md#module-nyms.probe)               | How identifying the text remains: the quasi-identifiers a run kept, and an optional model's guesses.                                                                                                                                                                                                        |
+| [`quasi`](_autosummary/nyms.quasi.html.md#module-nyms.quasi)               | Quasi-identifiers: dates shifted by a keyed offset, values coarsened, re-identification risk counted.                                                                                                                                                                                                       |
+| [`routes`](_autosummary/nyms.routes.html.md#module-nyms.routes)             | Model routes by data class: which kind of model may see which data, and on what terms.                                                                                                                                                                                                                      |
+| [`settings`](_autosummary/nyms.settings.html.md#module-nyms.settings)         | Per-project settings: how a project pseudonymises when the caller says nothing more.                                                                                                                                                                                                                        |
+| [`span_detect`](_autosummary/nyms.span_detect.html.md#module-nyms.span_detect)   | A span-classification model as a detector (GLiNER): labels spans directly, on this machine.                                                                                                                                                                                                                 |
+| [`spans`](_autosummary/nyms.spans.html.md#module-nyms.spans)               | Spans: where a detector found something, and how findings are merged and applied.                                                                                                                                                                                                                           |
+| [`surrogates`](_autosummary/nyms.surrogates.html.md#module-nyms.surrogates)     | Surrogate (pseudonym) generation: what replaces a detected value.                                                                                                                                                                                                                                           |
+| [`taxonomy`](_autosummary/nyms.taxonomy.html.md#module-nyms.taxonomy)         | The entity taxonomy: what kinds of things nyms detects, and how sensitive each is.                                                                                                                                                                                                                          |
+| [`text`](_autosummary/nyms.text.html.md#module-nyms.text)                 | The functions other programs call: text in, text out, one function per direction.                                                                                                                                                                                                                           |
+| [`tools`](_autosummary/nyms.tools.html.md#module-nyms.tools)               | The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.                                                                                                                                                                                                                            |
+| [`tree`](_autosummary/nyms.tree.html.md#module-nyms.tree)                 | A folder in, a pseudonymised sibling folder and a manifest out, and the way back.                                                                                                                                                                                                                           |
 
 
 # _autosummary/nyms.addresses.html.md
@@ -1778,8 +1781,9 @@ looks typed ([`looks_typed()`](_autosummary/nyms.keys.html.md#nyms.keys.looks_ty
 # nyms.labelled
 
 Names nobody knows, read from their place: after a label only a person follows
-(“Navn: Zerlinda Markovitz”, a “Deltagere:” list) or after the close of a letter (“Med venlig
-hilsen”, then the name on the next line), nyms#106 and nyms#123.
+(“Navn: Zerlinda Markovitz”, a “Deltagere:” list), after the close of a letter (“Med venlig
+hilsen”, then the name on the next line), nyms#106 and nyms#123, or above the street of the
+person the letter greets (nyms#149).
 
 The words of such a name are in no list, so the place is all there is to go by, and a form may
 hold something else there (“Navn: Ikke oplyst”, “Attendees: Sales Director”). So a name here is
@@ -1794,6 +1798,8 @@ It is also only ever added: where another detector already reads a name, that re
 ['Zerlinda Markovitz']
 >>> LabelledNames()("Name: Not Applicable")
 []
+>>> [s.text for s in LabelledNames()("Zorbeth Quorndal\nVestergade 12\n\nKære Zorbeth,")]
+['Zorbeth Quorndal']
 ```
 
 ### Module Attributes
@@ -1871,6 +1877,7 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 | [`SIGN_OFFS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.SIGN_OFFS)                    | Closing lines a sender's name follows, on the next line or after them.                                                                                                                                                                                                                            |
 | [`WORDY_SIGN_OFFS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.WORDY_SIGN_OFFS)              | with the name on the same line, only before a comma or "!".                                                                                                                                                                                                                                       |
 | [`ORGANISATION_ENDINGS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.ORGANISATION_ENDINGS)         | Word endings of a team, a body or a firm ("Kundeservice Teamet", "Acme Holdings").                                                                                                                                                                                                                |
+| [`ASSOCIATION_ENDINGS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.ASSOCIATION_ENDINGS)          | Word endings of an association's name in the definite form ("Boligforeningen Fremtiden", "Grundejerlauget Solbakken"), beside those: a name on a line that opens with one is no person.                                                                                                           |
 | [`FORM_WORDS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.FORM_WORDS)                   | Ikke oplyst", "Signed by: Both Parties"), or a line under a sign-off ("See Attached"), written by hand for nyms.                                                                                                                                                                                  |
 
 ### Functions
@@ -1878,6 +1885,11 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 | [`fold_apostrophes`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.fold_apostrophes)(text)   | *text* with the typographic apostrophe, which word processors put in for the typed one, as the typed one: "O’Brien" and "O'Brien" are one name.                                                         |
 |---------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`name_words`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.name_words)(names)        | The words of *names*, casefolded and split at anything not a letter (as a trimmed piece is): a name someone declared ("Anne Mobil") outranks this module's lists, so these words are taken out of them. |
+
+### nyms.lexicon.ASSOCIATION_ENDINGS *= ('team', 'teamet', 'teams', 'afdeling', 'afdelingen', 'department', 'dept', 'service', 'services', 'office', 'kontor', 'kontoret', 'sekretariat', 'sekretariatet', 'gruppe', 'gruppen', 'group', 'board', 'bestyrelse', 'bestyrelsen', 'udvalg', 'udvalget', 'committee', 'forening', 'foreningen', 'selskab', 'selskabet', 'holding', 'holdings', 'meeting', 'møde', 'mødet', 'solutions', 'ledelse', 'ledelsen', 'bogholderi', 'praksis', 'ordfører', 'vejleder', 'leder', 'chef', 'lauget', 'klubben', 'skolen', 'kirken', 'banken', 'fonden', 'rådet', 'nævnet', 'huset', 'menigheden')*
+
+Word endings of an association’s name in the definite form (“Boligforeningen Fremtiden”,
+“Grundejerlauget Solbakken”), beside those: a name on a line that opens with one is no person.
 
 ### nyms.lexicon.BESIDE_NAMES *= frozenset({'and', 'dear', 'dr', 'eller', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mr', 'mrs', 'ms', 'mx', 'og', 'or', 'prof', 'sir', 'und'})*
 
@@ -3707,7 +3719,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'du', 'ham', 'she', 'her', 'you', 'din', 'sit', 'de', 'sin', 'hun', 'he'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'de', 'ham', 'sit', 'sin', 'you', 'hun', 'her', 'du', 'he', 'din', 'she'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3721,7 +3733,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'yourself', 'staff', 'afsenderen', 'someone', 'theirs', 'me', 'myself', 'name', 'tenant', 'clients', 'admin', 'dig', 'navnet', 'jeg', 'kollegaer', 'medarbejder', 'hende', 'who', 'patients', 'chefen', 'himself', 'mit', 'whom', 'brugeren', 'ansat', 'our', 'brugerne', 'manager', 'ourselves', 'it', 'jer', 'enhver', 'modtageren', 'kolleger', 'client', 'medarbejderne', 'or', 'user', 'medarbejdere', 'kære', 'alle', 'support', 'kollegaen', 'anybody', 'bruger', 'nobody', 'ingen', 'managers', 'og', 'applicant', 'people', 'administrator', 'herself', 'your', 'somebody', 'department', 'a', 'members', 'colleague', 'kunder', 'member', 'nogen', 'users', 'i', 'its', 'kunden', 'visitor', 'lederen', 'medarbejderen', 'eller', 'yours', 'patient', 'their', 'we', 'employee', 'mig', 'brugere', 'everyone', 'them', 'themselves', 'kollega', 'sir', 'ansatte', 'visitors', 'dit', 'hers', 'us', 'customers', 'employees', 'team', 'him', 'hendes', 'vores', 'everybody', 'os', 'applicants', 'his', 'afsender', 'et', 'yourselves', 'recipient', 'madam', 'jeres', 'kunderne', 'modtager', 'they', 'anyone', 'the', 'ours', 'colleagues', 'dem', 'en', 'navn', 'det', 'customer', 'deres', 'landlord', 'and'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'someone', 'somebody', 'brugere', 'sir', 'everybody', 'or', 'bruger', 'admin', 'we', 'nogen', 'patient', 'visitor', 'them', 'managers', 'chefen', 'kære', 'alle', 'applicants', 'hers', 'customer', 'medarbejder', 'employee', 'themselves', 'ansat', 'ingen', 'herself', 'me', 'employees', 'ansatte', 'staff', 'brugeren', 'hende', 'the', 'whom', 'medarbejdere', 'jeg', 'people', 'your', 'afsenderen', 'anyone', 'everyone', 'they', 'modtageren', 'et', 'us', 'afsender', 'navn', 'kunderne', 'who', 'colleague', 'i', 'client', 'kunden', 'member', 'colleagues', 'dem', 'his', 'mit', 'eller', 'jeres', 'ours', 'department', 'mig', 'medarbejderne', 'him', 'users', 'tenant', 'anybody', 'theirs', 'modtager', 'and', 'applicant', 'administrator', 'visitors', 'landlord', 'it', 'manager', 'yours', 'ourselves', 'navnet', 'their', 'nobody', 'yourselves', 'dig', 'brugerne', 'madam', 'recipient', 'dit', 'team', 'os', 'myself', 'jer', 'medarbejderen', 'clients', 'name', 'its', 'a', 'kolleger', 'our', 'vores', 'kunder', 'kollega', 'en', 'kollegaer', 'hendes', 'det', 'patients', 'lederen', 'yourself', 'enhver', 'members', 'kollegaen', 'support', 'user', 'customers', 'himself', 'deres', 'og'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4774,16 +4786,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 16:02 UTC** from commit 5f04ef6 on branch main, for **nyms 0.0.85** (from pyproject.toml).
+This documentation was built on **2026-12-22 16:18 UTC** from commit 9dc0d73 on branch main, for **nyms 0.0.86** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.86) is behind the latest release on PyPI (0.0.87): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5f04ef6bf8e5cc6b31e142ea0f8552003339858e |
+| Commit              | 9dc0d73f18dd32a547be0160c49af615db9d0880 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4794,9 +4808,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51102974411                                                                   |
+| Run          | 51106342745                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 5f04ef6bf8e5cc6b31e142ea0f8552003339858e (in the history of the built commit) |
+| Event commit | 9dc0d73f18dd32a547be0160c49af615db9d0880 (in the history of the built commit) |
 
 ## Tools
 
@@ -4821,13 +4835,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.85, the same as the documented version.
+Latest release: 0.0.87, newer than the documented version (0.0.86).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 5f04ef6bf8e5cc6b31e142ea0f8552003339858e
+git checkout 9dc0d73f18dd32a547be0160c49af615db9d0880
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
