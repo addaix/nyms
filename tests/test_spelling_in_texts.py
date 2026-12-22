@@ -2,6 +2,7 @@
 or meets later (nyms#166). Each way back is a new process: a new pseudonymiser on the store."""
 
 import json
+import os
 import re
 
 import pytest
@@ -251,16 +252,24 @@ def test_two_live_pseudonymisers_on_one_store_agree_on_what_came_after(tmp_path)
         assert (tmp_path / f"back{i}" / "a.md").read_text() == text
 
 
-def test_two_writers_never_give_two_relinks_one_number(tmp_path):
+@pytest.mark.parametrize("coarse_clock", [False, True])
+def test_two_writers_never_give_two_relinks_one_number(coarse_clock, tmp_path):
     store, stamp = {}, tmp_path / "generation"
     a, b = (MappingStore(store, generation=stamp) for _ in range(2))
+
+    def resolve(m, name):
+        m.resolve("PERSON", name)
+        if coarse_clock:  # as on Windows, where writes within some 15 ms share a time
+            os.utime(stamp, (1, 1))
+            m._gen_seen = m._generation_stamp()
+
     for name in ("Thomas Holms", "Mette Skovs", "Bent Bergs"):
-        a.resolve("PERSON", name)
-    b.resolve("PERSON", "Mette Skovs")
-    a.resolve("PERSON", "Thomas Holm")
-    b.resolve("PERSON", "Mette Skov")
-    a.resolve("PERSON", "Mette Skov")
-    a.resolve("PERSON", "Bent Berg")
+        resolve(a, name)
+    resolve(b, "Mette Skovs")
+    resolve(a, "Thomas Holm")
+    resolve(b, "Mette Skov")
+    resolve(a, "Mette Skov")
+    resolve(a, "Bent Berg")
     numbers = [n for r in MappingStore(store).records() for n, _ in r.formerly]
     assert sorted(numbers) == [0, 1, 2]
 

@@ -268,7 +268,10 @@ class MappingStore:
         """Tell other processes the table changed (a write that keeps its size shows only here)."""
         self._version += 1
         if self._generation is not None:
-            self._generation.write_text(str(time.time_ns()))
+            # one byte longer each time: two writes within one tick of the clock (some 15 ms
+            # on Windows) leave the same time, but never the same size
+            with self._generation.open("ab") as f:
+                f.write(b".")
             self._gen_seen = self._generation_stamp()
 
     @property
