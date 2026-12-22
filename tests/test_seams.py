@@ -338,6 +338,22 @@ def test_a_batch_text_holding_the_separator_keeps_its_place(env):
     assert out[:2] == ["a", "b"] and out[2].startswith("Hello")
 
 
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_a_batch_text_holding_part_of_the_separator_keeps_its_place(env, newline):
+    """Every split point: a prefix ends the first text, the rest opens the second (nyms#117)."""
+    from nyms.text import BATCH_SEPARATOR, pseudonymise_texts
+
+    def separator_at(i):
+        head, tail = BATCH_SEPARATOR[:i], BATCH_SEPARATOR[i:]
+        return (part.replace("\n", newline) for part in (head, tail))
+
+    for i in range(len(BATCH_SEPARATOR) + 1):
+        head, tail = separator_at(i)
+        for texts in (["x" + head, "y"], ["x", tail + "y"], ["x" + head, tail + "y"]):
+            out = pseudonymise_texts(texts, project="sep", detection="deterministic")
+            assert out == texts, i
+
+
 def test_configure_refuses_a_string_for_encrypt(env):
     from nyms.settings import configure
 
