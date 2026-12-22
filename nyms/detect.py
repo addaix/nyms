@@ -348,6 +348,9 @@ def lone_surnames_last(
         for s in found
         if s.entity_type == "PERSON"
         and s.detector != LISTED_SURNAME_DETECTOR
+        and not is_joined_name(
+            s.value or s.text
+        )  # "Doktor-Jensen" hides no lone "Jensen"
         and accepts(s)
     }
     surnames = {w for name in names for w in re.split(r"[\s\-]+", name)[1:]}
@@ -816,10 +819,13 @@ def _company_below_address(
 
 def _is_nobody(name: str) -> bool:
     """Whether *name* is several words, every one an everyday word of forms and headings
-    ("Budget Godkendt"): no person, whatever its shape."""
+    ("Budget Godkendt"): no person, whatever its shape. Never with a word that is a first name
+    too ("Jan Price", "May Garden")."""
     words = name.casefold().split()
-    return len(words) > 1 and all(
-        w in FORM_WORDS or w in HEADING_WORDS or w in NAME_STOPWORDS for w in words
+    return (
+        len(words) > 1
+        and "may" not in words
+        and all(w in FORM_WORDS or w in HEADING_WORDS for w in words)
     )
 
 
@@ -958,8 +964,9 @@ def _street_below_names(
 def _with_initials_above(address: Span, text: str) -> Span:
     """*address* with the initials its street opens with where they stand apart from it: at the
     end of the line above ("H.C.\\nAndersens Boulevard 27") or before a wide gap ("A.  Strandvej
-    12"), nyms#73. Not what a letter numbers ("Bilag A."), a letter alone on its line, which is
-    a heading, or the district of a town ("8000 Aarhus C.").
+    12"), nyms#73. One letter alone does so only after a word that leads up to it ("Kontakt
+    J.\\nHolm 3", "hos J."): after any other it numbers something or is the district of a town
+    ("Bilag A.", "Aarhus C."), and at the start of a line it marks an item of a list.
 
     >>> t = "Vi bor på H.C.\\nAndersens Boulevard 27"
     >>> [s.text for s in detect(t)]
@@ -971,13 +978,9 @@ def _with_initials_above(address: Span, text: str) -> Span:
     if not before:
         return address
     start = before.start()
-    lead_in = text[text.rfind("\n", max(0, start - 60), start) + 1 : start].strip(" \t")
-    if _LETTERED.search(text, max(0, start - 12), start) or (
-        "\n" in before[0]
-        and (
-            (not lead_in and before[0].count(".") < 2)
-            or _TOWN_ENDS.search(text, max(0, start - 60), start)
-        )
+    if _LETTERED.search(text, max(0, start - 16), start) or (
+        before[0].count(".") < 2
+        and not _LEADS_UP.search(text, max(0, start - 30), start)
     ):
         return address
     return replace(address, start=start, text=text[start : address.end])
@@ -1286,7 +1289,7 @@ _LC = re.escape(_latin_letters("Ll"))
 #: headings; a single capital letter is not a word (so ``N`` in ``København N`` is a suffix).
 #: Either half may open with an elided prefix (``O'Brien``, ``d'Angelo``, ``Holm-O'Brien``).
 #: "McDonald" and "MacLeod" have one too, a MacBook is none (nyms#114).
-_ELIDED = rf"(?:[ODLdl]['\u2019]|Mc(?=[{_UC}])|Mac(?=[{_UC}][{_LC}])(?!Book|Port|Mini|Pro|Studio))?"
+_ELIDED = rf"(?:[ODLdl]['\u2019]|Mc(?=[{_UC}])(?!Donald['\u2019]?s(?![{_LC}])|Afee|Kinsey)|Mac(?=[{_UC}][{_LC}])(?!Book|Port|Mini|Pro|Studio))?"
 _CAP_WORD = (
     rf"(?:{_ELIDED}[{_UC}][{_LC}]+(?:-{_ELIDED}[{_UC}][{_LC}]+)?"
     rf"|{_ELIDED}[{_UC}]{{2,}}(?:-{_ELIDED}[{_UC}]{{2,}})?)"
@@ -1590,8 +1593,11 @@ _JOINED_TO_THINGS = frozenset(
 )
 #: What a hyphen joins to a job without a name ("Nurse-Led Clinic").
 _JOINED_NO_NAMES = frozenset(
-    "led run based style patient assisted involved approved level only like friendly owned".split()
+    "led run based style patient assisted involved approved level only like friendly owned"
+    " general practitioner midwife assistant aide arbejde kok uddannelse gerning".split()
 )
+#: Danish nouns in the definite form ("Advokat-Sagen", "Direktør-Kontrakten"), never "-sen".
+_DEFINITE = re.compile(r"(?:erne|et|(?<![se])en)\Z")
 
 
 def _joined_name_validate(m: re.Match) -> bool:
@@ -1602,6 +1608,7 @@ def _joined_name_validate(m: re.Match) -> bool:
         before in (NOT_GIVEN_NAMES | JOB_WORDS | BESIDE_NAMES) - CONJUNCTIONS
         and before not in _JOINED_TO_THINGS
         and not after.endswith(ORGANISATION_ENDINGS)
+        and not _DEFINITE.search(after)
         and not any(
             after in words
             for words in (
@@ -1806,7 +1813,8 @@ def _spaced_name_validate(m: re.Match):
 #: What a letter numbers: "bilag A."
 _LETTERED = re.compile(
     r"\b(?:bilag|litra|punkt|pkt\.?|afsnit|opgang|bygning|annex|appendix|section|exhibit"
-    r"|schedule)[ \t\xa0]\Z",
+    r"|schedule|afdeling|afd\.?|plan|hold|gruppe|blok|lejlighed|lokale|fase|trin|model|type"
+    r"|klasse|zone|vitamin|group|block|room|unit|phase|step|class|team)[ \t\xa0]\Z",
     re.IGNORECASE,
 )
 #: The initials that end where a surname starts.
@@ -1818,9 +1826,10 @@ _INITIALS_BEFORE = re.compile(rf"(?<![\w.\-'\u2019])(?:[{_UC}]\.{_HSPACE}?){{1,3
 _INITIALS_APART = re.compile(
     rf"(?<![\w.\-'\u2019])(?:[{_UC}]\.(?:{_HSPACE}|\u200b){{0,3}}){{1,3}}(?:\n{_HSPACE}{{0,3}})?\Z"
 )
-#: A postcode and its town, before its district.
-_TOWN_ENDS = re.compile(
-    rf"\d{{4}}{_HSPACE}{_CAP_WORD}(?:{_HSPACE}{_CAP_WORD})?{_HSPACE}\Z"
+#: A word that leads up to a person or an address.
+_LEADS_UP = re.compile(
+    rf"(?:(?<![\w-])[{_LC}]+|\b(?i:kontakt|ring|adresse|bor|att\.?|contact|call|address)):?"
+    rf"(?:{_HSPACE})+\Z"
 )
 
 
@@ -2505,8 +2514,8 @@ def _component_owners(
     }
     for full in full_names:
         words = full.split()
-        if len(words) < 2 or full.casefold() in tails or _is_nobody(full):
-            continue  # a phrase read as a name spreads no word of it (nyms#114)
+        if len(words) < 2 or full.casefold() in tails:
+            continue
         for w in words:
             key = fold_apostrophes(w.casefold()).strip(".,")
             if _may_be_component(key, nobodys_names):
@@ -2541,6 +2550,7 @@ def known_values_detectors(
     extra_names: Iterable[str] = (),
     score: float = 1.0,
     token_re: re.Pattern = HASH_TOKEN_RE,
+    trades_before_tokens: bool = True,
 ) -> list[Detector]:
     """Detectors for what a project already knows: its values, their name components, its surrogates.
 
@@ -2555,6 +2565,9 @@ def known_values_detectors(
       surrogates are never re-detected as names when pseudonymised text is processed again.
       *token_re* is the shape of the tokens the project's strategy issues
       (``strategy.token_re``), so tokens issued elsewhere are protected too.
+
+    With *trades_before_tokens* a known word that is a trade too ("Smed") is left alone right
+    before a person's token: an earlier run left it there, describing that person.
     """
     recs = list(getattr(records, "records", lambda: records)())
     by_type: dict[str, set[str]] = {}
@@ -2567,7 +2580,13 @@ def known_values_detectors(
         by_type.get("PERSON", set()) | {n for n in extra_names if n and n.strip()}
     ):
         spellings.setdefault(fold_apostrophes(p), []).append(p)
-    persons = [same[0] for same in spellings.values()]
+    declared = {fold_apostrophes(n) for n in extra_names}
+    # a phrase read as a name spreads no word of it (nyms#114), unless someone declared it
+    persons = [
+        same[0]
+        for folded, same in spellings.items()
+        if folded in declared or not _is_nobody(folded)
+    ]
     # a name someone declared is a name, whatever the lists say ("Anne Mobil")
     nobodys = NOBODYS_COMPONENTS - name_words(extra_names)
     shared = shared_components(persons, nobodys_names=nobodys)
@@ -2648,6 +2667,8 @@ def known_values_detectors(
     kind_of = {r.surrogate: r.entity_type for r in recs}
 
     def is_person(text: str, at: int) -> bool:
+        if not trades_before_tokens:
+            return False
         token = token_re.match(text, at) or HASH_TOKEN_RE.match(text, at)
         return bool(token) and kind_of.get(token[0]) == "PERSON"
 

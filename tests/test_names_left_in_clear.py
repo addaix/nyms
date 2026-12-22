@@ -2,6 +2,7 @@
 person's surname (nyms#73, nyms#114, nyms#147, nyms#148, nyms#149)."""
 
 import re
+import time
 
 import pytest
 
@@ -136,6 +137,12 @@ def test_a_name_between_an_association_and_a_street_is_replaced(policy):
             "Modtager\nPeter Jensen\nVestergade 12\n\nModtager betaler.",
             "Modtager betaler.",
         ),
+        (
+            "Grøn Energi\nVestergade 12\n\nKære Grøn Energi,\n\nEnergi er dyrt.",
+            "Energi er dyrt.",
+        ),
+        ("Kære Nykredit,\n\nLån Nykredit\nNr. 1234", "Lån Nykredit"),
+        ("Find den Rette\nStrandvej 12\n\nFind den.", "Find den."),
     ],
 )
 def test_what_is_no_person_above_an_address_spreads_no_word(text, kept):
@@ -168,6 +175,8 @@ def test_a_trade_joined_to_a_surname_is_replaced_whole(name, policy):
         "Der er et Direktør-Møde i morgen.",
         "Senior-Holdet vandt.",
         "Kode MRS-REK her.",
+        "Se Advokat-Sagen og Direktør-Kontrakten.",
+        "En Nurse-Practitioner kom.",
         "Se Advokat-Kontoret i dag.",
     ],
 )
@@ -187,6 +196,33 @@ def test_a_model_still_reads_the_name_a_joined_surname_ends():
 def test_a_joined_surname_known_alone_does_not_cut_a_longer_name():
     outs = _run(["Vi ringede til Bager-Lund i går.", "I dag kom Peter Bager-Lund ind."])
     assert outs[1] == "I dag kom [PERSON_2] ind."
+
+
+@POLICIES
+@pytest.mark.parametrize("title", ["Doktor", "Dr", "Fru", "Advokat", "Nurse"])
+def test_a_joined_surname_does_not_hide_the_surname_alone(title, policy):
+    text = f"Kære {title}-Jensen,\n\nTak for sidst, Jensen."
+    outs = _run([text, "I går talte Jensen med os."], policy=policy)
+    assert not _clear(outs, "Jensen"), outs
+
+
+@POLICIES
+@pytest.mark.parametrize("trade", ["Advokat", "Smed", "Doctor"])
+@pytest.mark.parametrize("post", [(), ("nobody",)])
+def test_a_trade_joined_to_a_known_surname_is_no_person(trade, post, policy):
+    kwargs = {"post_detectors": [_model(*post)]} if post else {}
+    texts = ["Peter Holm kom.", f"Vi så {trade}-Holm i går.", f"Han er {trade} nu."]
+    p = _project(policy, **kwargs)
+    outs = [p.pseudonymise(t).text for t in texts]
+    assert outs[1:] == [f"Vi så {trade}-[PERSON_1] i går.", texts[2]]
+
+
+@POLICIES
+def test_a_known_trade_surname_beside_another_person_is_replaced_with_a_model(policy):
+    p = _project(
+        policy, names=["Jan Bager", "Zorbo Quist"], post_detectors=[_model("nobody")]
+    )
+    assert "Bager" not in p.pseudonymise("Vi så Bager Zorbo i går.").text
 
 
 # ------------------------- an unknown first name beside a known surname, with a model (nyms#148)
@@ -235,6 +271,7 @@ def test_the_model_pass_replaces_a_known_surname_it_was_shown(text, out):
         ("Vi bor på H.C.\nAndersens Boulevard 27 nu", r"H\.C|Andersen|27"),
         ("Vi bor på H.C.\r\nAndersens Boulevard 27 nu", r"H\.C|Andersen|27"),
         ("Kontakt J.\nHolm 3", "J|Holm|3"),
+        ("Han bor hos J.\nHolm 3", "J|Holm|3"),
         ("Bor A.  Strandvej 12", "A|Strandvej"),
         ("Bor A.\tStrandvej 12", "A|Strandvej"),
         ("Bor A.\u200bStrandvej 12", "A|Strandvej"),
@@ -250,6 +287,10 @@ def test_initials_apart_from_their_street_go_with_it(text, words, policy):
     [
         ("Bilag A.\nStrandvejen 4, 2100 København Ø", "Bilag A.\n["),
         ("A.\nStrandvejen 4", "A.\n["),
+        ("- A.  Strandvejen 4", "- A.  ["),
+        ("Vi bor i Aarhus C.\nStrandvejen 4", "Vi bor i Aarhus C.\n["),
+        ("Plan B.\nStrandvejen 4", "Plan B.\n["),
+        ("Vi er i afdeling B.\nStrandvejen 4", "Vi er i afdeling B.\n["),
         ("Se afsnit B.\nStrandvejen 4", "Se afsnit B.\n["),
     ],
 )
@@ -299,3 +340,25 @@ def test_a_phrase_below_a_name_spreads_no_word():
         "Vi fik Budget Godkendt i går.",
     ):
         assert _run([text, later])[1] == later
+
+
+@POLICIES
+@pytest.mark.parametrize(
+    "name", ["Jan Price", "May Garden", "Jan Kors", "Garden Price"]
+)
+def test_a_declared_name_of_everyday_words_covers_its_surname(name, policy):
+    p = _project(policy, names=[name])
+    assert p.pseudonymise(f"{name.split()[1]} ringede.").text == "[PERSON_1] ringede."
+
+
+@POLICIES
+def test_a_found_name_of_everyday_words_covers_its_surname(policy):
+    p = _project(policy)
+    p.pseudonymise("Jan Price kom.")
+    assert p.pseudonymise("Price ringede.").text == "[PERSON_1] ringede."
+
+
+def test_a_greeting_before_many_blanks_is_read_in_linear_time():
+    began = time.process_time()
+    _project().pseudonymise("Kære Peter" + " " * 40_000 + "x")
+    assert time.process_time() - began < 5

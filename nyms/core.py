@@ -378,14 +378,17 @@ class Pseudonymiser:
         )
         return sorted(found)
 
-    def _known(self, extra_names=()) -> list:
+    def _known(self, extra_names=(), *, trades_before_tokens: bool = True) -> list:
         """The known-value detectors, compiled once per table state (the mapping's
         :attr:`signature`), not once per pass: rebuilt only when a record is added or changed."""
         names = tuple(extra_names)
         return self.mapping.memo(
-            ("known", names, self.token_re.pattern),
+            ("known", names, self.token_re.pattern, trades_before_tokens),
             lambda: known_values_detectors(
-                self.mapping, extra_names=names, token_re=self.token_re
+                self.mapping,
+                extra_names=names,
+                token_re=self.token_re,
+                trades_before_tokens=trades_before_tokens,
             ),
         )
 
@@ -482,7 +485,12 @@ class Pseudonymiser:
                     Span.overlaps,
                 )
                 applied = replacements + transformed
-                # what stage 1 left of each: "Holm" of "Anne  Holm"
+                cut = _meeting([s for s, _ in applied], Span.overlaps)
+                # what stage 1 left of each: "Holm" of "Anne  Holm"; never of "Advokat-Holm",
+                # where Holm is known: a trade alone would stand for a person
+                held = [
+                    s for s in held if s.detector != JOINED_NAME_DETECTOR or not cut(s)
+                ]
                 left = _outside_tokens(
                     [s for s in held if not met(s)],
                     text,
@@ -522,7 +530,10 @@ class Pseudonymiser:
             def decide_post():
                 found, kept_here = self._decide(
                     out,
-                    self._known(self.names) + self._containers,
+                    # a token here may be one stage 1 just wrote: a known "Bager" before it
+                    # is replaced
+                    self._known(self.names, trades_before_tokens=False)
+                    + self._containers,
                     raw=post_raw,
                     closed=closed,
                     dated=dated,
@@ -1069,6 +1080,15 @@ class Pseudonymiser:
         if others:
             met = _meeting(others, Span.overlaps)
             raw = [s for s in raw if s.detector != "spaced_name" or not met(s)]
+        # nor is a trade a person where the surname joined to it is known ("Smed-Holm")
+        joined = [s for s in raw if s.detector == JOINED_NAME_DETECTOR]
+        if joined:
+            knows = _meeting(
+                [s for s in raw if s.detector in KNOWN_NAME_DETECTORS],
+                lambda s, k: s.contains(k) and s.length > k.length,
+            )
+            gone = {id(s) for s in joined if knows(s)}
+            raw = [s for s in raw if id(s) not in gone]
         # a run too weak to be replaced never cuts "O'Hara Smith" in two
         elided = [s for s in raw if s.detector == "elided_name"]
         if elided:

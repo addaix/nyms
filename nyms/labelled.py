@@ -82,20 +82,25 @@ _FIRM = re.compile(rf"{_HSPACE}+(?:&{_HSPACE}|{_ORG_SUFFIX}(?!\w))")
 _NEXT_ITEM = re.compile(
     rf"{_HSPACE}*(?:\([^()\n]{{0,60}}\){_HSPACE}*)?(?:[,;/&]|(?:og|and|samt)(?!\w)){_HSPACE}*(?:(?:og|and|samt){_HSPACE}+)?"
 )
-#: A line that may be a name above a line with a number in it, as a street has, or one line
-#: more between them (a role, the initials of the street).
+#: A line that may be a name above a street, Danish or English, with one line more between them
+#: at most (a role, the initials of the street).
 _ABOVE_NUMBER = re.compile(
     rf"^[ \t]*(?P<name>{_CAP_WORD}(?:{_HSPACE}(?:{_PARTICLE}{_HSPACE}){{0,2}}{_WORD}){{1,3}})[ \t]*\n"
-    rf"(?=[ \t]*(?:(?P<street>{_DK_STREET}{_HSPACE}\d)|(?:[^\n\d]{{0,40}}\n)?[^\n\d]{{0,40}}\d))",
+    rf"(?=[ \t]*(?:(?P<street>{_DK_STREET}{_HSPACE}\d)|(?:[^\n\d]{{0,40}}\n)?[ \t]*(?:{_DK_STREET}{_HSPACE}\d|\d{{1,5}}[A-Za-z]?{_HSPACE}{_CAP_WORD})))",
     re.MULTILINE,
 )
 _GREETING = re.compile(
     rf"^[ \t>]*(?i:kære|hej|dear|hi|hello)[ \t]+(?P<name>{_CAP_WORD}(?:{_HSPACE}(?:{_PARTICLE}{_HSPACE}){{0,2}}{_WORD}){{0,3}})"
-    rf"{_HSPACE}*[,!.:]?{_HSPACE}*$",
+    rf"(?:{_HSPACE}*[,!.:])?{_HSPACE}*$",  # one way to read a run of blanks
     re.MULTILINE,
 )
 #: Particles of a name that no association has ("Foreningen af Lejere", "Café de Paris").
-_NAME_PARTICLE = re.compile(r"\s(?:von|van|der|den)\s")
+_NAME_PARTICLE = re.compile(r"\s(?:von|van)\s")
+#: Last words of a firm or a facility that reads as a name ("Grøn Energi", "Smart Parking").
+_FIRM_WORDS = frozenset(
+    "energi energy parking parkering byg byggeri invest consulting group solutions media design"
+    " ejendomme bolig boliger transport service net data finans pension".split()
+)
 _LOWER_WORD = re.compile(r"(?<!\w)[^\W\d_A-Z][^\W\d_]{2,}")
 _NOT_NAME_WORDS = (
     NAME_STOPWORDS
@@ -165,6 +170,7 @@ def _above_an_address(text: str) -> Iterator[re.Match]:
             _may_be_a_name(m["name"])
             and words[0].casefold() not in NOT_GIVEN_NAMES  # "Bager Jensen"
             and not any(w.casefold().endswith(ASSOCIATION_ENDINGS) for w in words)
+            and words[-1].casefold() not in _FIRM_WORDS
             and (
                 words[0] in greeted
                 or any(" ".join(words[i:]) in greeted for i in range(len(words)))
