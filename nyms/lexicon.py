@@ -214,6 +214,8 @@ def _phrases(listing: str) -> frozenset[str]:
 
 #: The name of the detector in :mod:`nyms.labelled`.
 LABELLED_NAME_DETECTOR = "labelled_name"
+#: The detector of a common surname alone (:func:`nyms.detect._listed_surname`).
+LISTED_SURNAME_DETECTOR = "listed_surname"
 
 #: Labels a list of people follows.
 PEOPLE_LABELS = _phrases(

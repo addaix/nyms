@@ -60,6 +60,8 @@ from functools import cached_property
 from types import MappingProxyType
 
 from nyms.detect import (
+    bundled_surnames,
+    _touching,
     phone_readers,
     addresses_below_names,
     HASH_TOKEN_RE,
@@ -69,7 +71,10 @@ from nyms.detect import (
     detect_raw,
     detector_entity_type,
     detector_name,
+    is_listed_surname,
+    PLACED_NAME_YIELDS_TO,
     known_values_detectors,
+    lone_surnames_last,
     normalise_text,
     split_name_above,
     SHARED_NAME_DETECTOR,
@@ -113,6 +118,8 @@ from nyms.lexicon import (
     BESIDE_VALUES as _BESIDE_VALUES,
     BESIDE_VALUES_AND_NAMES as _BESIDE_VALUES_AND_NAMES,
     CONJUNCTIONS as _CONJUNCTIONS,
+    FORM_WORDS,
+    LISTED_SURNAME_DETECTOR,
     NAME_TITLES,
     NOBODYS_COMPONENTS,
     NOT_NAMES,
@@ -412,12 +419,15 @@ class Pseudonymiser:
         # The detectors run once per text (a model detector costs a call): their spans are
         # reused by both passes; only the known-value detectors are rebuilt between passes.
         raw = detect_raw(text, self.detectors, phones=self._phones)
+        raw = [self._as_stored(s, text) for s in raw]
         held: list[Span] = []
         if self.post_detectors:
             # a name read over a wide gap gives way to what is no person (_decide), and the
             # model pass may still find that: "Anne  Holm & Lund" is held for stage 2
-            held = [s for s in raw if s.detector == "spaced_name"]
-            raw = [s for s in raw if s.detector != "spaced_name"]
+            # so is a surname read alone: a model may know the first name before it
+            later = ("spaced_name", LISTED_SURNAME_DETECTOR)
+            held = [s for s in raw if s.detector in later]
+            raw = [s for s in raw if s.detector not in later]
 
         # Pass 1: the detectors plus what the project already knows (its values, the name
         # components of the known parties, its own surrogates); new values enter the mapping.
@@ -755,22 +765,38 @@ class Pseudonymiser:
         }
 
     def _surrogate_for(self, s: Span) -> tuple[str, str]:
-        """:meth:`MappingStore.resolve` for a span. A shared word never turns a value
-        already issued into its genitive: "Thoma", a name of two people, is not what the
-        "Thomas" of "Hr. Thomas" comes from, whose token may be written already."""
+        """:meth:`MappingStore.resolve` for a span. A shared word, or a listed surname
+        alone, never turns a value already issued into its genitive: "Thoma", a name of two
+        people, is not what the "Thomas" of "Hr. Thomas" comes from, whose token may be
+        written already."""
         text = s.value or s.text
         if s.detector == "spaced_name":  # the wide gap is this place's, not the name's
             text = " ".join(text.split())
         if (
-            s.detector == SHARED_NAME_DETECTOR
+            (s.detector == SHARED_NAME_DETECTOR or _is_listed_surname(s))
             and self.mapping.surrogate_of(s.entity_type, text) is None
             and any(
                 self.mapping.surrogate_of(s.entity_type, text + genitive) is not None
-                for genitive in ("s", "'s", "\u2019s")
+                for genitive in _GENITIVES
             )
         ):
             return self.mapping.add(s.entity_type, text), ""
         return self.mapping.resolve(s.entity_type, text)
+
+    def _as_stored(self, s: Span, text: str) -> Span:
+        """*s* with its genitive where that is how the project stores a listed surname:
+        "Jensens" of "Hr. Jensens bil", from before the "s" was left out."""
+        issued = self.mapping.surrogate_of
+        if not _is_listed_surname(s) or issued("PERSON", s.text) is not None:
+            return s
+        for genitive in _GENITIVES:
+            end = s.end + len(genitive)
+            if (
+                text[s.end : end].casefold() == genitive
+                and issued("PERSON", text[s.start : end]) is not None
+            ):
+                return replace(s, end=end, text=text[s.start : end])
+        return s
 
     def _replacements(self, spans: list[Span]) -> list[tuple[Span, str]]:
         out = []
@@ -892,6 +918,51 @@ class Pseudonymiser:
                 for s in raw
                 if s.entity_type != "PERSON" or self.policy.accepts(s) or not cuts(s)
             ]
+        # a surname this policy reads in a longer name is that person's
+        read = [
+            s
+            for s in raw
+            if s.entity_type == "PERSON"
+            and s.detector not in KNOWN_NAME_DETECTORS
+            and self.policy.accepts(s)
+        ]
+        as_read = {id(s) for s in read}
+        raw = lone_surnames_last(raw, lambda s: id(s) in as_read)
+        # and one an earlier text had alone does not cut that name ("Zerlinda Hansen" once
+        # "Hansen" is stored), unless it is a guess ("Ifølge Hansen") or opens with a word of
+        # forms ("Lejeren Hansen"): that word would stand for the person from then on
+        in_name = _touching(
+            [
+                s
+                for s in read
+                if " " in s.text
+                and s.score >= PLACED_NAME_YIELDS_TO
+                and s.text.split()[0].casefold() not in FORM_WORDS
+            ]
+        )
+        in_a_name = [
+            s
+            for s in raw
+            if s.detector in ("known_values", "known_components")
+            and s.entity_type == "PERSON"
+            and (s.value or s.text).casefold() == s.text.casefold()
+            and s.text.casefold() in bundled_surnames()
+            and any(
+                n.length > s.length and n.contains(s) for n in in_name(s.start, s.end)
+            )
+        ]
+        dropped = {id(s) for s in in_a_name}
+        raw = [s for s in raw if id(s) not in dropped]
+        # nor does a run too weak hide a surname that is one by itself ("Zerlinda Hansen"
+        # at the start of a sentence is too weak, "Hansen" is not)
+        lone = [s for s in raw if s.detector == LISTED_SURNAME_DETECTOR]
+        if lone:
+            meets = _meeting(lone, Span.overlaps)
+            raw = [
+                s
+                for s in raw
+                if s.entity_type != "PERSON" or self.policy.accepts(s) or not meets(s)
+            ]
         shared = [
             s
             for s in raw
@@ -951,7 +1022,7 @@ class Pseudonymiser:
         # only at those starting inside it, not at every raw span (nyms#91)
         promotable = [
             s
-            for s in raw
+            for s in [*raw, *in_a_name]  # "Hansen" of a kept "Karen Hansen ApS" too
             if _promotable(s)
             or s.detector == "elided_name"  # surer than the run it stands in
             or s.detector in self._model_names
@@ -1292,6 +1363,15 @@ def _parts_before_their_name(accepted: list[Span], text: str) -> list[Span]:
         ):
             out[i] = replace(s, value=None)
     return out
+
+
+#: What makes a name a genitive.
+_GENITIVES = ("s", "'s", "\u2019s")
+
+
+def _is_listed_surname(s: Span) -> bool:
+    """Whether *s* is a common surname with no first name, for no one known."""
+    return s.entity_type == "PERSON" and s.value is None and is_listed_surname(s.text)
 
 
 #: A month where a date says so: with its year ("In May 2024", "3.-5. May 2024"), or after a

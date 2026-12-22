@@ -41,11 +41,13 @@ from importlib import resources
 from typing import Protocol, runtime_checkable
 
 from nyms.lexicon import (
-    NOT_NAMES,
+    BESIDE_NAMES,
     FORM_WORDS,
+    NOT_NAMES,
     JOB_WORDS,
     LABEL_HEADS,
     LABELLED_NAME_DETECTOR,
+    LISTED_SURNAME_DETECTOR,
     NOBODYS_COMPONENTS,
     NOBODYS_NAMES,
     NOT_GIVEN_NAMES,
@@ -254,7 +256,8 @@ def detect_raw(
             found.extend(d(text))
         found.extend(_unclaimed_phones(text, detectors, readers, found))
         ended = _number_after_name(_end_names(found, text), text)
-        return _placed_names_last(ended)
+        placed = _placed_names_last([_without_genitive(s) for s in ended])
+        return lone_surnames_last(placed)
     finally:
         _PHONE_PASS.reset(token)
 
@@ -325,6 +328,61 @@ def _placed_names_last(found: list[Span]) -> list[Span]:
     ]
 
 
+def lone_surnames_last(
+    found: list[Span],
+    accepts: Callable[[Span], bool] = lambda s: s.score >= PLACED_NAME_YIELDS_TO,
+) -> list[Span]:
+    """*found* without the surnames read alone (:func:`_listed_surname`) that belong to a
+    longer name, there or elsewhere in the text: "Jensens" after "Jan Jensen" is that Jan's,
+    which what the project knows says (:func:`known_value_detectors`). The names that count
+    are those that *accepts* takes."""
+    if not any(s.detector == LISTED_SURNAME_DETECTOR for s in found):
+        return found
+    names = {
+        (s.value or s.text).casefold()
+        for s in found
+        if s.entity_type == "PERSON"
+        and s.detector != LISTED_SURNAME_DETECTOR
+        and accepts(s)
+    }
+    surnames = {w for name in names for w in re.split(r"[\s\-]+", name)[1:]}
+    return [
+        s
+        for s in found
+        if s.detector != LISTED_SURNAME_DETECTOR or s.text.casefold() not in surnames
+    ]
+
+
+def is_listed_surname(name: str) -> bool:
+    """Whether *name* is a common surname (:func:`bundled_surnames`) with no first name.
+
+    >>> [is_listed_surname(n) for n in ("Jensen", "A.B. Jensen", "Jensens", "Mette Jensen")]
+    [True, True, False, False]
+    """
+    return _INITIALS_OPEN.sub("", name).casefold() in bundled_surnames()
+
+
+#: The initials a name opens with: "A.B. " of "A.B. Jensen".
+_INITIALS_OPEN = re.compile(r"\A(?:\w\.\s?)+")
+
+
+def _without_genitive(span: Span) -> Span:
+    """*span* without the genitive of a listed surname with no first name ("Hr. Jensens
+    bil"): stored with it, the name would lose it when "Jensen" is read later."""
+    if span.entity_type != "PERSON" or span.value or span.text[-1:] not in ("s", "S"):
+        return span
+    stem = span.text[:-1].rstrip("'\u2019")
+    if not is_listed_surname(stem):
+        return span
+    return replace(span, end=span.start + len(stem), text=stem)
+
+
+def _initials_of(initials: list[str], given: list[str]) -> bool:
+    """Whether *initials* are those of the names *given*: the first of them first."""
+    letters = [w[0] for w in given]
+    return initials[0] == letters[0] and set(initials) <= set(letters)
+
+
 def _end_names(found: list[Span], text: str) -> list[Span]:
     """*found* with the names ended where something else begins. The longer of two spans that
     overlap wins whole, and what the loser alone covered would stay in clear: here each keeps
@@ -360,6 +418,9 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
         for part in _line_by_line(s, text)
     ]
     found = [_as_on_one_line(s, text) for s in found]
+    # beside the surname, not instead of it: one inside a company nothing hides ("M. Holm" on
+    # the line above it) still has to be found there
+    found += [longer for s in found if (longer := _with_initials(s, text))]
     # a weak name gives way to any of them as it is, and the resolver keeps its words
     sure = [s.entity_type == "PERSON" and s.score >= WEAK_SCORE for s in found]
     names = [part for s, name in zip(found, sure) if name for part in _lines(s)]
@@ -403,6 +464,24 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
             s = replace(s, end=s.start + len(kept), text=kept, score=score, value=None)
         ended.append(_without_label(s))  # the cut may have left one last
     return rest + ended
+
+
+def _with_initials(span: Span, text: str) -> Span | None:
+    """The surname of the one person who has it, with the initials before it when they are
+    that person's: "M. Holm" is Mette Holm where "M." alone would stay in clear."""
+    if not span.value or " " in span.text or " " not in span.value:
+        return None
+    before = _INITIALS_BEFORE.search(text, max(0, span.start - 9), span.start)
+    if not before or not fold_apostrophes(span.value).casefold().endswith(
+        fold_apostrophes(span.text).casefold()
+    ):
+        return None
+    given = [w for w in re.split(r"[\s\-]+", span.value.casefold())[:-1] if w]
+    if not _initials_of(re.findall(r"\w", before[0].casefold()), given):
+        return None
+    if _LETTERED.search(text, max(0, before.start() - 12), before.start()):
+        return None  # "bilag A. Holm ringede"
+    return replace(span, start=before.start(), text=text[before.start() : span.end])
 
 
 def _as_on_one_line(span: Span, text: str) -> Span:
@@ -1520,9 +1599,18 @@ def _elided_name_validate(m: re.Match):
     )
 
 
+def _title_name_validate(m: re.Match):
+    """No name when all that follows the title is another title ("Direktør Hr")."""
+    words = {w.strip(".").casefold() for w in m.group("name").split()}
+    return False if words <= BESIDE_NAMES else None
+
+
 def _heuristic_name_validate(m: re.Match):
     """The heuristic's score for a capitalised run, or ``False``; a run that opens with a
     word that is no given name is :func:`_described_name_validate`'s."""
+    words = {w.casefold() for w in m.group("name").split()}
+    if words <= BESIDE_NAMES | JOB_WORDS and words & BESIDE_NAMES:
+        return False  # "Direktør Hr"
     return False if _described_name_validate(m) else _heuristic_score(m)
 
 
@@ -1539,6 +1627,8 @@ def _described_name_validate(m: re.Match):
     ]
     if not rest or rest[0].casefold() in NAME_STOPWORDS:
         return False
+    if all(w.casefold() in BESIDE_NAMES for w in rest):
+        return False  # "Direktør Hr"
     return _heuristic_score(m)
 
 
@@ -1570,6 +1660,16 @@ def _spaced_name_validate(m: re.Match):
         NAME_STOPWORDS | HEADING_WORDS | NOBODYS_NAMES | NOT_GIVEN_NAMES | STATUS_WORDS
     )
     return False if any(w in no_name for w in words[1:]) else 0.9
+
+
+#: What a letter numbers: "bilag A."
+_LETTERED = re.compile(
+    r"\b(?:bilag|litra|punkt|pkt\.?|afsnit|opgang|bygning|annex|appendix|section|exhibit"
+    r"|schedule)[ \t\xa0]\Z",
+    re.IGNORECASE,
+)
+#: The initials that end where a surname starts.
+_INITIALS_BEFORE = re.compile(rf"(?<![\w.\-'\u2019])(?:[{_UC}]\.{_HSPACE}?){{1,3}}\Z")
 
 
 #: Last words of a company named after someone ("Peter Hansen Auto"): no surname.
@@ -1780,14 +1880,44 @@ def bundled_first_names(*languages: str) -> frozenset[str]:
 
 @lru_cache(maxsize=None)
 def bundled_surnames(*languages: str) -> frozenset[str]:
-    """The bundled surnames (``da``: Statistics Denmark's most common), casefolded. Data for
-    detectors and callers (a ``gazetteer_detector``, a check); no default detector reads them
-    yet: a capitalised word before one is not yet a name (nyms#109).
+    """The bundled surnames (``da``: Statistics Denmark's most common), casefolded. The
+    detector ``listed_surname`` reads one that stands alone (:func:`_listed_surname`).
 
     >>> 'jensen' in bundled_surnames('da')
     True
     """
     return _bundled_names("surnames", languages or ("da",))
+
+
+def _listed_surname(*languages: str) -> Detector:
+    """A common surname with no first name or title before it ("Ifølge Pedersen", "Bager
+    Jensen"). Whatever stands before it stays, an initial too: at the start of a sentence
+    nothing tells "Zerlinda Hansen" from "Yesterday Jensen", and a word taken into a name
+    would stand for that person from then on (nyms#109). No
+    stronger than a guess, so a company, an address or a model's reading wins. Not the
+    company named after someone ("Jensens Bøfhus", "Hansen & Søn").
+
+    >>> d = _listed_surname("da")
+    >>> [s.text for s in d("Bager Jensen kender M. Hansen. Pedersens bil. Jensens Bøfhus.")]
+    ['Jensen', 'Hansen', 'Pedersen']
+    """
+    words = sorted(bundled_surnames(*languages), key=len, reverse=True)
+    alt = "|".join(
+        f"{re.escape(w[0].upper())}(?:{re.escape(w[1:])}|{re.escape(w[1:].upper())})"
+        for w in words
+    )
+    return Detector(
+        LISTED_SURNAME_DETECTOR,
+        "PERSON",
+        re.compile(
+            rf"(?<![\w\-'\u2019&@/.])(?P<name>{alt})"
+            rf"(?=(?:['\u2019]?[sS](?!{_HSPACE}+[{_UC}])|['\u2019](?![{_UC}{_LC}]))?"
+            rf"(?![\w\-'\u2019@/]|\.\w|{_HSPACE}*&|{_HSPACE}+{_ORG_SUFFIX}(?!\w)))"
+        ),
+        0.5,
+        None,
+        "name",
+    )
 
 
 #: "d'Angelo" opens a name as a capital does.
@@ -1995,7 +2125,9 @@ def default_detectors(
             1.0,
         ),
         Detector("org_name", "ORG", _ORG_NAME, 0.9, None, "name"),
-        Detector("title_name", "PERSON", _TITLE_NAME, 0.9, None, "name"),
+        Detector(
+            "title_name", "PERSON", _TITLE_NAME, 0.9, _title_name_validate, "name"
+        ),
         LabelledNames(),
         Detector(
             "spaced_name", "PERSON", _SPACED_NAME, 0.9, _spaced_name_validate, "name"
@@ -2040,6 +2172,8 @@ def default_detectors(
                 short_name_letters=SHORT_NAME_LETTERS,
             )
         )
+        if "da" in languages:
+            detectors.append(_listed_surname("da"))
     names = [n for n in names if n and n.strip()]
     if names:
         # a full name ends with its line: what is below it is a job, a company or a street as
@@ -2151,9 +2285,14 @@ def compound_parts(
     return frozenset(out)
 
 
+#: Initials written together ("H.C.", "a.p").
+_DOTTED = re.compile(r"(?:\w\.)+\w?")
+
+
 def _may_be_component(word: str, nobodys_names: frozenset[str]) -> bool:
     return not (
         len(word) < 3
+        or _DOTTED.fullmatch(word)  # "H.C." is the start of many a name
         or word in NAME_STOPWORDS
         or word in nobodys_names
         or re.fullmatch(_PARTICLE, word)
