@@ -25,15 +25,17 @@ which separators, never a value (:func:`_spelling`). For a file moved or renamed
 without the manifest, a known value comes back spelt as the mapping knows it.
 
 In a Markdown file the same rule reads the targets of links and images, ``src`` and ``href``,
-code spans of one word and URLs (:mod:`nyms.markdown`), percent escapes included: ``scans/hans-jensen.png`` and
-``Hans%20Jensen.pdf`` get tokens and come back as written, and a link to a file of the folder
-still points at it. The rest is text: a name in a code span or block is replaced too, since a
-name in clear costs more than code that does not run. A file whose front matter writes text as
-escapes is left out, as YAML is; a token there (``author: [PERSON_1]``) reads as a YAML list.
-A surrogate with a space in it cannot stand in a link target, so under such a strategy targets
-are read as text. Encodings inside an accepted file (HTML
-entities, percent escapes elsewhere) are not decoded, so what they hide is not seen. Text already shaped like a token in the source
-is taken for one, and is filled in on the way back.
+code spans of one word, URLs and paths (:mod:`nyms.markdown`), percent escapes included. The
+text pass runs first, on every file, as without this; then the names it left in a target get
+tokens (:func:`_pseudonymise_links`), which the way back undoes first (:func:`_undo_links`).
+So a link target can never change what becomes of the rest of a text. A link to a file of the
+folder still points at it, except where a date in the name was moved. The rest is text: a name
+in a code span or block is replaced too, since a name in clear costs more than code that does
+not run. A file whose front matter writes text as escapes is left out, as YAML is; a token
+there (``author: [PERSON_1]``) reads as a YAML list. Under a strategy whose surrogates hold a
+space, targets are read as text only. Encodings elsewhere in an accepted file (HTML entities,
+percent escapes) are not decoded, so what they hide is not seen. Text already shaped like a
+token in the source is taken for one, and is filled in on the way back.
 
 Unicode form is normalised, as for any text, and so are mixed line ends; a file written with "\\r\\n" throughout keeps them. The tree is read twice, so
 that a value first seen in the last file is also replaced in the first: a model detector is
@@ -483,10 +485,15 @@ def _target_findings(
 #: what may stand between the parts of an undone token
 _BETWEEN = re.compile(r"(?:[ _\-.,+'’@]|%20){0,3}")
 
-#: What a token in a link target was before :func:`_pseudonymise_links` put it there: tokens
-#: the text pass had put in, words of the value (``[first, count, case, gaps, encoding]``: a
-#: :data:`Spelling`, then an index of :data:`_ENCODINGS`), and the characters between those.
+#: What a token in a link target was before :func:`_pseudonymise_links` put it there: words of
+#: the value (``[first, count, case, gaps, encoding]``: a :data:`Spelling`, then an index of
+#: :data:`_ENCODINGS`), each followed by the token the text pass had put in for them, if any
+#: (``[..., surrogate]``), and the characters between those.
 Parts = list
+
+
+def _words(value: str) -> set[str]:
+    return {w.casefold() for w in _WORD.findall(value)}
 
 
 def _as_encoded(raw: str, plain: str, original: str) -> list | None:
@@ -498,52 +505,72 @@ def _as_encoded(raw: str, plain: str, original: str) -> list | None:
     return None
 
 
-def _parts_of(raw: str, original: str, p: Pseudonymiser) -> Parts | None:
-    """*raw* (a stretch of the text pass's output) as :data:`Parts` of a token that stands
-    for *original*, or ``None`` when nothing here says it exactly."""
+def _parts_of(
+    target: str, first: int, last: int, original: str, replaced: list[tuple[int, int, str]]
+) -> Parts | None:
+    """``target[first:last]`` (the text pass's output) as :data:`Parts` of a token that stands
+    for *original*, or ``None`` when nothing here says it exactly. *replaced* is what the text
+    pass put in, and what stood there."""
+    inside = [r for r in replaced if first <= r[0] and r[1] <= last]
     parts: Parts = []
-    tokens = [*_any_surrogate(p).findall(raw), None]
-    for bit, token in zip(_any_surrogate(p).split(raw), tokens):
-        plain = _decoded(bit)[0]
-        if not _BETWEEN.fullmatch(bit) and (
-            whole := _as_encoded(bit, plain, original)
-        ):
-            parts += [whole, *([token] if token else [])]
-            continue
-        before = _BETWEEN.match(bit)[0]
-        rest = bit[len(before) :]
+    done = first
+    for start, end, source in [*inside, (last, last, "")]:
+        bit = target[done:start]
+        done = end
+        whole = None if _BETWEEN.fullmatch(bit) else _encoded_part(bit, original)
+        before = "" if whole else _BETWEEN.match(bit)[0]
+        rest = "" if whole else bit[len(before) :]
         after = next(
             rest[k:] for k in range(len(rest) + 1) if _BETWEEN.fullmatch(rest, k)
         )
         words = rest[: len(rest) - len(after)]
-        if before:
-            parts.append(before)
-        if words:
-            part = _as_encoded(words, _decoded(words)[0], original)
-            if part is None:
+        if words and not (whole := _encoded_part(words, original)):
+            return None
+        parts += [part for part in (before, whole, after) if part]
+        if source:
+            token = _as_encoded(source, source, original)
+            if token is None:
                 return None
-            parts.append(part)
-        if after:
-            parts.append(after)
-        if token:
-            parts.append(token)
+            parts.append([*token, target[start:end]])
     return parts
 
 
-def _joined(parts: Parts, original: str, tokens: Collection[str]) -> str | None:
-    """:data:`Parts` as the text they stand for; ``None`` when they do not fit the value, or
-    hold what is no token of the project nor a character that stands between words."""
-    out = ""
+def _encoded_part(raw: str, original: str) -> list | None:
+    return _as_encoded(raw, _decoded(raw)[0], original)
+
+
+def _joined(
+    parts: Parts, original: str, originals: Mapping[str, str], *, as_written: bool = False
+) -> str | None:
+    """:data:`Parts` as the text they stand for: what the text pass had made of it, or with
+    *as_written* what it read. ``None`` when they are not words of the value, each once, with
+    what may stand between them; a token among them must stand for no other word either, so a
+    manifest that somebody changed cannot bring in another name."""
+    out, used = "", set()
+    words = [part for part in parts if not isinstance(part, str)]
+    if not words:
+        return None
     for part in parts:
         if isinstance(part, str):
-            if part not in tokens and not _BETWEEN.fullmatch(part):
+            if not _BETWEEN.fullmatch(part):
                 return None
             out += part
-        else:
-            *how, number = part
-            spelled = _spelled(original, *how)
-            if spelled is None:
+            continue
+        first, count, case, gaps, number, *token = part
+        spelled = _spelled(original, first, count, case, gaps)
+        if spelled is None or (not count and len(words) > 1):
+            return None
+        mine = set(range(first, first + min(count, len(original))))
+        if mine & used:
+            return None
+        used |= mine
+        if token and not as_written:
+            if not _words(originals.get(token[0], "")) <= _words(original):
                 return None
+            if token[0] not in originals:
+                return None
+            out += token[0]
+        else:
             out += _ENCODINGS[number](spelled)
     return out
 
@@ -569,48 +596,84 @@ def _text_pass(result, p: Pseudonymiser, text: str) -> list[tuple[int, int, str]
     return found
 
 
-def _read_target(
-    target: str, p: Pseudonymiser, known: _Known, replaced: list[tuple[int, int, str]]
-) -> list[tuple[int, int, str, str]]:
-    """``(start, end, type, value)`` of each name in *target*, a link target the text pass has
-    been over: percent escapes are read, and the names the text pass *replaced* (in *target*) are
-    read with what stands around them ("Hans_Jensen" is one name, not two)."""
-    read, back, done = "", [], 0  # *target* as it was, and where each character stands now
+def _as_it_was(
+    target: str, replaced: list[tuple[int, int, str]]
+) -> tuple[str, list[int], list[int]]:
+    """*target* before the text pass *replaced* names in it and without its percent escapes,
+    where each character of that starts in the one before the text pass, and where each of
+    those stands in *target* now."""
+    read, back, done = "", [], 0
     for start, end, source in replaced:
         read += target[done:start] + source
         back += [*range(done, start), *[start] * len(source)]
         done = end
     read += target[done:]
     back += range(done, len(target) + 1)
-    plain, at = _decoded(read)
-    inside = {start: end for start, end, _ in replaced}
-    names = []
-    for start, end, entity_type, value in _runs(
-        plain, p, _target_findings(plain, p, known)
+    return (*_decoded(read), back)
+
+
+def _read_target(
+    target: str, p: Pseudonymiser, known: _Known, replaced: list[tuple[int, int, str]]
+) -> list[tuple[int, int, str, str]]:
+    """``(start, end, type, value)`` of each name in *target* as :func:`_as_it_was`, a link
+    target the text pass has been over: percent escapes are read, and the names the text pass
+    *replaced* are read with what stands around them ("Hans_Jensen" is one name, not two)."""
+    plain, *_ = _as_it_was(target, replaced)
+    return _runs(plain, p, _target_findings(plain, p, known))
+
+
+def _surrogate_in_link(p: Pseudonymiser, entity_type: str, value: str) -> tuple[str, str]:
+    """:meth:`MappingStore.resolve` for a name in a link target, except that it leaves what
+    the texts already use as it is: "Mette Holm" in a link does not turn the "Mette Holms" of
+    a text, whose token is written, into a genitive."""
+    known = p.mapping.surrogate_of
+    if known(entity_type, value) is None and any(
+        known(entity_type, value + genitive) is not None for genitive in ("s", "'s", "\u2019s")
     ):
-        _, suffix = p.mapping.resolve(entity_type, value)
+        return p.mapping.add(entity_type, value), ""
+    return p.mapping.resolve(entity_type, value)
+
+
+def _placed(
+    target: str,
+    p: Pseudonymiser,
+    replaced: list[tuple[int, int, str]],
+    names: list[tuple[int, int, str, str]],
+) -> list[tuple[int, int, str, str]]:
+    """*names* (:func:`_read_target`) by where they stand in *target* now, those left out that
+    share a part of a token with something else."""
+    plain, at, back = _as_it_was(target, replaced)
+    inside = {start: end for start, end, _ in replaced}
+    placed = []
+    for start, end, entity_type, value in names:
+        _, suffix = _surrogate_in_link(p, entity_type, value)
         first, stop = back[at[start]], at[start + len(plain[start:end].removesuffix(suffix))]
         last = back[stop - 1]  # where its last character stands
         last = inside.get(last, last + 1)
         if any(first < b and a < last and not first <= a < b <= last for a, b, _ in replaced):
             continue
-        names.append((first, last, entity_type, value))
-    return names
+        placed.append((first, last, entity_type, value))
+    return placed
 
 
 def _pseudonymise_target(
-    target: str, p: Pseudonymiser, names: list[tuple[int, int, str, str]]
+    target: str,
+    p: Pseudonymiser,
+    replaced: list[tuple[int, int, str]],
+    names: list[tuple[int, int, str, str]],
 ) -> tuple[str, list]:
     """*target* with one token for each of its *names*, and ``[offset of the token, parts]``
-    for each. What nothing can bring back exactly stays."""
+    for each that is not one word, the value itself. What nothing can bring back exactly stays."""
     out, done, changes = "", 0, []
-    for first, last, entity_type, value in names:
-        surrogate, _ = p.mapping.resolve(entity_type, value)
+    for first, last, entity_type, value in _placed(target, p, replaced, names):
+        surrogate, _ = _surrogate_in_link(p, entity_type, value)
         raw = target[first:last]
-        if first < done or raw == surrogate:
+        if first < done:
             continue
         original = p.mapping.original(surrogate) or value
-        parts = _parts_of(raw, original, p)
+        if " " not in original and (first, last, original) in replaced:
+            continue
+        parts = _parts_of(target, first, last, original, replaced)
         if parts is None or _joined(parts, original, _originals(p)) != raw:
             continue
         out += target[done:first]
@@ -620,33 +683,41 @@ def _pseudonymise_target(
     return out + target[done:], changes
 
 
-def _pseudonymise_links(result, p: Pseudonymiser) -> tuple[str, dict]:
-    """The text of *result* (what the text pass returned) with tokens for the names it could
-    not read in link targets, and what the way back needs: ``targets``, ``[offset, target,
-    changes]`` of each target this changed, with which :func:`_undo_links` gives the text
-    pass's output back exactly, and ``written``, how it had read names in the targets.
-    Offsets count a line end as one character."""
-    crlf = uses_crlf(result.text)
-    text = result.text.replace("\r\n", "\n") if crlf else result.text
+def _read_links(result, p: Pseudonymiser) -> list[tuple[int, int, list, list]]:
+    """``(start, end, replaced, names)`` of every link target in the text of *result* (what
+    the text pass returned; a line end counts as one character). Nothing new gets a token
+    here: the targets of every file are read with what the texts and file names taught."""
+    text = result.text.replace("\r\n", "\n") if uses_crlf(result.text) else result.text
     if any(" " in surrogate for surrogate in _originals(p)):
-        return result.text, {}
+        return []
     replaced = _text_pass(result, p, text)
     starts = [start for start, *_ in replaced]
     known, read = _known(p), []
-    for start, end, _ in link_targets(text):  # every name first: each new one is a new state
+    for start, end, _ in link_targets(text):
         mine = replaced[bisect_left(starts, start) : bisect_left(starts, end)]
         here = [(a - start, b - start, source) for a, b, source in mine if b <= end]
-        read.append((start, end, mine, _read_target(text[start:end], p, known, here)))
+        read.append((start, end, here, _read_target(text[start:end], p, known, here)))
+    return read
+
+
+def _pseudonymise_links(result, p: Pseudonymiser, read: list) -> tuple[str, dict]:
+    """The text of *result* with tokens for the names it could not read in link targets
+    (*read*, from :func:`_read_links`), and what the way back needs: ``targets``, ``[offset,
+    target, changes]`` of each target this changed, with which :func:`_undo_links` gives the
+    text pass's output back exactly, and ``written``, how it had read names in the targets.
+    Offsets count a line end as one character."""
+    crlf = uses_crlf(result.text)
+    text = result.text.replace("\r\n", "\n") if crlf else result.text
     originals = _originals(p)
     number = {m.start(): i for i, m in enumerate(_any_surrogate(p).finditer(text))}
     out, length, done, targets, written = [], 0, 0, [], []
-    for start, end, mine, names in read:
-        for a, b, source in mine:
-            original = originals[text[a:b]]
+    for start, end, here, names in read:
+        for a, b, source in here:
+            original = originals[text[start + a : start + b]]
             how = _spelling(source, original) if source != original else None
-            if how and a in number:
-                written.append([number[a], *how])
-        target, changes = _pseudonymise_target(text[start:end], p, names)
+            if how and start + a in number:
+                written.append([number[start + a], *how])
+        target, changes = _pseudonymise_target(text[start:end], p, here, names)
         if changes:
             out += [text[done:start], target]
             targets.append([length + start - done, target, changes])
@@ -659,16 +730,24 @@ def _pseudonymise_links(result, p: Pseudonymiser) -> tuple[str, dict]:
     return new.replace("\n", "\r\n") if crlf else new, found
 
 
-def _undo_links(text: str, p: Pseudonymiser, places: list[tuple[int, str, dict]]) -> str:
+def _undo_links(
+    text: str,
+    p: Pseudonymiser,
+    places: list[tuple[int, str, dict]],
+    *,
+    as_written: bool = False,
+) -> str:
     """*text* with the targets at *places* (``(offset, target, {offset: parts})``) as they
-    were before :func:`_pseudonymise_links`."""
+    were before :func:`_pseudonymise_links`, or with *as_written* before the text pass."""
     out, done = [], 0
     originals = _originals(p)
     for at, target, changes in places:
 
         def before(m: re.Match) -> str:
             parts = changes.get(m.start())
-            joined = _joined(parts, originals[m[0]], originals) if parts else None
+            if not parts:
+                return m[0]
+            joined = _joined(parts, originals[m[0]], originals, as_written=as_written)
             return m[0] if joined is None else joined
 
         out += [text[done:at], _any_surrogate(p).sub(before, target)]
@@ -711,7 +790,8 @@ def _reidentify_markdown(text: str, p: Pseudonymiser, *, unchanged=None, recorde
                 if spelled := _spelled(originals[m[0]], *spellings[number]):
                     written[number] = (m[0], spelled)
     else:
-        undone = _undo_links(lines, p, _places_in_edited(lines, recorded))
+        places = _places_in_edited(lines, recorded)
+        undone = _undo_links(lines, p, places, as_written=True)
 
         def without_blanks(m: re.Match) -> str:
             value = originals[m[0]]
@@ -768,11 +848,13 @@ def _checked_parts(parts) -> Parts | None:
     for part in parts if isinstance(parts, list) else ():
         if isinstance(part, str):  # what it may be, _joined() checks
             checked.append(part)
-        elif isinstance(part, list) and len(part) == 5 and type(part[4]) is int:
+        elif isinstance(part, list) and len(part) in (5, 6) and type(part[4]) is int:
             how = _checked(part, numbers=2)
             if how is None or not 0 <= part[4] < len(_ENCODINGS):
                 return None
-            checked.append([*how, part[4]])
+            if not all(isinstance(token, str) for token in part[5:]):
+                return None
+            checked.append([*how, *part[4:]])
         else:
             return None
     return checked or None
@@ -1109,10 +1191,11 @@ def pseudonymise_tree(
     for relative, text in files:
         for stem, _ in _parts(relative):
             _pseudonymise_name(stem, p)
-        if relative.suffix.lower() in MARKDOWN_SUFFIXES:
-            _pseudonymise_links(p.pseudonymise(text), p)
-    planned = []
-    for relative, text in files:
+    # every text and name is final before a link target is: what a target teaches is a new
+    # value, and with it a text could come out otherwise than without the links
+    results = [p.pseudonymise(text) for _, text in files]
+    planned, read = [], []
+    for (relative, _), result in zip(files, results):
         names, spans, spelling = [], 0, []
         for i, (stem, suffix) in enumerate(_parts(relative)):
             new, spellings, n = _pseudonymise_name(stem, p)
@@ -1123,20 +1206,21 @@ def pseudonymise_tree(
                 raise ValueError("a surrogate is not usable in a file name")
             names.append(new + suffix)
             spans += n
-        result, links = p.pseudonymise(text), {}
-        new_text = result.text
-        if relative.suffix.lower() in MARKDOWN_SUFFIXES:
-            new_text, links = _pseudonymise_links(result, p)
-            spans += sum(len(changes) for _, _, changes in links.get("targets", ()))
-        written = {"spelling": spelling, **links}
-        planned.append(
-            (
-                "/".join(names),
-                new_text.encode(),
-                spans + _span_count(result),
-                {k: v for k, v in written.items() if v},
-            )
-        )
+        if relative.suffix.lower() not in MARKDOWN_SUFFIXES:
+            read.append(None)
+        else:
+            read.append(_read_links(result, p))
+        planned.append(("/".join(names), spelling, spans))
+    written = []
+    for (target, spelling, spans), result, links in zip(planned, results, read):
+        new_text, found = result.text, {}
+        if links is not None:
+            new_text, found = _pseudonymise_links(result, p, links)
+            spans += sum(len(changes) for _, _, changes in found.get("targets", ()))
+        how = {k: v for k, v in {"spelling": spelling, **found}.items() if v}
+        spans += _span_count(result)
+        written.append((target, new_text.encode(), spans, how))
+    planned = written
     manifest = {
         "version": MANIFEST_VERSION,
         "files": [

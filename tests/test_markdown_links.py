@@ -1,6 +1,7 @@
 """Names in the link targets and the front matter of a Markdown file (nyms#99)."""
 
 import json
+import re
 
 import pytest
 
@@ -233,3 +234,131 @@ def test_many_links_and_names_are_read_in_time(tmp_path):
     out, back, _ = _run(tmp_path, nym, {"a.md": text})
     assert "quin" not in out["a.md"] and back["a.md"] == text
     assert time.perf_counter() - start < 30
+
+
+def _folder(root, files):
+    for name, text in files.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode())
+    return root
+
+
+def _written(root):
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes().decode()
+        for p in root.rglob("*")
+        if p.is_file() and p.name != MANIFEST_NAME
+    }
+
+
+def _renumbered(text):
+    """*text* with its tokens numbered in the order they stand there."""
+    seen = {}
+    return re.sub(
+        r"\[([A-Z_]+)_\d+\]", lambda m: seen.setdefault(m[0], f"[{m[1]}_{len(seen)}]"), text
+    )
+
+
+@pytest.mark.parametrize(
+    "policy",
+    [Policy(), Policy.strict(), Policy.narrative()],
+    ids=["default", "strict", "narrative"],
+)
+@pytest.mark.parametrize(
+    ("target", "prose"),
+    [
+        ("sager/Hr.%20Bent%20Larsen.pdf", "se Bent%20Larsen.pdf og bent%20larsen"),
+        ("scan/240305.pdf", "Tlf. 24 03 05 12, tlf. 240305 12."),
+        ("scan/010190_1234.pdf", "Ordre 0101901234, sag 010190 1234."),
+        ("scan/20240305.pdf", "Ordre 20240305, build 20240305"),
+        ("sager/Mette%20Holm.pdf", "Mette Holms sag. Se Mette Holms brev."),
+        ("sager/mette_holm.pdf", "Mette Holms sag, Holms sag, Mettes sag"),
+        ("sager/Acme%20ApS.pdf", "Acme ApSs sag og Acme ApS' sag"),
+    ],
+)
+def test_a_link_changes_nothing_in_the_text_of_any_file(tmp_path, policy, target, prose):
+    texts = []
+    for i, link in enumerate((f"[x]({target})", "x")):
+        files = {"a.md": link, "b.md": prose, "c.txt": prose}
+        p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=policy)
+        out = tmp_path / f"out{i}"
+        pseudonymise_tree(_folder(tmp_path / f"in{i}", files), out, pseudonymiser=p)
+        texts.append(_written(out))
+        fresh = Pseudonymiser(
+            "t",
+            store={r.surrogate: r.to_dict() for r in p.mapping.records()},
+            key=b"k" * 32,
+            policy=policy,
+        )
+        reidentify_tree(out, tmp_path / f"back{i}", pseudonymiser=fresh)
+        texts.append(_written(tmp_path / f"back{i}"))
+    with_link, back, without, back_without = texts
+    for name in ("b.md", "c.txt"):
+        assert _renumbered(with_link[name]) == _renumbered(without[name])
+        assert back[name] == back_without[name]
+
+
+@pytest.mark.parametrize(
+    "parts",
+    [
+        ["[PERSON_1]"],
+        [[0, 1, "as is", [], 0, "[PERSON_1]"]],
+        [[0, 2, "as is", [" "], 0], "_", [0, 1, "as is", [], 0, "[PERSON_1]"]],
+        [[0, 0, "as is", [], 0]] * 5,
+        [[0, 1, "as is", [], 0], "_", [0, 1, "as is", [], 0]],
+        [""],
+        ["_"],
+        ["..", "."],
+        [[0, 10**30, "as is", [], 0]],
+        [[-1, 1, "as is", [], 0]],
+        [[0, 1, "as is", [], 0, ["[PERSON_1]"]]],
+        [[0, 1, "as is", [], 0, "[PERSON_9]"]],
+    ],
+)
+@pytest.mark.parametrize("place", ["link", "text"])
+def test_a_changed_manifest_brings_in_no_other_name(tmp_path, parts, place):
+    files = {"a.md": "Mette Holm said so: [a](files/hans_jensen.md)"}
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Mette Holm", "Hans Jensen"])
+    out = tmp_path / "out"
+    pseudonymise_tree(_folder(tmp_path / "in", files), out, pseudonymiser=p)
+    text = (out / "a.md").read_text()
+    path = "files/[PERSON_2].md"
+    assert text == f"[PERSON_1] said so: [a]({path})"
+    manifest = json.loads((out / MANIFEST_NAME).read_text())
+    manifest["files"][0]["targets"] = [
+        [text.index(path), path, [[6, parts]]]
+        if place == "link"
+        else [0, "[PERSON_1]", [[0, [[0, 1, "as is", [], 0, "[PERSON_2]"]]]]]
+    ]
+    (out / MANIFEST_NAME).write_text(json.dumps(manifest))
+    for name, changed in (("same", text), ("edited", text + "\nPS")):
+        (out / "a.md").write_text(changed)
+        reidentify_tree(out, tmp_path / name, pseudonymiser=p)
+        back = (tmp_path / name / "a.md").read_text()
+        assert back.startswith("Mette ") and back.count("Holm") <= 1
+        assert "Mette" not in back[6:] and "Hans" in back
+        assert back.count("Hans") == 1 and back.count("Jensen") <= 1
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "files/Hans_Jensen.pdf",
+        "files/Hans%20Jensen/HANS_JENSEN.pdf",
+        "files/hans-jensen.pdf",
+        "x/HANS JENSEN/a.pdf",
+    ],
+)
+def test_a_link_in_an_edited_or_new_file_comes_back_as_it_was(tmp_path, target):
+    files = {"b.md": f"[t]({target}) end\n"}
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Hans Jensen"])
+    out = tmp_path / "out"
+    pseudonymise_tree(_folder(tmp_path / "in", files), out, pseudonymiser=p)
+    text = (out / "b.md").read_text()
+    assert "ensen" not in text.casefold()
+    (out / "b.md").write_bytes(text.replace("\n", "\r\n").encode())
+    (out / "answer.md").write_text("See " + text + "PS\n")
+    reidentify_tree(out, tmp_path / "back", pseudonymiser=p)
+    assert (tmp_path / "back/b.md").read_bytes().decode() == f"[t]({target}) end\r\n"
+    assert (tmp_path / "back/answer.md").read_text() == f"See [t]({target}) end\nPS\n"

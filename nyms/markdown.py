@@ -37,7 +37,7 @@ _OTHERS = re.compile(
     # `one/word/of_code`, which is mostly a path or a name
     r"|`(?P<code>[^`\s]+)`"
     # [[page|text]]
-    r"|\[\[(?P<wiki>[^\[\]|\n]+)(?=\||\]\])"
+    rf"|\[\[(?P<wiki>(?:[^\[\]|\n]|{_TOKEN})+)(?=\||\]\])"
     # <https://...> and a URL in the text
     rf"|(?P<url>\bhttps?://(?:[^\s<>\"'`()\[\]]|{_TOKEN})+)"
     # a path in the text or in a code block
