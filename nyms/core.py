@@ -69,6 +69,7 @@ from nyms.detect import (
     detector_name,
     known_values_detectors,
     normalise_text,
+    split_name_above,
     SHARED_NAME_DETECTOR,
     _MONTHS_EN,
     uses_crlf,
@@ -383,9 +384,11 @@ class Pseudonymiser:
     # -- the four verbs -------------------------------------------------------
     def detect(self, text: str) -> list[Span]:
         # as pseudonymise() resolves them: a declared name outranks the word lists
-        return resolve_overlaps(
-            detect_raw(normalise_text(text), self.detectors), not_names=self._not_names
+        text = normalise_text(text)
+        found = resolve_overlaps(
+            detect_raw(text, self.detectors), not_names=self._not_names
         )
+        return [part for span in found for part in split_name_above(span, text)]
 
     def pseudonymise(self, text: str) -> Result:
         crlf = uses_crlf(
@@ -861,7 +864,11 @@ class Pseudonymiser:
                 if s.entity_type not in DATE_YIELDING_TYPES
                 or not any(s.overlaps(d) for d in dates)
             ]
-        winners = resolve_overlaps(raw, not_names=self._not_names)
+        winners = [
+            part
+            for w in resolve_overlaps(raw, not_names=self._not_names)
+            for part in split_name_above(w, text)
+        ]
         accepted, rejected = self.policy.split(
             w for w in winners if w.entity_type != SURROGATE_TYPE
         )
@@ -931,6 +938,7 @@ class Pseudonymiser:
                 ],
                 whole_ones=with_shared,
             )
+        accepted = _parts_before_their_name(accepted, text)
         inside = _contained_by(accepted)
         return accepted, [k for k in rejected if not inside(k)]
 
@@ -1177,6 +1185,24 @@ def _settled(first: Span, again: Span) -> Span:
     unless it read a word as one known person's ("Holm" for "Mette Holm") and, now that the
     whole document is known, the word stands for itself ("Hans Holm" is in it too, nyms#119)."""
     return again if first.value is not None and again.value is None else first
+
+
+def _parts_before_their_name(accepted: list[Span], text: str) -> list[Span]:
+    """*accepted* (disjoint, in text order), where a word that stands for a known person
+    right before that person's own full name stands for itself: "Smed Smed Hansen" is not
+    "Smed Hansen Smed Hansen" (nyms#118)."""
+    out = list(accepted)
+    for i, (s, full) in enumerate(zip(accepted, accepted[1:])):
+        if (
+            s.detector == "known_components"
+            and s.value is not None
+            and full.entity_type == s.entity_type
+            and normalise(s.entity_type, full.value or full.text)
+            == normalise(s.entity_type, s.value)
+            and text[s.end : full.start].isspace()
+        ):
+            out[i] = replace(s, value=None)
+    return out
 
 
 #: A month where a date says so: with its year ("In May 2024", "3.-5. May 2024"), or after a
