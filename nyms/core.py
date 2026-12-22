@@ -49,6 +49,7 @@ True
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import re
 import unicodedata
@@ -582,7 +583,7 @@ class Pseudonymiser:
                 if k.detector not in ("known_values", "surrogates", *container_names)
             ]
         forms = self._surface_forms(
-            [*replacements, *post_replacements],
+            [*_placed(replacements, transformed), *post_replacements],
             # the output shows its line ends itself, unless every one was inside a value
             line_end="\r\n" if crlf and "\n" not in out else "\n",
         )
@@ -735,12 +736,17 @@ class Pseudonymiser:
         return out, unread, inner
 
     def _surface_forms(
-        self, replacements: list[tuple[Span, str]], *, line_end: str = "\n"
+        self,
+        replacements: list[tuple[Span, str]],
+        *,
+        line_end: str = "\n",
+        as_found: bool = False,
     ) -> dict[str, list[str]]:
         """``{surrogate: [form, ...]}``: how each occurrence of a value was written, in
         order, for a surrogate whose occurrences were not all written as its stored original
         (``Mette Holm`` once, ``Mette\nHolm`` later: one value, one surrogate). An occurrence
         that stands for the value under another name (a surname alone) gets the original,
+        or with *as_found* that name,
         a genitive its form without the suffix. :meth:`reidentify` uses them only when the
         surrogate occurs as many times as it has forms, so each lines up with its own.
         A form is written with *line_end* where the value had a line break."""
@@ -756,13 +762,30 @@ class Pseudonymiser:
                 else s.text
             )
             same = normalise(s.entity_type, surface) == rec.normalised
-            form = surface.strip() if same else rec.original
+            form = surface.strip() if same or as_found else rec.original
             forms.setdefault(sur, []).append(form.replace("\n", line_end))
         return {
             sur: fs
             for sur, fs in forms.items()
             if any(f != fs[0] for f in fs) or fs[0] != self.mapping.original(sur)
         }
+
+    def written_forms(self, result: Result) -> dict[str, list[str]]:
+        """How each occurrence of a value was written in the text *result* came from, for the
+        surrogates where that is not simply the stored original (:meth:`_surface_forms`), a
+        surname alone as itself; a line end is ``\\n``."""
+        placed = _placed(result.replacements, result.transformed)
+        return self._surface_forms([*placed, *result.post_replacements], as_found=True)
+
+    def as_of(self, relinks: int) -> Pseudonymiser:
+        """This pseudonymiser with the originals its mapping had when it had seen *relinks*
+        relinks (:meth:`MappingStore.as_of`), for putting back a text written then."""
+        then = self.mapping.as_of(relinks)
+        if then is self.mapping:
+            return self
+        other = copy.copy(self)
+        other.mapping = then
+        return other
 
     def _surrogate_for(self, s: Span) -> tuple[str, str]:
         """:meth:`MappingStore.resolve` for a span. A shared word, or a listed surname
@@ -1092,6 +1115,21 @@ class Pseudonymiser:
         accepted = _parts_before_their_name(accepted, text)
         inside = _contained_by(accepted)
         return accepted, [k for k in rejected if not inside(k)]
+
+    def standing(self, text: str) -> list[tuple[int, str]]:
+        """``(offset, surrogate)`` of those :meth:`reidentify` numbers for its *written*."""
+        records = list(self.mapping.records())
+        if not records:
+            return []
+        exact = {r.surrogate for r in records}
+        pattern = _tolerant_pattern(
+            [r.surrogate for r in records], parts=_name_part_index(records)
+        )
+        return [
+            (m.start(), m[0])
+            for m in pattern.finditer(text)
+            if m.lastgroup not in ("titled", "alone") and m[0] in exact
+        ]
 
     def reidentify(
         self,
@@ -1751,6 +1789,20 @@ def _tolerant_pattern(
         rf"(?<![\w])(?:{words_body})"
     ]
     return re.compile("|".join(branches))
+
+
+def _placed(
+    replacements: list[tuple[Span, str]], transformed: list[tuple[Span, str]]
+) -> list[tuple[Span, str]]:
+    """*replacements* with their spans where the surrogates stand in the output of the first
+    stage, which is where the spans of a second stage count."""
+    in_order = sorted(replacements, key=lambda r: r[0].start)
+    return [
+        (replace(span, start=start, end=end), new)
+        for (span, new), (start, end) in zip(
+            in_order, _new_positions(replacements, transformed)
+        )
+    ]
 
 
 def _new_positions(

@@ -94,6 +94,14 @@ def canon(surrogate: str) -> str:
     return re.sub(r"[\s_\-]+", "_", s).strip("_")
 
 
+def _formerly(rows) -> tuple[tuple[int, str], ...]:
+    """The field as stored, or nothing where it is malformed: a value is still restored."""
+    try:
+        return tuple((int(n), str(was)) for n, was in rows or ())
+    except (TypeError, ValueError):
+        return ()
+
+
 @dataclass(frozen=True)
 class Record:
     """One distinct value and its surrogate."""
@@ -105,11 +113,21 @@ class Record:
     strategy: str = ""
     created: float = 0.0
     aliases: tuple[str, ...] = field(default_factory=tuple)
+    #: ``(number, original)`` of each original this one took the place of: the relink's place
+    #: among all of the table's (:attr:`MappingStore.relinks`), and what stood here until then
+    formerly: tuple[tuple[int, str], ...] = ()
 
     def to_dict(self) -> dict:
         d = asdict(self)
         d["aliases"] = list(self.aliases)
+        d["formerly"] = [list(f) for f in self.formerly]
+        if not self.formerly:
+            del d["formerly"]
         return d
+
+    def original_at(self, relinks: int) -> str:
+        """The original when the table had seen *relinks* relinks."""
+        return next((was for n, was in sorted(self.formerly) if n >= relinks), self.original)
 
     @classmethod
     def from_dict(cls, d: dict) -> Record:
@@ -128,6 +146,7 @@ class Record:
             },
             created=float(d.get("created", 0.0)),
             aliases=tuple(d.get("aliases", ())),
+            formerly=_formerly(d.get("formerly")),
         )
         if "\u2019" not in rec.normalised + "".join(rec.aliases):
             return rec
@@ -185,6 +204,7 @@ class MappingStore:
             self._counts = dict(base._counts)
             self._canons = dict(base._canons)
             self._damaged = base._damaged
+            self._relinks = base._relinks
             self._n_loaded = len(overlay)
             # same content, so the same derived values (compiled detectors) hold until it changes
             self._version = base._version
@@ -195,6 +215,9 @@ class MappingStore:
         self._by_value: dict[tuple[str, str], str] = {}
         self._counts: dict[str, int] = {}
         self._canons: dict[str, str] = {}
+        self._relinks = getattr(self, "_relinks", 0)  # never falls, whatever is unreadable
+        # what the table looked like before it was read: a write meanwhile is seen next time
+        size, stamp = len(self._store), self._generation_stamp()
         records, failures = self._read_all()
         for rec in records:
             self._index(rec)
@@ -208,8 +231,7 @@ class MappingStore:
                 stacklevel=2,
             )
         self._damaged = damaged
-        self._n_loaded = len(self._store)
-        self._gen_seen = self._generation_stamp()
+        self._n_loaded, self._gen_seen = size, stamp
         self._version += 1
 
     def _read_all(self) -> tuple[list[Record], dict[str, Exception]]:
@@ -246,7 +268,10 @@ class MappingStore:
         """Tell other processes the table changed (a write that keeps its size shows only here)."""
         self._version += 1
         if self._generation is not None:
-            self._generation.write_text(str(time.time_ns()))
+            # one byte longer each time: two writes within one tick of the clock (some 15 ms
+            # on Windows) leave the same time, but never the same size
+            with self._generation.open("ab") as f:
+                f.write(b".")
             self._gen_seen = self._generation_stamp()
 
     @property
@@ -276,6 +301,7 @@ class MappingStore:
             self._by_value[key] = rec.surrogate
         for a in rec.aliases:
             self._by_value.setdefault((rec.entity_type, a), rec.surrogate)
+        self._note_relinks(rec)
         self._counts[rec.entity_type] = self._counts.get(rec.entity_type, 0) + 1
         self._canons[canon(rec.surrogate)] = rec.surrogate
 
@@ -314,7 +340,17 @@ class MappingStore:
         if surrogate in self._damaged:
             return None
         d = self._store.get(surrogate)
-        return Record.from_dict(d) if d is not None else None
+        if d is None:
+            return None
+        rec = Record.from_dict(d)
+        self._note_relinks(rec)  # another writer's, on a store that does not say it changed
+        return rec
+
+    def _note_relinks(self, rec: Record) -> None:
+        seen = max((n + 1 for n, _ in rec.formerly), default=0)
+        if seen > self._relinks:  # what was derived from the records is out of date too
+            self._relinks = seen
+            self._version += 1
 
     def original(self, surrogate: str) -> str | None:
         rec = self.record(surrogate)
@@ -386,25 +422,56 @@ class MappingStore:
                     return genitive, ""
         return self.add(entity_type, text), ""
 
+    @property
+    def relinks(self) -> int:
+        """How many times a record got another original: what a text is written under, to be
+        given to :meth:`as_of` when its originals are put back."""
+
+        self._refresh_if_changed()
+        return self._relinks
+
+    def as_of(self, relinks: int) -> MappingStore:
+        """This table with the originals it had when it had seen *relinks* relinks (itself
+        when none came after), to put back a text written then; nothing is written through."""
+        if relinks >= self.relinks:
+            return self
+
+        def then():
+            records = {
+                r.surrogate: replace(r, original=r.original_at(relinks)).to_dict()
+                for r in self.records()
+            }
+            return MappingStore(records, strategy=self.strategy)
+
+        return self.memo(("as of", relinks), then)
+
     def _relink(
         self, surrogate: str, entity_type: str, original: str, norm: str
     ) -> None:
         """A known genitive form turned out to have a base form: the base is the original."""
-        rec = self.record(surrogate)
-        if rec is None:
-            return
-        new = Record(
-            surrogate,
-            original,
-            entity_type,
-            norm,
-            rec.strategy,
-            rec.created,
-            tuple(sorted({*rec.aliases, rec.normalised})),
-        )
-        self._store[surrogate] = new.to_dict()
-        self._by_value[(entity_type, norm)] = surrogate
-        self._touch()
+        with self._lock:
+            self._refresh_if_changed()  # so that no two relinks get one number
+            rec = self.record(surrogate)
+            if rec is None:
+                return
+            if rec.normalised == norm:  # another writer was first
+                self._by_value[(entity_type, norm)] = surrogate
+                self._version += 1
+                return
+            new = Record(
+                surrogate,
+                original,
+                entity_type,
+                norm,
+                rec.strategy,
+                rec.created,
+                tuple(sorted({*rec.aliases, rec.normalised})),
+                (*rec.formerly, (self._relinks, rec.original)),
+            )
+            self._store[surrogate] = new.to_dict()
+            self._relinks += 1
+            self._by_value[(entity_type, norm)] = surrogate
+            self._touch()
 
     def add(self, entity_type: str, text: str, *, surrogate: str | None = None) -> str:
         """Create a record for a new value (with a given *surrogate*, or one from the strategy)."""
@@ -472,6 +539,7 @@ class MappingStore:
             rec.strategy,
             rec.created,
             tuple(sorted({*rec.aliases, norm})),
+            rec.formerly,
         )
         self._store[surrogate] = new.to_dict()
         self._by_value[(entity_type, norm)] = surrogate
