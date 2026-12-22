@@ -39,6 +39,7 @@ def _clear(outs, *words):
         ),
         # an unlisted first name, and one that is a month too
         ("Zorbeth Quorndal\nVej 1\n\nKære Zorbeth Quorndal,", ["Zorbeth", "Quorndal"]),
+        ("Til: Zorb Quorndal\nVej 1\n\nHej Zorb Quorndal!", ["Zorb", "Quorndal"]),
         ("Jan Vexholt\nVej 1\n\nKære Jan Vexholt,", ["Vexholt"]),
         (
             "Anne-Marie Vexholt\nVestergade 2\n\nAnne-Marie Vexholt ringede.",

@@ -863,26 +863,22 @@ def split_name_above(span: Span, text: str) -> list[Span]:
     cut = m.group("street").rfind("\n")
     name = m.group("street")[: max(cut, 0)]
     words = [w.casefold() for w in name.split()]
-    named = bool(words) and words[0].split("-")[0] in bundled_first_names()
+    listed = bool(words) and words[0].split("-")[0] in bundled_first_names()
     below = span.start + cut + 1
     street = _DK_ADDRESS.fullmatch(text, below, span.end)
     if (
         len(words) < 2
         # "Jan" is a month and a first name
-        or any(w in NAME_STOPWORDS or w in HEADING_WORDS for w in words[named:])
+        or any(w in NAME_STOPWORDS or w in HEADING_WORDS for w in words[listed:])
         or words[0] in NOT_GIVEN_NAMES
         or words[-1] in NOBODYS_NAMES
         or street is None
         or _dk_address_validate(street) is False
         or (
-            text[text.rfind("\n", 0, span.start) + 1 : span.start].strip(" \t#*-•>")
-            and not named
-        )
-        or (
             words[-1].endswith("s")
             and re.fullmatch(_DK_STREET_SUFFIX, street.group("street"), re.IGNORECASE)
         )
-        or not (named or _greeted(name, text, after=span.end))
+        or not (listed or _greeted(name, text, after=span.end))
     ):
         return [span]
     end = span.start + cut
