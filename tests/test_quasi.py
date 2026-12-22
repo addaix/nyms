@@ -601,3 +601,22 @@ def test_two_dates_widened_into_the_same_range_part_never_overlap():
     out = p.pseudonymise(text).text
     assert "2001" not in out and "March 2021" not in out and "29," not in out, out
     assert p.reidentify(out).text == text, out
+
+
+@pytest.mark.parametrize(
+    "text, parts",
+    [
+        ("3.-5. marts 2024 og 7. april 2024", ["3.-", "marts 2024"]),
+        ("Fra 2013-05-27-17 til January 11-21, 2019.", ["2013", "-17", "-21"]),
+        ("x 2007-01-01-27, 5. juni 1997-16 y", ["2007", "1997", "-16"]),
+    ],
+)
+def test_a_range_part_another_span_holds_never_leaves_the_others_in_clear(text, parts):
+    """nyms#142: the widening takes the free parts of a range, not all or none of them."""
+    from nyms import Pseudonymiser
+    from nyms.policy import Policy
+
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=Policy.narrative())
+    out = p.pseudonymise(text).text
+    assert not any(part in out for part in parts), out
+    assert p.reidentify(out).text == text, out
