@@ -255,6 +255,9 @@ ORGANISATION_ENDINGS = tuple(
     mødet solutions ledelse ledelsen bogholderi praksis ordfører vejleder leder chef""".split()
 )
 
+#: Words of :data:`FORM_WORDS` that are first names too ("May Hansen", "Boy Jensen").
+FORM_WORDS_ALSO_NAMES = frozenset("may boy".split())
+
 #: Everyday words a form may hold where a name is asked for ("Navn: Ikke oplyst", "Signed by:
 #: Both Parties"), or a line under a sign-off ("See Attached"), written by hand for nyms. None
 #: is a name of any frequency; a phrase with one is no name read from its place.

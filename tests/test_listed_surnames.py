@@ -365,3 +365,70 @@ def test_a_stored_surname_is_hidden_in_a_company_that_stays(texts, policy):
 )
 def test_the_word_before_a_stored_surname_is_not_that_person(policy, texts):
     _run("Hr. Jensen ringede.", *texts, policy=policy)
+
+
+KAREN = Detector("model", "PERSON", re.compile("Karen(?! \\[)"), 0.85)
+
+
+@pytest.mark.parametrize("second_stage", [[], [KAREN]])
+@pytest.mark.parametrize("policy", [Policy.narrative(), Policy.identifiers()])
+@pytest.mark.parametrize(
+    ("text", "out"),
+    [
+        ("Vi talte med Karen Hansen ApS i dag.", "Vi talte med [PERSON_2] ApS i dag."),
+        (
+            "Vi talte med O'Hara Hansen ApS i dag.",
+            "Vi talte med [PERSON_2] ApS i dag.",
+        ),
+        (  # only a guess: the word before the surname would be replaced everywhere
+            "Vi talte med Nordisk Hansen ApS i dag.",
+            "Vi talte med Nordisk [PERSON_1] ApS i dag.",
+        ),
+    ],
+)
+def test_the_whole_name_in_a_company_that_stays_is_hidden(
+    text, out, policy, second_stage
+):
+    outs, _ = _run(
+        "Med venlig hilsen\nHansen", text, policy=policy, post_detectors=second_stage
+    )
+    assert outs[1] == out
+
+
+@pytest.mark.parametrize("policy", [Policy(), Policy.strict(), Policy.narrative()])
+@pytest.mark.parametrize("name", ["May Hansen", "Boy Hansen", "May Lund Hansen"])
+def test_a_first_name_that_is_a_word_of_forms_stays_with_its_surname(name, policy):
+    outs, kept = _run(
+        "Med venlig hilsen\nHansen", f"Vi talte med {name} i dag.", policy=policy
+    )
+    assert outs[1] == "Vi talte med [PERSON_2] i dag." and kept == ["Hansen", name]
+
+
+@pytest.mark.parametrize("policy", [Policy(), Policy.strict(), Policy.narrative()])
+@pytest.mark.parametrize("names", [[], ["Zerlinda Lund Quist"]])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Kære Zerlinda Quist",
+        "Vi så Zerlinda Quist i går.",
+        "Zerlinda Quist ringede.",
+        "Vi så Zerlinda Quists bil.",
+    ],
+)
+def test_a_name_without_its_middle_name_is_one_token(text, names, policy):
+    outs, _ = _run("Navn: Zerlinda Lund Quist", text, names=names, policy=policy)
+    assert len(re.findall(r"\[PERSON_\d\]", outs[1])) == 1
+    assert "Zerlinda" not in outs[1] and "Quist" not in outs[1]
+
+
+def test_two_people_whose_short_names_are_the_same_keep_their_tokens():
+    outs, kept = _run(
+        "Navn: Zerlinda Lund Quist\n\nNavn: Zerlinda Bech Quist",
+        "Kære Zerlinda Quist",
+        "Zerlinda Bech Quist kom.",
+    )
+    assert outs == [
+        "Navn: [PERSON_1]\n\nNavn: [PERSON_2]",
+        "Kære [PERSON_3]",
+        "[PERSON_2] kom.",
+    ]

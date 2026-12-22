@@ -119,13 +119,14 @@ from nyms.lexicon import (
     BESIDE_VALUES_AND_NAMES as _BESIDE_VALUES_AND_NAMES,
     CONJUNCTIONS as _CONJUNCTIONS,
     FORM_WORDS,
+    FORM_WORDS_ALSO_NAMES,
     LISTED_SURNAME_DETECTOR,
     NAME_TITLES,
     NOBODYS_COMPONENTS,
     NOT_NAMES,
     name_words,
 )
-from nyms.spans import Span, apply_replacements, resolve_overlaps
+from nyms.spans import WEAK_SCORE, Span, apply_replacements, resolve_overlaps
 from nyms.surrogates import Counter, Strategy
 from nyms.taxonomy import SURROGATE_TYPE, is_special_category, tier_of
 
@@ -935,9 +936,12 @@ class Pseudonymiser:
             [
                 s
                 for s in read
-                if " " in s.text
-                and s.score >= PLACED_NAME_YIELDS_TO
-                and s.text.split()[0].casefold() not in FORM_WORDS
+                if s.score >= PLACED_NAME_YIELDS_TO
+                and len(words := s.text.split()) > 1
+                and (
+                    words[0].casefold() not in FORM_WORDS
+                    or words[0].casefold() in FORM_WORDS_ALSO_NAMES
+                )
             ]
         )
         in_a_name = [
@@ -951,6 +955,14 @@ class Pseudonymiser:
                 n.length > s.length and n.contains(s) for n in in_name(s.start, s.end)
             )
         ]
+        # in a company that is kept, that surname is hidden with the name it ends ("Karen
+        # Hansen ApS"), and alone where the name is only a guess ("Nordisk Hansen ApS")
+        whole_names = {
+            (n.start, n.end): replace(n, score=max(n.score, WEAK_SCORE))
+            for s in in_a_name
+            for n in in_name(s.start, s.end)
+            if n.contains(s) and (n.score >= WEAK_SCORE or n.detector == "elided_name")
+        }
         dropped = {id(s) for s in in_a_name}
         raw = [s for s in raw if id(s) not in dropped]
         # nor does a run too weak hide a surname that is one by itself ("Zerlinda Hansen"
@@ -1022,8 +1034,9 @@ class Pseudonymiser:
         # only at those starting inside it, not at every raw span (nyms#91)
         promotable = [
             s
-            for s in [*raw, *in_a_name]  # "Hansen" of a kept "Karen Hansen ApS" too
+            for s in [*raw, *in_a_name, *whole_names.values()]
             if _promotable(s)
+            or (s.start, s.end) in whole_names
             or s.detector == "elided_name"  # surer than the run it stands in
             or s.detector in self._model_names
             or s.detector in KNOWN_NAME_DETECTORS
