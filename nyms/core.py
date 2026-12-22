@@ -125,7 +125,7 @@ from nyms.lexicon import (
     NOT_NAMES,
     name_words,
 )
-from nyms.spans import Span, apply_replacements, resolve_overlaps
+from nyms.spans import WEAK_SCORE, Span, apply_replacements, resolve_overlaps
 from nyms.surrogates import Counter, Strategy
 from nyms.taxonomy import SURROGATE_TYPE, is_special_category, tier_of
 
@@ -935,9 +935,9 @@ class Pseudonymiser:
             [
                 s
                 for s in read
-                if " " in s.text
-                and s.score >= PLACED_NAME_YIELDS_TO
-                and s.text.split()[0].casefold() not in FORM_WORDS
+                if s.score >= PLACED_NAME_YIELDS_TO
+                and len(words := s.text.split()) > 1
+                and words[0].casefold() not in FORM_WORDS
             ]
         )
         in_a_name = [
@@ -951,6 +951,9 @@ class Pseudonymiser:
                 n.length > s.length and n.contains(s) for n in in_name(s.start, s.end)
             )
         ]
+        # in a company that is kept, that surname is hidden with the name it ends ("Karen
+        # Hansen ApS"), and alone where the name is only a guess ("Nordisk Hansen ApS")
+        whole_names = _names_to_their_surname(in_a_name, in_name, raw)
         dropped = {id(s) for s in in_a_name}
         raw = [s for s in raw if id(s) not in dropped]
         # nor does a run too weak hide a surname that is one by itself ("Zerlinda Hansen"
@@ -1022,8 +1025,9 @@ class Pseudonymiser:
         # only at those starting inside it, not at every raw span (nyms#91)
         promotable = [
             s
-            for s in [*raw, *in_a_name]  # "Hansen" of a kept "Karen Hansen ApS" too
+            for s in [*raw, *in_a_name, *whole_names.values()]
             if _promotable(s)
+            or (s.start, s.end) in whole_names
             or s.detector == "elided_name"  # surer than the run it stands in
             or s.detector in self._model_names
             or s.detector in KNOWN_NAME_DETECTORS
@@ -1362,6 +1366,43 @@ def _parts_before_their_name(accepted: list[Span], text: str) -> list[Span]:
             and text[s.end : full.start].isspace()
         ):
             out[i] = replace(s, value=None)
+    return out
+
+
+def _names_to_their_surname(
+    surnames: list[Span],
+    names_around: Callable[[int, int], Iterable[Span]],
+    raw: list[Span],
+) -> dict[tuple[int, int], Span]:
+    """The sure names around *surnames*, by place, each ended after the surnames that
+    follow each other in it: "Karen Hansen" of "Karen Hansen Holding ApS", whose "Holding" is
+    no one's name."""
+    if not surnames:
+        return {}
+    listed = bundled_surnames()
+    ends = _touching(
+        surnames
+        + [
+            s for s in raw if s.entity_type == "PERSON" and s.text.casefold() in listed
+        ]
+    )
+    out = {}
+    for s in surnames:
+        for n in names_around(s.start, s.end):
+            sure = n.score >= WEAK_SCORE or n.detector == "elided_name"
+            if sure and n.contains(s):
+                inside = [e for e in ends(n.start, n.end) if n.contains(e)]
+                end = 0
+                for e in sorted(inside, key=lambda e: e.start):
+                    if end and n.text[end - n.start : e.start - n.start].strip(" -"):
+                        break
+                    end = max(end, e.end)
+                out[n.start, end] = replace(
+                    n,
+                    end=end,
+                    text=n.text[: end - n.start],
+                    score=max(n.score, WEAK_SCORE),
+                )
     return out
 
 

@@ -365,3 +365,110 @@ def test_a_stored_surname_is_hidden_in_a_company_that_stays(texts, policy):
 )
 def test_the_word_before_a_stored_surname_is_not_that_person(policy, texts):
     _run("Hr. Jensen ringede.", *texts, policy=policy)
+
+
+KAREN = Detector("model", "PERSON", re.compile("Karen(?! \\[)"), 0.85)
+
+
+@pytest.mark.parametrize("second_stage", [[], [KAREN]])
+@pytest.mark.parametrize("policy", [Policy.narrative(), Policy.identifiers()])
+@pytest.mark.parametrize(
+    ("text", "out"),
+    [
+        ("Vi talte med Karen Hansen ApS i dag.", "Vi talte med [PERSON_2] ApS i dag."),
+        (
+            "Vi talte med O'Hara Hansen ApS i dag.",
+            "Vi talte med [PERSON_2] ApS i dag.",
+        ),
+        (  # only a guess: the word before the surname would be replaced everywhere
+            "Vi talte med Nordisk Hansen ApS i dag.",
+            "Vi talte med Nordisk [PERSON_1] ApS i dag.",
+        ),
+    ],
+)
+def test_the_whole_name_in_a_company_that_stays_is_hidden(
+    text, out, policy, second_stage
+):
+    outs, _ = _run(
+        "Med venlig hilsen\nHansen", text, policy=policy, post_detectors=second_stage
+    )
+    assert outs[1] == out
+
+
+def test_a_month_that_was_read_as_a_first_name_comes_back_as_it_was():
+    _run(
+        "Med venlig hilsen\nHansen",
+        "Vi talte med May Hansen i dag.",
+        "May 2024 was cold.",
+    )
+
+
+@pytest.mark.parametrize("policy", [Policy.narrative(), Policy.identifiers()])
+@pytest.mark.parametrize("word", ["Holding", "Invest", "Transport"])
+def test_the_word_of_a_company_is_no_part_of_the_name_in_it(word, policy):
+    outs, kept = _run(
+        "Med venlig hilsen\nHansen",
+        f"Vi talte med Karen Hansen {word} ApS i dag.",
+        f"Nordisk {word} ApS betalte. {word} er solgt.",
+        policy=policy,
+    )
+    assert outs[1] == f"Vi talte med [PERSON_2] {word} ApS i dag."
+    assert kept == ["Hansen", "Karen Hansen"]
+
+
+@pytest.mark.parametrize("policy", [Policy(), Policy.strict(), Policy.narrative()])
+@pytest.mark.parametrize("names", [[], ["Zerlinda Lund Quist"]])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Kære Zerlinda Quist",
+        "Vi så Zerlinda Quist i går.",
+        "Zerlinda Quist ringede.",
+        "Vi så Zerlinda Quists bil.",
+    ],
+)
+def test_a_name_without_its_middle_name_is_one_token(text, names, policy):
+    outs, _ = _run("Navn: Zerlinda Lund Quist", text, names=names, policy=policy)
+    assert len(re.findall(r"\[PERSON_\d\]", outs[1])) == 1
+    assert "Zerlinda" not in outs[1] and "Quist" not in outs[1]
+
+
+def test_two_people_whose_short_names_are_the_same_keep_their_tokens():
+    outs, _ = _run(
+        "Navn: Zerlinda Lund Quist\n\nNavn: Zerlinda Bech Quist",
+        "Kære Zerlinda Quist",
+        "Zerlinda Bech Quist kom.",
+    )
+    assert "Zerlinda" not in outs[1] and "Quist" not in outs[1]
+    assert not {"[PERSON_1]", "[PERSON_2]"} & set(re.findall(r"\[\w+\]", outs[1]))
+    assert outs[2] == "[PERSON_2] kom."
+
+
+@pytest.mark.parametrize("policy", [Policy(), Policy.strict(), Policy.narrative()])
+@pytest.mark.parametrize(
+    "name", ["Abdirizak Warsame Holm", "Tarik Abdirizak Warsame", "Zerlinda Quist Holm"]
+)
+def test_a_short_form_does_not_cut_the_longer_name_of_someone_else(name, policy):
+    known = ["Abdirizak Mohamed Warsame", "Abdirizak Farah", "Hodan Warsame"]
+    known += ["Zerlinda Lund Quist", "Zerlinda Bech Quist"]
+    (out,), _ = _run(f"Vi talte med {name} i dag.", names=known, policy=policy)
+    assert re.fullmatch(r"Vi talte med \[PERSON_\d\] i dag\.", out)
+
+
+@pytest.mark.parametrize("policy", [Policy(), Policy.strict(), Policy.narrative()])
+def test_a_second_stage_still_sees_a_longer_name_of_shared_words(policy):
+    name = "Abdirizak Warsame Holm"
+    model = Detector("model", "PERSON", re.compile(name), 0.85)
+    known = ["Abdirizak Mohamed Warsame", "Abdirizak Farah", "Hodan Warsame"]
+    (out,), _ = _run(f"Kære {name}", names=known, policy=policy, post_detectors=[model])
+    assert out == "Kære [PERSON_1]"
+
+
+def test_a_company_word_between_two_surnames_is_no_part_of_a_name():
+    outs, _ = _run(
+        "Med venlig hilsen\nHansen",
+        "Vi talte med Karen Hansen Holding Jensen ApS i dag.",
+        "Nordisk Holding ApS betalte.",
+        policy=Policy.narrative(),
+    )
+    assert outs[2] == "Nordisk Holding ApS betalte."
