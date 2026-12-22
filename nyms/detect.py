@@ -55,7 +55,7 @@ from nyms.lexicon import (
     fold_apostrophes,
     name_words,
 )
-from nyms.spans import WEAK_SCORE, Span, resolve_overlaps
+from nyms.spans import WEAK_SCORE, Span, default_priority, resolve_overlaps
 from nyms.taxonomy import SURROGATE_TYPE
 
 Validator = Callable[[re.Match], "float | bool | None"]
@@ -434,25 +434,27 @@ def _cut_below_declared(span: Span, ends: list[int], text: str) -> list[Span]:
         end = max(span.end, run.end("name") if run else 0)
         below = text[start:end]
         if not re.search(r"\s", below):
-            if not _may_go_on(below, text, parts[-1].start, end):
+            if not _may_go_on(below, text, parts[-1].start, start):
                 return parts
             span = replace(span, score=min(span.score, SINGLE_WORD_SCORE))
         span = replace(span, start=start, end=end, text=below, value=None)
     return [s for s in (*parts, span) if s.text]
 
 
-def _may_go_on(word: str, text: str, name: int, end: int) -> bool:
-    """Whether *word*, alone below the line of a declared name (*name* is where that starts,
-    *end* where the word ends), may be one more word of a name. Not where that line is
-    nothing but the name, or a greeting and the name ("Kære Anne Holm", then "Jeg skriver"),
-    unless the word is a listed name; and never an everyday word."""
+def _may_go_on(word: str, text: str, name: int, start: int) -> bool:
+    """Whether *word* at *start*, alone below the line of a declared name that starts at
+    *name*, may be one more word of a name. Not an everyday word, and not the first word of a
+    sentence below a line that is nothing but the name, or a greeting and the name ("Kære
+    Anne Holm", then "Jeg skriver"), unless it is a listed name."""
+    alone = _LINE_END.match(text, start + len(word))
     word = word.casefold()
     if word in bundled_first_names() or word in bundled_surnames():
         return True
     if word in NAME_STOPWORDS | HEADING_WORDS | JOB_WORDS | NOT_NAMES | FORM_WORDS:
         return False
     before = text[text.rfind("\n", 0, name) + 1 : name]
-    return bool(before.strip(" \t>*_#|•-")) and not _LETTER_WORDS.match(before)
+    in_prose = before.strip(" \t>*_#|•-") and not _LETTER_WORDS.match(before)
+    return bool(alone or in_prose)
 
 
 def _without_label(span: Span) -> Span:
@@ -790,25 +792,39 @@ def _street_below_names(
     return below if pos >= end else None
 
 
-def streets_below_known_names(found: list[Span], text: str) -> list[Span]:
-    """*found* with every address that took in the end of a known name on the line above it
-    ("Trimbolt\\nAnne Bergs Allé 143") started at its street: the name wins, and what it
-    leaves of such an address would keep its number in clear. A name read on into that street
-    ends at its line."""
+def addresses_below_names(found: list[Span], text: str) -> list[Span]:
+    """*found* with every address that took in the end of a name on a line above its street
+    ("Trimbolt\\nAnne Bergs Allé 143", "Friis\\nCEO\\nNørre Allé 14") started at the line
+    below that name, where the name is known or is the span that wins: what a winner leaves of
+    an address is dropped, and its number would stay in clear. A name read on over that line
+    ends there."""
     names = [
-        s
-        for s in found
-        if s.entity_type == "PERSON" and s.detector in ("known_names", "known_values")
+        s for s in found if s.entity_type == "PERSON" and s.score >= WEAK_SCORE
     ]
     if not names:
         return found
     names_at = _touching(names)
+    known_at = _touching(
+        [s for s in names if s.detector in ("known_names", "known_values")]
+    )
     streets: set[int] = set()
+
+    def below_winner(s: Span) -> int | None:
+        m = _DK_ADDRESS.match(text, s.start)
+        ends = [
+            line.end()
+            for n in names_at(s.start, s.start + 1)
+            if n.start <= s.start < n.end
+            and default_priority(n) < default_priority(s)
+            and (line := _LINE_END.match(text, n.end))
+        ]
+        ends = [end for end in ends if m and end < m.end("street")]
+        return max(ends, default=None)
 
     def from_street(s: Span) -> Span:
         if s.entity_type != "ADDRESS" or "\n" not in s.text:
             return s
-        below = _street_below_names(s, text, names_at)
+        below = _street_below_names(s, text, known_at) or below_winner(s)
         if not below:
             return s
         streets.add(below)
@@ -828,14 +844,23 @@ def streets_below_known_names(found: list[Span], text: str) -> list[Span]:
 
 def _number_after_name(found: list[Span], text: str) -> list[Span]:
     """*found*, where a Danish phone number or CPR number too plain to be sure of ("23456789",
-    "010190 1234") is one when it stands right after a full name (nyms#105)."""
-    ends = {
-        s.end
-        for s in found
-        if s.entity_type == "PERSON"
-        and s.score >= WEAK_SCORE
-        and len(s.text.split()) > 1
-    }
+    "010190 1234") is one when it stands right after a full name (nyms#105), or after that
+    and up to three more capitalised words: the job, the firm or the town of a signature
+    ("Anne Holm\\nDirektør\\n23456789")."""
+    ends = set()
+    for s in found:
+        if s.entity_type != "PERSON" or s.score < WEAK_SCORE:
+            continue
+        if len(s.text.split()) < 2:
+            continue
+        ends.add(s.end)
+        end = s.end
+        for _ in range(3):
+            word = _NAME_STEP_RE.match(text, end)
+            if not word:
+                break
+            end = word.end()
+            ends.add(end)
 
     def sure(s: Span) -> Span:
         if s.score >= WEAK_SCORE or s.detector not in ("dk_phone", "cpr"):
@@ -850,7 +875,7 @@ def _number_after_name(found: list[Span], text: str) -> list[Span]:
 
 def detect(text: str, detectors: Iterable[DetectorLike] | None = None) -> list[Span]:
     """Run *detectors* (default: :func:`default_detectors`) and resolve overlaps."""
-    found = resolve_overlaps(detect_raw(text, detectors))
+    found = resolve_overlaps(addresses_below_names(detect_raw(text, detectors), text))
     return [part for span in found for part in split_name_above(span, text)]
 
 
@@ -1600,7 +1625,15 @@ def _is_addressee(
     """Whether *text* has a person's name from *start* to the end of its line, and from
     *below*, the start of the next line, to *end* a street of its own. With *is_name* the
     line was read as a name already, from its place."""
-    words = [w.casefold() for w in text[start : below - 1].split()]
+    written = text[start : below - 1].split()
+    # "der" of "Rasmus van der Berg" is no word of a sentence
+    particles = {
+        i
+        for i, (word, after) in enumerate(zip(written, written[1:]))
+        if re.fullmatch(_PARTICLE, word)
+        and (after[0].isupper() or re.fullmatch(_PARTICLE, after))
+    }
+    words = [w.casefold() for i, w in enumerate(written) if i not in particles]
     listed = bool(words) and words[0].split("-")[0] in bundled_first_names()
     street = _DK_ADDRESS.fullmatch(text, below, end)
     before = text[text.rfind("\n", 0, start) + 1 : start].strip(" \t#*-•>")
@@ -1671,6 +1704,9 @@ _LABEL_AFTER = re.compile(
 )
 #: Between a name and the number after it: a blank, a comma, a line break.
 _NAME_GAP = re.compile(r"(?:[,:]?[ \t\xa0]{1,2}|[ \t]?\n)$")
+#: Nothing more on the line, and its end.
+_LINE_END = re.compile(r"[ \t\xa0,]*(?:\n|\Z)")
+_NAME_STEP_RE = re.compile(_NAME_STEP)
 #: What a listed first name alone scores.
 SINGLE_WORD_SCORE = 0.85
 

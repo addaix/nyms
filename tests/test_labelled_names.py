@@ -272,6 +272,70 @@ def test_the_street_below_a_name_known_in_two_parts_keeps_its_number():
     assert "159" not in out and "Skolevej" not in out
 
 
+JOBS = ["Direktør", "CEO", "Projektleder", "HR", "Salg", "Partner"]
+
+
+@pytest.mark.parametrize("number", ["010190 1234", "23456789"])
+@pytest.mark.parametrize("job", JOBS)
+@pytest.mark.parametrize("names", [["Anne Holm"], []])
+def test_a_number_below_a_name_and_a_job_is_hidden(names, job, number):
+    text = f"Mvh\nAnne Holm\n{job}\n{number}"
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=names)
+    out = ps.pseudonymise(text).text
+    assert number not in out and ps.reidentify(out).text == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ole Holm Jensen Partner\n010190 1234",
+        "Mette Jensen Partner 23456789",
+        "Ole Holm Jensen Leder, 23456789",
+        "Hr. Anne Holm\nArbejde 23456789",
+    ],
+)
+def test_a_number_after_a_name_and_its_job_is_hidden(text):
+    out, _ = _round_trip(text)
+    assert not any(c.isdigit() for c in out.replace("_1", "")), out
+
+
+@pytest.mark.parametrize("above", ["Med venlig hilsen\n", "Navn: ", "Kontaktperson:\n"])
+@pytest.mark.parametrize(
+    "name", ["Rasmus van der Berg", "Zerlinda van der Quist", "Ursula von der Lund"]
+)
+@pytest.mark.parametrize("policy", [Policy(), Policy.strict(), Policy.narrative()])
+def test_the_street_below_a_name_with_particles_keeps_its_number(above, name, policy):
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, policy=policy)
+    out = ps.pseudonymise(f"{above}{name}\nVestergade 12").text
+    assert out == f"{above}[PERSON_1]\n[ADDRESS_1]"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Navn: Zerlinda Møller-Vejrup Friis\n\nZerlinda Møller-Vejrup Friis\nCEO\nNørre Allé 14",
+        "Ayodele Fatima Vexholt Lund\nFormand\nNørre Allé 144\n\nMvh\nAyodele Fatima Vexholt Lund",
+        "Med venlig hilsen\nZerlinda Møller-Vejrup Friis\nCEO\nNørre Allé 14",
+    ],
+)
+def test_a_job_between_a_name_and_its_street_leaves_no_number(text):
+    out, _ = _round_trip(text)
+    assert "14" not in out and "Friis" not in out and "Lund" not in out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Navn\tTelefon\nAnne Holm\nTrimbolt",
+        "Mvh\nAnne Holm\nQuist",
+        "Kære Anne Holm\nTrimbolt\n",
+    ],
+)
+def test_a_word_that_is_the_line_below_a_declared_name_is_a_name(text):
+    (out,) = _declared(["Anne Holm"], text)
+    assert "Trimbolt" not in out and "Quist" not in out
+
+
 def test_a_declared_name_first_seen_over_a_line_break_is_stored_on_one_line():
     ps = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Bo Smith"])
     ps.pseudonymise("Sagen mod Bo\nSmith er slut.")
