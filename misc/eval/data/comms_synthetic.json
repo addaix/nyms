@@ -964,10 +964,10 @@
   "id": "m057",
   "channel": "email",
   "lang": "en",
-  "text": "Thanks for the update. Ms Thorvaldsen will join the call on Monday.",
+  "text": "Thanks for the update. Ms Larsen will join the call on Monday.",
   "sensitive": [
    {
-    "text": "Thorvaldsen",
+    "text": "Larsen",
     "type": "PERSON"
    }
   ],
