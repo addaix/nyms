@@ -144,3 +144,44 @@ def test_an_unknown_double_surname_that_opens_with_a_trade_is_not_cut():
 def test_a_role_or_an_association_above_an_address_is_nobodys_name(text):
     outs = _run([text])  # comes back exactly
     assert re.search("Udlejer udlejer|boet i Boligforeningen siden", outs[0])
+
+
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+@pytest.mark.parametrize(
+    "texts, words",
+    [
+        (["Mette D'Angelo kom.", "D'Angelo ringede."], "Mette|Angelo"),
+        (["Vi talte med Zorb O'Brien i dag."], "Zorb|Brien"),
+        (["Hr. O'Brien kom.", "O'Briens bil."], "Brien"),
+        (["Fru O\u2019Brien kom.", "O'Brien\u2019s bil."], "Brien"),
+        (["METTE O'BRIEN"], "METTE|BRIEN"),
+        (["Mette Holm-O'Brien kom."], "Mette|Holm|Brien"),
+        (["Mette d'Angelo kom."], "Mette|Angelo"),
+    ],
+)
+def test_a_surname_with_an_elided_prefix_is_replaced(texts, words, policy):
+    """nyms#91: "Mette D'Angelo" left "D'Angelo" in clear."""
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=getattr(Policy, policy)())
+    for text in texts:
+        out = p.pseudonymise(text).text
+        assert not re.search(words, out), out
+        assert p.reidentify(out).text.endswith(text[-6:])
+    assert p.reidentify(p.pseudonymise(texts[0]).text).text == texts[0]
+
+
+def test_both_apostrophes_are_one_name():
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Mette O'Brien"])
+    text = "Mette O\u2019Brien kom. Mette O'Brien gik."
+    out = p.pseudonymise(text).text
+    assert out == "[PERSON_1] kom. [PERSON_1] gik."
+    assert p.reidentify(out).text == text
+    assert p.pseudonymise("O\u2019Brien ringede.").text == "[PERSON_1] ringede."
+
+
+def test_a_store_written_with_the_other_apostrophe_keeps_its_token():
+    store = {}
+    p = Pseudonymiser("t", store=store, key=b"k" * 32)
+    token = p.mapping.add("PERSON", "Mette O\u2019Brien")
+    store[token] = {**store[token], "normalised": "mette o\u2019brien"}  # as before
+    q = Pseudonymiser("t", store=store, key=b"k" * 32)
+    assert q.pseudonymise("Mette O'Brien kom.").text == f"{token} kom."

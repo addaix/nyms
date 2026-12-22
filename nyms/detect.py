@@ -39,7 +39,13 @@ from functools import lru_cache
 from importlib import resources
 from typing import Protocol, runtime_checkable
 
-from nyms.lexicon import LABEL_HEADS, NOBODYS_NAMES, NOT_GIVEN_NAMES, name_words
+from nyms.lexicon import (
+    LABEL_HEADS,
+    NOBODYS_NAMES,
+    NOT_GIVEN_NAMES,
+    fold_apostrophes,
+    name_words,
+)
 from nyms.spans import Span, resolve_overlaps
 from nyms.taxonomy import SURROGATE_TYPE
 
@@ -444,8 +450,11 @@ _LC = re.escape(_latin_letters("Ll"))
 
 #: A capitalised word (``Jensen``, ``Anne-Marie``) or an all-capitals one (``JENSEN``), as in
 #: headings; a single capital letter is not a word (so ``N`` in ``København N`` is a suffix).
+#: Either half may open with an elided prefix (``O'Brien``, ``d'Angelo``, ``Holm-O'Brien``).
+_ELIDED = r"(?:[ODLdl]['\u2019])?"
 _CAP_WORD = (
-    rf"(?:[{_UC}][{_LC}]+(?:-[{_UC}][{_LC}]+)?|[{_UC}]{{2,}}(?:-[{_UC}]{{2,}})?)"
+    rf"(?:{_ELIDED}[{_UC}][{_LC}]+(?:-{_ELIDED}[{_UC}][{_LC}]+)?"
+    rf"|{_ELIDED}[{_UC}]{{2,}}(?:-{_ELIDED}[{_UC}]{{2,}})?)"
 )
 #: White space inside a line (a space, a no-break space, a tab), never a line break.
 _HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
@@ -1029,7 +1038,9 @@ def gazetteer_detector(
     >>> [s.text for s in d('Rasmus Jensens bil, og Rasmus selv.')]
     ['Rasmus Jensens', 'Rasmus']
     """
-    alts = sorted({n.strip() for n in names if n.strip()}, key=len, reverse=True)
+    alts = sorted(
+        {fold_apostrophes(n.strip()) for n in names if n.strip()}, key=len, reverse=True
+    )
     if not alts:
         return Detector(name, entity_type, re.compile(r"(?!x)x"), score)
     # a short name is matched in Title Case only, and only before a capitalised word or a
@@ -1037,7 +1048,8 @@ def gazetteer_detector(
     # HANSEN" left in clear), so it must not match at all
     short = [n for n in alts if len(n) <= short_name_letters]
     alts = [n for n in alts if len(n) > short_name_letters]
-    alt = "|".join(re.escape(n) for n in alts) or r"(?!x)x"
+    # "O'Brien" is found as "O\u2019Brien" too, the way word processors write it
+    alt = "|".join(re.escape(n) for n in alts).replace("'", "['\u2019]") or r"(?!x)x"
     short_alt = ""
     if short:
         titled = sorted({n[:1].upper() + n[1:].lower() for n in short})
@@ -1452,12 +1464,15 @@ def known_values_detectors(
     # that value, not for a longer name that shares it: the same text, the same token
     lone = {p.casefold(): p for p in persons if len(p.split()) == 1}
     components = {k: lone.get(k, v) for k, v in components.items()}
+    by_word = {fold_apostrophes(k): v for k, v in components.items()}
+    as_shared = {fold_apostrophes(k) for k in shared}
 
     def value_of_component(text: str) -> str | None:
-        word = text.casefold()  # a name may itself end in "s": the word as it is first
-        if word in shared:
+        # a name may itself end in "s": the word as it is first
+        word = fold_apostrophes(text.casefold())
+        if word in as_shared:
             return None  # it stands for itself
-        return components.get(word, components.get(re.sub(r"(?:'s|’s|s)$", "", word)))
+        return by_word.get(word, by_word.get(re.sub(r"(?:'s|s)$", "", word)))
 
     # a word that is no given name ("Smed", "Familien") stands for its person only when no
     # capitalised word follows it: before one, it describes that name ("Familien Jensen").

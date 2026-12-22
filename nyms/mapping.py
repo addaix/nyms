@@ -44,10 +44,11 @@ import re
 import threading
 import time
 from collections.abc import Mapping, Iterator, MutableMapping
-from dataclasses import dataclass, asdict, field
+from dataclasses import dataclass, asdict, field, replace
 from functools import partial
 from pathlib import Path
 
+from nyms.lexicon import fold_apostrophes
 from nyms.surrogates import Counter, Strategy
 
 _DIGIT_TYPES = frozenset({"CPR", "CVR", "PHONE", "BANK_ACCOUNT"})
@@ -73,7 +74,8 @@ def normalise(entity_type: str, text: str) -> str:
         return re.sub(r"[^0-9A-Za-z/]", "", text).upper()
     if entity_type in _LOWER_TYPES:
         return text.strip().lower()
-    return " ".join(text.casefold().split()).strip(" .,;:")
+    # "O\u2019Brien", as word processors write it, is "O'Brien"
+    return " ".join(fold_apostrophes(text.casefold()).split()).strip(" .,;:")
 
 
 def canon(surrogate: str) -> str:
@@ -105,7 +107,9 @@ class Record:
 
     @classmethod
     def from_dict(cls, d: dict) -> Record:
-        return cls(
+        """The record as stored; its normalised forms as :func:`normalise` writes them now
+        (a store written before it folded apostrophes has "o\u2019brien")."""
+        rec = cls(
             **{
                 k: d.get(k, "")
                 for k in (
@@ -118,6 +122,13 @@ class Record:
             },
             created=float(d.get("created", 0.0)),
             aliases=tuple(d.get("aliases", ())),
+        )
+        if "\u2019" not in rec.normalised + "".join(rec.aliases):
+            return rec
+        return replace(
+            rec,
+            normalised=fold_apostrophes(rec.normalised),
+            aliases=tuple(fold_apostrophes(a) for a in rec.aliases),
         )
 
 

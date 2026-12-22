@@ -138,3 +138,13 @@ PERSON_STOP_WORDS = (
 PERSON_LOWER_CASE_STOP_WORDS = frozenset(
     "he she her you ham sit sin din de hun du".split()
 )
+
+
+def fold_apostrophes(text: str) -> str:
+    """*text* with the typographic apostrophe, which word processors put in for the typed
+    one, as the typed one: "O\u2019Brien" and "O'Brien" are one name.
+
+    >>> fold_apostrophes("O\u2019Brien")
+    "O'Brien"
+    """
+    return text.replace("\u2019", "'")
