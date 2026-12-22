@@ -24,5 +24,6 @@ nyms.lexicon
 
    .. autosummary::
    
+      fold_apostrophes
       name_words
    

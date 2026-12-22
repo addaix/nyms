@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=ba6d0b80"></script>
+    <script src="../../_static/documentation_options.js?v=d59c1f54"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.72" />
+  <meta name="docsearch:version" content="0.0.74" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1592,6 +1592,15 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="n">others</span><span class="p">:</span>
             <span class="n">met</span> <span class="o">=</span> <span class="n">_meeting</span><span class="p">(</span><span class="n">others</span><span class="p">,</span> <span class="n">Span</span><span class="o">.</span><span class="n">overlaps</span><span class="p">)</span>
             <span class="n">raw</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">raw</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">detector</span> <span class="o">!=</span> <span class="s2">"spaced_name"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">met</span><span class="p">(</span><span class="n">s</span><span class="p">)]</span>
+        <span class="c1"># a run too weak to be replaced never cuts "O'Hara Smith" in two</span>
+        <span class="n">elided</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">raw</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">detector</span> <span class="o">==</span> <span class="s2">"elided_name"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">elided</span><span class="p">:</span>
+            <span class="n">cuts</span> <span class="o">=</span> <span class="n">_crossing</span><span class="p">(</span><span class="n">elided</span><span class="p">)</span>
+            <span class="n">raw</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="n">s</span>
+                <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">raw</span>
+                <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">!=</span> <span class="s2">"PERSON"</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">accepts</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">cuts</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+            <span class="p">]</span>
         <span class="n">shared</span> <span class="o">=</span> <span class="p">[</span>
             <span class="n">s</span>
             <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">raw</span>
@@ -1647,6 +1656,7 @@ window.runMermaid = runMermaid;</script>
             <span class="n">s</span>
             <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">raw</span>
             <span class="k">if</span> <span class="n">_promotable</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">detector</span> <span class="o">==</span> <span class="s2">"elided_name"</span>  <span class="c1"># surer than the run it stands in</span>
             <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">detector</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_model_names</span>
             <span class="ow">or</span> <span class="n">s</span><span class="o">.</span><span class="n">detector</span> <span class="ow">in</span> <span class="n">KNOWN_NAME_DETECTORS</span>
         <span class="p">]</span>

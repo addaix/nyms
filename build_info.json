@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T06:02:16Z",
+  "built_at": "2026-12-22T06:12:23Z",
   "package": {
     "name": "nyms",
-    "version": "0.0.72",
+    "version": "0.0.74",
     "display_name": "nyms",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "c6b7a9cb74e09354520d503a1187f4fdf34a7f90",
-    "short_commit": "c6b7a9c",
+    "commit": "81c43ad6b958cc2686e5d5ed4a9f14b224b1b033",
+    "short_commit": "81c43ad",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/nyms",
-    "commit_url": "https://github.com/addaix/nyms/commit/c6b7a9cb74e09354520d503a1187f4fdf34a7f90",
+    "commit_url": "https://github.com/addaix/nyms/commit/81c43ad6b958cc2686e5d5ed4a9f14b224b1b033",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/nyms",
-    "sha": "c6b7a9cb74e09354520d503a1187f4fdf34a7f90",
+    "sha": "675431402c61295867709abed9dc60c345c1fa37",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50985914264",
-    "run_url": "https://github.com/addaix/nyms/actions/runs/50985914264",
+    "run_id": "50987525650",
+    "run_url": "https://github.com/addaix/nyms/actions/runs/50987525650",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,18 +56,20 @@
   },
   "site": {
     "modules_documented": 26,
-    "objects_documented": 310
+    "objects_documented": 312
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.72",
-    "relation": "same",
+    "latest": "0.0.73",
+    "relation": "ahead",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout c6b7a9cb74e09354520d503a1187f4fdf34a7f90\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout 81c43ad6b958cc2686e5d5ed4a9f14b224b1b033\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.74) is ahead of the latest release on PyPI (0.0.73): these docs describe unreleased code."
+    ]
   }
 }

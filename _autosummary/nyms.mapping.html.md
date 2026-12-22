@@ -162,6 +162,14 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One distinct value and its surrogate.
 
+#### *classmethod* from_dict(d)
+
+The record as stored, its normalised forms as [`normalise()`](#nyms.mapping.normalise) writes them now
+(a store written before it folded apostrophes has “o’brien”).
+
+* **Return type:**
+  [`Record`](#nyms.mapping.Record)
+
 ### *exception* nyms.mapping.StoreError
 
 Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)

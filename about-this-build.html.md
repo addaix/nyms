@@ -1,15 +1,17 @@
 # About this build
 
-This documentation was built on **2026-12-22 06:02 UTC** from commit c6b7a9c on branch main, for **nyms 0.0.72** (from pyproject.toml).
+This documentation was built on **2026-12-22 06:12 UTC** from commit 81c43ad on branch main, for **nyms 0.0.74** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.74) is ahead of the latest release on PyPI (0.0.73): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | c6b7a9cb74e09354520d503a1187f4fdf34a7f90 |
+| Commit              | 81c43ad6b958cc2686e5d5ed4a9f14b224b1b033 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 50985914264                                                                   |
+| Run          | 50987525650                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | c6b7a9cb74e09354520d503a1187f4fdf34a7f90 (in the history of the built commit) |
+| Event commit | 675431402c61295867709abed9dc60c345c1fa37 (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.72, the same as the documented version.
+Latest release: 0.0.73, older than the documented version (0.0.74).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout c6b7a9cb74e09354520d503a1187f4fdf34a7f90
+git checkout 81c43ad6b958cc2686e5d5ed4a9f14b224b1b033
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

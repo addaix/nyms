@@ -30,8 +30,9 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 
 ### Functions
 
-| [`name_words`](#nyms.lexicon.name_words)(names)   | The words of *names*, casefolded and split at anything not a letter (as a trimmed piece is): a name someone declared ("Anne Mobil") outranks this module's lists, so these words are taken out of them.   |
-|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`fold_apostrophes`](#nyms.lexicon.fold_apostrophes)(text)   | *text* with the typographic apostrophe, which word processors put in for the typed one, as the typed one: "O’Brien" and "O'Brien" are one name.                                                         |
+|---------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`name_words`](#nyms.lexicon.name_words)(names)        | The words of *names*, casefolded and split at anything not a letter (as a trimmed piece is): a name someone declared ("Anne Mobil") outranks this module's lists, so these words are taken out of them. |
 
 ### nyms.lexicon.BESIDE_NAMES *= frozenset({'and', 'dear', 'dr', 'eller', 'et', 'frau', 'frk', 'fru', 'hej', 'herr', 'hi', 'hr', 'kære', 'madam', 'miss', 'mlle', 'mme', 'mr', 'mrs', 'ms', 'mx', 'og', 'or', 'prof', 'sir', 'und'})*
 
@@ -130,6 +131,19 @@ surname a wide gap is read over for.
 
 * **Type:**
   What a cell beside a name says of the person (”Anne  Ja”, ”Peter  Betalt”)
+
+### nyms.lexicon.fold_apostrophes(text)
+
+*text* with the typographic apostrophe, which word processors put in for the typed
+one, as the typed one: “O’Brien” and “O’Brien” are one name.
+
+```pycon
+>>> fold_apostrophes("O’Brien")
+"O'Brien"
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### nyms.lexicon.name_words(names)
 

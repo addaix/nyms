@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=ba6d0b80"></script>
+    <script src="../../_static/documentation_options.js?v=d59c1f54"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.72" />
+  <meta name="docsearch:version" content="0.0.74" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -758,6 +758,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">NOBODYS_NAMES</span><span class="p">,</span>
     <span class="n">NOT_GIVEN_NAMES</span><span class="p">,</span>
     <span class="n">STATUS_WORDS</span><span class="p">,</span>
+    <span class="n">fold_apostrophes</span><span class="p">,</span>
     <span class="n">name_words</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.spans</span><span class="w"> </span><span class="kn">import</span> <span class="n">Span</span><span class="p">,</span> <span class="n">resolve_overlaps</span>
@@ -1173,8 +1174,11 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: A capitalised word (``Jensen``, ``Anne-Marie``) or an all-capitals one (``JENSEN``), as in</span>
 <span class="c1">#: headings; a single capital letter is not a word (so ``N`` in ``København N`` is a suffix).</span>
+<span class="c1">#: Either half may open with an elided prefix (``O'Brien``, ``d'Angelo``, ``Holm-O'Brien``).</span>
+<span class="n">_ELIDED</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?:[ODLdl]['\u2019])?"</span>
 <span class="n">_CAP_WORD</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="sa">rf</span><span class="s2">"(?:[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">][</span><span class="si">{</span><span class="n">_LC</span><span class="si">}</span><span class="s2">]+(?:-[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">][</span><span class="si">{</span><span class="n">_LC</span><span class="si">}</span><span class="s2">]+)?|[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">]</span><span class="se">{{</span><span class="s2">2,</span><span class="se">}}</span><span class="s2">(?:-[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">]</span><span class="se">{{</span><span class="s2">2,</span><span class="se">}}</span><span class="s2">)?)"</span>
+    <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_ELIDED</span><span class="si">}</span><span class="s2">[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">][</span><span class="si">{</span><span class="n">_LC</span><span class="si">}</span><span class="s2">]+(?:-</span><span class="si">{</span><span class="n">_ELIDED</span><span class="si">}</span><span class="s2">[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">][</span><span class="si">{</span><span class="n">_LC</span><span class="si">}</span><span class="s2">]+)?"</span>
+    <span class="sa">rf</span><span class="s2">"|</span><span class="si">{</span><span class="n">_ELIDED</span><span class="si">}</span><span class="s2">[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">]</span><span class="se">{{</span><span class="s2">2,</span><span class="se">}}</span><span class="s2">(?:-</span><span class="si">{</span><span class="n">_ELIDED</span><span class="si">}</span><span class="s2">[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">]</span><span class="se">{{</span><span class="s2">2,</span><span class="se">}}</span><span class="s2">)?)"</span>
 <span class="p">)</span>
 <span class="c1">#: White space inside a line (a space, a no-break space, a tab), never a line break.</span>
 <span class="n">_HSPACE</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"</span>
@@ -1206,7 +1210,12 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_PARTICLE</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?:von|van|de|der|den|af|la|le|du|di|da)"</span>
 <span class="c1"># Each step of a name's tail is a capitalised word or an initial, optionally preceded by a</span>
 <span class="c1"># particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").</span>
-<span class="n">_NAME_TAIL</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_NSEP</span><span class="si">}</span><span class="s2">(?:</span><span class="si">{</span><span class="n">_PARTICLE</span><span class="si">}{</span><span class="n">_NSEP</span><span class="si">}</span><span class="s2">)?(?:</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">|[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">]\.))</span><span class="se">{{</span><span class="s2">0,3</span><span class="se">}}</span><span class="s2">"</span>
+<span class="n">_NAME_STEP</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_NSEP</span><span class="si">}</span><span class="s2">(?:</span><span class="si">{</span><span class="n">_PARTICLE</span><span class="si">}{</span><span class="n">_NSEP</span><span class="si">}</span><span class="s2">)?(?:</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">|[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">]\.)"</span>
+<span class="n">_NAME_TAIL</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_NAME_STEP</span><span class="si">}</span><span class="s2">)</span><span class="se">{{</span><span class="s2">0,3</span><span class="se">}}</span><span class="s2">"</span>
+<span class="c1">#: In capitals a word between two names looks like one of them ("ANNE HOLM OG PETER BERG",</span>
+<span class="c1">#: "FRA PETER BERG TIL METTE HOLM"). Where a name's tail stops at one of these it must stop at</span>
+<span class="c1">#: all of them, or the next name's tail swallows the first name of the third.</span>
+<span class="n">_BETWEEN_NAMES</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?i:og|and|samt|eller|or|til|to|fra|from|mod|vs|v|ved|med|with|om|about|for|af|by)"</span>
 
 <span class="c1"># --------------------------------------------------------------------------- patterns</span>
 
@@ -1547,6 +1556,27 @@ window.runMermaid = runMermaid;</script>
     <span class="p">)</span>
 
 
+<span class="c1">#: "O'Hara Smith", "Holm-O'Hara Smith", from the name itself: the heuristic's run may open</span>
+<span class="c1">#: one word earlier ("Kontakt O'Hara Smith"), or score low because it opens a sentence. A</span>
+<span class="c1">#: stopword ends it, in capitals too ("ROSE O'HARA SMITH OG PETER HOLM").</span>
+<span class="n">_ELIDED_NAME</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">rf</span><span class="s2">"(?&lt;![</span><span class="si">{</span><span class="n">_UC</span><span class="si">}{</span><span class="n">_LC</span><span class="si">}</span><span class="s2">\-])(?P&lt;name&gt;(?=(?:[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">][</span><span class="si">{</span><span class="n">_UC</span><span class="si">}{</span><span class="n">_LC</span><span class="si">}</span><span class="s2">]+-)?[ODLdl]['\u2019])</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">"</span>
+    <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">_NSEP</span><span class="si">}</span><span class="s2">(?:</span><span class="si">{</span><span class="n">_PARTICLE</span><span class="si">}{</span><span class="n">_NSEP</span><span class="si">}</span><span class="s2">)?"</span>
+    <span class="sa">rf</span><span class="s2">"(?!(?i:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span><span class="w"> </span><span class="nb">sorted</span><span class="p">(</span><span class="n">NAME_STOPWORDS</span><span class="p">)))</span><span class="si">}</span><span class="s2">)(?![</span><span class="si">{</span><span class="n">_UC</span><span class="si">}{</span><span class="n">_LC</span><span class="si">}</span><span class="s2">]))</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">"</span>
+    <span class="sa">rf</span><span class="s2">")</span><span class="se">{{</span><span class="s2">1,3</span><span class="se">}}</span><span class="s2">)(?![</span><span class="si">{</span><span class="n">_UC</span><span class="si">}{</span><span class="n">_LC</span><span class="si">}</span><span class="s2">])"</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_elided_name_validate</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""An elided prefix marks a name even where a sentence opens; a heading or a stopword at</span>
+<span class="sd">    its end is judged as :func:`_heuristic_score` judges it."""</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+    <span class="n">last</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">last</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">NAME_STOPWORDS</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
+        <span class="n">last</span> <span class="ow">in</span> <span class="n">HEADING_WORDS</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">3</span>
+    <span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_heuristic_name_validate</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""The heuristic's score for a capitalised run, or ``False``; a run that opens with a</span>
 <span class="sd">    word that is no given name is :func:`_described_name_validate`'s."""</span>
@@ -1738,6 +1768,19 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">_bundled_names</span><span class="p">(</span><span class="s2">"surnames"</span><span class="p">,</span> <span class="n">languages</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">"da"</span><span class="p">,))</span>
 
 
+<span class="c1">#: "d'Angelo" opens a name as a capital does.</span>
+<span class="n">_ELIDED_WORD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"[ODLdl]['\u2019][</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">]"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_either_apostrophe</span><span class="p">(</span><span class="n">patterns</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The alternation of *patterns*, a typed apostrophe in them matching either kind.</span>
+
+<span class="sd">    &gt;&gt;&gt; _either_apostrophe(["O'Brien", "Holm"]) == "O['\u2019]Brien|Holm"</span>
+<span class="sd">    True</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">patterns</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"'"</span><span class="p">,</span> <span class="s2">"['</span><span class="se">\u2019</span><span class="s2">]"</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="gazetteer_detector">
 <a class="viewcode-back" href="../../_autosummary/nyms.html#nyms.gazetteer_detector">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">gazetteer_detector</span><span class="p">(</span>
@@ -1765,7 +1808,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    &gt;&gt;&gt; [s.text for s in d('Rasmus Jensens bil, og Rasmus selv.')]</span>
 <span class="sd">    ['Rasmus Jensens', 'Rasmus']</span>
 <span class="sd">    """</span>
-    <span class="n">alts</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">n</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">n</span><span class="o">.</span><span class="n">strip</span><span class="p">()},</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">alts</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+        <span class="p">{</span><span class="n">fold_apostrophes</span><span class="p">(</span><span class="n">n</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">n</span><span class="o">.</span><span class="n">strip</span><span class="p">()},</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">alts</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">Detector</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?!x)x"</span><span class="p">),</span> <span class="n">score</span><span class="p">)</span>
     <span class="c1"># a short name is matched in Title Case only, and only before a capitalised word or a</span>
@@ -1773,14 +1818,23 @@ window.runMermaid = runMermaid;</script>
     <span class="c1"># HANSEN" left in clear), so it must not match at all</span>
     <span class="n">short</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">alts</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">short_name_letters</span><span class="p">]</span>
     <span class="n">alts</span> <span class="o">=</span> <span class="p">[</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">alts</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">short_name_letters</span><span class="p">]</span>
-    <span class="n">alt</span> <span class="o">=</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">alts</span><span class="p">)</span> <span class="ow">or</span> <span class="sa">r</span><span class="s2">"(?!x)x"</span>
-    <span class="n">short_alt</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="c1"># "O'Brien" is found as "O\u2019Brien" too, the way word processors write it</span>
+    <span class="n">alt</span> <span class="o">=</span> <span class="n">_either_apostrophe</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span> <span class="n">alts</span><span class="p">))</span> <span class="ow">or</span> <span class="sa">r</span><span class="s2">"(?!x)x"</span>
+    <span class="n">short_alt</span><span class="p">,</span> <span class="n">listed</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="sa">rf</span><span class="s2">"(?i:</span><span class="si">{</span><span class="n">alt</span><span class="si">}</span><span class="s2">)"</span>
     <span class="k">if</span> <span class="n">short</span><span class="p">:</span>
         <span class="n">titled</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">n</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">+</span> <span class="n">n</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">short</span><span class="p">})</span>
-        <span class="n">short_alt</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"|(?:</span><span class="si">{</span><span class="s1">'|'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span><span class="w"> </span><span class="n">titled</span><span class="p">))</span><span class="si">}</span><span class="s2">)(?=-[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">]|</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">+[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">])"</span>
-        <span class="p">)</span>
-    <span class="n">tail</span> <span class="o">=</span> <span class="n">_NAME_TAIL</span> <span class="k">if</span> <span class="n">surname_tail</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="n">names_</span> <span class="o">=</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span> <span class="n">titled</span><span class="p">))</span>
+        <span class="n">before</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?=-[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">]|</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">+(?:[ODLdl]['\u2019])?[</span><span class="si">{</span><span class="n">_UC</span><span class="si">}</span><span class="s2">])"</span>
+        <span class="n">short_alt</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"|(?P&lt;short&gt;</span><span class="si">{</span><span class="n">names_</span><span class="si">}</span><span class="s2">)</span><span class="si">{</span><span class="n">before</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">listed</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">listed</span><span class="si">}</span><span class="s2">|(?:</span><span class="si">{</span><span class="n">names_</span><span class="si">}</span><span class="s2">)</span><span class="si">{</span><span class="n">before</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="c1"># the tail never runs over a conjunction into the next listed name</span>
+    <span class="n">next_name</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_NSEP</span><span class="si">}{</span><span class="n">_BETWEEN_NAMES</span><span class="si">}{</span><span class="n">_NSEP</span><span class="si">}{</span><span class="n">listed</span><span class="si">}</span><span class="s2">(?![</span><span class="si">{</span><span class="n">_UC</span><span class="si">}{</span><span class="n">_LC</span><span class="si">}</span><span class="s2">])"</span>
+    <span class="n">step</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:(?!</span><span class="si">{</span><span class="n">next_name</span><span class="si">}</span><span class="s2">)</span><span class="si">{</span><span class="n">_NAME_STEP</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="n">tail</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">step</span><span class="si">}</span><span class="se">{{</span><span class="s2">0,3</span><span class="se">}}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">surname_tail</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">tail</span> <span class="ow">and</span> <span class="n">short</span><span class="p">:</span>
+        <span class="c1"># a short name alone is refused: before a conjunction it keeps that word, and the</span>
+        <span class="c1"># next name is left whole ("Bo And", "Anne")</span>
+        <span class="n">tail</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?(short)(?:(?=</span><span class="si">{</span><span class="n">next_name</span><span class="si">}</span><span class="s2">)</span><span class="si">{</span><span class="n">_NAME_STEP</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">tail</span><span class="si">}</span><span class="s2">)|</span><span class="si">{</span><span class="n">tail</span><span class="si">}</span><span class="s2">)"</span>
     <span class="c1"># The list is matched case-insensitively (headings are upper case) but the head must start</span>
     <span class="c1"># with a capital: "jan" in "1. jan. 2024" is a month, "Jan" is a name. A genitive "s" after</span>
     <span class="c1"># the name is matched but left outside the span.</span>
@@ -1790,7 +1844,7 @@ window.runMermaid = runMermaid;</script>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">validate</span><span class="p">(</span><span class="n">m</span><span class="p">:</span> <span class="n">re</span><span class="o">.</span><span class="n">Match</span><span class="p">):</span>
         <span class="n">name</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">isupper</span><span class="p">():</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">isupper</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_ELIDED_WORD</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">False</span>
         <span class="n">words</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
         <span class="n">head</span> <span class="o">=</span> <span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
@@ -1929,6 +1983,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">_described_name_validate</span><span class="p">,</span>
             <span class="s2">"rest"</span><span class="p">,</span>
         <span class="p">),</span>
+        <span class="n">Detector</span><span class="p">(</span>
+            <span class="s2">"elided_name"</span><span class="p">,</span> <span class="s2">"PERSON"</span><span class="p">,</span> <span class="n">_ELIDED_NAME</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">_elided_name_validate</span><span class="p">,</span> <span class="s2">"name"</span>
+        <span class="p">),</span>
     <span class="p">]</span>
     <span class="n">detectors</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
         <span class="n">Detector</span><span class="p">(</span>
@@ -2017,7 +2074,7 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    ['anne', 'jensen', 'marie', 'smed', 'smed jensen']</span>
 <span class="sd">    """</span>
     <span class="n">out</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-    <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="p">(</span><span class="n">full</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="k">for</span> <span class="n">full</span> <span class="ow">in</span> <span class="n">full_names</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">words</span> <span class="ow">in</span> <span class="p">(</span><span class="n">fold_apostrophes</span><span class="p">(</span><span class="n">full</span><span class="o">.</span><span class="n">casefold</span><span class="p">())</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="k">for</span> <span class="n">full</span> <span class="ow">in</span> <span class="n">full_names</span><span class="p">):</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span><span class="p">:</span>
@@ -2084,7 +2141,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">full</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">in</span> <span class="n">tails</span><span class="p">:</span>
             <span class="k">continue</span>
         <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">words</span><span class="p">:</span>
-            <span class="n">key</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">".,"</span><span class="p">)</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="n">fold_apostrophes</span><span class="p">(</span><span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">())</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">".,"</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">_may_be_component</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">nobodys_names</span><span class="p">):</span>
                 <span class="n">owners</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">full</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">owners</span>
@@ -2138,7 +2195,14 @@ window.runMermaid = runMermaid;</script>
     <span class="n">by_type</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">rec</span> <span class="ow">in</span> <span class="n">recs</span><span class="p">:</span>
         <span class="n">by_type</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">original</span><span class="p">)</span>
-    <span class="n">persons</span> <span class="o">=</span> <span class="n">by_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PERSON"</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span> <span class="o">|</span> <span class="p">{</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">extra_names</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">and</span> <span class="n">n</span><span class="o">.</span><span class="n">strip</span><span class="p">()}</span>
+    <span class="c1"># "O'Brien" and "O\u2019Brien" are one name: one spelling of it owns its words, and a</span>
+    <span class="c1"># word stands for the spelling it is written in where the store holds both</span>
+    <span class="n">spellings</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span>
+        <span class="n">by_type</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PERSON"</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span> <span class="o">|</span> <span class="p">{</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">extra_names</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">and</span> <span class="n">n</span><span class="o">.</span><span class="n">strip</span><span class="p">()}</span>
+    <span class="p">):</span>
+        <span class="n">spellings</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">fold_apostrophes</span><span class="p">(</span><span class="n">p</span><span class="p">),</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+    <span class="n">persons</span> <span class="o">=</span> <span class="p">[</span><span class="n">same</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">same</span> <span class="ow">in</span> <span class="n">spellings</span><span class="o">.</span><span class="n">values</span><span class="p">()]</span>
     <span class="c1"># a name someone declared is a name, whatever the lists say ("Anne Mobil")</span>
     <span class="n">nobodys</span> <span class="o">=</span> <span class="n">NOBODYS_NAMES</span> <span class="o">-</span> <span class="n">name_words</span><span class="p">(</span><span class="n">extra_names</span><span class="p">)</span>
     <span class="n">shared</span> <span class="o">=</span> <span class="n">shared_components</span><span class="p">(</span><span class="n">persons</span><span class="p">,</span> <span class="n">nobodys_names</span><span class="o">=</span><span class="n">nobodys</span><span class="p">)</span>
@@ -2152,7 +2216,11 @@ window.runMermaid = runMermaid;</script>
                     <span class="c1"># a shared word stays one when it has been a value of its own</span>
                     <span class="n">values</span>
                     <span class="k">if</span> <span class="n">entity_type</span> <span class="o">==</span> <span class="s2">"ORG"</span>
-                    <span class="k">else</span> <span class="p">{</span><span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">values</span> <span class="k">if</span> <span class="n">v</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">shared</span><span class="p">},</span>
+                    <span class="k">else</span> <span class="p">{</span>
+                        <span class="n">v</span>
+                        <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">values</span>
+                        <span class="k">if</span> <span class="n">fold_apostrophes</span><span class="p">(</span><span class="n">v</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">casefold</span><span class="p">())</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">shared</span>
+                    <span class="p">},</span>
                     <span class="n">name</span><span class="o">=</span><span class="s2">"known_values"</span><span class="p">,</span>
                     <span class="n">entity_type</span><span class="o">=</span><span class="n">entity_type</span><span class="p">,</span>
                     <span class="n">score</span><span class="o">=</span><span class="n">score</span><span class="p">,</span>
@@ -2164,8 +2232,9 @@ window.runMermaid = runMermaid;</script>
             <span class="c1"># short common word declared a name stays out of other text for the same reason</span>
             <span class="n">handles</span> <span class="o">=</span> <span class="p">{</span><span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">values</span> <span class="k">if</span> <span class="n">_is_handle</span><span class="p">(</span><span class="n">v</span><span class="p">)}</span>
             <span class="k">if</span> <span class="n">handles</span><span class="p">:</span>
-                <span class="n">alt</span> <span class="o">=</span> <span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-                    <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">handles</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                <span class="n">alt</span> <span class="o">=</span> <span class="n">_either_apostrophe</span><span class="p">(</span>
+                    <span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">fold_apostrophes</span><span class="p">(</span><span class="n">v</span><span class="p">))</span>
+                    <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">handles</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
                 <span class="p">)</span>
                 <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                     <span class="n">Detector</span><span class="p">(</span>
@@ -2192,14 +2261,20 @@ window.runMermaid = runMermaid;</script>
     <span class="p">}</span>
     <span class="c1"># a word the project holds as a value of its own ("Holm", after "Hr. Holm") stands for</span>
     <span class="c1"># that value, not for a longer name that shares it: the same text, the same token</span>
-    <span class="n">lone</span> <span class="o">=</span> <span class="p">{</span><span class="n">p</span><span class="o">.</span><span class="n">casefold</span><span class="p">():</span> <span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">persons</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">==</span> <span class="mi">1</span><span class="p">}</span>
+    <span class="n">lone</span> <span class="o">=</span> <span class="p">{</span><span class="n">fold_apostrophes</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">casefold</span><span class="p">()):</span> <span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">persons</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">==</span> <span class="mi">1</span><span class="p">}</span>
     <span class="n">components</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">lone</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">components</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">value_of_component</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">word</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span>  <span class="c1"># a name may itself end in "s": the word as it is first</span>
+        <span class="c1"># a name may itself end in "s": the word as it is first</span>
+        <span class="n">word</span> <span class="o">=</span> <span class="n">fold_apostrophes</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">casefold</span><span class="p">())</span>
         <span class="k">if</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">shared</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>  <span class="c1"># it stands for itself</span>
-        <span class="k">return</span> <span class="n">components</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">word</span><span class="p">,</span> <span class="n">components</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:'s|’s|s)$"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">word</span><span class="p">)))</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">components</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">word</span><span class="p">,</span> <span class="n">components</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:'s|s)$"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">word</span><span class="p">)))</span>
+        <span class="n">same</span> <span class="o">=</span> <span class="n">spellings</span><span class="p">[</span><span class="n">fold_apostrophes</span><span class="p">(</span><span class="n">value</span><span class="p">)]</span> <span class="k">if</span> <span class="n">value</span> <span class="k">else</span> <span class="p">()</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">same</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">value</span>
+        <span class="n">as_typed</span> <span class="o">=</span> <span class="nb">next</span><span class="p">((</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">text</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">"'</span><span class="se">\u2019</span><span class="s2">"</span><span class="p">),</span> <span class="s2">"'"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">next</span><span class="p">((</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">same</span> <span class="k">if</span> <span class="n">as_typed</span> <span class="ow">in</span> <span class="n">p</span><span class="p">),</span> <span class="n">value</span><span class="p">)</span>
 
     <span class="c1"># a word that is no given name ("Smed", "Familien") stands for its person only when no</span>
     <span class="c1"># capitalised word follows it: before one, it describes that name ("Familien Jensen").</span>
