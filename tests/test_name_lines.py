@@ -234,3 +234,22 @@ def test_a_town_above_a_name_leaves_the_name_whole(policy, name, below):
     p, text = _p(policy), f"4300 HOLBÆK\n{name}{below}"
     out = p.pseudonymise(text).text
     assert not any(w in out for w in name.split()) and p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("greeting", ["Kære", "Dear", "Hej", "Mvh", "Direktør"])
+@pytest.mark.parametrize("name", ["Anne Mette Møller", "Karen Lund Berg"])
+def test_a_town_above_a_greeting_leaves_the_name_whole(greeting, name):
+    p, text = _p(), f"4300 Holbæk\n{greeting} {name}\nVestergade 12"
+    out = p.pseudonymise(text).text
+    assert not any(w in out for w in name.split()) and p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("surname", ["Sales", "Junior", "Engineer", "Chief"])
+def test_a_surname_that_is_also_a_job_word_is_hidden_alone_too(surname):
+    out = _p().pseudonymise(f"Mr Paul {surname} called. I told {surname} to wait.").text
+    assert out == "Mr [PERSON_1] called. I told [PERSON_1] to wait."
+
+
+def test_a_first_name_no_list_has_stays_hidden_with_the_town_above_it():
+    out = _p(Policy.strict()).pseudonymise("4300 Holbæk\nFatima Louise Lund Bødker").text
+    assert not any(w in out for w in ("Fatima", "Louise", "Lund", "Bødker"))

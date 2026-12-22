@@ -155,7 +155,9 @@ SURNAME_JOB_WORDS = frozenset({"sales", "junior", "engineer", "chief"})
 #: Words that alone never stand for a person, whatever name they were read into: "Advokat" is
 #: not "Hans Jensen Advokat" (nyms#114). A name the caller gives is another matter.
 NOBODYS_COMPONENTS = (
-    NOBODYS_NAMES | JOB_WORDS | {"mail", "email", "e-mail", "web", "phone", "telephone", "mobile"}
+    NOBODYS_NAMES
+    | (JOB_WORDS - SURNAME_JOB_WORDS)
+    | {"mail", "email", "e-mail", "web", "phone", "telephone", "mobile"}
 )
 
 #: What a cell beside a name says of the person ("Anne  Ja", "Peter  Betalt"): never the

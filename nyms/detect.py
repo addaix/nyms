@@ -390,7 +390,7 @@ def _true_postcodes(found: list[Span]) -> list[Span]:
     """*found* without the postcodes that are none: the end of a CPR number, or a number at
     the end of a line, read with the name or street of the next line as its town
     ("010190-1234\\nMette Holm", "Karen Holm 4711\\nPeter Bangs Vej 73"). A town that runs over
-    a line break into a name ("4300 Holbæk\\nEmma Holm") ends above it."""
+    a line break into a name ("4300 Holbæk\\nEmma Holm", "4300 Holbæk\\nKære Emma") ends before it."""
     if not any(s.entity_type == "POSTCODE_CITY" for s in found):
         return found
     better = _touching(
@@ -411,12 +411,12 @@ def _true_postcodes(found: list[Span]) -> list[Span]:
         return not (below and any(o.start == town for o in better(town, town + 1)))
 
     def ended(s: Span) -> Span:
-        for line in re.finditer(r"\n", s.text):
-            at = s.start + line.end()
-            if any(o.start == at and o.entity_type == "PERSON" for o in better(at, at + 1)):
-                kept = s.text[: line.start()].rstrip()
-                return replace(s, end=s.start + len(kept), text=kept, value=None)
-        return s
+        at = s.start + s.text.find("\n") + 1
+        below = [o.start for o in better(at, s.end) if o.entity_type == "PERSON" and o.start >= at]
+        if at == s.start or not below:
+            return s
+        kept = s.text[: min(below) - s.start].rstrip()
+        return replace(s, end=s.start + len(kept), text=kept, value=None)
 
     return [
         ended(s) if s.entity_type == "POSTCODE_CITY" else s
