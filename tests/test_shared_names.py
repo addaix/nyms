@@ -167,7 +167,8 @@ def test_what_the_model_pass_does_not_find_is_replaced_after_it():
     )
     out = p.pseudonymise("Quorn Vexholt kom, og siden ringede Vexholt.").text
     assert "Vexholt" not in out
-    assert model.seen[-1].count("Vexholt") == 1  # only the one beside an unknown word
+    # both are shown: a name the model could read is worth more than hiding a surname
+    assert model.seen[-1].count("Vexholt") == 2
 
 
 def test_a_shared_word_is_not_taken_out_of_a_date_or_an_allowed_name():
@@ -181,3 +182,103 @@ def test_a_shared_word_is_not_taken_out_of_a_date_or_an_allowed_name():
     )
     p.pseudonymise("Ea Vexholt og Rasmus Vexholt kom.")
     assert p.pseudonymise("Mette Vexholt kom.").text == "Mette Vexholt kom."
+
+
+class _Knows:
+    """A model that reports the given texts, each with its type."""
+
+    name, entity_type, is_model = "fake_model", "PERSON", True
+
+    def __init__(self, **texts):
+        self.texts = texts
+
+    def __call__(self, text):
+        from nyms.spans import Span
+
+        for entity_type, values in self.texts.items():
+            for value in values:
+                for m in re.finditer(re.escape(value), text):
+                    yield Span(
+                        m.start(), m.end(), entity_type, value, 0.9, "fake_model"
+                    )
+
+
+@pytest.mark.parametrize(
+    "known, text, model",
+    [
+        (
+            "Mette Jensen Holm kom. Rasmus Jensen Holm kom.",
+            "Zorb Jensen Holm ringede i går.",
+            {"PERSON": ["Zorb Jensen Holm"]},
+        ),
+        *(
+            (VEXHOLTS, f"{name} ringede i går.", {kind: [name]})
+            for kind, name in [
+                ("ORG", "Quorn & Vexholt"),
+                ("ORG", "Quorn, Zorb og Vexholt"),
+                ("PERSON", "Zorb-Vexholt"),
+                ("PERSON", "Vexholt (Zorb)"),
+                ("PERSON", 'Zorb "Zip" Vexholt'),
+                ("PERSON", "zorb Vexholt"),
+            ]
+        ),
+    ],
+)
+def test_the_model_pass_reads_a_name_around_a_shared_word_whole(known, text, model):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, post_detectors=[_Knows(**model)])
+    p.pseudonymise(known)
+    out = p.pseudonymise(text).text
+    assert re.fullmatch(r"\[(?:PERSON|ORG)_\d+\] ringede i går\.", out), out
+    assert p.reidentify(out).text == text
+
+
+@POLICIES
+def test_an_allowed_shared_word_does_not_uncover_a_longer_name(policy):
+    p = Pseudonymiser(
+        "t",
+        store={},
+        key=b"k" * 32,
+        policy=getattr(Policy, policy)(allow=frozenset({"holm"})),
+    )
+    p.pseudonymise("Mette Holm kom. Rasmus Holm kom.")
+    out = p.pseudonymise("Vi så Z. Holm i går, og Z. de Holm.").text
+    assert "Holm" not in out and "Z." not in out, out
+
+
+def test_an_initial_before_a_shared_word_at_a_line_end_is_replaced():
+    outs = _run([VEXHOLTS, "Vi så J. Vexholt\nMette Vexholt kom."])
+    assert "J." not in outs[-1] and "Vexholt" not in outs[-1], outs
+
+
+def test_a_shared_word_beside_an_issued_surrogate_leaves_it_whole():
+    from nyms.surrogates import KeyedWords
+
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, strategy=KeyedWords(b"k" * 32))
+    p.pseudonymise(VEXHOLTS)
+    p.pseudonymise("Hr. Vexholt kom. Hans Dahl kom.")
+    surrogate = p.mapping.surrogate_of("PERSON", "Hans Dahl")
+    assert surrogate in p.pseudonymise(f"Vi så {surrogate} Vexholt.").text
+
+
+@pytest.mark.parametrize("post", [[], [_Knows()]])
+@pytest.mark.parametrize(
+    "text", ["On 3 May 2024 we met.", "In May 2024 we met.", "Den 3.-5. May 2024."]
+)
+def test_a_month_is_no_shared_name(text, post):
+    names = ["Hope May", "Tom May"]
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, names=names, post_detectors=post)
+    assert p.pseudonymise(text).text == text
+    assert "May" not in p.pseudonymise("Then May called.").text
+
+
+def test_with_a_model_pass_an_allowed_full_name_stays_whole():
+    p = Pseudonymiser(
+        "t",
+        store={},
+        key=b"k" * 32,
+        policy=Policy.default(allow=frozenset({"mette vexholt"})),
+        post_detectors=[_Knows()],
+    )
+    p.pseudonymise("Ea Vexholt og Rasmus Vexholt kom.")
+    out = p.pseudonymise("Ea Vexholt og Mette Vexholt kom.").text
+    assert out.endswith("og Mette Vexholt kom."), out
