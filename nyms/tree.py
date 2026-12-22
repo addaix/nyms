@@ -22,8 +22,17 @@ date. **Check names before sharing**: a new value no detector sees there stays
 (``HansJensen.txt``). A name comes back as it was written ("Jensen, Hans", "hans_jensen"): the
 manifest says which words of the value each token stood for, in what letter case and with
 which separators, never a value (:func:`_spelling`). For a file moved or renamed since, or
-without the manifest, a known value comes back spelt as the mapping knows it. Encodings inside an accepted file (HTML
-entities, percent escapes) are not decoded, so what they hide is not seen. Text already shaped like a token in the source
+without the manifest, a known value comes back spelt as the mapping knows it.
+
+In a Markdown file the same rule reads the targets of links and images, ``src`` and ``href``,
+and URLs (:mod:`nyms.markdown`), percent escapes included: ``scans/hans-jensen.png`` and
+``Hans%20Jensen.pdf`` get tokens and come back as written, and a link to a file of the folder
+still points at it. The rest is text: a name in a code span or block is replaced too, since a
+name in clear costs more than code that does not run. A file whose front matter writes text as
+escapes is left out, as YAML is; a token there (``author: [PERSON_1]``) reads as a YAML list.
+A surrogate with a space in it cannot stand in a link target, so under such a strategy targets
+are read as text. Encodings inside an accepted file (HTML
+entities, percent escapes elsewhere) are not decoded, so what they hide is not seen. Text already shaped like a token in the source
 is taken for one, and is filled in on the way back.
 
 Unicode form is normalised, as for any text, and so are mixed line ends; a file written with "\\r\\n" throughout keeps them. The tree is read twice, so
@@ -53,13 +62,17 @@ import unicodedata
 import uuid
 import warnings
 from collections.abc import Callable, Collection, Iterator, Mapping
+from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
+from urllib.parse import quote
 
 from nyms.core import NAME_TITLES, Pseudonymiser
 from nyms.documents import EXTRACTORS
 from nyms.errors import MappingChangedWarning
 from nyms.mapping import file_lock
+from nyms.markdown import SUFFIXES as MARKDOWN_SUFFIXES
+from nyms.markdown import front_matter, link_targets
 from nyms.spans import Span
 
 TEXT_SUFFIXES = frozenset(
@@ -68,7 +81,10 @@ TEXT_SUFFIXES = frozenset(
 )
 #: suffixes whose strings may be written as escapes, which the detectors cannot read
 _ESCAPING_SUFFIXES = frozenset({".json", ".jsonl", ".yaml", ".yml"})
-_ESCAPE = re.compile(r"\\u[0-9a-fA-F]{4}|\\U[0-9a-fA-F]{8}|\\x[0-9a-fA-F]{2}")
+_ESCAPE = re.compile(
+    r"\\u[0-9a-fA-F]{4}|\\U[0-9a-fA-F]{8}|\\x[0-9a-fA-F]{2}"
+    r"|\b[^\W\d_]''(?=[^\W\d_])"  # O''Hara, as YAML writes an apostrophe in single quotes
+)
 #: a shorter part of a person's name is not looked for in file names
 _MIN_NAME_PART = 3
 _MAX_NAME_BYTES = 255
@@ -76,18 +92,19 @@ _GENITIVE = r"(?:['’]?s)?"
 MANIFEST_NAME = "nyms-manifest.json"
 #: 2 adds ``mapping`` (:func:`mapping_state`); a manifest without it (version 1) restores
 #: as before, reported as ``"not recorded"``; 3 adds a file's ``spelling``, where a name was
-#: written otherwise than the mapping spells it (:func:`_spelling`)
+#: written otherwise than the mapping spells it, and ``targets``, the same for the link
+#: targets of a Markdown file (:func:`_spelling`)
 MANIFEST_VERSION = 3
-_NAME_SEPARATORS = re.compile(r"[_\-.]")
-#: ``20240305``, ``2024_03_05``: a date as file names write it, which text seldom does
+_NAME_SEPARATORS = re.compile(r"[_\-.+]")
+#: ``20240305``, ``2024_03_05``: a date as names and paths write it, which text seldom does
 _NAME_DATE = re.compile(
-    r"(?<!\d)(?:19|20)\d\d(?P<sep>[_. ]?)(?:0[1-9]|1[0-2])(?P=sep)(?:0[1-9]|[12]\d|3[01])(?!\d)"
+    r"(?<!\d)(?:19|20)\d\d(?P<sep>[-_. ]?)(?:0[1-9]|1[0-2])(?P=sep)(?:0[1-9]|[12]\d|3[01])(?!\d)"
 )
 #: how the words of a value in a name are cased (:func:`_spelling`)
 _CASES = MappingProxyType(
     {"as is": str, "lower": str.lower, "upper": str.upper, "title": str.title}
 )
-_SEPARATORS = re.compile(r"[ _\-.,'’]{0,3}")
+_SEPARATORS = re.compile(r"[ _\-.,+'’]{0,3}")
 _BRACKET_TOKEN = re.compile(r"\[[A-Z][A-Z_]*_\d+\]")
 
 
@@ -112,6 +129,8 @@ def _read_text(
     except (OSError, UnicodeDecodeError):
         return None
     if suffix in _ESCAPING_SUFFIXES and _ESCAPE.search(text):
+        return None
+    if suffix in MARKDOWN_SUFFIXES and _ESCAPE.search(front_matter(text)):
         return None
     return text
 
@@ -181,6 +200,23 @@ def _known_values(p: Pseudonymiser) -> list[tuple[str, str, str]]:
     return [(value, entity_type, value) for value, entity_type in known] + parts
 
 
+def _known_patterns(p: Pseudonymiser) -> list[tuple[re.Pattern, str, str]]:
+    """:func:`_known_values` as patterns, compiled once per state of the mapping."""
+
+    def compiled(sought: str, entity_type: str) -> re.Pattern:
+        # a genitive ending on a name stays outside what is replaced
+        ending = _GENITIVE if entity_type in ("PERSON", "ORG") else ""
+        return re.compile(
+            rf"(?<![^\W_]){re.escape(_spaced(sought))}(?={ending}(?![^\W_]))",
+            re.IGNORECASE,
+        )
+
+    return p.mapping.memo(
+        ("names in paths", tuple(p.names)),
+        lambda: [(compiled(s, t), t, value) for s, t, value in _known_values(p)],
+    )
+
+
 def _name_findings(stem: str, p: Pseudonymiser) -> list[tuple[int, int, str, str]]:
     """``(start, end, type, value)`` of everything in a name that must not be shared, what
     the project already knows first."""
@@ -193,6 +229,7 @@ def _name_findings(stem: str, p: Pseudonymiser) -> list[tuple[int, int, str, str
     spaced = _spaced(stem)
     as_written = p.detect(stem)
     dates = [s for s in as_written if s.entity_type == "DATE"]
+    written_apart = [m.span() for m in _NAME_DATE.finditer(stem) if m["sep"]]
     # one that stays would give away how far the dates of the text were moved
     as_written += [
         Span(m.start(), m.end(), "DATE", m[0], 1.0, "name_date")
@@ -200,17 +237,16 @@ def _name_findings(stem: str, p: Pseudonymiser) -> list[tuple[int, int, str, str
         if not any(d.start <= m.start() and m.end() <= d.end for d in dates)
     ]
     spans = sensitive(as_written) + sensitive(
-        s for s in p.detect(spaced) if not any(s.overlaps(d) for d in dates)
+        s
+        for s in p.detect(spaced)
+        if not any(s.overlaps(d) for d in dates)
+        and not any(a < s.end and s.start < b for a, b in written_apart)
     )
-    found = []
-    for sought, entity_type, value in _known_values(p):
-        # a genitive ending on a name stays outside what is replaced
-        ending = _GENITIVE if entity_type in ("PERSON", "ORG") else ""
-        pattern = rf"(?<![^\W_]){re.escape(_spaced(sought))}(?={ending}(?![^\W_]))"
-        found += [
-            (m.start(), m.end(), entity_type, value)
-            for m in re.finditer(pattern, spaced, re.IGNORECASE)
-        ]
+    found = [
+        (m.start(), m.end(), entity_type, value)
+        for pattern, entity_type, value in _known_patterns(p)
+        for m in pattern.finditer(spaced)
+    ]
     covered = [(start, end) for start, end, *_ in found]
     for span in spans:  # a detector adds what is not known, or reaches further
         if not any(a <= span.start and span.end <= b + 1 for a, b in covered):
@@ -227,25 +263,28 @@ Spelling = tuple[int, int, int, str, list[str]]
 
 def _spelling(written: str, value: str) -> tuple[int, int, str, list[str]] | None:
     """How *written* spells some words of *value*, saying nothing of what they are, or
-    ``None`` when it does not spell it otherwise (or in no way this can say).
+    ``None`` when it does so in no way this can say. The letter case is one for all words, or
+    one for each with commas between.
 
     >>> _spelling("jensen", "Hans Jensen"), _spelling("HANS_JENSEN", "Hans Jensen")
     ((1, 1, 'lower', []), (0, 2, 'upper', ['_']))
-    >>> _spelling("Hans Jensen", "Hans Jensen") is None
-    True
+    >>> _spelling("Hans-JENSEN", "Hans Jensen"), _spelling("Bo", "Hans Jensen")
+    ((0, 2, 'as is,upper', ['-']), None)
     """
-    if written == value:
-        return None
-    words = [w.casefold() for w in _WORD.findall(value)]
-    mine = [m for m in _WORD.finditer(written)]
+    words = _WORD.findall(value)
+    folded = [w.casefold() for w in words]
+    mine = list(_WORD.finditer(written))
     here = [m[0].casefold() for m in mine]
     gaps = [written[a.end() : b.start()] for a, b in zip(mine, mine[1:])]
     for first in range(len(words) - len(here) + 1) if here else ():
-        if words[first : first + len(here)] == here:
-            for case in _CASES:
-                how = (first, len(here), case, gaps)
-                if _spelled(value, *how) == written:
-                    return how
+        if folded[first : first + len(here)] != here:
+            continue
+        pairs = [(m[0], w) for m, w in zip(mine, words[first:])]
+        one = [c for c, f in _CASES.items() if all(f(w) == m for m, w in pairs)]
+        each = [next((c for c, f in _CASES.items() if f(w) == m), "") for m, w in pairs]
+        how = (first, len(here), one[0] if one else ",".join(each), gaps)
+        if _spelled(value, *how) == written:
+            return how
     return None
 
 
@@ -263,20 +302,22 @@ def _spelled(value: str, first: int, count: int, case: str, gaps: list[str]) -> 
         or not all(_SEPARATORS.fullmatch(g) for g in gaps)
     ):
         return None
-    chosen = [_CASES[case](w) for w in words[first : first + count]]
+    cases = case.split(",")
+    cases = cases * count if len(cases) == 1 else cases
+    if len(cases) != count or not set(cases) <= _CASES.keys():
+        return None
+    chosen = [_CASES[c](w) for c, w in zip(cases, words[first : first + count])]
     return chosen[0] + "".join(g + w for g, w in zip(gaps, chosen[1:]))
 
 
-def _pseudonymise_name(stem: str, p: Pseudonymiser) -> tuple[str, list[Spelling], int]:
-    """*stem* with tokens for what is sensitive in it, how those were written where the
-    mapping spells them otherwise, and how many were put in."""
-    stem = unicodedata.normalize("NFC", stem)
+def _runs(stem: str, p: Pseudonymiser) -> list[tuple[int, int, str, str]]:
+    """``(start, end, type, value)`` of what is replaced in a name, in order and apart."""
     tokens = [
         m.span()
         for pattern in (_BRACKET_TOKEN, p.token_re)
         for m in pattern.finditer(stem)
     ]
-    runs: list[list] = []  # [start, end, length of the longest finding, type, value]
+    runs: list[list] = []
     for start, end, entity_type, value in sorted(
         _name_findings(stem, p), key=lambda f: (f[0], -f[1])
     ):
@@ -285,15 +326,24 @@ def _pseudonymise_name(stem: str, p: Pseudonymiser) -> tuple[str, list[Spelling]
         if runs and start < runs[-1][1]:  # overlapping findings: replace all they cover
             run = runs[-1]
             if end > run[1]:
-                run[1], run[4] = end, stem[run[0] : end]
+                run[1], run[3] = end, stem[run[0] : end]
             continue
-        runs.append([start, end, end - start, entity_type, value])
+        runs.append([start, end, entity_type, value])
+    return [tuple(run) for run in runs]
+
+
+def _pseudonymise_name(stem: str, p: Pseudonymiser) -> tuple[str, list[Spelling], int]:
+    """*stem* with tokens for what is sensitive in it, how those were written where the
+    mapping spells them otherwise, and how many were put in."""
+    stem = unicodedata.normalize("NFC", stem)
     out, done, spellings = "", 0, []
-    for start, end, _, entity_type, value in runs:
+    runs = _runs(stem, p)
+    for start, end, entity_type, value in runs:
         surrogate, suffix = p.mapping.resolve(entity_type, value)
         out += stem[done:start]
         written = stem[start:end].removesuffix(suffix)
-        how = _spelling(written, p.mapping.original(surrogate) or written)
+        original = p.mapping.original(surrogate) or written
+        how = _spelling(written, original) if written != original else None
         if how is not None:
             spellings.append((len(out), *how))
         out += surrogate + suffix
@@ -304,7 +354,7 @@ def _pseudonymise_name(stem: str, p: Pseudonymiser) -> tuple[str, list[Spelling]
 def _restore_name(stem: str, p: Pseudonymiser, spellings: Mapping[int, tuple] = {}) -> str:
     """Tokens back to their values, as *spellings* (by the token's offset) says they were
     written; nothing else in a name is touched (no date moves)."""
-    originals = {r.surrogate: r.original for r in p.mapping.records()}
+    originals = _originals(p)
     if not originals:
         return stem
 
@@ -313,29 +363,189 @@ def _restore_name(stem: str, p: Pseudonymiser, spellings: Mapping[int, tuple] = 
         how = spellings.get(m.start())
         return (_spelled(value, *how) if how else None) or value
 
-    longest_first = sorted(originals, key=len, reverse=True)
-    return re.sub("|".join(map(re.escape, longest_first)), original, stem)
+    return _any_surrogate(p).sub(original, stem)
+
+
+def _originals(p: Pseudonymiser) -> dict[str, str]:
+    return p.mapping.memo(
+        "originals", lambda: {r.surrogate: r.original for r in p.mapping.records()}
+    )
+
+
+def _any_surrogate(p: Pseudonymiser) -> re.Pattern:
+    """Any surrogate of the project, the longest first; matches nothing when there is none."""
+
+    def compiled():
+        longest_first = sorted(_originals(p), key=len, reverse=True)
+        return re.compile("|".join(map(re.escape, longest_first)) or r"(?!)")
+
+    return p.mapping.memo("any surrogate", compiled)
+
+
+# -- link targets of a Markdown file ----------------------------------------
+_PERCENT = re.compile(r"(?:%[0-9a-fA-F]{2})+")
+#: how a value stands in a link target, by the number the manifest gives
+_ENCODINGS = (str, lambda s: s.replace(" ", "%20"), lambda s: quote(s, safe=""))
+
+
+def _decoded(target: str) -> tuple[str, list[int]]:
+    """*target* without its percent escapes, and where each character of that starts in
+    *target* (the end last). Escapes that are not UTF-8 stay as they are.
+
+    >>> _decoded("J%C3%B8rgen")
+    ('Jørgen', [0, 1, 7, 8, 9, 10, 11])
+    """
+    out, starts, done = "", [], 0
+    for m in _PERCENT.finditer(target):
+        try:
+            text = bytes.fromhex(m[0].replace("%", "")).decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        out += target[done : m.start()] + text
+        starts += range(done, m.start())
+        at = m.start()
+        for c in text:
+            starts.append(at)
+            at += 3 * len(c.encode("utf-8"))
+        done = m.end()
+    return out + target[done:], [*starts, *range(done, len(target) + 1)]
+
+
+def _pseudonymise_target(target: str, p: Pseudonymiser) -> tuple[str, list, int]:
+    """As :func:`_pseudonymise_name`, for a link target: percent escapes are read, and each
+    spelling ends with how it was encoded (an index of :data:`_ENCODINGS`)."""
+    plain, at = _decoded(target)
+    out, done, spellings = "", 0, []
+    runs = _runs(plain, p)
+    for start, end, entity_type, value in runs:
+        surrogate, suffix = p.mapping.resolve(entity_type, value)
+        written = plain[start:end].removesuffix(suffix)
+        raw = target[at[start] : at[start + len(written)]]
+        original = p.mapping.original(surrogate) or written
+        out += target[done : at[start]]
+        how = _spelling(written, original)
+        for number, encode in enumerate(_ENCODINGS):
+            if how is not None and encode(_spelled(original, *how)) == raw:
+                if raw != original or " " in raw:  # a space is not what a target gets back
+                    spellings.append([len(out), *how, number])
+                break
+        out += surrogate + suffix
+        done = at[end]
+    return out + target[done:], spellings, len(runs)
+
+
+def _restore_target(
+    target: str, p: Pseudonymiser, spellings: Mapping[int, tuple], *, spaces: bool
+) -> str:
+    """Tokens in a link target back to their values, as they were written there; without a
+    spelling, encoded where the target may hold no *spaces*."""
+    originals = _originals(p)
+
+    def original(m: re.Match) -> str:
+        value = originals[m[0]]
+        *how, number = spellings.get(m.start(), (None,))
+        spelled = _spelled(value, *how) if how else None
+        if spelled is not None:
+            return _ENCODINGS[number](spelled)
+        return value if spaces else _ENCODINGS[1](value)
+
+    return _any_surrogate(p).sub(original, target)
+
+
+def _pseudonymise_links(text: str, p: Pseudonymiser) -> tuple[str, list, int]:
+    """*text* with tokens in its link targets, ``[target, spellings]`` for each occurrence of
+    a target that needs them to come back as it was, and how many tokens were put in."""
+    if any(" " in surrogate for surrogate in _originals(p)):
+        return text, [], 0
+    text = unicodedata.normalize("NFC", text)
+    out, done, found, count = "", 0, [], 0
+    for start, end, _ in link_targets(text):
+        target, spellings, n = _pseudonymise_target(text[start:end], p)
+        out += text[done:start] + target
+        done = end
+        count += n
+        if n:
+            found.append([target, spellings])
+    needed = {target for target, spellings in found if spellings}
+    return out + text[done:], [f for f in found if f[0] in needed], count
+
+
+def _reidentify_markdown(text: str, p: Pseudonymiser, recorded: Mapping[str, list]):
+    """As ``p.reidentify(text)``, with the tokens in link targets written as *recorded* says
+    (``{target: [spellings of each occurrence]}``) or, for a new link, so that it is one."""
+    originals = _originals(p)
+    mark = next(c for c in map(chr, range(0xE000, 0xF8FF)) if c not in text)
+    kept, done, holes, seen, restored = "", 0, [], {}, 0
+    for start, end, spaces in link_targets(text):
+        target = text[start:end]
+        tokens = {m[0] for m in p.token_re.finditer(target)}
+        if not tokens or not tokens <= originals.keys():
+            continue  # nothing to do, or for reidentify() to report
+        uses = recorded.get(unicodedata.normalize("NFC", target), [])
+        nth = seen[target] = seen.get(target, -1) + 1
+        spellings = uses[min(nth, len(uses) - 1)] if uses else {}
+        holes.append(_restore_target(target, p, spellings, spaces=spaces or " " in target))
+        restored += len(_any_surrogate(p).findall(target))
+        kept += text[done:start] + mark
+        done = end
+    result = p.reidentify(kept + text[done:], returned_as=text)
+    filled = iter(holes)
+    whole = re.sub(mark, lambda _: next(filled), result.text)
+    return replace(result, text=whole, restored=result.restored + restored)
+
+
+def _checked(spelling, *, numbers: int) -> tuple | None:
+    """A spelling from a manifest when it is one: *numbers* integers, a letter case, the
+    separators, and for a link target the encoding."""
+    *places, case, gaps = spelling[: numbers + 2]
+    if (
+        len(places) == numbers
+        and all(type(n) is int for n in places)
+        and isinstance(case, str)
+        and isinstance(gaps, list)
+        and all(isinstance(g, str) for g in gaps)
+    ):
+        return (*places, case, gaps)
+    return None
+
+
+def _entries(manifest: dict | None) -> Iterator[tuple[str, dict]]:
+    files = manifest.get("files") if manifest else None
+    for entry in files if isinstance(files, list) else ():
+        if isinstance(entry, dict) and isinstance(entry.get("path"), str):
+            yield unicodedata.normalize("NFC", entry["path"]), entry
 
 
 def _recorded_spellings(manifest: dict | None) -> dict[tuple[str, int], dict[int, tuple]]:
     """``{(path, component): {offset: spelling}}`` from a manifest; what is malformed in it is
     left out."""
     found: dict[tuple[str, int], dict[int, tuple]] = {}
-    files = manifest.get("files") if manifest else None
-    for entry in files if isinstance(files, list) else ():
+    for path, entry in _entries(manifest):
         try:
-            path = unicodedata.normalize("NFC", entry["path"])
-            for component, offset, first, count, case, gaps in entry.get("spelling", ()):
-                numbers = (component, offset, first, count)
-                if (
-                    all(type(n) is int for n in numbers)
-                    and case in _CASES
-                    and isinstance(gaps, list)
-                    and all(isinstance(g, str) for g in gaps)
-                ):
-                    how = found.setdefault((path, component), {})
-                    how[offset] = (first, count, case, gaps)
-        except (KeyError, TypeError, ValueError, AttributeError):
+            for spelling in entry.get("spelling", ()):
+                if how := _checked(spelling, numbers=4):
+                    component, offset, *how = how
+                    found.setdefault((path, component), {})[offset] = tuple(how)
+        except (TypeError, ValueError, KeyError):
+            continue
+    return found
+
+
+def _recorded_targets(manifest: dict | None) -> dict[str | None, dict[str, list[dict]]]:
+    """``{path: {target: [{offset: spelling} of each occurrence]}}`` from a manifest, and
+    under ``None`` those of every file, for a text that was moved or is new."""
+    found: dict[str | None, dict[str, list[dict]]] = {None: {}}
+    for path, entry in _entries(manifest):
+        try:
+            for target, spellings in entry.get("targets", ()):
+                how = {}
+                for spelling in spellings:
+                    checked = _checked(spelling, numbers=3)
+                    if checked and spelling[5] in range(len(_ENCODINGS)):
+                        how[checked[0]] = (*checked[1:], spelling[5])
+                for key in (path, None):
+                    found.setdefault(key, {}).setdefault(target, []).append(how)
+        except (TypeError, ValueError, KeyError, IndexError):
             continue
     return found
 
@@ -603,9 +813,11 @@ def pseudonymise_tree(
     files, left_out = _text_files(source, suffixes, extractors)
     for _, text in files:  # first reading: learn every value, from the texts first
         p.pseudonymise(text)
-    for relative, _ in files:
+    for relative, text in files:
         for stem, _ in _parts(relative):
             _pseudonymise_name(stem, p)
+        if relative.suffix.lower() in MARKDOWN_SUFFIXES:
+            _pseudonymise_links(text, p)
     planned = []
     for relative, text in files:
         names, spans, spelling = [], 0, []
@@ -618,13 +830,20 @@ def pseudonymise_tree(
                 raise ValueError("a surrogate is not usable in a file name")
             names.append(new + suffix)
             spans += n
+        targets = []
+        if relative.suffix.lower() in MARKDOWN_SUFFIXES:
+            text, targets, n = _pseudonymise_links(text, p)
+            spans += n
         result = p.pseudonymise(text)
+        # the manifest holds nothing of a target that the text pass went on to hide
+        targets = [t for t in targets if t[0] in result.text]
+        written = {"spelling": spelling, "targets": targets}
         planned.append(
             (
                 "/".join(names),
                 result.text.encode(),
                 spans + _span_count(result),
-                {"spelling": spelling} if spelling else {},
+                {k: v for k, v in written.items() if v},
             )
         )
     manifest = {
@@ -661,6 +880,7 @@ def reidentify_tree(
     manifest = _read_manifest(source)
     mapping = _mapping_check(manifest, p)
     spellings = _recorded_spellings(manifest)
+    targets = _recorded_targets(manifest)
     files, left_out = _text_files(source, suffixes, written_by_nyms=True)
     restored, unmatched, planned, shown = 0, set(), [], []
     for relative, text in files:
@@ -670,7 +890,11 @@ def reidentify_tree(
             stem = unicodedata.normalize("NFC", stem)
             name = _restore_name(stem, p, spellings.get((path, i), {})) + suffix
             names.append(name if _is_one_component(name) else stem + suffix)
-        result = p.reidentify(text)
+        if relative.suffix.lower() in MARKDOWN_SUFFIXES:
+            recorded = {**targets[None], **targets.get(path, {})}
+            result = _reidentify_markdown(text, p, recorded)
+        else:
+            result = p.reidentify(text)
         restored += result.restored
         unmatched.update(result.unmatched)
         planned.append(("/".join(names), result.text.encode()))

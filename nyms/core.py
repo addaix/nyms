@@ -1013,15 +1013,17 @@ class Pseudonymiser:
         inside = _contained_by(accepted)
         return accepted, [k for k in rejected if not inside(k)]
 
-    def reidentify(self, text: str) -> Reidentified:
+    def reidentify(self, text: str, *, returned_as: str | None = None) -> Reidentified:
         """Put the originals back in *text* (a model's answer, or the pseudonymised text
         itself). When *text* is exactly what this pseudonymiser recently returned (the
         document's own round trip), a value it wrote in more than one way (``Mette Holm``,
         then ``Mette\nHolm``) comes back as each occurrence was written; any other text
-        gets the stored original."""
+        gets the stored original. *returned_as*: that returned text, when *text* is it with
+        parts taken out (:mod:`nyms.tree` restores link targets itself)."""
         # a value written over two lines comes back with the line ends of the text it goes into
         crlf = uses_crlf(text)
-        own = self._forms.get(_digest(text.replace("\r\n", "\n")), {})
+        returned = text if returned_as is None else returned_as
+        own = self._forms.get(_digest(returned.replace("\r\n", "\n")), {})
         # dates first: the ones in the model's text are all moved ones (or computed from
         # them); a date a surrogate stands for comes back below, as it was, and stays put
         text, shifted_back = self._unshift(text)
