@@ -60,6 +60,7 @@ from functools import cached_property
 
 from nyms.detect import (
     phone_readers,
+    streets_below_known_names,
     HASH_TOKEN_RE,
     DetectorLike,
     default_detectors,
@@ -879,7 +880,7 @@ class Pseudonymiser:
                 for s in known
                 if s.detector not in KNOWN_NAME_DETECTORS or not in_moved(s)
             ]
-        raw = list(raw) + known
+        raw = streets_below_known_names(list(raw) + known, text)
         # a name read over a wide gap is the reading to give up where anything else was found:
         # "Anne Marie  DK 10150817" is a VAT number beside a name, "Anne  Holm & Lund A/S" a firm
         others = [s for s in raw if s.entity_type != "PERSON"]

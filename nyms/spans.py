@@ -141,6 +141,9 @@ def _touches(piece: tuple[int, int], other: Span, span: Span) -> bool:
     return not any(ch.isalnum() for ch in gap)
 
 
+_GENITIVE = re.compile(r"['\u2019]?[sS](?![^\W\d_])")
+
+
 def _trim_loser(
     span: Span, chosen: list[Span], *, not_names: frozenset[str] = NOT_NAMES
 ) -> list[Span]:
@@ -163,6 +166,9 @@ def _trim_loser(
     out = []
     for a, b, *sides in pieces:
         same = [c for c in sides if c and c.entity_type == span.entity_type]
+        # "s Kontrakt" of "Zerlinda Quists Kontrakt": the genitive is the name's before it
+        if sides[0] in same and (s := _GENITIVE.match(span.text, a - span.start)):
+            a = min(s.end() + span.start, b)
         a, b = _strip_ends(
             span.text, a - span.start, b - span.start, not_names=not_names
         )

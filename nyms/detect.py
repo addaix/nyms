@@ -42,6 +42,8 @@ from typing import Protocol, runtime_checkable
 
 from nyms.lexicon import (
     BESIDE_NAMES,
+    FORM_WORDS,
+    NOT_NAMES,
     JOB_WORDS,
     LABEL_HEADS,
     LABELLED_NAME_DETECTOR,
@@ -465,18 +467,41 @@ def _cut_below_declared(span: Span, ends: list[int], text: str) -> list[Span]:
     as a name goes."""
     parts = []
     for end in ends[bisect_left(ends, span.start) : bisect_left(ends, span.end)]:
-        if span.entity_type != "PERSON" or span.detector.startswith("known_"):
+        # a declared name of one word runs on too ("Zerlinda" beside "Zerlinda Quist"); a
+        # full one that was declared goes over a line break only where it was wrapped
+        one_word = span.detector == "known_names" and not span.value
+        if span.entity_type != "PERSON" or (
+            span.detector.startswith("known_") and not one_word
+        ):
             break
         head = span.text[: end - span.start]
         parts.append(replace(span, end=end, text=head, value=None))
+        if one_word:
+            return parts
         start = span.end - len(span.text[len(head) :].lstrip())
         run = _HEURISTIC_NAME.match(text, start)
         end = max(span.end, run.end("name") if run else 0)
         below = text[start:end]
-        span = replace(span, start=start, end=end, text=below, value=None)
-        if " " not in below:
+        if not re.search(r"\s", below):
+            if not _may_go_on(below, text, parts[-1].start, end):
+                return parts
             span = replace(span, score=min(span.score, SINGLE_WORD_SCORE))
+        span = replace(span, start=start, end=end, text=below, value=None)
     return [s for s in (*parts, span) if s.text]
+
+
+def _may_go_on(word: str, text: str, name: int, end: int) -> bool:
+    """Whether *word*, alone below the line of a declared name (*name* is where that starts,
+    *end* where the word ends), may be one more word of a name. Not where that line is
+    nothing but the name, or a greeting and the name ("Kære Anne Holm", then "Jeg skriver"),
+    unless the word is a listed name; and never an everyday word."""
+    word = word.casefold()
+    if word in bundled_first_names() or word in bundled_surnames():
+        return True
+    if word in NAME_STOPWORDS | HEADING_WORDS | JOB_WORDS | NOT_NAMES | FORM_WORDS:
+        return False
+    before = text[text.rfind("\n", 0, name) + 1 : name]
+    return bool(before.strip(" \t>*_#|•-")) and not _LETTER_WORDS.match(before)
 
 
 def _without_label(span: Span) -> Span:
@@ -812,6 +837,42 @@ def _street_below_names(
             return None
         pos = max(pos, s.end)
     return below if pos >= end else None
+
+
+def streets_below_known_names(found: list[Span], text: str) -> list[Span]:
+    """*found* with every address that took in the end of a known name on the line above it
+    ("Trimbolt\\nAnne Bergs Allé 143") started at its street: the name wins, and what it
+    leaves of such an address would keep its number in clear. A name read on into that street
+    ends at its line."""
+    names = [
+        s
+        for s in found
+        if s.entity_type == "PERSON" and s.detector in ("known_names", "known_values")
+    ]
+    if not names:
+        return found
+    names_at = _touching(names)
+    streets: set[int] = set()
+
+    def from_street(s: Span) -> Span:
+        if s.entity_type != "ADDRESS" or "\n" not in s.text:
+            return s
+        below = _street_below_names(s, text, names_at)
+        if not below:
+            return s
+        streets.add(below)
+        return replace(s, start=below, text=text[below : s.end])
+
+    def to_line_end(s: Span) -> Span:
+        i = bisect_left(starts, s.start + 1)
+        if s.entity_type != "PERSON" or i == len(starts) or starts[i] >= s.end:
+            return s
+        kept = text[s.start : starts[i]].rstrip()
+        return replace(s, end=s.start + len(kept), text=kept, value=None)
+
+    found = [from_street(s) for s in found]
+    starts = sorted(streets)
+    return [to_line_end(s) for s in found] if starts else found
 
 
 def _number_after_name(found: list[Span], text: str) -> list[Span]:
@@ -1541,7 +1602,7 @@ _CONTACT_LINE = re.compile(
 
 #: The words a line of a letter opens with, which are no part of the name or the town above.
 _LETTER_WORDS = re.compile(
-    r"[ \t]*(?:kære|hej|hejsa|goddag|dear|hello|tak(?![ \t]+(?-i:[A-ZÆØÅ]))|mvh|hilsen|hilsner|thanks|thank you|regards"
+    r"[ \t]*(?:kære|hej|hejsa|goddag|dear|hello|tak(?![ \t]+(?-i:(?:(?:van|von|de|der|den|da|af|la|le|di|du)[ \t]+){0,2}[A-ZÆØÅ]))|mvh|hilsen|hilsner|thanks|thank you|regards"
     r"|(?:med |de )?(?:venlig|venlige|kærlig|kærlige|bedste) (?:hilsen|hilsner)"
     r"|mange (?:tak|hilsner)|many thanks|(?:best|kind|warm|warmest) (?:regards|wishes)"
     r"|(?:yours )?sincerely)(?![^\W_]|-)[.,!]?",
@@ -1768,6 +1829,7 @@ def gazetteer_detector(
     single_word_score: float = SINGLE_WORD_SCORE,
     short_name_letters: int = 0,
     tail_over_lines: bool = True,
+    next_names: Iterable[str] = (),
 ) -> Detector:
     """A detector for a list of known names (full names or first names), case-insensitive.
 
@@ -1776,8 +1838,8 @@ def gazetteer_detector(
     whether it is a genitive of a known value. *value_of_name* may map the matched text to the
     canonical value it stands for (a surname to the full name). A first word of at most
     *short_name_letters* letters ("Ib", "Bo", "Ea") is a name only in Title Case and with
-    a surname after it (with *tail_over_lines* false, on its line): alone, or in capitals, it is a word ("Bo i en lejlighed", "IB",
-    "EA Games").
+    a surname after it: alone, or in capitals, it is a word ("Bo i en lejlighed", "IB",
+    "EA Games"). With *tail_over_lines* false the surname must be on its line. A tail ends before a conjunction and one of *names* or *next_names*.
 
     >>> d = gazetteer_detector(['Rasmus'])
     >>> [s.text for s in d('Rasmus Jensens bil, og Rasmus selv.')]
@@ -1806,6 +1868,13 @@ def gazetteer_detector(
         before = rf"(?=-[{_UC}]|{_HSPACE}+(?:[ODLdl]['\u2019])?[{_UC}])"
         short_alt = f"|(?P<short>{names_}){before}"
         listed = rf"(?:{listed}|(?:{names_}){before})"
+    others = sorted(
+        {fold_apostrophes(n.strip()) for n in next_names if n.strip()} - {*alts, *short},
+        key=len,
+        reverse=True,
+    )
+    if others:
+        listed = rf"(?:{listed}|(?i:{_either_apostrophe(map(re.escape, others))}))"
     # the tail never runs over a conjunction into the next listed name
     next_name = rf"{_NSEP}{_BETWEEN_NAMES}{_NSEP}{listed}(?![{_UC}{_LC}])"
     one_line = "" if tail_over_lines else r"(?![\r\n])"
@@ -2004,12 +2073,15 @@ def default_detectors(
                         name="known_names",
                         score=1.0,
                         tail_over_lines=over_lines,
+                        next_names=names,
                         value_of_name=None if over_lines else _on_one_line,
                     )
                 )
         if full:  # what may be a name below it is read as any guess is: anything else wins
             detectors.append(
-                gazetteer_detector(full, name="below_known_name", score=0.5)
+                gazetteer_detector(
+                    full, name="below_known_name", score=0.5, next_names=names
+                )
             )
     return detectors
 
