@@ -71,6 +71,7 @@ from nyms.detect import (
     detect_raw,
     detector_entity_type,
     detector_name,
+    is_listed_surname,
     known_values_detectors,
     lone_surnames_last,
     normalise_text,
@@ -1356,12 +1357,8 @@ _GENITIVES = ("s", "'s", "\u2019s")
 
 
 def _is_listed_surname(s: Span) -> bool:
-    """Whether *s* is a common surname read alone, for no one known."""
-    return (
-        s.entity_type == "PERSON"
-        and s.value is None
-        and s.text.casefold() in bundled_surnames()
-    )
+    """Whether *s* is a common surname with no first name, for no one known."""
+    return s.entity_type == "PERSON" and s.value is None and is_listed_surname(s.text)
 
 
 #: A month where a date says so: with its year ("In May 2024", "3.-5. May 2024"), or after a

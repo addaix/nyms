@@ -311,6 +311,12 @@ def test_a_surname_read_after_an_initial_does_not_cut_a_later_full_name():
     assert "Zerlinda Hansen" in kept
 
 
+def test_initials_and_a_surname_keep_their_genitive():
+    text = "Vi så H. Thomsens hus. Karen Thomsen kom. Fru H. Thomsen gik."
+    _run(text, names=["Hans Thomsen"])
+    _run("Fru A.B. Jensens klage.", "A.B. Jensen har klaget.", policy=Policy.strict())
+
+
 def test_a_known_surname_stays_hidden_where_no_other_reading_is_accepted():
     (out,), _ = _run(
         "P. Jensen kom.",

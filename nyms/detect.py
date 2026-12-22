@@ -353,18 +353,26 @@ def lone_surnames_last(
     ]
 
 
+def is_listed_surname(name: str) -> bool:
+    """Whether *name* is a common surname (:func:`bundled_surnames`) with no first name.
+
+    >>> [is_listed_surname(n) for n in ("Jensen", "A.B. Jensen", "Jensens", "Mette Jensen")]
+    [True, True, False, False]
+    """
+    return _INITIALS_OPEN.sub("", name).casefold() in bundled_surnames()
+
+
+#: The initials a name opens with: "A.B. " of "A.B. Jensen".
+_INITIALS_OPEN = re.compile(r"\A(?:\w\.\s?)+")
+
+
 def _without_genitive(span: Span) -> Span:
-    """*span* without the genitive of a listed surname alone ("Hr. Jensens bil"): stored with
-    it, the name would lose it when "Jensen" is read later."""
-    if (
-        span.entity_type != "PERSON"
-        or span.value
-        or " " in span.text
-        or span.text[-1:] not in ("s", "S")
-    ):
+    """*span* without the genitive of a listed surname with no first name ("Hr. Jensens
+    bil"): stored with it, the name would lose it when "Jensen" is read later."""
+    if span.entity_type != "PERSON" or span.value or span.text[-1:] not in ("s", "S"):
         return span
     stem = span.text[:-1].rstrip("'\u2019")
-    if re.split(r"[\s\-.]+", stem)[-1].casefold() not in bundled_surnames():
+    if not is_listed_surname(stem):
         return span
     return replace(span, end=span.start + len(stem), text=stem)
 
