@@ -295,6 +295,11 @@ class MappingStore:
             self._refresh_if_changed()
             existing = self._by_value.get((entity_type, norm))
         if existing is not None:
+            if entity_type in _NAME_TYPES:  # a genitive relinked to its base form
+                rec = self.record(existing)
+                for suffix in _GENITIVE_SUFFIXES:
+                    if rec is not None and norm == rec.normalised + suffix:
+                        return existing, text.strip()[-len(suffix) :]
             return existing, ""
         if entity_type in _NAME_TYPES:
             for suffix in _GENITIVE_SUFFIXES:

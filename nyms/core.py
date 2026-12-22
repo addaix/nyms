@@ -69,6 +69,8 @@ from nyms.detect import (
     detector_name,
     known_values_detectors,
     normalise_text,
+    SHARED_NAME_DETECTOR,
+    _MONTHS_EN,
     uses_crlf,
 )
 from nyms.addresses import make_has_postcode
@@ -393,22 +395,31 @@ class Pseudonymiser:
         # The detectors run once per text (a model detector costs a call): their spans are
         # reused by both passes; only the known-value detectors are rebuilt between passes.
         raw = detect_raw(text, self.detectors)
+
         # Pass 1: the detectors plus what the project already knows (its values, the name
         # components of the known parties, its own surrogates); new values enter the mapping.
-        known = self._known(self.names)
-        replaced, _ = self._decide(text, known, raw=raw)
+        # With a model pass, a word several known people share is left to stage 2: beside a
+        # name nobody knows ("Zorb Holm", "Quorn & Holm") the model must read it whole, and
+        # what it does not report is replaced after it.
+        def decide():
+            return self._decide(
+                text,
+                self._known(self.names),
+                raw=raw,
+                with_shared=not self.post_detectors,
+            )
+
+        replaced, _ = decide()
         for s in replaced:
-            self.mapping.resolve(s.entity_type, s.value or s.text)
+            self._surrogate_for(s)
         # Pass 2: the same, now knowing this document's new values, so every occurrence is
         # consistent; a span pass 1 attributed to a real detector keeps that attribution.
         first = {(s.start, s.end): s for s in replaced}
-        replaced, kept = self._decide(
-            text,
-            self._known(self.names),
-            raw=raw,
-        )
+        replaced, kept = decide()
         replaced = [
-            first.get((s.start, s.end), s) if s.detector in KNOWN_NAME_DETECTORS else s
+            _settled(first.get((s.start, s.end), s), s)
+            if s.detector in KNOWN_NAME_DETECTORS
+            else s
             for s in replaced
         ]
         # Quasi-identifier actions (a date shifted, generalised) on the spans the policy
@@ -456,6 +467,15 @@ class Pseudonymiser:
                 if any(a < s.end and s.start < b for a, b, _ in moved_at)
             }
             container_names = {detector_name(d) for d in self._containers}
+            # what stage 1 kept whole or moved, where no shared word is a name
+            applied = replacements + transformed
+            days = _positions_after(
+                [k for k in [*kept, *(k for k, _ in transformed)] if _is_day(k)],
+                applied,
+            )
+            dated = _positions_after([k for k in kept if _is_dated(k)], applied)
+            closed = _positions_after([k for k in kept if self._is_allowed(k)], applied)
+            closed += {(a, b) for a, b, _ in moved_at} - set(days)
 
             moved = transformed or unread
             regex_found = {
@@ -468,8 +488,11 @@ class Pseudonymiser:
             def decide_post():
                 found, kept_here = self._decide(
                     out,
-                    self._known() + self._containers,
+                    self._known(self.names) + self._containers,
                     raw=post_raw,
+                    closed=closed,
+                    dated=dated,
+                    days=days,
                 )
                 found = [s for s in found if s.detector not in container_names]
                 # a date or amount the model found and the regex did not ("the spring of
@@ -502,7 +525,7 @@ class Pseudonymiser:
 
             post_replaced, _ = decide_post()
             for s in post_replaced:
-                self.mapping.resolve(s.entity_type, s.value or s.text)
+                self._surrogate_for(s)
             post_replaced, post_kept = decide_post()
             post_replacements = self._replacements(post_replaced)
             out = apply_replacements(out, post_replacements)
@@ -669,7 +692,7 @@ class Pseudonymiser:
         surrogate occurs as many times as it has forms, so each lines up with its own."""
         forms: dict[str, list[str]] = {}
         for s, _ in sorted(replacements, key=lambda r: r[0].start):
-            sur, suffix = self.mapping.resolve(s.entity_type, s.value or s.text)
+            sur, suffix = self._surrogate_for(s)
             rec = self.mapping.record(sur)
             if rec is None:
                 continue
@@ -686,22 +709,147 @@ class Pseudonymiser:
             if any(f != fs[0] for f in fs) or fs[0] != self.mapping.original(sur)
         }
 
+    def _surrogate_for(self, s: Span) -> tuple[str, str]:
+        """:meth:`MappingStore.resolve` for a span. A shared word never turns a value
+        already issued into its genitive: "Thoma", a name of two people, is not what the
+        "Thomas" of "Hr. Thomas" comes from, whose token may be written already."""
+        text = s.value or s.text
+        if (
+            s.detector == SHARED_NAME_DETECTOR
+            and self.mapping.surrogate_of(s.entity_type, text) is None
+            and any(
+                self.mapping.surrogate_of(s.entity_type, text + genitive) is not None
+                for genitive in ("s", "'s", "\u2019s")
+            )
+        ):
+            return self.mapping.add(s.entity_type, text), ""
+        return self.mapping.resolve(s.entity_type, text)
+
     def _replacements(self, spans: list[Span]) -> list[tuple[Span, str]]:
         out = []
         for s in spans:
             # A span with a value stands for a known name; its text excludes any genitive by
             # construction (the gazetteer leaves the "s" outside the span), so no suffix.
-            surrogate, suffix = self.mapping.resolve(s.entity_type, s.value or s.text)
+            surrogate, suffix = self._surrogate_for(s)
             out.append((s, surrogate + ("" if s.value else suffix)))
         return out
 
+    def _is_allowed(self, kept: Span) -> bool:
+        """Whether the allow list keeps *kept*: a shared word in it stays in clear too."""
+        return kept.text.casefold().strip() in self.policy.allow
+
+    def _with_shared(
+        self,
+        text: str,
+        accepted: list[Span],
+        shared: list[Span],
+        *,
+        rejected: list[Span],
+        closed: Iterable[tuple[int, int]],
+        dated: Iterable[tuple[int, int]],
+        days: Iterable[tuple[int, int]],
+        whole_ones: bool,
+    ) -> list[Span]:
+        """*accepted* (disjoint) and, where nothing else covers them, the words *shared*
+        that several known people have. One that holds an accepted name ("Smed-Lund", where
+        Lund is known alone) replaces it; one that runs into another span, or into *closed*,
+        keeps what is left of it ("Vexholt" of "Vexholt-Hans Dahl"). A month inside one of
+        *dated* ("3 May 2024") is no name, and inside one of *days* ("12 May") only once the
+        word is a value of its own; a name that runs into a date ("Lund-May 2024") is one.
+
+        *rejected* (disjoint) are the spans the policy keeps or transforms in place. A
+        shared word that runs into a transformed one is replaced with it, as one value: the
+        rest of either would be read, or moved, as something it is not. So is one that runs
+        into a new name ("Britt Berg", which "12 May" left of "Kl. 12 May-Britt Berg"). Unless
+        *whole_ones*, a word that nothing cuts and none of these touches is left as it is in
+        the text, for a later stage to read whole."""
+        in_date, in_day = _inside_any(dated), _inside_any(days)
+        shared = [
+            s
+            for s in _outermost(shared)
+            if not in_date(s)
+            and (
+                self.mapping.surrogate_of(s.entity_type, s.text) is not None
+                or not in_day(s)
+            )
+        ]
+        holds = _contained_by(shared)
+        words = set(_places(shared))
+
+        def gives_way(s: Span) -> bool:
+            if (s.start, s.end) in words:
+                # a model may call a lone surname a company: stored as one, it would cut
+                # every longer name it is part of from then on
+                return s.entity_type != "PERSON" and s.detector in self._model_names
+            return s.entity_type == "PERSON" and holds(s)
+
+        cut_names = _new_names_across(accepted, shared)
+        cut_ids = {id(s) for s in cut_names}
+        accepted = [s for s in accepted if id(s) not in cut_ids]
+        firm = _places(s for s in accepted if not gives_way(s))
+        free = _what_is_left(shared, [*closed, *firm])
+        # what a closed range cut out of a shared word goes back to the name it held
+        covered = _contained_by(free)
+        rest = [s for s in accepted if not covered(s)]
+        free = _what_is_left(free, _places(rest))
+        moved = [k for k in rejected if self.policy.transforms(k)]
+        if not whole_ones:
+            uncut = {id(s) for s in shared}
+            untouched = _what_is_left(free, _places([*moved, *cut_names]))
+            untouched = {id(s) for s in untouched}  # a cut one is a new span
+            free = [s for s in free if id(s) not in uncut or id(s) not in untouched]
+        free = _joined(_joined([*free, *cut_names], [], text), moved, text)
+        covered = _contained_by(free)
+        return sorted([s for s in rest if not covered(s)] + free, key=lambda s: s.start)
+
     def _decide(
-        self, text: str, detectors: list[DetectorLike], *, raw: list[Span] = ()
+        self,
+        text: str,
+        detectors: list[DetectorLike],
+        *,
+        raw: list[Span] = (),
+        with_shared: bool = True,
+        closed: Iterable[tuple[int, int]] = (),
+        dated: Iterable[tuple[int, int]] = (),
+        days: Iterable[tuple[int, int]] = (),
     ) -> tuple[list[Span], list[Span]]:
         """Resolve overlaps over every detector's spans (plus *raw*, spans already found), let
         the policy split them, then promote accepted spans nested inside kept ones (an
-        identifier inside a kept URL)."""
+        identifier inside a kept URL). Last, a word several
+        known people share takes the places nothing else covers; without *with_shared*,
+        only where something cuts it (:meth:`_with_shared`, also for *closed*, *dated* and
+        *days*)."""
         raw = list(raw) + detect_raw(text, detectors)
+        shared = [
+            s
+            for s in raw
+            if s.detector == SHARED_NAME_DETECTOR
+            and s.value is None  # read on over a hyphen, it may be one person's name
+            and self.policy.accepts(s)
+        ]
+        # "Williams", a name of two people, is not the genitive of a known William
+        genitives = {(s.start, s.end - 1) for s in shared if s.text[-1] in "sS"}
+        raw = [
+            s
+            for s in raw
+            if s.detector != SHARED_NAME_DETECTOR
+            and not (s.entity_type == "PERSON" and (s.start, s.end) in genitives)
+        ]
+        # a shared word that is a stored value too, and runs into a date to be moved ("12."
+        # after "Lund-May"): :meth:`_with_shared` takes both as one
+        at_shared = set(_places(shared))
+        into_moved = _crossing(
+            [s for s in raw if at_shared and self.policy.transforms(s)]
+        )
+        raw = [
+            s
+            for s in raw
+            if not (
+                s.detector == "known_values"
+                and (s.start, s.end) in at_shared
+                and into_moved(s)
+            )
+        ]
         # four digits a date ends on are its year, not a postcode ("3 March 2023 Hans Jensen"
         # is not the town "2023 Hans Jensen"); eight digits grouped like a date
         # ("2023-03-01", "03.03.2023") are a date, not a phone number
@@ -751,6 +899,38 @@ class Pseudonymiser:
             ]  # a masked type inside a kept container is replaced by a surrogate (fail closed)
             accepted.extend(resolve_overlaps(inner, not_names=self._not_names))
         accepted = resolve_overlaps(accepted, not_names=self._not_names)
+        if shared:
+            # "12 May" is no date in "Kl. 12 May-Britt Berg": a new name goes on after it
+            whole = _outermost(shared)
+            runs_on = _crossing(_new_names_across(accepted, whole))
+            names = [w for w in whole if runs_on(w)]
+            into_name = _crossing(names, starting_before=True)
+            accepted, rejected = (
+                [s for s in spans if not (_is_day(s) and into_name(s))]
+                for spans in (accepted, rejected)
+            )
+            accepted = self._with_shared(
+                text,
+                accepted,
+                shared,
+                rejected=rejected,
+                closed=[
+                    *_places(k for k in rejected if self._is_allowed(k)),
+                    *_places(w for w in winners if w.entity_type == SURROGATE_TYPE),
+                    *closed,
+                ],
+                dated=[
+                    *_places(k for k in rejected if _is_dated(k)),
+                    *(m.span() for m in _MONTH_WITH_YEAR.finditer(text)),
+                    *dated,
+                ],
+                days=[
+                    *_places(k for k in rejected if _is_day(k)),
+                    *(m.span() for m in _MONTH_AFTER_DAY.finditer(text)),
+                    *days,
+                ],
+                whole_ones=with_shared,
+            )
         inside = _contained_by(accepted)
         return accepted, [k for k in rejected if not inside(k)]
 
@@ -933,7 +1113,7 @@ class Pseudonymiser:
             "distinct_values_in_project": len(self.mapping),
             "detectors_run": sorted(
                 {detector_name(d) for d in self.detectors}
-                | {"known_values", "known_components"}
+                | {"known_values", "known_components", SHARED_NAME_DETECTOR}
             ),
             "post_detectors_run": sorted(detector_name(d) for d in self.post_detectors),
             "caveat": CAVEAT,
@@ -942,7 +1122,9 @@ class Pseudonymiser:
 
 #: Detectors of names the project knows (the parties, its table): exact, so a known name
 #: inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.
-KNOWN_NAME_DETECTORS = frozenset({"known_names", "known_values", "known_components"})
+KNOWN_NAME_DETECTORS = frozenset(
+    {"known_names", "known_values", "known_components", SHARED_NAME_DETECTOR}
+)
 
 #: Types a date beats outright when they overlap it (the date detector is the more specific).
 DATE_YIELDING_TYPES = frozenset({"POSTCODE_CITY", "PHONE"})
@@ -990,6 +1172,187 @@ class _Same:
     origin: Span
 
 
+def _settled(first: Span, again: Span) -> Span:
+    """Pass 1's span *first*, or pass 2's reading *again* of the same characters: pass 1's,
+    unless it read a word as one known person's ("Holm" for "Mette Holm") and, now that the
+    whole document is known, the word stands for itself ("Hans Holm" is in it too, nyms#119)."""
+    return again if first.value is not None and again.value is None else first
+
+
+#: A month where a date says so: with its year ("In May 2024", "3.-5. May 2024"), or after a
+#: day ("12 May"), which may be a name after a number too ("Room 12 May").
+_MONTH_WITH_YEAR = re.compile(rf"(?<!\w){_MONTHS_EN},?\s(?:19|20)\d\d(?!\w|[ -]?\d)")
+_MONTH_AFTER_DAY = re.compile(
+    rf"(?<!\w)\d{{1,2}}(?:st|nd|rd|th|\.)?\s{_MONTHS_EN}(?!\w)"
+)
+_A_YEAR = re.compile(r"(?<!\d)\d{4}(?!\d)")
+
+
+def _is_day(span: Span) -> bool:
+    """Whether a date names no year ("12 May"): in "Room 12 May" it may be a name."""
+    return span.entity_type == "DATE" and not _A_YEAR.search(span.text)
+
+
+def _is_dated(span: Span) -> bool:
+    """Whether a date names its year ("3 May 2024"): the month in it is no name."""
+    return span.entity_type == "DATE" and not _is_day(span)
+
+
+def _places(spans: Iterable[Span]) -> list[tuple[int, int]]:
+    return [(s.start, s.end) for s in spans]
+
+
+def _outermost(spans: list[Span]) -> list[Span]:
+    """*spans* without those inside, or running into, a longer or earlier one."""
+    out, end = [], -1
+    for s in sorted(spans, key=lambda s: (s.start, -s.end)):
+        if s.start >= end:
+            out.append(s)
+            end = s.end
+    return out
+
+
+def _crossing(
+    others: list[Span], *, starting_before: bool = False
+) -> Callable[[Span], bool]:
+    """A test of whether a span overlaps one of *others* and neither contains the other
+    (*starting_before*: and it starts first). It looks only at those near the span, not at
+    all of them (nyms#91).
+
+    >>> crosses = _crossing([Span(8, 16, "PERSON", "May-Lund")])
+    >>> crosses(Span(5, 11, "DATE", "12 May")), crosses(Span(8, 11, "PERSON", "May"))
+    (True, False)
+    """
+    ordered = sorted(others, key=lambda o: o.start)
+    starts = [o.start for o in ordered]
+    longest = max((o.length for o in ordered), default=0)
+
+    def crosses(s: Span) -> bool:
+        near = range(bisect_left(starts, s.start - longest), bisect_left(starts, s.end))
+        return any(
+            s.start < o.start < s.end < o.end
+            or (not starting_before and o.start < s.start < o.end < s.end)
+            for o in (ordered[i] for i in near)
+        )
+
+    return crosses
+
+
+def _new_names_across(accepted: list[Span], shared: list[Span]) -> list[Span]:
+    """The names of *accepted* that no mapping knew yet and that run into one of *shared*."""
+    crosses = _crossing(shared)
+    return [
+        s
+        for s in accepted
+        if s.entity_type in ("PERSON", "ORG")
+        and s.detector not in KNOWN_NAME_DETECTORS
+        and crosses(s)
+    ]
+
+
+def _joined(free: list[Span], moved: list[Span], text: str) -> list[Span]:
+    """*free*, where a span that runs across the edge of one of *moved* (disjoint), or of
+    another free one, is one value with it, of its type.
+
+    >>> t = "Room 12 May-Lund"
+    >>> name, day = Span(8, 16, "PERSON", "May-Lund"), Span(5, 11, "DATE", "12 May")
+    >>> [(s.entity_type, s.text) for s in _joined([name], [day], t)]
+    [('DATE', '12 May-Lund')]
+    """
+    ours = {id(s) for s in free}
+    groups: list[list[Span]] = []
+    end = -1
+    for s in sorted([*free, *moved], key=lambda s: (s.start, -s.end)):
+        if s.start < end:
+            groups[-1].append(s)
+        else:
+            groups.append([s])
+        end = max(end, s.end)
+    out = []
+    for group in groups:
+        first, last = group[0].start, max(s.end for s in group)
+        whole = next((s for s in group if (s.start, s.end) == (first, last)), None)
+        if whole is None:
+            kind = next((s for s in group if id(s) not in ours), group[0])
+            whole = replace(
+                kind, start=first, end=last, text=text[first:last], value=None
+            )
+            out.append(whole)
+        elif id(whole) in ours:
+            out.append(whole)
+        else:  # names inside one: it is replaced whole when it is transformed
+            out.extend(s for s in group if id(s) in ours)
+    return out
+
+
+def _what_is_left(spans: list[Span], taken: Iterable[tuple[int, int]]) -> list[Span]:
+    """*spans* without the characters of *taken*: one that overlaps a taken range keeps its
+    pieces outside it, trimmed to whole words of three characters or more.
+
+    >>> s = Span(0, 12, "PERSON", "Vexholt-Hans", 0.9, "x")
+    >>> [(x.start, x.text) for x in _what_is_left([s], [(8, 12)])]
+    [(0, 'Vexholt')]
+    """
+    ranges: list[tuple[int, int]] = []  # merged: disjoint and in order
+    for a, b in sorted(taken):
+        if ranges and a <= ranges[-1][1]:
+            ranges[-1] = (ranges[-1][0], max(b, ranges[-1][1]))
+        else:
+            ranges.append((a, b))
+    ends = [b for _, b in ranges]
+    out = []
+    for s in spans:
+        at = s.start
+        i = bisect_right(ends, s.start)
+        cut = False
+        while i < len(ranges) and ranges[i][0] < s.end:
+            cut = True
+            out.extend(_piece(s, at, ranges[i][0]))
+            at = max(at, ranges[i][1])
+            i += 1
+        out.extend(_piece(s, at, s.end) if cut else [s])
+    return out
+
+
+def _piece(s: Span, start: int, end: int) -> list[Span]:
+    """The part of *s* from *start* to *end* as a span of its own; none for a scrap."""
+    if end <= start:
+        return []
+    words = re.search(
+        r"\w(?:.*\w)?", s.text[start - s.start : end - s.start], re.DOTALL
+    )
+    if words is None:
+        return []
+    if len(words.group()) < 3 and not (
+        # half of a double name ("Li" of "May-Li") is no scrap
+        re.fullmatch(r"[^\W\d_]{2}", words.group()) and words.group()[0].isupper()
+    ):
+        return []
+    return [
+        replace(
+            s, start=start + words.start(), end=start + words.end(), text=words.group()
+        )
+    ]
+
+
+def _positions_after(
+    spans: list[Span], applied: list[tuple[Span, str]]
+) -> list[tuple[int, int]]:
+    """Where *spans* sit once the replacements *applied* (disjoint) are made."""
+    ends, shifts, shift = [], [0], 0
+    for span, new in sorted(applied, key=lambda r: r[0].end):
+        shift += len(new) - span.length
+        ends.append(span.end)
+        shifts.append(shift)
+    return [
+        (
+            s.start + shifts[bisect_right(ends, s.start)],
+            s.end + shifts[bisect_right(ends, s.end)],
+        )
+        for s in spans
+    ]
+
+
 def _contained_by(spans: list[Span]) -> Callable[[Span], bool]:
     """A test of whether some span of *spans* contains a span: one bisection over *spans*
     sorted by start, with the furthest end reached so far (nyms#91: not a scan per span).
@@ -998,11 +1361,15 @@ def _contained_by(spans: list[Span]) -> Callable[[Span], bool]:
     >>> inside(Span(2, 4, "X", "ab")), inside(Span(2, 6, "X", "abcd")), inside(Span(0, 0, "X", ""))
     (True, False, True)
     """
-    ordered = sorted(spans, key=lambda s: s.start)
+    return _inside_any(_places(spans))
+
+
+def _inside_any(ranges: Iterable[tuple[int, int]]) -> Callable[[Span], bool]:
+    """:func:`_contained_by`, for ranges of characters."""
     starts, ends, furthest = [], [], -1
-    for s in ordered:
-        furthest = max(furthest, s.end)
-        starts.append(s.start)
+    for start, end in sorted(ranges):
+        furthest = max(furthest, end)
+        starts.append(start)
         ends.append(furthest)
 
     def inside(span: Span) -> bool:
