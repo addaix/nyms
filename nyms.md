@@ -1,4 +1,4 @@
-> built 2026-12-22 12:31 UTC from af94440 (main) · nyms 0.0.81. Details: build_info.json
+> built 2026-12-22 14:28 UTC from 3024ae9 (main) · nyms 0.0.82. Details: build_info.json
 
 # index.html.md
 
@@ -164,7 +164,7 @@ The mapping store (surrogate, original, type) is the key to the text. By default
 
 Moving a project from `NYMS_KEY` to `NYMS_ROOT_KEY` changes its key. An encrypted store, and dates or amounts moved under the old key, are then no longer readable. With the default store nyms refuses rather than returning wrong values; with your own `store=` there is no such check, and shifted dates and scaled amounts come back silently wrong. So finish re-identifying with `NYMS_KEY`, or keep it for that project, and use the root key for new projects.
 
-The first time the root key is used for a project, nyms leaves a small marker beside where its key file would be (`<project>.root`; it holds no key). With it, a run that lacks `NYMS_ROOT_KEY` stops instead of making a random key, and a run that has it stops when a key file has appeared since. If the config folder cannot be written there is no marker, and no such check.
+The first time the root key is used for a project, nyms leaves a small marker beside where its key file would be (`<project>.root`; it holds no key, only a salted scrypt check of it). With it, a run that lacks `NYMS_ROOT_KEY` stops instead of making a random key, a run that has it stops when a key file has appeared since, and a run with another root key than the project was made with stops instead of issuing tokens that no longer match. If the config folder cannot be written there is no marker, and no such check.
 
 Any `MutableMapping` works as the store (`store=`), so [dol](https://github.com/i2mint/dol) backends (SQLite, S3) drop in, and `store={}` keeps a run in memory.
 
@@ -1476,6 +1476,7 @@ store nor send it, and retry later. The message never quotes the text being proc
 |-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`DeidentificationError`](_autosummary/nyms.errors.html.md#nyms.errors.DeidentificationError)  | Pseudonymisation failed as a whole; no partial result exists.                                                                                       |
 | [`MappingChangedWarning`](_autosummary/nyms.errors.html.md#nyms.errors.MappingChangedWarning)  | What is being restored was written under another state of the mapping (records added or set aside since) or another key: check what came back.      |
+| [`OtherRootKeyError`](_autosummary/nyms.errors.html.md#nyms.errors.OtherRootKeyError)      | The root key set now is another one than the project was keyed by.                                                                                  |
 
 ### *exception* nyms.errors.DamagedRecordWarning
 
@@ -1497,6 +1498,12 @@ Bases: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWa
 What is being restored was written under another state of the mapping (records added
 or set aside since) or another key: check what came back.
 
+### *exception* nyms.errors.OtherRootKeyError
+
+Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
+
+The root key set now is another one than the project was keyed by.
+
 
 # _autosummary/nyms.keys.html.md
 
@@ -1516,7 +1523,9 @@ mapping store’s directory. Resolution order of [`resolve_key()`](_autosummary/
    passphrase is refused, so what was made before the root stays readable. The first time the
    root keys a project, a marker (`<project>.root`, which holds no key) is left where
    its key file would be: from then on a run without the root refuses to make a random key for
-   it, and a run with the root refuses a key file that appeared since;
+   it, a run with the root refuses a key file that appeared since, and a run whose root gives
+   the project another key (a changed root) is refused too: the marker holds a check of the
+   key (`_key_check()`), which says neither the key nor the root;
 2. a per-project key file under the user’s config dir (`~/.config/nyms/keys/<project>.key`,
    mode 0600), created with 32 random bytes on first use;
 3. a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt
@@ -1633,8 +1642,10 @@ The project’s key, by the resolution order in the module docstring.
 Raises `FileNotFoundError` when no key exists and *create* is false, `ValueError`
 when both environment variables are set, when either is set but empty, when
 a *passphrase* is given while the root is set, when the root is set for a project
-keyed by a passphrase, when a key or salt would be made for a project the root keys, or
-when the root is set for such a project and a key file has appeared since.
+keyed by a passphrase, when a key or salt would be made for a project the root keys,
+when the root is set for such a project and a key file has appeared since, or
+([`OtherRootKeyError`](_autosummary/nyms.errors.html.md#nyms.errors.OtherRootKeyError)) when the root is another one than the project
+was keyed by.
 
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
@@ -3539,7 +3550,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'de', 'din', 'sin', 'ham', 'du', 'hun', 'you', 'sit', 'her', 'he', 'she'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'she', 'du', 'ham', 'her', 'hun', 'din', 'he', 'sit', 'you', 'sin', 'de'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3553,7 +3564,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'mig', 'a', 'yourselves', 'administrator', 'or', 'whom', 'kollegaen', 'i', 'ansatte', 'applicants', 'themselves', 'kære', 'user', 'member', 'me', 'name', 'medarbejderne', 'them', 'the', 'alle', 'dem', 'members', 'it', 'his', 'navnet', 'customers', 'brugere', 'everybody', 'visitor', 'we', 'myself', 'kunden', 'theirs', 'visitors', 'herself', 'modtager', 'mit', 'chefen', 'modtageren', 'medarbejderen', 'your', 'hende', 'staff', 'navn', 'yourself', 'medarbejdere', 'ansat', 'somebody', 'og', 'people', 'admin', 'dig', 'us', 'landlord', 'madam', 'him', 'enhver', 'et', 'hers', 'clients', 'and', 'team', 'department', 'kunderne', 'kollegaer', 'recipient', 'customer', 'applicant', 'everyone', 'anyone', 'afsender', 'employee', 'support', 'vores', 'bruger', 'brugerne', 'manager', 'their', 'nobody', 'client', 'kolleger', 'colleagues', 'afsenderen', 'ourselves', 'hendes', 'sir', 'tenant', 'managers', 'lederen', 'someone', 'anybody', 'users', 'its', 'employees', 'patients', 'brugeren', 'himself', 'jeres', 'nogen', 'kunder', 'det', 'dit', 'en', 'ingen', 'ours', 'jeg', 'deres', 'eller', 'our', 'jer', 'they', 'yours', 'kollega', 'medarbejder', 'who', 'patient', 'os', 'colleague'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'landlord', 'your', 'jeg', 'everyone', 'they', 'colleague', 'myself', 'clients', 'kunderne', 'the', 'it', 'medarbejder', 'anybody', 'modtager', 'kolleger', 'bruger', 'a', 'sir', 'yourself', 'enhver', 'administrator', 'ansatte', 'people', 'kollegaen', 'customers', 'kunder', 'its', 'support', 'kollegaer', 'our', 'employees', 'og', 'or', 'users', 'someone', 'team', 'manager', 'mit', 'kunden', 'staff', 'os', 'them', 'whom', 'det', 'madam', 'brugere', 'us', 'hende', 'modtageren', 'herself', 'medarbejderne', 'theirs', 'admin', 'who', 'everybody', 'dem', 'their', 'ansat', 'et', 'deres', 'client', 'visitor', 'hers', 'colleagues', 'brugerne', 'anyone', 'hendes', 'member', 'vores', 'navnet', 'and', 'eller', 'patient', 'i', 'jeres', 'applicants', 'visitors', 'employee', 'brugeren', 'him', 'himself', 'themselves', 'nobody', 'kollega', 'somebody', 'alle', 'we', 'name', 'kære', 'dig', 'tenant', 'mig', 'afsenderen', 'user', 'applicant', 'navn', 'nogen', 'medarbejderen', 'members', 'managers', 'ourselves', 'me', 'ingen', 'chefen', 'yourselves', 'department', 'lederen', 'ours', 'customer', 'his', 'medarbejdere', 'recipient', 'afsender', 'en', 'dit', 'patients', 'jer', 'yours'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4601,16 +4612,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 12:31 UTC** from commit af94440 on branch main, for **nyms 0.0.81** (from pyproject.toml).
+This documentation was built on **2026-12-22 14:28 UTC** from commit 3024ae9 on branch main, for **nyms 0.0.82** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.82) is behind the latest release on PyPI (0.0.83): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | af94440f9d218d39869328cd0490f1ab4a8f2dc7 |
+| Commit              | 3024ae90e214a270c967a106c953e9c985d19712 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4621,9 +4634,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51057471109                                                                   |
+| Run          | 51081789199                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | af94440f9d218d39869328cd0490f1ab4a8f2dc7 (in the history of the built commit) |
+| Event commit | 3024ae90e214a270c967a106c953e9c985d19712 (in the history of the built commit) |
 
 ## Tools
 
@@ -4648,13 +4661,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.81, the same as the documented version.
+Latest release: 0.0.83, newer than the documented version (0.0.82).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout af94440f9d218d39869328cd0490f1ab4a8f2dc7
+git checkout 3024ae90e214a270c967a106c953e9c985d19712
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

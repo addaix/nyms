@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f81738d5"></script>
+    <script src="../../_static/documentation_options.js?v=cfefb2bf"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.81" />
+  <meta name="docsearch:version" content="0.0.82" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -726,7 +726,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">   passphrase is refused, so what was made before the root stays readable. The first time the</span>
 <span class="sd">   root keys a project, a marker (``&lt;project&gt;.root``, which holds no key) is left where</span>
 <span class="sd">   its key file would be: from then on a run without the root refuses to make a random key for</span>
-<span class="sd">   it, and a run with the root refuses a key file that appeared since;</span>
+<span class="sd">   it, a run with the root refuses a key file that appeared since, and a run whose root gives</span>
+<span class="sd">   the project another key (a changed root) is refused too: the marker holds a check of the</span>
+<span class="sd">   key (:func:`_key_check`), which says neither the key nor the root;</span>
 <span class="sd">2. a per-project key file under the user's config dir (``~/.config/nyms/keys/&lt;project&gt;.key``,</span>
 <span class="sd">   mode 0600), created with 32 random bytes on first use;</span>
 <span class="sd">3. a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt</span>
@@ -755,7 +757,10 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">secrets</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">lru_cache</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">OtherRootKeyError</span>
 
 <span class="n">KEY_BYTES</span> <span class="o">=</span> <span class="mi">32</span>
 <span class="n">DEFAULT_ENV_VAR</span> <span class="o">=</span> <span class="s2">"NYMS_KEY"</span>
@@ -925,13 +930,59 @@ window.runMermaid = runMermaid;</script>
     <span class="sa">b</span><span class="s2">"one.</span><span class="se">\n</span><span class="s2">"</span>
 <span class="p">)</span>
 
+<span class="c1">#: the line of the marker that tells a changed root key: ``check: &lt;salt&gt;:&lt;digest&gt;``</span>
+<span class="n">_CHECK_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rb</span><span class="s2">"^check: ([0-9a-f]</span><span class="si">{32}</span><span class="s2">):([0-9a-f]</span><span class="si">{64}</span><span class="s2">)\s*$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">)</span>
+<span class="n">_CHECK_CONTEXT</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">"nyms root marker v1:"</span>
+<span class="c1">#: what a Python without scrypt raises, or a system that refuses it its 32 MiB: the key is</span>
+<span class="c1">#: made without scrypt, so a project must go on without the check</span>
+<span class="n">_NO_SCRYPT</span> <span class="o">=</span> <span class="p">(</span><span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">MemoryError</span><span class="p">)</span>
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_mark_rooted</span><span class="p">(</span><span class="n">marker</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Leave the *marker*. Where it cannot be written (a read-only config folder) the key is</span>
-<span class="sd">    still the right one, so the run goes on without it."""</span>
+
+<span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">32</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_key_check</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">salt</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What the marker holds of a project's *key*: its scrypt digest over a random *salt*, so</span>
+<span class="sd">    that a root someone chose badly is no cheaper to guess from it than a passphrase, and</span>
+<span class="sd">    that two projects under one root cannot be linked by it. Kept per process, since a run</span>
+<span class="sd">    asks for its key many times."""</span>
+    <span class="k">return</span> <span class="n">derive_key</span><span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">hex</span><span class="p">(),</span> <span class="n">salt</span><span class="o">=</span><span class="n">_CHECK_CONTEXT</span> <span class="o">+</span> <span class="n">salt</span><span class="p">)</span><span class="o">.</span><span class="n">hex</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_fits_marker</span><span class="p">(</span><span class="n">marker</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *key* is the one the *marker* was left for; ``None`` when it does not say (there</span>
+<span class="sd">    is none, it cannot be read, or it holds no check) or scrypt cannot run here."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">_CHECK_LINE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">marker</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span>
+    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">salt</span><span class="p">,</span> <span class="n">digest</span> <span class="o">=</span> <span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">groups</span><span class="p">())</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">check</span> <span class="o">=</span> <span class="n">_key_check</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">bytes</span><span class="o">.</span><span class="n">fromhex</span><span class="p">(</span><span class="n">salt</span><span class="p">))</span>
+    <span class="k">except</span> <span class="n">_NO_SCRYPT</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">hmac</span><span class="o">.</span><span class="n">compare_digest</span><span class="p">(</span><span class="n">check</span><span class="p">,</span> <span class="n">digest</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_mark_rooted</span><span class="p">(</span><span class="n">marker</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Leave the *marker*, or give one without a check its check. Where it cannot be written</span>
+<span class="sd">    (a read-only config folder) the key is still the right one, so the run goes on; where</span>
+<span class="sd">    scrypt cannot run, the marker is left without its check, for a later run to add."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+        <span class="n">salt</span> <span class="o">=</span> <span class="n">secrets</span><span class="o">.</span><span class="n">token_bytes</span><span class="p">(</span><span class="mi">16</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"check: </span><span class="si">{</span><span class="n">salt</span><span class="o">.</span><span class="n">hex</span><span class="p">()</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">_key_check</span><span class="p">(</span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="n">salt</span><span class="p">)</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>
+        <span class="k">except</span> <span class="n">_NO_SCRYPT</span><span class="p">:</span>
+            <span class="k">return</span> <span class="sa">b</span><span class="s2">""</span>
+
     <span class="k">try</span><span class="p">:</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">marker</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-            <span class="n">_create_private</span><span class="p">(</span><span class="n">marker</span><span class="p">,</span> <span class="n">_ROOT_MARKER</span><span class="p">,</span> <span class="n">secret</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="n">_create_private</span><span class="p">(</span><span class="n">marker</span><span class="p">,</span> <span class="n">_ROOT_MARKER</span> <span class="o">+</span> <span class="n">check</span><span class="p">(),</span> <span class="n">secret</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="c1"># nyms 0.0.77 to 0.0.82 left it so, and a copy may have changed its line ends</span>
+        <span class="k">elif</span> <span class="n">marker</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="sa">b</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="o">==</span> <span class="n">_ROOT_MARKER</span><span class="p">:</span>
+            <span class="k">with</span> <span class="n">marker</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"ab"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">check</span><span class="p">())</span>
     <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
         <span class="k">pass</span>
 
@@ -981,8 +1032,10 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    Raises ``FileNotFoundError`` when no key exists and *create* is false, ``ValueError``</span>
 <span class="sd">    when both environment variables are set, when either is set but empty, when</span>
 <span class="sd">    a *passphrase* is given while the root is set, when the root is set for a project</span>
-<span class="sd">    keyed by a passphrase, when a key or salt would be made for a project the root keys, or</span>
-<span class="sd">    when the root is set for such a project and a key file has appeared since.</span>
+<span class="sd">    keyed by a passphrase, when a key or salt would be made for a project the root keys,</span>
+<span class="sd">    when the root is set for such a project and a key file has appeared since, or</span>
+<span class="sd">    (:class:`~nyms.errors.OtherRootKeyError`) when the root is another one than the project</span>
+<span class="sd">    was keyed by.</span>
 <span class="sd">    """</span>
     <span class="n">raw</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">env_var</span><span class="p">)</span> <span class="k">if</span> <span class="n">env_var</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="n">root</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">root_env_var</span><span class="p">)</span> <span class="k">if</span> <span class="n">env_var</span> <span class="ow">and</span> <span class="n">root_env_var</span> <span class="k">else</span> <span class="kc">None</span>
@@ -1031,8 +1084,16 @@ window.runMermaid = runMermaid;</script>
                 <span class="s2">"and pass the passphrase"</span>
             <span class="p">)</span>
         <span class="n">key</span> <span class="o">=</span> <span class="n">derive_project_key</span><span class="p">(</span><span class="n">decode_key</span><span class="p">(</span><span class="n">root</span><span class="p">),</span> <span class="n">project</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">create</span><span class="p">:</span>
-            <span class="n">_mark_rooted</span><span class="p">(</span><span class="n">marker</span><span class="p">)</span>
+        <span class="n">fits</span> <span class="o">=</span> <span class="n">_fits_marker</span><span class="p">(</span><span class="n">marker</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">create</span> <span class="ow">and</span> <span class="n">fits</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">_mark_rooted</span><span class="p">(</span><span class="n">marker</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+            <span class="n">fits</span> <span class="o">=</span> <span class="n">_fits_marker</span><span class="p">(</span><span class="n">marker</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>  <span class="c1"># another run may have left its own first</span>
+        <span class="k">if</span> <span class="n">fits</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">OtherRootKeyError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"project </span><span class="si">{</span><span class="n">project</span><span class="si">!r}</span><span class="s2"> was keyed by another </span><span class="si">{</span><span class="n">root_env_var</span><span class="si">}</span><span class="s2"> than the one set "</span>
+                <span class="s2">"now, under which its values would get other tokens: set the one it was, or, "</span>
+                <span class="sa">f</span><span class="s2">"to go on under the one set now, move </span><span class="si">{</span><span class="n">marker</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> away"</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="n">key</span>
     <span class="k">if</span> <span class="n">passphrase</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">salt_path</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".salt"</span><span class="p">)</span>

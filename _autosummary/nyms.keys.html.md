@@ -14,7 +14,9 @@ mapping store’s directory. Resolution order of [`resolve_key()`](#nyms.keys.re
    passphrase is refused, so what was made before the root stays readable. The first time the
    root keys a project, a marker (`<project>.root`, which holds no key) is left where
    its key file would be: from then on a run without the root refuses to make a random key for
-   it, and a run with the root refuses a key file that appeared since;
+   it, a run with the root refuses a key file that appeared since, and a run whose root gives
+   the project another key (a changed root) is refused too: the marker holds a check of the
+   key (`_key_check()`), which says neither the key nor the root;
 2. a per-project key file under the user’s config dir (`~/.config/nyms/keys/<project>.key`,
    mode 0600), created with 32 random bytes on first use;
 3. a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt
@@ -131,8 +133,10 @@ The project’s key, by the resolution order in the module docstring.
 Raises `FileNotFoundError` when no key exists and *create* is false, `ValueError`
 when both environment variables are set, when either is set but empty, when
 a *passphrase* is given while the root is set, when the root is set for a project
-keyed by a passphrase, when a key or salt would be made for a project the root keys, or
-when the root is set for such a project and a key file has appeared since.
+keyed by a passphrase, when a key or salt would be made for a project the root keys,
+when the root is set for such a project and a key file has appeared since, or
+([`OtherRootKeyError`](nyms.errors.html.md#nyms.errors.OtherRootKeyError)) when the root is another one than the project
+was keyed by.
 
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)

@@ -5,17 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-22 12:31 UTC** from commit <a href="https://github.com/addaix/nyms/commit/af94440f9d218d39869328cd0490f1ab4a8f2dc7"><code>af94440</code></a> on branch <code>main</code>, for **nyms 0.0.81** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-22 14:28 UTC** from commit <a href="https://github.com/addaix/nyms/commit/3024ae90e214a270c967a106c953e9c985d19712"><code>3024ae9</code></a> on branch <code>main</code>, for **nyms 0.0.82** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.82) is behind the latest release on PyPI (0.0.83): `pip install nyms` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/nyms/commit/af94440f9d218d39869328cd0490f1ab4a8f2dc7"><code>af94440f9d218d39869328cd0490f1ab4a8f2dc7</code></a> |
+| Commit | <a href="https://github.com/addaix/nyms/commit/3024ae90e214a270c967a106c953e9c985d19712"><code>3024ae90e214a270c967a106c953e9c985d19712</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +28,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/nyms</code> |
-| Run | <a href="https://github.com/addaix/nyms/actions/runs/51057471109">51057471109</a> |
+| Run | <a href="https://github.com/addaix/nyms/actions/runs/51081789199">51081789199</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>af94440f9d218d39869328cd0490f1ab4a8f2dc7</code> (in the history of the built commit) |
+| Event commit | <code>3024ae90e214a270c967a106c953e9c985d19712</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +55,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/nyms/0.0.81/">0.0.81</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/nyms/0.0.83/">0.0.83</a>, newer than the documented version (0.0.82).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout af94440f9d218d39869328cd0490f1ab4a8f2dc7
+git checkout 3024ae90e214a270c967a106c953e9c985d19712
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -13,6 +13,7 @@ store nor send it, and retry later. The message never quotes the text being proc
 |-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`DeidentificationError`](#nyms.errors.DeidentificationError)  | Pseudonymisation failed as a whole; no partial result exists.                                                                                       |
 | [`MappingChangedWarning`](#nyms.errors.MappingChangedWarning)  | What is being restored was written under another state of the mapping (records added or set aside since) or another key: check what came back.      |
+| [`OtherRootKeyError`](#nyms.errors.OtherRootKeyError)      | The root key set now is another one than the project was keyed by.                                                                                  |
 
 ### *exception* nyms.errors.DamagedRecordWarning
 
@@ -33,3 +34,9 @@ Bases: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWa
 
 What is being restored was written under another state of the mapping (records added
 or set aside since) or another key: check what came back.
+
+### *exception* nyms.errors.OtherRootKeyError
+
+Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
+
+The root key set now is another one than the project was keyed by.

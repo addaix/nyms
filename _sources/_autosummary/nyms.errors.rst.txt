@@ -11,4 +11,5 @@ nyms.errors
       DamagedRecordWarning
       DeidentificationError
       MappingChangedWarning
+      OtherRootKeyError
    
