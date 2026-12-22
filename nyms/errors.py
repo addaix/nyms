@@ -11,6 +11,11 @@ class DeidentificationError(RuntimeError):
     """Pseudonymisation failed as a whole; no partial result exists."""
 
 
+class DamagedRecordWarning(UserWarning):
+    """Records of the mapping could not be read and are left aside: text holding their
+    surrogates is not restored until they are put back from a backup."""
+
+
 class MappingChangedWarning(UserWarning):
     """What is being restored was written under another state of the mapping (records added
     or set aside since) or another key: check what came back."""
