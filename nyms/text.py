@@ -190,6 +190,22 @@ def _run(texts: Sequence[str], project: str, *, learn: bool, detection: str | No
     return _guard(project, call)
 
 
+def _runs_alone(text: str) -> bool:
+    """*text* cannot be joined with others: a separator is read in it, or across its end and
+    the start of the separator that would follow it (it ends in part of one, nyms#117), so
+    the split would cut in the wrong place; or it ends in a lone "\\r", which would read as
+    one "\\r\\n" with the separator's line break (nyms#110). Line ends are compared as the
+    detectors see them.
+
+    >>> _runs_alone("Hello"), _runs_alone("a" + BATCH_SEPARATOR), _runs_alone("a" + BATCH_SEPARATOR[:-1])
+    (False, True, True)
+    """
+    if text.endswith("\r"):
+        return True
+    text = text.replace("\r\n", "\n")
+    return (text + BATCH_SEPARATOR).find(BATCH_SEPARATOR) != len(text)
+
+
 def _run_joined(group: Sequence[str], project: str, *, learn: bool, detection):
     """The group joined into one text, run on an overlay; ``None`` if the parts do not come
     back aligned (then nothing was written). Under *learn*, the overlay's new records are
@@ -283,9 +299,7 @@ def pseudonymise_texts(
         group, size = [], 0
 
     for t in texts:
-        # on its own: the separator in it would make the parts ambiguous, and a lone "\r"
-        # at its end would read as one "\r\n" with the separator's line break (nyms#110)
-        if BATCH_SEPARATOR in t or t.endswith("\r"):
+        if _runs_alone(t):
             flush()
             out.extend(_run([t], project, learn=learn, detection=detection))
             continue
