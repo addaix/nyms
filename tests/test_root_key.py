@@ -136,6 +136,97 @@ def test_a_key_file_that_appeared_after_the_root_is_refused(monkeypatch, tmp_pat
     assert resolve_key("p") == key
 
 
+OTHER = bytes(range(32, 64))
+
+
+def _marker(tmp_path, project="p"):
+    return tmp_path / "cfg" / "nyms" / "keys" / f"{project}.root"
+
+
+def test_a_changed_root_is_refused_with_both_ways_out(monkeypatch, tmp_path):
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    key = resolve_key("p")
+    monkeypatch.setenv("NYMS_ROOT_KEY", OTHER.hex())
+    for create in (True, False):
+        with pytest.raises(ValueError, match="another NYMS_ROOT_KEY.*p.root away") as e:
+            resolve_key("p", create=create)
+        assert OTHER.hex() not in str(e.value)
+    assert resolve_key("new") == derive_project_key(OTHER, "new")  # not a project of ROOT
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())  # one way out: the root it was
+    assert resolve_key("p") == key
+    monkeypatch.setenv("NYMS_ROOT_KEY", OTHER.hex())  # the other: start again
+    _marker(tmp_path).rename(tmp_path / "away")
+    assert resolve_key("p") == derive_project_key(OTHER, "p")
+
+
+def test_the_check_in_a_marker_says_nothing_of_the_key(monkeypatch, tmp_path):
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    a = resolve_key("a")
+    first = _marker(tmp_path, "a").read_text()
+    salt, digest = first.split("check: ")[1].strip().split(":")
+    # neither the key, nor what the key or the root gives without the cost of scrypt
+    import hashlib
+    import hmac
+
+    salt_bytes = bytes.fromhex(salt)
+    cheap = {k.hex() for k in (a, ROOT)}
+    for k in (a, ROOT):
+        cheap |= {
+            hashlib.sha256(k).hexdigest(),
+            hashlib.sha256(salt_bytes + k).hexdigest(),
+            hmac.new(k, salt_bytes, hashlib.sha256).hexdigest(),
+        }
+    assert digest not in cheap and not any(c in first for c in cheap)
+    # and the same key leaves another check each time, so markers cannot be compared
+    _marker(tmp_path, "a").rename(tmp_path / "away")
+    assert resolve_key("a") == a
+    assert digest not in _marker(tmp_path, "a").read_text()
+
+
+def test_a_marker_of_an_earlier_version_gets_its_check(monkeypatch, tmp_path):
+    from nyms.keys import _ROOT_MARKER
+
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    marker = _marker(tmp_path)
+    marker.parent.mkdir(parents=True)
+    marker.write_bytes(_ROOT_MARKER)
+    key = resolve_key("p", create=False)
+    assert marker.read_bytes() == _ROOT_MARKER  # a run that makes nothing changes nothing
+    assert resolve_key("p") == key
+    checked = marker.read_bytes()
+    assert checked.startswith(_ROOT_MARKER) and checked.count(b"check: ") == 1
+    assert resolve_key("p") == key and marker.read_bytes() == checked
+    monkeypatch.setenv("NYMS_ROOT_KEY", OTHER.hex())
+    with pytest.raises(ValueError, match="another NYMS_ROOT_KEY"):
+        resolve_key("p")
+
+
+@pytest.mark.parametrize("content", [b"", b"check: \n", b"check: zz:zz\n", b"\xff\x00"])
+def test_a_damaged_marker_refuses_no_one_and_is_left_alone(
+    content, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    marker = _marker(tmp_path)
+    marker.parent.mkdir(parents=True)
+    marker.write_bytes(content)
+    assert resolve_key("p") == derive_project_key(ROOT, "p")
+    assert marker.read_bytes() == content
+
+
+def test_the_check_costs_one_scrypt_per_project_and_process(monkeypatch):
+    from nyms import keys
+
+    calls = []
+    real = keys.derive_key
+    monkeypatch.setattr(
+        keys, "derive_key", lambda *a, **k: calls.append(1) or real(*a, **k)
+    )
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
+    for _ in range(5):
+        resolve_key("cached")
+    assert len(calls) == 1
+
+
 def test_a_run_that_makes_no_key_leaves_no_marker(monkeypatch, tmp_path):
     monkeypatch.setenv("NYMS_ROOT_KEY", ROOT.hex())
     assert resolve_key("p", create=False) == derive_project_key(ROOT, "p")

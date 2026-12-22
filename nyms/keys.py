@@ -43,6 +43,7 @@ import hmac
 import os
 import re
 import secrets
+from functools import lru_cache
 from pathlib import Path
 
 KEY_BYTES = 32
@@ -197,41 +198,45 @@ _ROOT_MARKER = (
     b"This file holds no key. Without it, a run that lacks the root key would make a random "
     b"one.\n"
 )
+
 #: the line of the marker that tells a changed root key: ``check: <salt>:<digest>``
 _CHECK_LINE = re.compile(rb"^check: ([0-9a-f]{32}):([0-9a-f]{64})\s*$", re.MULTILINE)
 _CHECK_CONTEXT = b"nyms root marker v1:"
 
 
+@lru_cache(maxsize=32)
 def _key_check(key: bytes, salt: bytes) -> str:
-    """What the marker holds of a project's *key*: a digest keyed by it, over a random
-    *salt*. The key is 32 bytes that HKDF made, so it cannot be guessed from this unless the
-    root can be, and two projects under one root cannot be linked by it."""
-    return hmac.new(key, _CHECK_CONTEXT + salt, hashlib.sha256).hexdigest()
+    """What the marker holds of a project's *key*: its scrypt digest over a random *salt*, so
+    that a root someone chose badly is no cheaper to guess from it than a passphrase, and
+    that two projects under one root cannot be linked by it. Kept per process, since a run
+    asks for its key many times."""
+    return derive_key(key.hex(), salt=_CHECK_CONTEXT + salt).hex()
 
 
-def _check_rooted(marker: Path, key: bytes) -> bool:
-    """Whether *key* is the one the *marker* was left for. A marker that says nothing of its
-    key (made before the check, or damaged), or cannot be read, refuses no one."""
+def _fits_marker(marker: Path, key: bytes) -> bool | None:
+    """Whether *key* is the one the *marker* was left for; ``None`` when it does not say (there
+    is none, it cannot be read, or it was made before it held a check)."""
     try:
         found = _CHECK_LINE.search(marker.read_bytes())
     except OSError:
-        return True
+        return None
     if found is None:
-        return True
-    salt, digest = found.groups()
-    return hmac.compare_digest(
-        _key_check(key, bytes.fromhex(salt.decode())), digest.decode()
-    )
+        return None
+    salt, digest = (part.decode() for part in found.groups())
+    return hmac.compare_digest(_key_check(key, bytes.fromhex(salt)), digest)
 
 
 def _mark_rooted(marker: Path, key: bytes) -> None:
-    """Leave the *marker*. Where it cannot be written (a read-only config folder) the key is
-    still the right one, so the run goes on without it."""
+    """Leave the *marker*, or give one without a check its check. Where it cannot be written
+    (a read-only config folder) the key is still the right one, so the run goes on."""
     salt = secrets.token_bytes(16)
     check = f"check: {salt.hex()}:{_key_check(key, salt)}\n".encode()
     try:
         if not marker.exists():
             _create_private(marker, _ROOT_MARKER + check, secret=False)
+        elif marker.read_bytes() == _ROOT_MARKER:  # nyms 0.0.77 to 0.0.82 left this
+            with marker.open("ab") as f:
+                f.write(check)
     except OSError:
         pass
 
@@ -327,13 +332,14 @@ def resolve_key(
                 "and pass the passphrase"
             )
         key = derive_project_key(decode_key(root), project)
-        if not _check_rooted(marker, key):
+        fits = _fits_marker(marker, key)
+        if fits is False:
             raise ValueError(
                 f"project {project!r} was keyed by another {root_env_var} than the one set "
                 "now, which would not read what was made under it: set the one it was, or, "
                 f"to start again under the new one, move {marker.name} away"
             )
-        if create:
+        if create and fits is None:
             _mark_rooted(marker, key)
         return key
     if passphrase is not None:
