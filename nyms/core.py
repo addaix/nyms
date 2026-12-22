@@ -743,37 +743,51 @@ class Pseudonymiser:
         accepted: list[Span],
         shared: list[Span],
         *,
+        rejected: list[Span],
         closed: Iterable[tuple[int, int]],
         days: Iterable[tuple[int, int]],
+        whole_ones: bool,
     ) -> list[Span]:
         """*accepted* (disjoint) and, where nothing else covers them, the words *shared*
-        that several known people have. One that holds an accepted name whole ("Smed-Lund",
-        where Lund is known alone) replaces it; one that runs into another span keeps what is
-        left of it ("Vexholt" of "Vexholt-Hans Dahl"). Never inside *closed*, nor inside
-        *days* ("12 May") unless the word is a value of its own already."""
+        that several known people have. One that holds an accepted name ("Smed-Lund", where
+        Lund is known alone) replaces it; one that runs into another span keeps what is left
+        of it ("Vexholt" of "Vexholt-Hans Dahl"). Never inside *closed*, nor inside *days*
+        ("12 May") unless the word is a value of its own already.
+
+        *rejected* (disjoint) are the spans the policy keeps or transforms in place. A
+        shared word is never replaced across the edge of a transformed one: it is split
+        there. Unless *whole_ones*, a word nothing cuts is left as it is in the text, for a
+        later stage to read whole; its pieces, which that stage would not know, are
+        replaced now, and so is one inside a transformed span, before that is changed."""
         shared = _outermost(shared)
         closed, days = list(closed), list(days)
         holds = _contained_by(shared)
         words = {(s.start, s.end) for s in shared}
 
         def gives_way(s: Span) -> bool:
-            # a model may call a lone surname a company: stored as one, it would cut every
-            # longer name it is part of from then on
-            misread = s.detector in self._model_names and (s.start, s.end) in words
-            return holds(s) and (s.entity_type == "PERSON" or misread)
-
-        fixed = [s for s in accepted if not gives_way(s)]
-        taken = [*closed, *((s.start, s.end) for s in fixed)]
+            if (s.start, s.end) in words:
+                # a model may call a lone surname a company: stored as one, it would cut
+                # every longer name it is part of from then on
+                return s.entity_type != "PERSON" and s.detector in self._model_names
+            return s.entity_type == "PERSON" and holds(s)
 
         def is_recorded(s: Span) -> bool:
             return self.mapping.surrogate_of(s.entity_type, s.text) is not None
 
-        free = _what_is_left([s for s in shared if is_recorded(s)], taken)
-        free += _what_is_left([s for s in shared if not is_recorded(s)], taken + days)
+        moved = [k for k in rejected if self.policy.transforms(k)]
+        taken = [*closed, *((s.start, s.end) for s in accepted if not gives_way(s))]
+        known = [x for s in shared if is_recorded(s) for x in _split_at_edges(s, moved)]
+        new = [
+            x for s in shared if not is_recorded(s) for x in _split_at_edges(s, moved)
+        ]
+        free = _what_is_left(known, taken) + _what_is_left(new, taken + days)
         # what a closed range cut out of a shared word goes back to the name it held
         covered = _contained_by(free)
         rest = [s for s in accepted if not covered(s)]
         free = _what_is_left(free, [(s.start, s.end) for s in rest])
+        if not whole_ones:
+            uncut, is_moved = {id(s) for s in shared}, _contained_by(moved)
+            free = [s for s in free if id(s) not in uncut or is_moved(s)]
         return sorted(rest + free, key=lambda s: s.start)
 
     def _decide(
@@ -788,9 +802,9 @@ class Pseudonymiser:
     ) -> tuple[list[Span], list[Span]]:
         """Resolve overlaps over every detector's spans (plus *raw*, spans already found), let
         the policy split them, then promote accepted spans nested inside kept ones (an
-        identifier inside a kept URL). Last, unless *with_shared* is false, a word several
+        identifier inside a kept URL). Last, a word several
         known people share takes the places nothing else covers, outside *closed* and
-        *days* (:meth:`_with_shared`)."""
+        *days*; without *with_shared*, only where something cuts it (:meth:`_with_shared`)."""
         raw = list(raw) + detect_raw(text, detectors)
         shared = [
             s
@@ -866,10 +880,14 @@ class Pseudonymiser:
                 *(m.span() for m in _MONTH_AFTER_DAY.finditer(text)),
                 *days,
             ]
-            if with_shared:
-                accepted = self._with_shared(accepted, shared, closed=closed, days=days)
-            else:
-                accepted = _without_parts_of(shared, accepted, closed=[*closed, *days])
+            accepted = self._with_shared(
+                accepted,
+                shared,
+                rejected=rejected,
+                closed=closed,
+                days=days,
+                whole_ones=with_shared,
+            )
         inside = _contained_by(accepted)
         return accepted, [k for k in rejected if not inside(k)]
 
@@ -1142,23 +1160,18 @@ def _outermost(spans: list[Span]) -> list[Span]:
     return out
 
 
-def _without_parts_of(
-    shared: list[Span], accepted: list[Span], *, closed: Iterable[tuple[int, int]]
-) -> list[Span]:
-    """*accepted* without the names inside a word of *shared* that nothing else touches:
-    the word is left whole for stage 2 ("Smed-Lund", where Lund is known alone). One that
-    another span or *closed* cuts will not be whole there, so its parts are replaced here."""
-    shared = _outermost(shared)
-    holds = _contained_by(shared)
-    whole = {(s.start, s.end) for s in shared}
-
-    def is_part(s: Span) -> bool:
-        return s.entity_type == "PERSON" and (s.start, s.end) not in whole and holds(s)
-
-    others = [(s.start, s.end) for s in accepted if not is_part(s)]
-    uncut = {id(s) for s in _what_is_left(shared, [*others, *closed])}
-    left_whole = _contained_by([s for s in shared if id(s) in uncut])
-    return [s for s in accepted if not (is_part(s) and left_whole(s))]
+def _split_at_edges(s: Span, moved: list[Span]) -> list[Span]:
+    """*s*, or its pieces outside the spans of *moved* (disjoint) it runs across the edge
+    of. The piece inside a day ("May" of "May-Lund" in "12 May-Lund") is one too: a day that
+    holds a name is replaced whole."""
+    across = [k for k in moved if k.overlaps(s) and not k.contains(s)]
+    if not across:
+        return [s]
+    out = _what_is_left([s], [(k.start, k.end) for k in across])
+    for k in across:
+        if _is_day(k):
+            out.extend(_piece(s, max(s.start, k.start), min(s.end, k.end)))
+    return out
 
 
 def _what_is_left(spans: list[Span], taken: Iterable[tuple[int, int]]) -> list[Span]:

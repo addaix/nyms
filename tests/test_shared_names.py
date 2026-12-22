@@ -372,3 +372,59 @@ def test_a_shared_surname_a_model_calls_a_company_stays_a_name():
     p.pseudonymise(VEXHOLTS)
     assert p.pseudonymise("Så ringede Vexholt.").text == "Så ringede [PERSON_3]."
     assert "Zorb" not in p.pseudonymise("Vexholt (Zorb) kom.").text
+
+
+MOVED = [
+    {"DATE": "shift"},
+    {"DATE": "month"},
+    {"DATE": "year"},
+    {"EMAIL": "mask", "PHONE": "mask"},
+    {"ADDRESS": "generalise", "POSTCODE_CITY": "generalise"},
+]
+
+
+@MODEL
+@pytest.mark.parametrize("actions", MOVED, ids=lambda a: "-".join([*a, *a.values()]))
+@pytest.mark.parametrize(
+    "names, texts, words",
+    [
+        (
+            ["May-Britt Jensen", "May-Britt Holm"],
+            ["May-Britt ringede.", "Vi ses kl. 12 May-Britt kommer også."],
+            "May|Britt",
+        ),
+        (
+            ["Kim May-Lund", "Marie May-Lund"],
+            ["Hr. May-Lund ringede.", "Kl. 12 May-Lund gik."],
+            "May|Lund",
+        ),
+        (["Ea May", "Bo May"], ["Hr. May kom.", "Kl. 12 May gik."], "May"),
+        (
+            ["Ea O'Brien", "Bo O'Brien"],
+            ["Write to O'Brien-Smith@example.com.", "O'Brien Allé 3, 8000 Aarhus C."],
+            "O'Brien",
+        ),
+        (
+            ["Ea Vexholt-Lund", "Bo Vexholt-Lund"],
+            ["Hr. Vexholt-Lund kom.", "Vexholt-Lund-Holm Allé 3, 8000 Aarhus C."],
+            "Vexholt|Lund",
+        ),
+    ],
+)
+def test_a_shared_word_across_the_edge_of_a_span_changed_in_place(
+    names, texts, words, actions, post
+):
+    p = Pseudonymiser(
+        "t",
+        store={},
+        key=b"k" * 32,
+        names=names,
+        policy=Policy.default(actions=actions),
+        post_detectors=post,
+        places={"8000": ["Midtjylland"]},
+    )
+    for text in texts:
+        out = p.pseudonymise(text).text
+        assert not re.search(words, out), out
+        if "DATE" in actions:  # a masked or generalised value never comes back whole
+            assert p.reidentify(out).text == text
