@@ -48,7 +48,7 @@ from nyms.lexicon import (
     fold_apostrophes,
     name_words,
 )
-from nyms.spans import Span, resolve_overlaps
+from nyms.spans import WEAK_SCORE, Span, resolve_overlaps
 from nyms.taxonomy import SURROGATE_TYPE
 
 Validator = Callable[[re.Match], "float | bool | None"]
@@ -231,7 +231,10 @@ def detect_raw(
     find phones) where no detector then found anything is reported as that phone: its
     digits are never left out of both (nyms#135).
     A context copied during the pass (an asyncio task a detector starts) holds them
-    until it ends."""
+    until it ends.
+
+    A name that runs on into a number or a street, and a street that runs up into the name
+    above it, are cut where one ends (:func:`_end_names`)."""
     detectors = list(default_detectors() if detectors is None else detectors)
     readers = phone_readers(detectors) if phones is None else tuple(phones)
     token = _PHONE_PASS.set((readers, {}))
@@ -240,7 +243,7 @@ def detect_raw(
         for d in detectors:
             found.extend(d(text))
         found.extend(_unclaimed_phones(text, detectors, readers, found))
-        return found
+        return _number_after_name(_end_names(found, text), text)
     finally:
         _PHONE_PASS.reset(token)
 
@@ -287,6 +290,133 @@ def _touching(spans: list[Span]):
         return [s for s in near if s.end > start]
 
     return touching
+
+
+def _end_names(found: list[Span], text: str) -> list[Span]:
+    """*found* with the names ended where something else begins. The longer of two spans that
+    overlap wins whole, and what the loser alone covered would stay in clear: here each keeps
+    its own words, so neither has to lose (nyms#154, nyms#155):
+
+    - a VAT number or IBAN: "Anne Berg DK 10150817" is a name, then ``DK 10150817``;
+    - a street after a particle: "Anne da Vestergade 12" is Anne, then a street;
+    - the street on the next line, whichever of the two ran into the other;
+    - the same first name again on the next line: "Dear Mette Jensen", then the address
+      block's "Mette Jensen", is a name twice.
+
+    >>> t = "Anne Berg DK 10150817"
+    >>> [(s.entity_type, s.text) for s in detect(t)]
+    [('PERSON', 'Anne Berg'), ('CVR', 'DK 10150817')]
+    """
+    # a weak name gives way to any of them as it is, and the resolver keeps its words
+    sure = [s.entity_type == "PERSON" and s.score >= WEAK_SCORE for s in found]
+    names = [part for s, name in zip(found, sure) if name for part in _lines(s)]
+    if not names:
+        return found
+    rest = [s for s, name in zip(found, sure) if not name]
+    names_at = _touching(names)
+    cuts: list[tuple[int, int]] = []  # (where a name ends at the latest, where the next starts)
+    for i, s in enumerate(rest):
+        if s.entity_type in ("CVR", "IBAN") and s.score >= WEAK_SCORE:
+            cuts.append((s.start, s.start))
+        elif s.detector == "dk_address":
+            if below := _street_below_names(s, text, names_at):
+                rest[i] = replace(s, start=below, text=text[below : s.end])
+                cuts.append((below - 1, below))
+            elif (at := _street_after_particle(s, text, names_at)) is not None:
+                rest[i] = replace(s, start=at, text=text[at : s.end])
+                cuts.append((at, at))
+    cuts.sort()
+    starts = [start for _, start in cuts]
+    ended = []
+    for s in names:
+        i = bisect_left(starts, s.start + 1)
+        if i < len(cuts) and cuts[i][1] < s.end:
+            kept = _TRAILING.sub("", text[s.start : cuts[i][0]])
+            if not kept:
+                continue
+            score = s.score if " " in kept else min(s.score, SINGLE_WORD_SCORE)
+            s = replace(s, end=s.start + len(kept), text=kept, score=score, value=None)
+        ended.append(s)
+    return rest + ended
+
+
+def _lines(span: Span) -> list[Span]:
+    """A name read over a line break, as two where the next line opens with its first word."""
+    first, *_ = span.text.split(None, 1) or [""]
+    at = span.text.casefold().find("\n" + first.casefold())
+    after = span.text[at + 1 + len(first) :][:1]
+    if at < 0 or not first or (after and not after.isspace()):
+        return [span]
+    head = span.text[:at].rstrip()
+    below = replace(span, start=span.start + at + 1, text=span.text[at + 1 :])
+    return [
+        replace(span, end=span.start + len(head), text=head, value=None),
+        *_lines(replace(below, value=None)),
+    ]
+
+
+def _street_after_particle(
+    address: Span, text: str, names_at: Callable[[int, int], list[Span]]
+) -> int | None:
+    """Where the street of *address* starts when a name ran over the particle before it into
+    it ("Anne da Vestergade 12"); ``None`` when that may be a name ("von Lindholm 12")."""
+    if not _AFTER_PARTICLE.search(text, max(0, address.start - 5), address.start):
+        return None
+    street = _DK_ADDRESS.match(text, address.start).group("street")
+    words = street.split()
+    if "\n" in street or not _STREET_ONLY.search(words[-1]):
+        return None
+    at = address.start
+    if re.fullmatch(_DK_STREET_SUFFIX, words[-1], re.IGNORECASE):
+        if len(words) != 2:  # "af Berg Baggesens Vej", "da Peter Bangs Vej": who is who?
+            return None
+    else:  # a street in one word: what stands before it is the name's ("af Dahl Strandvejen")
+        at += len(street) - len(words[-1])
+    ran_in = any(s.start < address.start and at < s.end for s in names_at(at, at + 1))
+    return at if ran_in else None
+
+
+def _street_below_names(
+    address: Span, text: str, names_at: Callable[[int, int], list[Span]]
+) -> int | None:
+    """Where the street of *address* starts, when all it holds above its last line is names
+    (*names_at* gives those that touch a range); ``None`` when it stands as it is."""
+    m = _DK_ADDRESS.match(text, address.start)
+    cut = m.group("street").rfind("\n") if m else -1
+    if cut < 0:
+        return None
+    end, below = address.start + cut, address.start + cut + 1
+    line = max(text.rfind("\n", 0, end) + 1, 0)
+    above = [s for s in names_at(address.start, end) if s.end >= end and s.start < end]
+    if not above:
+        return None
+    start = max(line, min(s.start for s in above))
+    if not _is_addressee(start, below, address.end, text):
+        return None
+    pos = address.start  # nothing above the street that no name covers: it would stay in clear
+    for s in sorted(names_at(address.start, end), key=lambda s: s.start):
+        if text[pos : max(pos, s.start)].strip():
+            return None
+        pos = max(pos, s.end)
+    return below if pos >= end else None
+
+
+def _number_after_name(found: list[Span], text: str) -> list[Span]:
+    """*found*, where a Danish phone number or CPR number too plain to be sure of ("23456789",
+    "010190 1234") is one when it stands right after a full name (nyms#105)."""
+    ends = {
+        s.end
+        for s in found
+        if s.entity_type == "PERSON" and s.score >= WEAK_SCORE and len(s.text.split()) > 1
+    }
+
+    def sure(s: Span) -> Span:
+        if s.score >= WEAK_SCORE or s.detector not in ("dk_phone", "cpr"):
+            return s
+        gap = _NAME_GAP.search(text, max(0, s.start - 5), s.start)
+        return replace(s, score=WEAK_SCORE) if gap and gap.start() in ends else s
+
+    return [sure(s) for s in found] if ends else found
 
 
 def detect(text: str, detectors: Iterable[DetectorLike] | None = None) -> list[Span]:
@@ -989,12 +1119,23 @@ def split_name_above(span: Span, text: str) -> list[Span]:
     if m is None:
         return [span]
     cut = m.group("street").find("\n")
-    name = m.group("street")[: max(cut, 0)]
-    words = [w.casefold() for w in name.split()]
+    end, below = span.start + cut, span.start + cut + 1
+    if cut < 0 or not _is_addressee(span.start, below, span.end, text):
+        return [span]
+    return [
+        replace(span, end=end, entity_type="PERSON", text=text[span.start : end]),
+        replace(span, start=below, text=text[below : span.end]),
+    ]
+
+
+def _is_addressee(start: int, below: int, end: int, text: str) -> bool:
+    """Whether *text* has a person's name from *start* to the end of its line, and from
+    *below*, the start of the next line, to *end* a street of its own."""
+    words = [w.casefold() for w in text[start : below - 1].split()]
     listed = bool(words) and words[0].split("-")[0] in bundled_first_names()
-    below = span.start + cut + 1
-    street = _DK_ADDRESS.fullmatch(text, below, span.end)
-    if (
+    street = _DK_ADDRESS.fullmatch(text, below, end)
+    before = text[text.rfind("\n", 0, start) + 1 : start].strip(" \t#*-•>")
+    return not (
         len(words) < 2
         # "Jan" is a month and a first name
         or any(w in NAME_STOPWORDS or w in HEADING_WORDS for w in words[listed:])
@@ -1008,17 +1149,8 @@ def split_name_above(span: Span, text: str) -> list[Span]:
         )
         or not listed
         or words[-1] in BUSINESS_WORDS
-        or (
-            text[text.rfind("\n", 0, span.start) + 1 : span.start].strip(" \t#*-•>")
-            and _WRAPPED_STREET.match(text, below)
-        )
-    ):
-        return [span]
-    end = span.start + cut
-    return [
-        replace(span, end=end, entity_type="PERSON", text=name),
-        replace(span, start=below, text=text[below : span.end]),
-    ]
+        or (before and _WRAPPED_STREET.match(text, below))
+    )
 
 
 def _at_sentence_start(text: str, i: int) -> bool:
@@ -1053,6 +1185,18 @@ def _heuristic_score(m: re.Match):
         return False
     return 0.4 if _at_sentence_start(m.string, m.start()) else 0.5
 
+
+#: Street words that are hardly ever a surname's end ("Vestergade", never "Lindholm").
+_STREET_ONLY = re.compile(
+    r"(?:gaden?|vej(?:en)?|allé|stræde|boulevard|plads)$", re.IGNORECASE
+)
+_AFTER_PARTICLE = re.compile(rf"(?<=\s){_PARTICLE}\s$")
+#: White space and particles a name cannot end with.
+_TRAILING = re.compile(rf"(?:\s+{_PARTICLE})*\s*$")
+#: Between a name and the number after it: a blank, a comma, a line break.
+_NAME_GAP = re.compile(r"(?:[,:]?[ \t\xa0]{1,2}|[ \t]?\n)$")
+#: What a listed first name alone scores.
+SINGLE_WORD_SCORE = 0.85
 
 #: a bundled first name this short ("Ib", "Bo", "Ea") is also a word: it counts only in
 #: Title Case and with a surname (nyms#86)
@@ -1115,7 +1259,7 @@ def gazetteer_detector(
     score: float = 1.0,
     surname_tail: bool = True,
     value_of_name: Callable[[str], str | None] | None = None,
-    single_word_score: float = 0.85,
+    single_word_score: float = SINGLE_WORD_SCORE,
     short_name_letters: int = 0,
 ) -> Detector:
     """A detector for a list of known names (full names or first names), case-insensitive.
