@@ -487,7 +487,10 @@ _INITIALS = (  # a blank, or one line break not into a label and never a blank l
 _PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
-_NAME_TAIL = rf"(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?(?:{_CAP_WORD}|[{_UC}]\.)){{0,3}}"
+_NAME_STEP = rf"{_NSEP}(?:{_PARTICLE}{_NSEP})?(?:{_CAP_WORD}|[{_UC}]\.)"
+_NAME_TAIL = rf"(?:{_NAME_STEP}){{0,3}}"
+#: In capitals a word between two names looks like one of them ("ANNE HOLM OG PETER BERG").
+_BETWEEN_NAMES = r"(?i:og|and|samt)"
 
 # --------------------------------------------------------------------------- patterns
 
@@ -828,12 +831,14 @@ def _described(m: re.Match) -> bool:
     )
 
 
-#: "O'Hara Smith", from the name itself: the heuristic's run may open one word earlier
-#: ("Kontakt O'Hara Smith"), or score low because it opens a sentence.
-_ELIDED_WORD = re.compile(rf"[ODLdl]['\u2019][{_UC}]")
+#: "O'Hara Smith", "Holm-O'Hara Smith", from the name itself: the heuristic's run may open
+#: one word earlier ("Kontakt O'Hara Smith"), or score low because it opens a sentence. A
+#: stopword ends it, in capitals too ("ROSE O'HARA SMITH OG PETER HOLM").
 _ELIDED_NAME = re.compile(
-    rf"(?<![{_UC}{_LC}\-])(?P<name>(?=[ODLdl]['\u2019]){_CAP_WORD}"
-    rf"(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}){{1,3}})(?![{_UC}{_LC}])"
+    rf"(?<![{_UC}{_LC}\-])(?P<name>(?=(?:[{_UC}][{_UC}{_LC}]+-)?[ODLdl]['\u2019]){_CAP_WORD}"
+    rf"(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?"
+    rf"(?!(?i:{'|'.join(map(re.escape, sorted(NAME_STOPWORDS)))})(?![{_UC}{_LC}])){_CAP_WORD}"
+    rf"){{1,3}})(?![{_UC}{_LC}])"
 )
 
 
@@ -995,10 +1000,7 @@ def _heuristic_score(m: re.Match):
         return False
     if _is_heading_or_label(m, min_words=3) and not first_name:
         return False
-    if not _at_sentence_start(m.string, m.start()):
-        return 0.5
-    # "Kontakt O'Hara Smith": the name inside is surer than the run (_elided_name_validate)
-    return False if any(map(_ELIDED_WORD.match, words[1:-1])) else 0.4
+    return 0.4 if _at_sentence_start(m.string, m.start()) else 0.5
 
 
 #: a bundled first name this short ("Ib", "Bo", "Ea") is also a word: it counts only in
@@ -1039,6 +1041,10 @@ def bundled_surnames(*languages: str) -> frozenset[str]:
     True
     """
     return _bundled_names("surnames", languages or ("da",))
+
+
+#: "d'Angelo" opens a name as a capital does.
+_ELIDED_WORD = re.compile(rf"[ODLdl]['\u2019][{_UC}]")
 
 
 def _either_apostrophe(patterns: Iterable[str]) -> str:
@@ -1093,7 +1099,9 @@ def gazetteer_detector(
         short_alt = (
             f"|(?:{'|'.join(map(re.escape, titled))})(?=-[{_UC}]|{_HSPACE}+[{_UC}])"
         )
-    tail = _NAME_TAIL if surname_tail else ""
+    # the tail never runs over a conjunction into the next listed name
+    next_name = rf"{_NSEP}{_BETWEEN_NAMES}{_NSEP}(?i:{alt})(?![{_UC}{_LC}])"
+    tail = rf"(?:(?!{next_name}){_NAME_STEP}){{0,3}}" if surname_tail else ""
     # The list is matched case-insensitively (headings are upper case) but the head must start
     # with a capital: "jan" in "1. jan. 2024" is a month, "Jan" is a name. A genitive "s" after
     # the name is matched but left outside the span.
@@ -1103,7 +1111,7 @@ def gazetteer_detector(
 
     def validate(m: re.Match):
         name = m.group("name")
-        if not name[0].isupper():
+        if not name[0].isupper() and not _ELIDED_WORD.match(name):
             return False
         words = name.split()
         head = words[0]
@@ -1448,14 +1456,14 @@ def known_values_detectors(
     by_type: dict[str, set[str]] = {}
     for rec in recs:
         by_type.setdefault(rec.entity_type, set()).add(rec.original)
-    # "O'Brien" and "O\u2019Brien" are one name: one spelling of it owns its words
-    persons = {
-        fold_apostrophes(p): p
-        for p in sorted(
-            by_type.get("PERSON", set()) | {n for n in extra_names if n and n.strip()},
-            reverse=True,
-        )
-    }.values()
+    # "O'Brien" and "O\u2019Brien" are one name: one spelling of it owns its words, and a
+    # word stands for the spelling it is written in where the store holds both
+    spellings: dict[str, list[str]] = {}
+    for p in sorted(
+        by_type.get("PERSON", set()) | {n for n in extra_names if n and n.strip()}
+    ):
+        spellings.setdefault(fold_apostrophes(p), []).append(p)
+    persons = [same[0] for same in spellings.values()]
     # a name someone declared is a name, whatever the lists say ("Anne Mobil")
     nobodys = NOBODYS_NAMES - name_words(extra_names)
     shared = shared_components(persons, nobodys_names=nobodys)
@@ -1522,7 +1530,12 @@ def known_values_detectors(
         word = fold_apostrophes(text.casefold())
         if word in shared:
             return None  # it stands for itself
-        return components.get(word, components.get(re.sub(r"(?:'s|s)$", "", word)))
+        value = components.get(word, components.get(re.sub(r"(?:'s|s)$", "", word)))
+        same = spellings[fold_apostrophes(value)] if value else ()
+        if len(same) < 2:
+            return value
+        as_typed = next((c for c in text if c in "'\u2019"), "'")
+        return next((p for p in same if as_typed in p), value)
 
     # a word that is no given name ("Smed", "Familien") stands for its person only when no
     # capitalised word follows it: before one, it describes that name ("Familien Jensen").

@@ -229,3 +229,57 @@ def test_a_store_with_both_spellings_keeps_both_tokens():
         for name in order:
             assert q.pseudonymise(f"{name} kom.").text == f"{tokens[name]} kom."
             assert q.pseudonymise(f"{name.upper()} kom.").text == f"{tokens[name]} kom."
+            surname = name.split()[1]  # alone, it stands for the name it is spelled as
+            assert q.pseudonymise(f"{surname} gik.").text == f"{tokens[name]} gik."
+            assert (
+                q.pseudonymise(f"{surname}s bil.").text.split()[0] == f"{tokens[name]}s"
+            )
+
+
+def _round(texts, *, policy="default", store=None):
+    p = Pseudonymiser(
+        "t",
+        store={} if store is None else store,
+        key=b"k" * 32,
+        policy=getattr(Policy, policy)(),
+    )
+    outs = [p.pseudonymise(t).text for t in texts]
+    assert [p.reidentify(o).text for o in outs] == list(texts)
+    return outs
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Kontakt Giancarlo O'Connor Holm, tlf. 23 45 67 89.",
+        "Rose Giancarlo O'Connor Holm ringede.",
+        "Kontakt Rose Giancarlo Zorbeth O'Connor Holm i dag.",
+        "Kontakt Holm-O'Brien Smith, tlf. 23 45 67 89",
+    ],
+)
+def test_first_names_before_an_elided_one_are_hidden_as_before_any_other(text):
+    for surname in ("O'Connor", "O\u2019Connor", "O'Brien"):
+        assert not re.search(
+            "Giancarlo|Rose|Zorbeth|Holm|Smith", _round([text], policy="strict")[0]
+        )
+        assert not re.search("Holm|Smith|Connor|Brien", _round([text])[0])
+
+
+def test_a_conjunction_in_capitals_ends_an_elided_name():
+    (out,) = _round(
+        ["ROSE O'CONNOR VEXHOLT OG EOGHAN JENSEN\n\nRose O'Connor Vexholt ringede."]
+    )
+    assert not re.search("(?i)connor|vexholt|eoghan|jensen", out)
+
+
+@pytest.mark.parametrize("surname", ["THORSEN", "D'ANGELO", "O'BRIEN"])
+@pytest.mark.parametrize("word", ["OG", "AND"])
+def test_two_people_in_capitals_are_two_people(surname, word):
+    (out,) = _round([f"METTE {surname} {word} PETER HOLM MØDTES"])
+    assert f" {word} " in out and not re.search(f"{surname[2:]}|PETER|HOLM", out)
+
+
+def test_a_known_name_with_a_small_elided_prefix_is_found_alone():
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    out = p.pseudonymise("METTE D'ANGELO OG PETER HOLM\n\nKære d'Angelo,").text
+    assert "ngelo" not in out and "HOLM" not in out
