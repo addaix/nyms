@@ -759,9 +759,10 @@ class Pseudonymiser:
 
         *rejected* (disjoint) are the spans the policy keeps or transforms in place. A
         shared word that runs into a transformed one is replaced with it, as one value: the
-        rest of either would be read, or moved, as something it is not. Unless *whole_ones*,
-        a word that nothing cuts and no transformed span touches is left as it is in the
-        text, for a later stage to read whole."""
+        rest of either would be read, or moved, as something it is not. So is one that runs
+        into a new name: the date in "Kl. 12 May-Britt Berg" left "Britt Berg" of it. Unless
+        *whole_ones*, a word that nothing cuts and none of these touches is left as it is in
+        the text, for a later stage to read whole."""
         in_date, in_day = _inside_any(dated), _inside_any(days)
         shared = [
             s
@@ -782,6 +783,15 @@ class Pseudonymiser:
                 return s.entity_type != "PERSON" and s.detector in self._model_names
             return s.entity_type == "PERSON" and holds(s)
 
+        cut_names = [
+            s
+            for s in accepted
+            if s.entity_type in ("PERSON", "ORG")
+            and s.detector not in KNOWN_NAME_DETECTORS
+            and any(_cross(s, w) for w in shared)
+        ]
+        cut_ids = {id(s) for s in cut_names}
+        accepted = [s for s in accepted if id(s) not in cut_ids]
         firm = _places(s for s in accepted if not gives_way(s))
         free = _what_is_left(shared, [*closed, *firm])
         # what a closed range cut out of a shared word goes back to the name it held
@@ -791,10 +801,10 @@ class Pseudonymiser:
         moved = [k for k in rejected if self.policy.transforms(k)]
         if not whole_ones:
             uncut = {id(s) for s in shared}
-            untouched = _what_is_left(free, _places(moved))
+            untouched = _what_is_left(free, _places([*moved, *cut_names]))
             untouched = {id(s) for s in untouched}  # a cut one is a new span
             free = [s for s in free if id(s) not in uncut or id(s) not in untouched]
-        free = _joined(free, moved, text)
+        free = _joined(_joined([*free, *cut_names], [], text), moved, text)
         covered = _contained_by(free)
         return sorted([s for s in rest if not covered(s)] + free, key=lambda s: s.start)
 
@@ -828,6 +838,19 @@ class Pseudonymiser:
             for s in raw
             if s.detector != SHARED_NAME_DETECTOR
             and not (s.entity_type == "PERSON" and (s.start, s.end) in genitives)
+        ]
+        # a shared word that is a stored value too, and runs into a date to be moved ("12."
+        # after "Lund-May"): :meth:`_with_shared` takes both as one
+        at_shared = set(_places(shared))
+        moved = [s for s in raw if at_shared and self.policy.transforms(s)]
+        raw = [
+            s
+            for s in raw
+            if not (
+                s.detector == "known_values"
+                and (s.start, s.end) in at_shared
+                and any(_cross(s, k) for k in moved)
+            )
         ]
         # four digits a date ends on are its year, not a postcode ("3 March 2023 Hans Jensen"
         # is not the town "2023 Hans Jensen"); eight digits grouped like a date
@@ -1182,9 +1205,14 @@ def _outermost(spans: list[Span]) -> list[Span]:
     return out
 
 
+def _cross(a: Span, b: Span) -> bool:
+    """Whether two spans overlap and neither contains the other."""
+    return a.overlaps(b) and not a.contains(b) and not b.contains(a)
+
+
 def _joined(free: list[Span], moved: list[Span], text: str) -> list[Span]:
-    """*free* (disjoint), where a span that runs across the edge of one of *moved*
-    (disjoint) is one value with it, of its type.
+    """*free*, where a span that runs across the edge of one of *moved* (disjoint), or of
+    another free one, is one value with it, of its type.
 
     >>> t = "Room 12 May-Lund"
     >>> name, day = Span(8, 16, "PERSON", "May-Lund"), Span(5, 11, "DATE", "12 May")
@@ -1205,8 +1233,11 @@ def _joined(free: list[Span], moved: list[Span], text: str) -> list[Span]:
         first, last = group[0].start, max(s.end for s in group)
         whole = next((s for s in group if (s.start, s.end) == (first, last)), None)
         if whole is None:
-            kind = next(s for s in group if id(s) not in ours)
-            out.append(replace(kind, start=first, end=last, text=text[first:last]))
+            kind = next((s for s in group if id(s) not in ours), group[0])
+            whole = replace(
+                kind, start=first, end=last, text=text[first:last], value=None
+            )
+            out.append(whole)
         elif id(whole) in ours:
             out.append(whole)
         else:  # names inside one: it is replaced whole when it is transformed

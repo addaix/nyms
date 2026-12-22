@@ -475,6 +475,23 @@ def test_a_month_in_a_double_name_is_no_date(policy, text, first, post):
             "May|Li",
         ),
         (["Kim May", "Ea May"], ["May kom. Kl. 12 May gik."], "May"),
+        # a new person whose first name is the shared one
+        (
+            ["May-Britt Jensen", "May-Britt Holm"],
+            ["Kl. 12 May-Britt Berg kom."],
+            "May|Britt|Berg",
+        ),
+        # the shared name is a stored value already, in the date's way
+        (
+            ["Kim May", "Ea Jensen", "Bo Jensen"],
+            ["Jensen-May ringede.", "Hilsen\nJensen-May\n12. juni 2024"],
+            "Jensen|May",
+        ),
+        (
+            ["May-Lis Jensen", "May-Lis Holm"],
+            ["May-Lis ringede.", "Kl. 12 May-Lis bil."],
+            "May|Lis",
+        ),
     ],
 )
 def test_a_name_that_runs_into_a_date_goes_whole(names, texts, words, policy, post):
