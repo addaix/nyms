@@ -126,3 +126,54 @@ def test_many_names_and_streets_take_linear_time():
 
     seconds(50)
     assert seconds(1600) < 12 * seconds(400) + 0.5
+
+
+ALL = [*POLICIES, Policy.identifiers()]
+
+
+@pytest.mark.parametrize("policy", ALL, ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "CPR 010190-1234\nMette Holm Jensen\nVestergade 12",
+        "Mette Jensen 010190-1234\nMette Jensen\nVestergade 12\n8000 Aarhus C",
+        "Karen Damgaard 010190-1234\nKaren Damgaard\nPeter Bangs Vej 7",
+        "Mette Holm Jensen 010190-1234\nMette Holm Jensen ringer.",
+    ],
+)
+def test_the_end_of_a_cpr_number_is_no_postcode(policy, text):
+    p = _p(policy)
+    out = p.pseudonymise(text).text
+    assert "0101" not in out and "1234" not in out
+    if policy.wants("PERSON"):
+        assert not re.search("Mette|Holm|Jensen|Karen|Damgaard", out), out
+    assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("policy", POLICIES, ids=lambda p: p.name)
+def test_a_number_at_the_end_of_a_line_takes_no_name_or_street_as_its_town(policy):
+    p, text = _p(policy), "Mette Holm\nKaren Holm 4711\nPeter Bangs Vej 73"
+    out = p.pseudonymise(text).text
+    assert not re.search(r"[A-Z][a-z]|(?<!_)\d", out), out
+    assert p.reidentify(out).text == text
+
+
+def test_a_postcode_wrapped_from_its_town_is_still_one():
+    assert ("POSTCODE_CITY", "8000\nAarhus C") in _read("Hun bor i 8000\nAarhus C nu.")
+
+
+def test_a_couple_above_a_street_is_two_people():
+    p, text = _p(), "Mette Jensen\nLars Holm\nVestergade 12\n8000 Aarhus C\n\nHolm ringer."
+    out = p.pseudonymise(text).text
+    assert out == "[PERSON_1]\n[PERSON_2]\n[ADDRESS_1]\n\n[PERSON_2] ringer."
+
+
+def test_a_date_without_marks_after_a_name_is_no_phone():
+    out = _p().pseudonymise("Møde med Mette Holm 20261014 kl. 10.").text
+    assert out == "Møde med [PERSON_1] 20261014 kl. 10."
+
+
+def test_a_repeated_first_name_that_folds_to_more_letters_is_cut_in_place():
+    p = _p(names=["Straß Holm"])
+    out = p.pseudonymise("Weiß Straß\nWeiß B Straß\nNørregade 4").text
+    assert "Nørregade" not in out and not re.search(r"\]\w", out), out
