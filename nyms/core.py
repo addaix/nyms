@@ -72,6 +72,7 @@ from nyms.detect import (
     detector_entity_type,
     detector_name,
     is_listed_surname,
+    PLACED_NAME_YIELDS_TO,
     known_values_detectors,
     lone_surnames_last,
     normalise_text,
@@ -117,6 +118,7 @@ from nyms.lexicon import (
     BESIDE_VALUES as _BESIDE_VALUES,
     BESIDE_VALUES_AND_NAMES as _BESIDE_VALUES_AND_NAMES,
     CONJUNCTIONS as _CONJUNCTIONS,
+    FORM_WORDS,
     LISTED_SURNAME_DETECTOR,
     NAME_TITLES,
     NOBODYS_COMPONENTS,
@@ -927,19 +929,30 @@ class Pseudonymiser:
         as_read = {id(s) for s in read}
         raw = lone_surnames_last(raw, lambda s: id(s) in as_read)
         # and one an earlier text had alone does not cut that name ("Zerlinda Hansen" once
-        # "Hansen" is stored)
-        in_name = _touching([s for s in read if " " in s.text])
-        raw = [
+        # "Hansen" is stored), unless it is a guess ("Ifølge Hansen") or opens with a word of
+        # forms ("Lejeren Hansen"): that word would stand for the person from then on
+        in_name = _touching(
+            [
+                s
+                for s in read
+                if " " in s.text
+                and s.score >= PLACED_NAME_YIELDS_TO
+                and s.text.split()[0].casefold() not in FORM_WORDS
+            ]
+        )
+        in_a_name = [
             s
             for s in raw
-            if s.detector not in ("known_values", "known_components")
-            or s.entity_type != "PERSON"
-            or (s.value or s.text).casefold() != s.text.casefold()
-            or s.text.casefold() not in bundled_surnames()
-            or not any(
+            if s.detector in ("known_values", "known_components")
+            and s.entity_type == "PERSON"
+            and (s.value or s.text).casefold() == s.text.casefold()
+            and s.text.casefold() in bundled_surnames()
+            and any(
                 n.length > s.length and n.contains(s) for n in in_name(s.start, s.end)
             )
         ]
+        dropped = {id(s) for s in in_a_name}
+        raw = [s for s in raw if id(s) not in dropped]
         # nor does a run too weak hide a surname that is one by itself ("Zerlinda Hansen"
         # at the start of a sentence is too weak, "Hansen" is not)
         lone = [s for s in raw if s.detector == LISTED_SURNAME_DETECTOR]
@@ -1009,7 +1022,7 @@ class Pseudonymiser:
         # only at those starting inside it, not at every raw span (nyms#91)
         promotable = [
             s
-            for s in raw
+            for s in [*raw, *in_a_name]  # "Hansen" of a kept "Karen Hansen ApS" too
             if _promotable(s)
             or s.detector == "elided_name"  # surer than the run it stands in
             or s.detector in self._model_names

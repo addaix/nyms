@@ -335,3 +335,33 @@ def test_the_time_for_a_long_transcript_grows_with_its_length():
     start = time.perf_counter()
     assert lone_surnames_last(names + lone) == names + lone
     assert time.perf_counter() - start < 2
+
+
+@pytest.mark.parametrize("policy", [Policy.narrative(), Policy.identifiers()])
+@pytest.mark.parametrize(
+    "texts",
+    [
+        ["Hr. Hansen ringede. Vi talte med Karen Hansen ApS i dag."],
+        ["Hr. Hansen ringede.", "Fakturaen er fra Karen Hansen A/S, Nørregade 12."],
+        ["Hr. Hansen ringede.", "Navn: Karen Hansen ApS\nKontakt: Hansen"],
+    ],
+)
+def test_a_stored_surname_is_hidden_in_a_company_that_stays(texts, policy):
+    outs, _ = _run(*texts, policy=policy)
+    assert "Hansen" not in outs[-1]
+
+
+@pytest.mark.parametrize(
+    ("policy", "texts"),
+    [
+        (policy, texts)
+        for policy in (Policy(), Policy.strict())
+        for texts in (
+            ["Vi har talt med Lejeren Jensen i dag.", "Lejeren har betalt."],
+            ["Kunden Jensen klagede over varen.", "Kunden har betalt."],
+            ["Ifølge Jensen er alt klar.", "Ifølge Hansen er alt klar."],
+        )
+    ],
+)
+def test_the_word_before_a_stored_surname_is_not_that_person(policy, texts):
+    _run("Hr. Jensen ringede.", *texts, policy=policy)
