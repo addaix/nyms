@@ -236,3 +236,40 @@ def test_a_second_stage_keeps_each_spelling_in_its_place(tmp_path):
     p = make()  # and in one process, without a folder (a surname alone comes back whole)
     back = p.reidentify(p.pseudonymise(TWO_STAGES).text).text
     assert back.split("\n")[1:] == TWO_STAGES.split("\n")[1:]
+
+
+def test_two_live_pseudonymisers_on_one_store_agree_on_what_came_after(tmp_path):
+    store = {}
+    a, b = _p(store), _p(store)
+    a.pseudonymise("Hr. Thomas Holms kom.")
+    b.pseudonymise("Hr. Thomas Holms kom.")
+    a.pseudonymise("Hr. Thomas Holm kom.")  # the table is no larger, so b is not told
+    text = "Hr. Thomas Holms kom. Skriv til Ada Berg.\n"
+    pseudonymise_tree(_write(tmp_path / "in", text), tmp_path / "out", pseudonymiser=b)
+    for i, p in enumerate((a, b, _p(store))):
+        reidentify_tree(tmp_path / "out", tmp_path / f"back{i}", pseudonymiser=p)
+        assert (tmp_path / f"back{i}" / "a.md").read_text() == text
+
+
+def test_two_writers_never_give_two_relinks_one_number(tmp_path):
+    store, stamp = {}, tmp_path / "generation"
+    a, b = (MappingStore(store, generation=stamp) for _ in range(2))
+    for name in ("Thomas Holms", "Mette Skovs", "Bent Bergs"):
+        a.resolve("PERSON", name)
+    b.resolve("PERSON", "Mette Skovs")
+    a.resolve("PERSON", "Thomas Holm")
+    b.resolve("PERSON", "Mette Skov")
+    a.resolve("PERSON", "Mette Skov")
+    a.resolve("PERSON", "Bent Berg")
+    numbers = [n for r in MappingStore(store).records() for n, _ in r.formerly]
+    assert sorted(numbers) == [0, 1, 2]
+
+
+def test_a_writer_that_finds_the_relink_done_restores_with_it():
+    store = {}
+    a, b = _p(store), _p(store)
+    a.pseudonymise("Hr. Thomas Holms kom.")
+    assert b.reidentify(b.pseudonymise("Hr. Thomas Holms bil.").text).restored == 1
+    a.pseudonymise("Hr. Thomas Holm kom.")
+    b.pseudonymise("Hr. Thomas Holm gik.")
+    assert b.reidentify("Til [PERSON_1].").text == "Til Thomas Holm."

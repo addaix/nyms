@@ -215,7 +215,9 @@ class MappingStore:
         self._by_value: dict[tuple[str, str], str] = {}
         self._counts: dict[str, int] = {}
         self._canons: dict[str, str] = {}
-        self._relinks = 0
+        self._relinks = getattr(self, "_relinks", 0)  # never falls, whatever is unreadable
+        # what the table looked like before it was read: a write meanwhile is seen next time
+        size, stamp = len(self._store), self._generation_stamp()
         records, failures = self._read_all()
         for rec in records:
             self._index(rec)
@@ -229,8 +231,7 @@ class MappingStore:
                 stacklevel=2,
             )
         self._damaged = damaged
-        self._n_loaded = len(self._store)
-        self._gen_seen = self._generation_stamp()
+        self._n_loaded, self._gen_seen = size, stamp
         self._version += 1
 
     def _read_all(self) -> tuple[list[Record], dict[str, Exception]]:
@@ -297,7 +298,7 @@ class MappingStore:
             self._by_value[key] = rec.surrogate
         for a in rec.aliases:
             self._by_value.setdefault((rec.entity_type, a), rec.surrogate)
-        self._relinks = max(self._relinks, *(n + 1 for n, _ in rec.formerly), 0)
+        self._note_relinks(rec)
         self._counts[rec.entity_type] = self._counts.get(rec.entity_type, 0) + 1
         self._canons[canon(rec.surrogate)] = rec.surrogate
 
@@ -336,7 +337,17 @@ class MappingStore:
         if surrogate in self._damaged:
             return None
         d = self._store.get(surrogate)
-        return Record.from_dict(d) if d is not None else None
+        if d is None:
+            return None
+        rec = Record.from_dict(d)
+        self._note_relinks(rec)  # another writer's, on a store that does not say it changed
+        return rec
+
+    def _note_relinks(self, rec: Record) -> None:
+        seen = max((n + 1 for n, _ in rec.formerly), default=0)
+        if seen > self._relinks:  # what was derived from the records is out of date too
+            self._relinks = seen
+            self._version += 1
 
     def original(self, surrogate: str) -> str | None:
         rec = self.record(surrogate)
@@ -435,23 +446,29 @@ class MappingStore:
         self, surrogate: str, entity_type: str, original: str, norm: str
     ) -> None:
         """A known genitive form turned out to have a base form: the base is the original."""
-        rec = self.record(surrogate)
-        if rec is None:
-            return
-        new = Record(
-            surrogate,
-            original,
-            entity_type,
-            norm,
-            rec.strategy,
-            rec.created,
-            tuple(sorted({*rec.aliases, rec.normalised})),
-            (*rec.formerly, (self._relinks, rec.original)),
-        )
-        self._store[surrogate] = new.to_dict()
-        self._relinks += 1
-        self._by_value[(entity_type, norm)] = surrogate
-        self._touch()
+        with self._lock:
+            self._refresh_if_changed()  # so that no two relinks get one number
+            rec = self.record(surrogate)
+            if rec is None:
+                return
+            if rec.normalised == norm:  # another writer was first
+                self._by_value[(entity_type, norm)] = surrogate
+                self._version += 1
+                return
+            new = Record(
+                surrogate,
+                original,
+                entity_type,
+                norm,
+                rec.strategy,
+                rec.created,
+                tuple(sorted({*rec.aliases, rec.normalised})),
+                (*rec.formerly, (self._relinks, rec.original)),
+            )
+            self._store[surrogate] = new.to_dict()
+            self._relinks += 1
+            self._by_value[(entity_type, norm)] = surrogate
+            self._touch()
 
     def add(self, entity_type: str, text: str, *, surrogate: str | None = None) -> str:
         """Create a record for a new value (with a given *surrogate*, or one from the strategy)."""
