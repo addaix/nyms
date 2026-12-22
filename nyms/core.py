@@ -73,6 +73,7 @@ from nyms.detect import (
     detector_name,
     is_listed_surname,
     PLACED_NAME_YIELDS_TO,
+    SHORT_NAME_DETECTOR,
     known_values_detectors,
     lone_surnames_last,
     normalise_text,
@@ -119,7 +120,6 @@ from nyms.lexicon import (
     BESIDE_VALUES_AND_NAMES as _BESIDE_VALUES_AND_NAMES,
     CONJUNCTIONS as _CONJUNCTIONS,
     FORM_WORDS,
-    FORM_WORDS_ALSO_NAMES,
     LISTED_SURNAME_DETECTOR,
     NAME_TITLES,
     NOBODYS_COMPONENTS,
@@ -927,6 +927,7 @@ class Pseudonymiser:
             and s.detector not in KNOWN_NAME_DETECTORS
             and self.policy.accepts(s)
         ]
+        raw = _without_cutting_shorts(raw, read)
         as_read = {id(s) for s in read}
         raw = lone_surnames_last(raw, lambda s: id(s) in as_read)
         # and one an earlier text had alone does not cut that name ("Zerlinda Hansen" once
@@ -938,10 +939,7 @@ class Pseudonymiser:
                 for s in read
                 if s.score >= PLACED_NAME_YIELDS_TO
                 and len(words := s.text.split()) > 1
-                and (
-                    words[0].casefold() not in FORM_WORDS
-                    or words[0].casefold() in FORM_WORDS_ALSO_NAMES
-                )
+                and words[0].casefold() not in FORM_WORDS
             ]
         )
         in_a_name = [
@@ -957,12 +955,7 @@ class Pseudonymiser:
         ]
         # in a company that is kept, that surname is hidden with the name it ends ("Karen
         # Hansen ApS"), and alone where the name is only a guess ("Nordisk Hansen ApS")
-        whole_names = {
-            (n.start, n.end): replace(n, score=max(n.score, WEAK_SCORE))
-            for s in in_a_name
-            for n in in_name(s.start, s.end)
-            if n.contains(s) and (n.score >= WEAK_SCORE or n.detector == "elided_name")
-        }
+        whole_names = _names_to_their_surname(in_a_name, in_name, raw)
         dropped = {id(s) for s in in_a_name}
         raw = [s for s in raw if id(s) not in dropped]
         # nor does a run too weak hide a surname that is one by itself ("Zerlinda Hansen"
@@ -1294,7 +1287,12 @@ class Pseudonymiser:
             "distinct_values_in_project": len(self.mapping),
             "detectors_run": sorted(
                 {detector_name(d) for d in self.detectors}
-                | {"known_values", "known_components", SHARED_NAME_DETECTOR}
+                | {
+                    "known_values",
+                    "known_components",
+                    SHORT_NAME_DETECTOR,
+                    SHARED_NAME_DETECTOR,
+                }
             ),
             "post_detectors_run": sorted(detector_name(d) for d in self.post_detectors),
             "caveat": CAVEAT,
@@ -1304,7 +1302,13 @@ class Pseudonymiser:
 #: Detectors of names the project knows (the parties, its table): exact, so a known name
 #: inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.
 KNOWN_NAME_DETECTORS = frozenset(
-    {"known_names", "known_values", "known_components", SHARED_NAME_DETECTOR}
+    {
+        "known_names",
+        "known_values",
+        "known_components",
+        SHORT_NAME_DETECTOR,
+        SHARED_NAME_DETECTOR,
+    }
 )
 
 #: Types a date beats outright when they overlap it (the date detector is the more specific).
@@ -1375,6 +1379,58 @@ def _parts_before_their_name(accepted: list[Span], text: str) -> list[Span]:
             and text[s.end : full.start].isspace()
         ):
             out[i] = replace(s, value=None)
+    return out
+
+
+def _without_cutting_shorts(raw: list[Span], read: list[Span]) -> list[Span]:
+    """*raw* without the short forms of known names ("Zerlinda Quist") inside a longer name of
+    *read* ("Zerlinda Quist Holm"), someone else, unless what is known cuts that name anyway."""
+    shorts = [s for s in raw if s.detector == SHORT_NAME_DETECTOR]
+    if not shorts:
+        return raw
+    around = _touching(read)
+    cuts = _touching(
+        [s for s in raw if s.detector in ("known_values", "known_components")]
+    )
+    inside = {
+        id(s)
+        for s in shorts
+        if any(
+            n.length > s.length and n.contains(s) and not cuts(n.start, n.end)
+            for n in around(s.start, s.end)
+        )
+    }
+    return [s for s in raw if id(s) not in inside]
+
+
+def _names_to_their_surname(
+    surnames: list[Span],
+    names_around: Callable[[int, int], Iterable[Span]],
+    raw: list[Span],
+) -> dict[tuple[int, int], Span]:
+    """The sure names around *surnames*, by place, each ended at its last surname: "Karen
+    Hansen" of "Karen Hansen Holding ApS", whose "Holding" is no one's name."""
+    if not surnames:
+        return {}
+    listed = bundled_surnames()
+    ends = _touching(
+        surnames
+        + [
+            s for s in raw if s.entity_type == "PERSON" and s.text.casefold() in listed
+        ]
+    )
+    out = {}
+    for s in surnames:
+        for n in names_around(s.start, s.end):
+            sure = n.score >= WEAK_SCORE or n.detector == "elided_name"
+            if sure and n.contains(s):
+                end = max(e.end for e in ends(n.start, n.end) if n.contains(e))
+                out[n.start, end] = replace(
+                    n,
+                    end=end,
+                    text=n.text[: end - n.start],
+                    score=max(n.score, WEAK_SCORE),
+                )
     return out
 
 

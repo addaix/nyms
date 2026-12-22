@@ -2302,6 +2302,9 @@ def _may_be_component(word: str, nobodys_names: frozenset[str]) -> bool:
 #: The detector of :func:`shared_components`.
 SHARED_NAME_DETECTOR = "shared_components"
 
+#: The detector of a known name without its middle names (:func:`known_values_detectors`).
+SHORT_NAME_DETECTOR = "known_short_names"
+
 
 def shared_components(
     full_names: Iterable[str], *, nobodys_names: frozenset[str] = NOBODYS_COMPONENTS
@@ -2518,16 +2521,20 @@ def known_values_detectors(
             for w in (words[0], words[-1])
         )
     }
-    if tails | short_forms:
-        out.append(
-            gazetteer_detector(
-                tails | short_forms,
-                name="known_components",
-                entity_type="PERSON",
-                score=0.95,
-                surname_tail=False,
+    for detector, part in (
+        ("known_components", tails),
+        (SHORT_NAME_DETECTOR, short_forms - tails),
+    ):
+        if part:
+            out.append(
+                gazetteer_detector(
+                    part,
+                    name=detector,
+                    entity_type="PERSON",
+                    score=0.95,
+                    surname_tail=False,
+                )
             )
-        )
     surrogates = sorted({r.surrogate for r in recs}, key=len, reverse=True)
     if surrogates:
         alt = "|".join(re.escape(s) for s in surrogates)

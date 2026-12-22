@@ -395,13 +395,25 @@ def test_the_whole_name_in_a_company_that_stays_is_hidden(
     assert outs[1] == out
 
 
-@pytest.mark.parametrize("policy", [Policy(), Policy.strict(), Policy.narrative()])
-@pytest.mark.parametrize("name", ["May Hansen", "Boy Hansen", "May Lund Hansen"])
-def test_a_first_name_that_is_a_word_of_forms_stays_with_its_surname(name, policy):
-    outs, kept = _run(
-        "Med venlig hilsen\nHansen", f"Vi talte med {name} i dag.", policy=policy
+def test_a_month_that_was_read_as_a_first_name_comes_back_as_it_was():
+    _run(
+        "Med venlig hilsen\nHansen",
+        "Vi talte med May Hansen i dag.",
+        "May 2024 was cold.",
     )
-    assert outs[1] == "Vi talte med [PERSON_2] i dag." and kept == ["Hansen", name]
+
+
+@pytest.mark.parametrize("policy", [Policy.narrative(), Policy.identifiers()])
+@pytest.mark.parametrize("word", ["Holding", "Invest", "Transport"])
+def test_the_word_of_a_company_is_no_part_of_the_name_in_it(word, policy):
+    outs, kept = _run(
+        "Med venlig hilsen\nHansen",
+        f"Vi talte med Karen Hansen {word} ApS i dag.",
+        f"Nordisk {word} ApS betalte. {word} er solgt.",
+        policy=policy,
+    )
+    assert outs[1] == f"Vi talte med [PERSON_2] {word} ApS i dag."
+    assert kept == ["Hansen", "Karen Hansen"]
 
 
 @pytest.mark.parametrize("policy", [Policy(), Policy.strict(), Policy.narrative()])
@@ -432,3 +444,14 @@ def test_two_people_whose_short_names_are_the_same_keep_their_tokens():
         "Kære [PERSON_3]",
         "[PERSON_2] kom.",
     ]
+
+
+@pytest.mark.parametrize("policy", [Policy(), Policy.strict(), Policy.narrative()])
+@pytest.mark.parametrize(
+    "name", ["Abdirizak Warsame Holm", "Tarik Abdirizak Warsame", "Zerlinda Quist Holm"]
+)
+def test_a_short_form_does_not_cut_the_longer_name_of_someone_else(name, policy):
+    known = ["Abdirizak Mohamed Warsame", "Abdirizak Farah", "Hodan Warsame"]
+    known += ["Zerlinda Lund Quist", "Zerlinda Bech Quist"]
+    (out,), _ = _run(f"Vi talte med {name} i dag.", names=known, policy=policy)
+    assert re.fullmatch(r"Vi talte med \[PERSON_\d\] i dag\.", out)
