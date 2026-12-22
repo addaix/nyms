@@ -127,7 +127,9 @@ class Record:
 
     def original_at(self, relinks: int) -> str:
         """The original when the table had seen *relinks* relinks."""
-        return next((was for n, was in sorted(self.formerly) if n >= relinks), self.original)
+        return next(
+            (was for n, was in sorted(self.formerly) if n >= relinks), self.original
+        )
 
     @classmethod
     def from_dict(cls, d: dict) -> Record:
@@ -215,7 +217,9 @@ class MappingStore:
         self._by_value: dict[tuple[str, str], str] = {}
         self._counts: dict[str, int] = {}
         self._canons: dict[str, str] = {}
-        self._relinks = getattr(self, "_relinks", 0)  # never falls, whatever is unreadable
+        self._relinks = getattr(
+            self, "_relinks", 0
+        )  # never falls, whatever is unreadable
         # what the table looked like before it was read: a write meanwhile is seen next time
         size, stamp = len(self._store), self._generation_stamp()
         records, failures = self._read_all()
@@ -343,7 +347,9 @@ class MappingStore:
         if d is None:
             return None
         rec = Record.from_dict(d)
-        self._note_relinks(rec)  # another writer's, on a store that does not say it changed
+        self._note_relinks(
+            rec
+        )  # another writer's, on a store that does not say it changed
         return rec
 
     def _note_relinks(self, rec: Record) -> None:

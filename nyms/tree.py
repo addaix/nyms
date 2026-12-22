@@ -359,7 +359,11 @@ def _respaced(
     bare = _CASES[case](bare)
     for gap in gaps:
         m = _GAP.fullmatch(gap)
-        if not m or not separators.fullmatch(m[2]) or not done <= int(m[1]) <= len(bare):
+        if (
+            not m
+            or not separators.fullmatch(m[2])
+            or not done <= int(m[1]) <= len(bare)
+        ):
             return None
         out += bare[done : int(m[1])] + m[2]
         done = int(m[1])
@@ -818,7 +822,9 @@ def _pseudonymise_links(result, p: Pseudonymiser, read: list) -> tuple[str, dict
             targets.append([length + start - done, target, changes])
             length += start - done + len(target)
             done = end
-    if p.mapping.relinks != relinks:  # a value got another original on the way: say it by that
+    if (
+        p.mapping.relinks != relinks
+    ):  # a value got another original on the way: say it by that
         return _pseudonymise_links(result, p, read)
     new = "".join(out) + text[done:]
     if _undo_links(new, p, [(at, t, dict(c)) for at, t, c in targets])[0] != text:
