@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=71e49b4d"></script>
+    <script src="../_static/documentation_options.js?v=461c1127"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.75" />
+  <meta name="docsearch:version" content="0.0.76" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -424,7 +424,10 @@ for <strong>every</strong> project (so under a keyed strategy one value gets one
 which links the projects); or <code class="docutils literal notranslate"><span class="pre">NYMS_ROOT_KEY</span></code>, a root from which each project gets its
 own key (<a class="reference internal" href="#nyms.keys.derive_project_key" title="nyms.keys.derive_project_key"><code class="xref py py-func docutils literal notranslate"><span class="pre">derive_project_key()</span></code></a>). Setting both is an error. The root never replaces
 a key a project already has: a project with a key file keeps using it, and one keyed by a
-passphrase is refused, so what was made before the root stays readable;</p></li>
+passphrase is refused, so what was made before the root stays readable. The first time the
+root keys a project, a marker (<code class="docutils literal notranslate"><span class="pre">&lt;project&gt;.root</span></code>, which holds no key) is left where
+its key file would be: from then on a run without the root refuses to make a random key for
+it, and a run with the root refuses a key file that appeared since;</p></li>
 <li><p>a per-project key file under the user’s config dir (<code class="docutils literal notranslate"><span class="pre">~/.config/nyms/keys/&lt;project&gt;.key</span></code>,
 mode 0600), created with 32 random bytes on first use;</p></li>
 <li><p>a passphrase, when one is given, derived with scrypt (stdlib) and a per-project salt
@@ -583,8 +586,9 @@ raises: a caller that cannot have it goes on without it.</p>
 <p><code class="docutils literal notranslate"><span class="pre">env_var=None</span></code> ignores the environment altogether, the root key included.
 Raises <code class="docutils literal notranslate"><span class="pre">FileNotFoundError</span></code> when no key exists and <em>create</em> is false, <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>
 when both environment variables are set, when either is set but empty, when
-a <em>passphrase</em> is given while the root is set, or when the root is set for a project
-keyed by a passphrase.</p>
+a <em>passphrase</em> is given while the root is set, when the root is set for a project
+keyed by a passphrase, when a key or salt would be made for a project the root keys, or
+when the root is set for such a project and a key file has appeared since.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></a></span></p>
