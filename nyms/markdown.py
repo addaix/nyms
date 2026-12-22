@@ -21,6 +21,8 @@ SUFFIXES = frozenset({".md", ".markdown"})
 
 #: the longest target looked at; a longer one is left to the text pass
 MAX_TARGET_CHARS = 4096
+#: parentheses open at once in a target, as strict readers count them
+MAX_PARENTHESES = 32
 _OPENING = re.compile(r"\]\([ \t]*")
 #: a title after an inline target: a quote or a parenthesis after white space
 _TITLE = re.compile(r"[ \t]+[\"'(].*", re.DOTALL)
@@ -31,6 +33,8 @@ _OTHERS = re.compile(
     r"^ {0,3}\[[^\]\n]{1,999}\]:[ \t]*(?:<(?P<angle>[^<>\n]*)>|(?P<definition>[^\s<]\S*))"
     # <img src="target">, <a href='target'>
     r"|\b(?:src|href)[ \t]{0,9}=[ \t]{0,9}(?:\"(?P<double>[^\"\n]*)\"|'(?P<single>[^'\n]*)')"
+    # `one/word/of_code`, which is mostly a path or a name
+    r"|`(?P<code>[^`\s]+)`"
     # <https://...> and a URL in the text
     rf"|(?P<url>\bhttps?://(?:[^\s<>\"'`()\[\]]|{_TOKEN})+)",
     re.MULTILINE,
@@ -56,12 +60,15 @@ def _inline(text: str) -> Iterator[tuple[int, int, bool]]:
         while end < limit and text[end] not in "\r\n":
             if text[end] == "(":
                 depth += 1
+                if depth > MAX_PARENTHESES:
+                    end = limit
+                    break
             elif text[end] == ")":
                 if depth == 0:
                     break
                 depth -= 1
             end += 1
-        else:
+        if end >= limit or text[end] != ")":
             continue  # it does not close on its line
         target = _TITLE.sub("", text[start:end], count=1).rstrip()
         yield start, start + len(target), False
@@ -69,11 +76,12 @@ def _inline(text: str) -> Iterator[tuple[int, int, bool]]:
 
 def link_targets(text: str) -> list[tuple[int, int, bool]]:
     """``(start, end, may hold spaces)`` of every link target in *text*, in order and apart:
-    inline links and images, link definitions, ``src`` and ``href``, and URLs in the text."""
+    inline links and images, link definitions, ``src`` and ``href``, code spans of one word, and
+    URLs in the text."""
     found = list(_inline(text))
     for m in _OTHERS.finditer(text):
         kind = m.lastgroup
-        found.append((*m.span(kind), kind in ("angle", "double", "single")))
+        found.append((*m.span(kind), kind in ("angle", "double", "single", "code")))
     apart: list[tuple[int, int, bool]] = []
     for start, end, spaces in sorted(found, key=lambda t: (t[0], -t[1])):
         if start < end and (not apart or start >= apart[-1][1]):

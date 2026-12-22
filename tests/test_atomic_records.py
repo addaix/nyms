@@ -109,3 +109,21 @@ def test_a_project_with_a_damaged_record_still_pseudonymises(tmp_path):
     text = "Hans Jensen skrev til Bo Dahl."
     assert p.pseudonymise(text).text == "[PERSON_1] skrev til [PERSON_3]."
     assert p.reidentify("[PERSON_1], [PERSON_2]").text == "Hans Jensen, [PERSON_2]"
+
+
+def test_a_wrong_key_is_never_taken_for_damage_whatever_the_codec_raises(tmp_path):
+    from nyms.mapping import StoreError
+
+    def codec(key):
+        def decode(data):
+            if data[0] != key:
+                raise ValueError("MAC check failed")
+            return data[1:]
+
+        return (lambda data: bytes([key]) + data), decode
+
+    MappingStore(local_mapping_store("p", rootdir=tmp_path, codec=codec(1))).resolve(
+        "PERSON", "Hans Jensen"
+    )
+    with pytest.raises(StoreError, match="not the key"):
+        MappingStore(local_mapping_store("p", rootdir=tmp_path, codec=codec(2)))

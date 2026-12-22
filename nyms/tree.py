@@ -25,7 +25,7 @@ which separators, never a value (:func:`_spelling`). For a file moved or renamed
 without the manifest, a known value comes back spelt as the mapping knows it.
 
 In a Markdown file the same rule reads the targets of links and images, ``src`` and ``href``,
-and URLs (:mod:`nyms.markdown`), percent escapes included: ``scans/hans-jensen.png`` and
+code spans of one word and URLs (:mod:`nyms.markdown`), percent escapes included: ``scans/hans-jensen.png`` and
 ``Hans%20Jensen.pdf`` get tokens and come back as written, and a link to a file of the folder
 still points at it. The rest is text: a name in a code span or block is replaced too, since a
 name in clear costs more than code that does not run. A file whose front matter writes text as
@@ -62,6 +62,7 @@ import unicodedata
 import uuid
 import warnings
 from collections.abc import Callable, Collection, Iterator, Mapping
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
@@ -96,15 +97,21 @@ MANIFEST_NAME = "nyms-manifest.json"
 #: targets of a Markdown file (:func:`_spelling`)
 MANIFEST_VERSION = 3
 _NAME_SEPARATORS = re.compile(r"[_\-.+]")
-#: ``20240305``, ``2024_03_05``: a date as names and paths write it, which text seldom does
+#: a date as names and paths write it, which text seldom does: ``20240305`` (a time may follow:
+#: ``20240305101112``), ``05032024``, ``240305``, ``2024_3_5``, ``5_3_2024``
+_MONTH2, _DAY2 = r"(?:0[1-9]|1[0-2])", r"(?:0[1-9]|[12]\d|3[01])"
+_MONTH, _DAY = r"(?:0?[1-9]|1[0-2])", r"(?:0?[1-9]|[12]\d|3[01])"
+_YEAR = r"(?:19|20)\d\d"
 _NAME_DATE = re.compile(
-    r"(?<!\d)(?:19|20)\d\d(?P<sep>[-_. ]?)(?:0[1-9]|1[0-2])(?P=sep)(?:0[1-9]|[12]\d|3[01])(?!\d)"
+    rf"(?<!\d)(?:{_YEAR}{_MONTH2}{_DAY2}(?=(?:\d\d){{0,3}}(?!\d))"
+    rf"|(?:{_DAY2}{_MONTH2}{_YEAR}|\d\d{_MONTH2}{_DAY2}|{_DAY2}{_MONTH2}\d\d"
+    rf"|{_YEAR}(?P<a>[-_. ]){_MONTH}(?P=a){_DAY}|{_DAY}(?P<b>[-_. ]){_MONTH}(?P=b){_YEAR})(?!\d))"
 )
 #: how the words of a value in a name are cased (:func:`_spelling`)
 _CASES = MappingProxyType(
     {"as is": str, "lower": str.lower, "upper": str.upper, "title": str.title}
 )
-_SEPARATORS = re.compile(r"[ _\-.,+'’]{0,3}")
+_SEPARATORS = re.compile(r"[ _\-.,+'’@]{0,3}")
 _BRACKET_TOKEN = re.compile(r"\[[A-Z][A-Z_]*_\d+\]")
 
 
@@ -229,7 +236,7 @@ def _name_findings(stem: str, p: Pseudonymiser) -> list[tuple[int, int, str, str
     spaced = _spaced(stem)
     as_written = p.detect(stem)
     dates = [s for s in as_written if s.entity_type == "DATE"]
-    written_apart = [m.span() for m in _NAME_DATE.finditer(stem) if m["sep"]]
+    written_apart = [m.span() for m in _NAME_DATE.finditer(stem) if m["a"] or m["b"]]
     # one that stays would give away how far the dates of the text were moved
     as_written += [
         Span(m.start(), m.end(), "DATE", m[0], 1.0, "name_date")
@@ -723,7 +730,11 @@ def _clean_partial(parent: Path) -> None:
     """Remove the partial folders that a killed run left in *parent*: on the way back they
     hold originals. One whose run still holds its lock stays, and so does one without a lock
     (written before there was one) or one that is not this user's."""
-    for lock in list(parent.glob(".nyms-partial-*.lock")):
+    try:
+        locks = list(parent.glob(".nyms-partial-*.lock"))
+    except OSError:
+        return
+    for lock in locks:
         partial = lock.with_suffix("")
         if not _PARTIAL.fullmatch(partial.name) or lock.is_symlink():
             continue
@@ -734,6 +745,31 @@ def _clean_partial(parent: Path) -> None:
             lock.unlink()
         except OSError:  # in use, or not ours to remove
             continue
+
+
+@contextmanager
+def _alive(staging: Path) -> Iterator[None]:
+    """While this lasts, :func:`_clean_partial` in another run leaves *staging* alone; after a
+    kill it does not. The lock file gets the name that is looked for only once it is held. On
+    a disk without locks there is no such file, and a partial folder is never cleaned."""
+    lock = Path(f"{staging}.lock")
+    fresh = lock if os.name == "nt" else Path(f"{staging}.new")  # Windows: no open renames
+    held = file_lock(fresh)
+    try:
+        held.__enter__()
+    except OSError:
+        held = None
+    else:
+        with suppress(OSError):
+            fresh.rename(lock)
+    try:
+        yield
+    finally:
+        if held is not None:
+            held.__exit__()
+        for left in {fresh, lock}:
+            with suppress(OSError):
+                left.unlink()
 
 
 def _write_all(
@@ -750,16 +786,13 @@ def _write_all(
     out.parent.mkdir(parents=True, exist_ok=True)
     _clean_partial(out.parent)
     staging = out.parent / f".nyms-partial-{uuid.uuid4().hex}"
-    lock = Path(f"{staging}.lock")
     folder_mode, file_mode = (0o700, 0o600) if private else (0o777, 0o666)
     failed, failure = False, None
     try:
-        with file_lock(lock):
+        with _alive(staging):
             _write_staged(staging, out, files, folder_mode=folder_mode, file_mode=file_mode)
     except OSError as e:
         failed, failure = True, e.errno
-    finally:
-        lock.unlink(missing_ok=True)
     if failed:  # raised here so that no path travels with the error
         raise OSError(
             failure, f"the output folder could not be written (errno {failure})"
@@ -855,7 +888,17 @@ def pseudonymise_tree(
         "mapping": mapping_state(p),
     }
     listing = (json.dumps(manifest, indent=2) + "\n").encode()
-    _write_all(out, [(t, d) for t, d, *_ in planned] + [(MANIFEST_NAME, listing)])
+    # two files under one name differ in nothing that may be shown but their place
+    place = {r: i for i, r in enumerate(sorted(r.as_posix() for r, _ in files), 1)}
+    shown = [
+        f"{t} (file {place[r.as_posix()]} of the {len(files)} read, sorted by path)"
+        for (t, *_), (r, _) in zip(planned, files)
+    ]
+    _write_all(
+        out,
+        [(t, d) for t, d, *_ in planned] + [(MANIFEST_NAME, listing)],
+        shown=[*shown, MANIFEST_NAME],
+    )
     return {**manifest, "left_out": left_out}
 
 
