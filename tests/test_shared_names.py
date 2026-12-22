@@ -433,19 +433,25 @@ def test_a_shared_word_across_the_edge_of_a_span_changed_in_place(
 @MODEL
 @pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
 @pytest.mark.parametrize(
-    "text", ["Sag 3. Lund-May 2024 kom.", "Mette og Lund-May 12 kom."]
+    "text",
+    [
+        "Sag 3. Lund-May 2024 kom.",
+        "Mette og Lund-May 12 kom.",
+        "Kl. 12 May-Britt og Mette gik.",
+        "3.-5. May-Britt/Mette gik.",
+    ],
 )
 @pytest.mark.parametrize("first", ["", "Hr. Lund-May ringede."])
-def test_a_month_that_ends_a_double_surname_is_no_date(policy, text, first, post):
+def test_a_month_in_a_double_name_is_no_date(policy, text, first, post):
     p = Pseudonymiser(
         "t",
         store={},
         key=b"k" * 32,
-        names=["Kim Lund-May", "Marie Lund-May"],
+        names=["Kim Lund-May", "Marie Lund-May", "Ea May-Britt", "Bo May-Britt"],
         policy=getattr(Policy, policy)(),
         post_detectors=post,
     )
     p.pseudonymise(first)
     out = p.pseudonymise(text).text
-    assert not re.search("Lund|May", out), out
+    assert not re.search("Lund|May|Britt", out), out
     assert p.reidentify(out).text == text

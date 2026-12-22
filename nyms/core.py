@@ -875,19 +875,16 @@ class Pseudonymiser:
                 *(
                     m.span()
                     for m in _MONTH_WITH_YEAR.finditer(text)
-                    if not _ends_a_double_name(text, m.start())
+                    if not _in_a_double_name(text, *m.span())
                 ),
                 *closed,
             ]
             days = [
-                *(
-                    (k.start, k.end)
-                    for k in rejected
-                    if _is_day(k) and not _ends_a_double_name(text, k.start)
-                ),
+                *((k.start, k.end) for k in rejected if _is_day(k)),
                 *(m.span() for m in _MONTH_AFTER_DAY.finditer(text)),
                 *days,
             ]
+            days = [d for d in days if not _in_a_double_name(text, *d)]
             accepted = self._with_shared(
                 accepted,
                 shared,
@@ -1153,10 +1150,13 @@ _MONTH_AFTER_DAY = re.compile(
 _A_YEAR = re.compile(r"(?<!\d)\d{4}(?!\d)")
 
 
-def _ends_a_double_name(text: str, start: int) -> bool:
-    """Whether the month at *start* is joined to a word before it ("Lund-May 2024"): then
-    it may be the end of a surname, and it does not close the place to a shared one."""
-    return start > 1 and text[start - 1] == "-" and text[start - 2].isalpha()
+def _in_a_double_name(text: str, start: int, end: int) -> bool:
+    """Whether the date at *start* to *end* is joined to a word by a hyphen ("Lund-May
+    2024", "12 May-Lund"): its month may then be half of a surname, and it does not close
+    the place to a shared one."""
+    return (start > 1 and text[start - 1] == "-" and text[start - 2].isalpha()) or (
+        text[end : end + 1] == "-" and text[end + 1 : end + 2].isalpha()
+    )
 
 
 def _is_day(kept: Span) -> bool:
