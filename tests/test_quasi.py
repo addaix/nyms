@@ -571,3 +571,20 @@ def test_a_model_span_past_a_generalised_address_never_stores_its_token():
     stored = [r.original for r in p.mapping.records()]
     assert not any("[" in v for v in stored), stored  # no token inside a value
     assert not any("1165" in v for v in stored), stored  # generalised: never undone
+
+
+def test_a_widened_span_takes_in_a_span_of_another_type_it_overlaps():
+    from nyms import Pseudonymiser
+    from nyms.policy import Policy
+
+    text = "Beløb 1.000 kr xavro quentil betalte."
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32,
+        policy=Policy.default(actions={"AMOUNT": "scale"}),
+        post_detectors=[
+            _stub_post((r"kr xavro", "PERSON"), (r"xavro quentil", "ORG"))
+        ],
+    )  # fmt: skip
+    out = p.pseudonymise(text).text
+    assert "xavro" not in out and "quentil" not in out, out
+    assert p.reidentify(out).text == text, out

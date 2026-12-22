@@ -1214,17 +1214,28 @@ def _over_moved(
             if text[i].isalnum()
         ):  # (one with only the moved value is dropped: it stays moved)
             wide.append(widen(s, s.start, s.end))
-    # spans on both sides of one moved value meet once widened: one span, not two (one of
-    # them would lose to the other, and its part would stay in clear)
-    merged: list[Span] = []
-    for s in sorted(wide, key=lambda w: (w.start, -w.end)):
-        if merged and s.start < merged[-1].end:
-            last = merged[-1]
-            keep = last if last.length >= s.length else s
-            merged[-1] = widen(keep, last.start, max(last.end, s.end))
-        else:
-            merged.append(s)
-    return out + merged
+    # a widened span takes in every span it now overlaps (spans on both sides of one moved
+    # value, a span of another type): one span, not two, since a longer span would win over
+    # the other, which is dropped whole, and its part would stay in clear
+    while True:
+        merged: list[Span] = []
+        for s in sorted(wide, key=lambda w: (w.start, -w.end)):
+            if merged and s.start < merged[-1].end:
+                last = merged[-1]
+                keep = last if last.length >= s.length else s
+                merged[-1] = widen(keep, last.start, max(last.end, s.end))
+            else:
+                merged.append(s)
+        taken = [o for o in out if any(o.overlaps(w) for w in merged)]
+        if not taken:
+            return out + merged
+        out = [o for o in out if not any(o.overlaps(w) for w in merged)]
+        wide = merged + [  # taken in: covers both, stands for the widened one's type
+            widen(w, min(w.start, o.start), max(w.end, o.end))
+            for w in merged
+            for o in taken
+            if o.overlaps(w)
+        ]
 
 
 def _outside_tokens(
