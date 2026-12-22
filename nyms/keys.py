@@ -168,7 +168,9 @@ def _create_private(path: Path, data: bytes, *, secret: bool = True) -> None:
         os.link(staging, path)  # fails if it exists, never overwrites
     except FileExistsError:
         pass
-    except OSError:  # a disk without hard links: a rename under a lock, never half a key
+    except (
+        OSError
+    ):  # a disk without hard links: a rename under a lock, never half a key
         from nyms.mapping import file_lock
 
         with file_lock(path.with_name(f".{path.name}.lock")):
