@@ -622,7 +622,8 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
         return parts
 
     def town_ended(s: Span) -> Span:
-        post = _TOWN_BELOW.search(s.text)
+        # or the line ends right after the digits: "Telefon: 9946 4684\nKære Jens Holm"
+        post = _TOWN_BELOW.search(s.text) or re.match(r"\d{4}\r?\n", s.text)
         if not post:
             return s
         at = s.start + post.end()
@@ -1816,7 +1817,10 @@ PHONE_WORDS = frozenset(
 )
 #: Nothing more on the line, and its end.
 _LINE_END = re.compile(r"[ \t\xa0,]*(?:\n|\Z)")
-_ALONE = re.compile(rf"{_LINE_END.pattern}|[.;:]?[ \t]*(?:\n|\Z)|[ \t]+[+(]?\d")
+_ALONE = re.compile(
+    rf"{_LINE_END.pattern}|[.;:]?[ \t]*(?:\n|\Z)"
+    r"|,?[ \t]+(?:(?i:tlf|tel|telefon|mobil|phone)[.:]*[ \t]*)?[+(]?\d"
+)
 _NAME_STEP_RE = re.compile(_NAME_STEP)
 #: What a listed first name alone scores.
 SINGLE_WORD_SCORE = 0.85

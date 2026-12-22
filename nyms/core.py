@@ -1062,7 +1062,10 @@ class Pseudonymiser:
         return accepted, [k for k in rejected if not inside(k)]
 
     def reidentify(
-        self, text: str, *, written: Mapping[int, tuple[str, str]] = MappingProxyType({})
+        self,
+        text: str,
+        *,
+        written: Mapping[int, tuple[str, str]] = MappingProxyType({}),
     ) -> Reidentified:
         """Put the originals back in *text* (a model's answer, or the pseudonymised text
         itself). When *text* is exactly what this pseudonymiser recently returned (the

@@ -323,7 +323,9 @@ def _spelling(written: str, value: str) -> tuple[int, int, str, list[str]] | Non
 _WORD = re.compile(r"[^\W_]+")
 
 
-def _spelled(value: str, first: int, count: int, case: str, gaps: list[str]) -> str | None:
+def _spelled(
+    value: str, first: int, count: int, case: str, gaps: list[str]
+) -> str | None:
     """The words of *value* that a :func:`_spelling` says, or ``None`` when it does not fit
     (a manifest is only a file in a folder: anyone may have changed it)."""
     words = _WORD.findall(value)
@@ -384,7 +386,9 @@ def _pseudonymise_name(stem: str, p: Pseudonymiser) -> tuple[str, list[Spelling]
     return out + stem[done:], spellings, len(runs)
 
 
-def _restore_name(stem: str, p: Pseudonymiser, spellings: Mapping[int, tuple] = {}) -> str:
+def _restore_name(
+    stem: str, p: Pseudonymiser, spellings: Mapping[int, tuple] = {}
+) -> str:
     """Tokens back to their values, as *spellings* (by the token's offset) says they were
     written; nothing else in a name is touched (no date moves)."""
     originals = _originals(p)
@@ -507,7 +511,11 @@ def _as_encoded(raw: str, plain: str, original: str) -> list | None:
 
 
 def _parts_of(
-    target: str, first: int, last: int, original: str, replaced: list[tuple[int, int, str]]
+    target: str,
+    first: int,
+    last: int,
+    original: str,
+    replaced: list[tuple[int, int, str]],
 ) -> Parts | None:
     """``target[first:last]`` (the text pass's output) as :data:`Parts` of a token that stands
     for *original*, or ``None`` when nothing here says it exactly. *replaced* is what the text
@@ -541,7 +549,11 @@ def _encoded_part(raw: str, original: str) -> list | None:
 
 
 def _joined(
-    parts: Parts, original: str, originals: Mapping[str, str], *, as_written: bool = False
+    parts: Parts,
+    original: str,
+    originals: Mapping[str, str],
+    *,
+    as_written: bool = False,
 ) -> tuple[str, dict[int, str]] | None:
     """:data:`Parts` as the text they stand for: what the text pass had made of it, or with
     *as_written* what it read; and the words each token of the text pass in it stood for, by
@@ -625,13 +637,16 @@ def _read_target(
     return _runs(plain, p, _target_findings(plain, p, known))
 
 
-def _surrogate_in_link(p: Pseudonymiser, entity_type: str, value: str) -> tuple[str, str]:
+def _surrogate_in_link(
+    p: Pseudonymiser, entity_type: str, value: str
+) -> tuple[str, str]:
     """:meth:`MappingStore.resolve` for a name in a link target, except that it leaves what
     the texts already use as it is: "Mette Holm" in a link does not turn the "Mette Holms" of
     a text, whose token is written, into a genitive."""
     known = p.mapping.surrogate_of
     if known(entity_type, value) is None and any(
-        known(entity_type, value + genitive) is not None for genitive in ("s", "'s", "\u2019s")
+        known(entity_type, value + genitive) is not None
+        for genitive in ("s", "'s", "\u2019s")
     ):
         return p.mapping.add(entity_type, value), ""
     return p.mapping.resolve(entity_type, value)
@@ -650,10 +665,16 @@ def _placed(
     placed = []
     for start, end, entity_type, value in names:
         _, suffix = _surrogate_in_link(p, entity_type, value)
-        first, stop = back[at[start]], at[start + len(plain[start:end].removesuffix(suffix))]
+        first, stop = (
+            back[at[start]],
+            at[start + len(plain[start:end].removesuffix(suffix))],
+        )
         last = back[stop - 1]  # where its last character stands
         last = inside.get(last, last + 1)
-        if any(first < b and a < last and not first <= a < b <= last for a, b, _ in replaced):
+        if any(
+            first < b and a < last and not first <= a < b <= last
+            for a, b, _ in replaced
+        ):
             continue
         placed.append((first, last, entity_type, value))
     return placed
@@ -814,8 +835,12 @@ def _reidentify_markdown(text: str, p: Pseudonymiser, *, unchanged=None, recorde
         undone = _NEW_LINK.sub(
             lambda m: _any_surrogate(p).sub(without_blanks, m[0]), undone
         )
-    result = p.reidentify(undone.replace("\n", "\r\n") if crlf else undone, written=written)
-    count = len(_any_surrogate(p).findall(text)) - len(_any_surrogate(p).findall(undone))
+    result = p.reidentify(
+        undone.replace("\n", "\r\n") if crlf else undone, written=written
+    )
+    count = len(_any_surrogate(p).findall(text)) - len(
+        _any_surrogate(p).findall(undone)
+    )
     return replace(result, restored=result.restored + max(count, 0))
 
 
@@ -841,7 +866,9 @@ def _entries(manifest: dict | None) -> Iterator[tuple[str, dict]]:
             yield unicodedata.normalize("NFC", entry["path"]), entry
 
 
-def _recorded_spellings(manifest: dict | None) -> dict[tuple[str, int], dict[int, tuple]]:
+def _recorded_spellings(
+    manifest: dict | None,
+) -> dict[tuple[str, int], dict[int, tuple]]:
     """``{(path, component): {offset: spelling}}`` from a manifest; what is malformed in it is
     left out."""
     found: dict[tuple[str, int], dict[int, tuple]] = {}
@@ -1070,7 +1097,9 @@ def _check_targets(targets: list[str], shown: list[str] | None = None) -> None:
         key = tuple(map(_folded, parts))
         if key in files:
             both = " and ".join(dict.fromkeys((files[key], path)))
-            raise ValueError(f"two source files would both be written under one name: {both}")
+            raise ValueError(
+                f"two source files would both be written under one name: {both}"
+            )
         files[key] = path
         folders.update({key[:i]: path for i in range(1, len(key))})
     if both := files.keys() & folders.keys():
@@ -1109,7 +1138,9 @@ def _alive(staging: Path) -> Iterator[None]:
     kill it does not. The lock file gets the name that is looked for only once it is held. On
     a disk without locks there is no such file, and a partial folder is never cleaned."""
     lock = Path(f"{staging}.lock")
-    fresh = lock if os.name == "nt" else Path(f"{staging}.new")  # Windows: no open renames
+    fresh = (
+        lock if os.name == "nt" else Path(f"{staging}.new")
+    )  # Windows: no open renames
     held = file_lock(fresh)
     try:
         held.__enter__()
@@ -1146,7 +1177,9 @@ def _write_all(
     failed, failure = False, None
     try:
         with _alive(staging):
-            _write_staged(staging, out, files, folder_mode=folder_mode, file_mode=file_mode)
+            _write_staged(
+                staging, out, files, folder_mode=folder_mode, file_mode=file_mode
+            )
     except OSError as e:
         failed, failure = True, e.errno
     if failed:  # raised here so that no path travels with the error

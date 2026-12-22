@@ -361,10 +361,38 @@ def test_a_known_name_in_capitals_is_not_cut_by_the_address_below_it():
         ("Arbejde 23456789", "Arbejde [PHONE_1]"),
         ("Direkte 23456789", "Direkte [PHONE_1]"),
         ("Trimbolt.", "[PERSON_2]."),
+        ("Trimbolt, 23456789", "[PERSON_2], [PHONE_1]"),
+        ("Trimbolt tlf. 23456789", "[PERSON_2] tlf. [PHONE_1]"),
     ],
 )
 def test_a_word_and_a_number_below_a_declared_name(below, out):
     assert _declared(["Anne Holm"], f"Anne Holm\n{below}") == [f"[PERSON_1]\n{out}"]
+
+
+@pytest.mark.parametrize("line_end", ["\n", "\r\n"])
+@pytest.mark.parametrize("policy", [Policy(), Policy.strict(), Policy.narrative()])
+@pytest.mark.parametrize(
+    "above",
+    [
+        "Telefon: 9946 4684",
+        "Tel. +44 20 7946 0958",
+        "Kontonr. 1234 5678",
+        "IBAN DK50 0040 0440 1162 4300",
+        "Kortnr. 4111 1111 1111 1111",
+        "Sag 4711",
+        "Journalnr. 2024-1234",
+    ],
+)
+def test_four_digits_that_end_a_line_take_no_name_below_as_their_town(
+    above, policy, line_end
+):
+    text = f"{above}{line_end}Kære Jens Holm"
+    ps = Pseudonymiser("t", store={}, key=b"k" * 32, policy=policy)
+    out = ps.pseudonymise(text).text
+    assert "Jens" not in out and "Holm" not in out
+    if above.startswith("Tel"):
+        assert "[PHONE_1]" in out and "4684" not in out and "0958" not in out
+    assert ps.reidentify(out).text == text
 
 
 def test_a_declared_name_first_seen_over_a_line_break_is_stored_on_one_line():
