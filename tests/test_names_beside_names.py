@@ -71,9 +71,11 @@ def test_a_part_of_a_hyphenated_name_is_not_taken_for_its_person():
     assert outs[1].split()[0] != outs[0].split()[0]
 
 
-def test_a_trade_word_joined_to_a_surname_by_a_hyphen():
-    (out,) = _run(["Vi ringede til Nurse-Holm i går."])
-    assert re.fullmatch(r"Vi ringede til Nurse-\[PERSON_1\] i går\.", out), out
+@POLICIES
+@pytest.mark.parametrize("word", ["Nurse", "Smed", "Advokat"])
+def test_a_trade_word_or_title_joined_to_a_surname_by_a_hyphen(word, policy):
+    (out,) = _run([f"Vi ringede til {word}-Holm i går."], policy=policy)
+    assert re.fullmatch(rf"Vi ringede til {word}-\[PERSON_1\] i går\.", out), out
 
 
 @POLICIES
@@ -83,7 +85,10 @@ def test_a_trade_word_joined_to_a_surname_by_a_hyphen():
         ["Vi så Hr. Smed Hansen. Senere Smed Smed Hansen."],
         ["Rasmus Vexholt kom.", "Vexholt Rasmus Vexholt kom."],
         ["Rasmus Vexholt kom.", "Rasmus  Rasmus Vexholt kom."],
+        ["Familien von Quorndal kom.", "Quorndal von Quorndal kom."],
     ],
 )
 def test_a_name_part_right_before_its_own_full_name_is_not_doubled(texts, policy):
-    assert not _clear(_run(texts, policy=policy), "Smed", "Hansen", "Vexholt")
+    assert not _clear(
+        _run(texts, policy=policy), "Smed", "Hansen", "Vexholt", "Quorndal"
+    )

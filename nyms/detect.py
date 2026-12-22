@@ -836,9 +836,14 @@ _HYPHENED_NAME = re.compile(
 
 
 def _hyphened_name_validate(m: re.Match):
-    """ "Nurse-Holm": as "Nurse Holm", the surname alone, scored by where it stands."""
+    """ "Nurse-Holm": as "Nurse Holm", the surname alone, scored by where it stands; so is
+    a name after a title ("Advokat-Holm")."""
     rest = m.group("rest").casefold()
-    if not _described(m) or rest in NAME_STOPWORDS or rest in HEADING_WORDS:
+    if (
+        not (_described(m) or re.fullmatch(_TITLES, m.group("first")))
+        or rest in NAME_STOPWORDS
+        or rest in HEADING_WORDS
+    ):
         return False
     return _heuristic_score(m)
 
