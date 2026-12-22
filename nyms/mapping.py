@@ -44,10 +44,11 @@ import re
 import threading
 import time
 from collections.abc import Mapping, Iterator, MutableMapping
-from dataclasses import dataclass, asdict, field
+from dataclasses import dataclass, asdict, field, replace
 from functools import partial
 from pathlib import Path
 
+from nyms.lexicon import fold_apostrophes
 from nyms.surrogates import Counter, Strategy
 
 _DIGIT_TYPES = frozenset({"CPR", "CVR", "PHONE", "BANK_ACCOUNT"})
@@ -73,6 +74,11 @@ def normalise(entity_type: str, text: str) -> str:
         return re.sub(r"[^0-9A-Za-z/]", "", text).upper()
     if entity_type in _LOWER_TYPES:
         return text.strip().lower()
+    # "O\u2019Brien", as word processors write it, is "O'Brien"
+    return fold_apostrophes(_as_spelled(text))
+
+
+def _as_spelled(text: str) -> str:
     return " ".join(text.casefold().split()).strip(" .,;:")
 
 
@@ -105,7 +111,9 @@ class Record:
 
     @classmethod
     def from_dict(cls, d: dict) -> Record:
-        return cls(
+        """The record as stored, its normalised forms as :func:`normalise` writes them now
+        (a store written before it folded apostrophes has "o\u2019brien")."""
+        rec = cls(
             **{
                 k: d.get(k, "")
                 for k in (
@@ -118,6 +126,13 @@ class Record:
             },
             created=float(d.get("created", 0.0)),
             aliases=tuple(d.get("aliases", ())),
+        )
+        if "\u2019" not in rec.normalised + "".join(rec.aliases):
+            return rec
+        return replace(
+            rec,
+            normalised=fold_apostrophes(rec.normalised),
+            aliases=tuple(fold_apostrophes(a) for a in rec.aliases),
         )
 
 
@@ -214,7 +229,15 @@ class MappingStore:
         return held[1]
 
     def _index(self, rec: Record) -> None:
-        self._by_value[(rec.entity_type, rec.normalised)] = rec.surrogate
+        key = (rec.entity_type, rec.normalised)
+        if "\u2019" in rec.original:
+            # a store written before apostrophes were folded may hold both spellings, each
+            # with a token of its own: this one keeps its token, and the folded form is the
+            # typed spelling's if there is one (see _held)
+            self._by_value[(rec.entity_type, _as_spelled(rec.original))] = rec.surrogate
+            self._by_value.setdefault(key, rec.surrogate)
+        else:
+            self._by_value[key] = rec.surrogate
         for a in rec.aliases:
             self._by_value.setdefault((rec.entity_type, a), rec.surrogate)
         self._counts[rec.entity_type] = self._counts.get(rec.entity_type, 0) + 1
@@ -243,6 +266,14 @@ class MappingStore:
         return iter(self._store)
 
     # -- lookups --------------------------------------------------------------
+    def _held(self, entity_type: str, text: str) -> str | None:
+        """The surrogate that stands for *text*: its own spelling's, else its value's."""
+        if "\u2019" in text:
+            spelled = self._by_value.get((entity_type, _as_spelled(text)))
+            if spelled is not None:
+                return spelled
+        return self._by_value.get((entity_type, normalise(entity_type, text)))
+
     def record(self, surrogate: str) -> Record | None:
         d = self._store.get(surrogate)
         return Record.from_dict(d) if d is not None else None
@@ -252,7 +283,7 @@ class MappingStore:
         return rec.original if rec else None
 
     def surrogate_of(self, entity_type: str, text: str) -> str | None:
-        return self._by_value.get((entity_type, normalise(entity_type, text)))
+        return self._held(entity_type, text)
 
     def records(self) -> Iterator[Record]:
         """Every record. Read (and, with an encrypted store, decrypted) once per table
@@ -290,10 +321,10 @@ class MappingStore:
         record is relinked to it.
         """
         norm = normalise(entity_type, text)
-        existing = self._by_value.get((entity_type, norm))
+        existing = self._held(entity_type, text)
         if existing is None:
             self._refresh_if_changed()
-            existing = self._by_value.get((entity_type, norm))
+            existing = self._held(entity_type, text)
         if existing is not None:
             if entity_type in _NAME_TYPES:  # a genitive relinked to its base form
                 rec = self.record(existing)
@@ -304,7 +335,7 @@ class MappingStore:
         if entity_type in _NAME_TYPES:
             for suffix in _GENITIVE_SUFFIXES:
                 if norm.endswith(suffix) and len(norm) > len(suffix) + 1:
-                    base = self._by_value.get((entity_type, norm[: -len(suffix)]))
+                    base = self._held(entity_type, text.strip()[: -len(suffix)])
                     if base is not None:
                         return base, text[-len(suffix) :]
                 genitive = self._by_value.get((entity_type, norm + suffix))

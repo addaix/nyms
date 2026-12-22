@@ -864,6 +864,15 @@ class Pseudonymiser:
         if others:
             met = _meeting(others, Span.overlaps)
             raw = [s for s in raw if s.detector != "spaced_name" or not met(s)]
+        # a run too weak to be replaced never cuts "O'Hara Smith" in two
+        elided = [s for s in raw if s.detector == "elided_name"]
+        if elided:
+            cuts = _crossing(elided)
+            raw = [
+                s
+                for s in raw
+                if s.entity_type != "PERSON" or self.policy.accepts(s) or not cuts(s)
+            ]
         shared = [
             s
             for s in raw
@@ -919,6 +928,7 @@ class Pseudonymiser:
             s
             for s in raw
             if _promotable(s)
+            or s.detector == "elided_name"  # surer than the run it stands in
             or s.detector in self._model_names
             or s.detector in KNOWN_NAME_DETECTORS
         ]
