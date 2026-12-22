@@ -1022,8 +1022,9 @@ class Pseudonymiser:
         document's own round trip), a value it wrote in more than one way (``Mette Holm``,
         then ``Mette\nHolm``) comes back as each occurrence was written; any other text
         gets the stored original. *written* says it for single places, by the number of the
-        surrogate in *text* from 0: ``{number: (surrogate, how it was written)}``; one that
-        names another surrogate than stands there is ignored."""
+        surrogate among those in *text* that stand exactly as they were issued, from 0:
+        ``{number: (surrogate, how it was written)}``; one that names another surrogate
+        than stands there is ignored."""
         # a value written over two lines comes back with the line ends of the text it goes into
         crlf = uses_crlf(text)
         own = self._forms.get(_digest(text.replace("\r\n", "\n")), {})
@@ -1101,9 +1102,9 @@ class Pseudonymiser:
             if original is None:
                 return hit
             count += 1
-            number += 1
+            number += hit in exact
             original = as_written(surrogate_of(m), original)
-            if number in written and written[number][0] == hit:
+            if hit in exact and written.get(number, ("",))[0] == hit:
                 original = written[number][1]
             return original.replace("\n", "\r\n") if crlf else original
 

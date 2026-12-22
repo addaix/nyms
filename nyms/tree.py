@@ -35,7 +35,8 @@ not run. A file whose front matter writes text as escapes is left out, as YAML i
 there (``author: [PERSON_1]``) reads as a YAML list. Under a strategy whose surrogates hold a
 space, targets are read as text only. Encodings elsewhere in an accepted file (HTML entities,
 percent escapes) are not decoded, so what they hide is not seen. Text already shaped like a
-token in the source is taken for one, and is filled in on the way back.
+token in the source is taken for one, and is filled in on the way back, also when the value
+it then stands for was first read in a link.
 
 Unicode form is normalised, as for any text, and so are mixed line ends; a file written with "\\r\\n" throughout keeps them. The tree is read twice, so
 that a value first seen in the last file is also replaced in the first: a model detector is
@@ -541,12 +542,13 @@ def _encoded_part(raw: str, original: str) -> list | None:
 
 def _joined(
     parts: Parts, original: str, originals: Mapping[str, str], *, as_written: bool = False
-) -> str | None:
+) -> tuple[str, dict[int, str]] | None:
     """:data:`Parts` as the text they stand for: what the text pass had made of it, or with
-    *as_written* what it read. ``None`` when they are not words of the value, each once, with
-    what may stand between them; a token among them must stand for no other word either, so a
-    manifest that somebody changed cannot bring in another name."""
-    out, used = "", set()
+    *as_written* what it read; and the words each token of the text pass in it stood for, by
+    its offset. ``None`` when they are not words of the value, each once, with what may stand
+    between them; a token among them must stand for no other word either, so a manifest that
+    somebody changed cannot bring in another name, nor one twice."""
+    out, used, tokens = "", set(), {}
     words = [part for part in parts if not isinstance(part, str)]
     if not words:
         return None
@@ -569,10 +571,11 @@ def _joined(
                 return None
             if token[0] not in originals:
                 return None
+            tokens[len(out)] = _ENCODINGS[number](spelled)
             out += token[0]
         else:
             out += _ENCODINGS[number](spelled)
-    return out
+    return out, tokens
 
 
 def _text_pass(result, p: Pseudonymiser, text: str) -> list[tuple[int, int, str]]:
@@ -674,7 +677,8 @@ def _pseudonymise_target(
         if " " not in original and (first, last, original) in replaced:
             continue
         parts = _parts_of(target, first, last, original, replaced)
-        if parts is None or _joined(parts, original, _originals(p)) != raw:
+        joined = _joined(parts, original, _originals(p)) if parts else None
+        if joined is None or joined[0] != raw:
             continue
         out += target[done:first]
         changes.append([len(out), parts])
@@ -724,7 +728,7 @@ def _pseudonymise_links(result, p: Pseudonymiser, read: list) -> tuple[str, dict
             length += start - done + len(target)
             done = end
     new = "".join(out) + text[done:]
-    if _undo_links(new, p, [(at, t, dict(c)) for at, t, c in targets]) != text:
+    if _undo_links(new, p, [(at, t, dict(c)) for at, t, c in targets])[0] != text:
         return result.text, {}
     found = {k: v for k, v in (("targets", targets), ("written", written)) if v}
     return new.replace("\n", "\r\n") if crlf else new, found
@@ -736,23 +740,31 @@ def _undo_links(
     places: list[tuple[int, str, dict]],
     *,
     as_written: bool = False,
-) -> str:
+) -> tuple[str, dict[int, str]]:
     """*text* with the targets at *places* (``(offset, target, {offset: parts})``) as they
-    were before :func:`_pseudonymise_links`, or with *as_written* before the text pass."""
-    out, done = [], 0
+    were before :func:`_pseudonymise_links`, or with *as_written* before the text pass; and
+    what each token this put back stood for, by its offset."""
+    out, done, length, tokens = [], 0, 0, {}
     originals = _originals(p)
     for at, target, changes in places:
-
-        def before(m: re.Match) -> str:
+        pieces, end = [text[done:at]], 0
+        for m in _any_surrogate(p).finditer(target):
             parts = changes.get(m.start())
-            if not parts:
-                return m[0]
-            joined = _joined(parts, originals[m[0]], originals, as_written=as_written)
-            return m[0] if joined is None else joined
-
-        out += [text[done:at], _any_surrogate(p).sub(before, target)]
+            joined = parts and _joined(
+                parts, originals[m[0]], originals, as_written=as_written
+            )
+            if not joined:
+                continue
+            pieces.append(target[end : m.start()])
+            start = length + sum(map(len, pieces))
+            tokens |= {start + k: words for k, words in joined[1].items()}
+            pieces.append(joined[0])
+            end = m.end()
+        pieces.append(target[end:])
+        out.append("".join(pieces))
+        length += len(out[-1])
         done = at + len(target)
-    return "".join(out) + text[done:]
+    return "".join(out) + text[done:], tokens
 
 
 def _places_in_edited(text: str, recorded: Mapping[str, list[dict]]) -> list:
@@ -784,14 +796,16 @@ def _reidentify_markdown(text: str, p: Pseudonymiser, *, unchanged=None, recorde
     written = {}
     if unchanged is not None:
         places, spellings = unchanged
-        undone = _undo_links(lines, p, places)
+        undone, stood_for = _undo_links(lines, p, places)
         for number, m in enumerate(_any_surrogate(p).finditer(undone)):
-            if number in spellings:
+            if m.start() in stood_for:
+                written[number] = (m[0], stood_for[m.start()])
+            elif number in spellings:
                 if spelled := _spelled(originals[m[0]], *spellings[number]):
                     written[number] = (m[0], spelled)
     else:
         places = _places_in_edited(lines, recorded)
-        undone = _undo_links(lines, p, places, as_written=True)
+        undone, _ = _undo_links(lines, p, places, as_written=True)
 
         def without_blanks(m: re.Match) -> str:
             value = originals[m[0]]

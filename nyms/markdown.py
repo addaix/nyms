@@ -20,7 +20,7 @@ from collections.abc import Iterator
 
 SUFFIXES = frozenset({".md", ".markdown"})
 
-#: the longest target looked at; a longer one is left to the text pass
+#: the longest target looked at; a longer one (an embedded image) is left to the text pass
 MAX_TARGET_CHARS = 4096
 #: parentheses open at once in a target, as strict readers count them
 MAX_PARENTHESES = 32
@@ -91,7 +91,7 @@ def link_targets(text: str) -> list[tuple[int, int, bool]]:
     for start, end, spaces in sorted(found, key=lambda t: (t[0], -t[1])):
         if start < end and (not apart or start >= apart[-1][1]):
             apart.append((start, end, spaces))
-    return apart
+    return [a for a in apart if a[1] - a[0] <= MAX_TARGET_CHARS]
 
 
 def front_matter(text: str) -> str:

@@ -314,6 +314,13 @@ def test_a_link_changes_nothing_in_the_text_of_any_file(tmp_path, policy, target
         [[-1, 1, "as is", [], 0]],
         [[0, 1, "as is", [], 0, ["[PERSON_1]"]]],
         [[0, 1, "as is", [], 0, "[PERSON_9]"]],
+        [
+            [0, 1, "as is", [], 0, "[PERSON_2]"],
+            "_",
+            [1, 1, "as is", [], 0, "[PERSON_2]"],
+        ],
+        [[0, 1, "as is", [], 0, "[PERSON_2]"], [1, 1, "as is", [], 0, "[PERSON_2]"]],
+        [[0, 1, "as is", [], 0, "[PERSON_2]"], "_", [1, 1, "as is", [], 0]],
     ],
 )
 @pytest.mark.parametrize("place", ["link", "text"])
@@ -362,3 +369,25 @@ def test_a_link_in_an_edited_or_new_file_comes_back_as_it_was(tmp_path, target):
     reidentify_tree(out, tmp_path / "back", pseudonymiser=p)
     assert (tmp_path / "back/b.md").read_bytes().decode() == f"[t]({target}) end\r\n"
     assert (tmp_path / "back/answer.md").read_text() == f"See [t]({target}) end\nPS\n"
+
+
+def test_a_loose_token_before_the_links_moves_no_spelling(tmp_path):
+    """"PERSON_1" without its brackets is read on the way back, but it is no occurrence the
+    manifest counted."""
+    text = "PERSON_1 [a](<x/Hans Jensen/a.pdf>) [b](<x/HANS JENSEN/a.pdf>)"
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Hans Jensen"])
+    out = tmp_path / "out"
+    pseudonymise_tree(_folder(tmp_path / "in", {"a.md": text}), out, pseudonymiser=p)
+    fresh = Pseudonymiser(
+        "t", store={r.surrogate: r.to_dict() for r in p.mapping.records()}, key=b"k" * 32
+    )
+    reidentify_tree(out, tmp_path / "back", pseudonymiser=fresh)
+    back = (tmp_path / "back" / "a.md").read_text()
+    assert back.endswith("[a](<x/Hans Jensen/a.pdf>) [b](<x/HANS JENSEN/a.pdf>)")
+
+
+def test_a_very_long_target_is_left_to_the_text_pass():
+    data = "data:image/png;base64," + "A" * 5000
+    assert link_targets(f'<img src="{data}"> <img src="a/b.png">') == [
+        (len(data) + 23, len(data) + 30, True)
+    ]
