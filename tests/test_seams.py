@@ -8,7 +8,12 @@ import pytest
 from nyms import Pseudonymiser
 from nyms.detection import detection_detectors, parse_detection
 from nyms.errors import DeidentificationError
-from nyms.model_detect import JevDetector, ModelDetector, candidate_spans, locate
+from nyms.model_detect import (
+    JevDetector,
+    ModelDetector,
+    candidate_spans,
+    locate,
+)
 from nyms.surrogates import KeyedHash
 
 KEY = b"\x01" * 32
@@ -55,6 +60,138 @@ def test_model_detector_locates_every_occurrence_and_ignores_inventions():
     )
     spans = ModelDetector(complete)("Tobi met tobi and Tobias. [PERSON_1] too.")
     assert [(s.start, s.text) for s in spans] == [(0, "Tobi")]
+
+
+@pytest.mark.parametrize("kind", ["Full name", "JOB_TITLE", "LOCATION", "NRP", None])
+@pytest.mark.parametrize("words", ["Quibb Vantor", "Vantor/K7-4411-99B", "7731-0042"])
+def test_an_item_reported_under_a_type_outside_the_list_raises(kind, words):
+    # a backend that only passes the schema on may answer with a type of its own, or none
+    ents = [{"text": "Tobi", "type": "PERSON"}, {"text": words, "type": kind}]
+    detector = ModelDetector(fake_complete(ents))
+    p = Pseudonymiser(store={}, detectors=[detector])
+    with pytest.raises(DeidentificationError, match="outside its list") as e:
+        p.pseudonymise(f"Tobi met {words} there.")
+    assert words not in str(e.value)
+    # not in the text: nothing is left out
+    assert len(detector("Tobi met Ann.")) == 1
+
+
+def test_a_second_pass_raises_only_for_what_the_first_left():
+    text = "Tobi met Quibb Vantor there, the lame flautist."
+    ents = [{"text": "Quibb Vantor", "type": "Full name"}]
+    p = Pseudonymiser(store={}, post_detectors=[ModelDetector(fake_complete(ents))])
+    assert "Quibb" not in p.pseudonymise(text).text
+    ents.append({"text": "the lame flautist", "type": "TRAIT"})
+    p = Pseudonymiser(store={}, post_detectors=[ModelDetector(fake_complete(ents))])
+    with pytest.raises(DeidentificationError, match="outside its list"):
+        p.pseudonymise(text)
+
+
+def test_words_that_listed_items_cover_do_not_raise():
+    ents = [
+        {"text": "Fenwick", "type": "Surname"},
+        {"text": "Orla Fenwick", "type": "PERSON"},
+    ]
+    assert [s.text for s in locate("Orla Fenwick called.", ents)] == ["Orla Fenwick"]
+    with pytest.raises(DeidentificationError):
+        locate("Orla Fenwick called. Fenwick left.", ents)
+
+
+def test_only_a_span_that_is_always_replaced_covers():
+    text = "See https://ex.example/quibb-vantor today."
+    ents = [
+        {"text": "https://ex.example/quibb-vantor", "type": "URL"},
+        {"text": "quibb-vantor", "type": "USERNAME"},
+    ]
+    with pytest.raises(DeidentificationError):
+        ModelDetector(fake_complete(ents), types=("PERSON", "URL"))(text)
+
+
+def test_a_type_of_the_caller_matches_itself_however_it_is_written():
+    ents = [{"text": "zorbitis", "type": "health condition"}]
+    spans = locate("Tobi has zorbitis", ents, types=("PERSON", "HEALTH CONDITION"))
+    assert [s.entity_type for s in spans] == ["HEALTH CONDITION"]
+
+
+@pytest.mark.parametrize(
+    "text, ents, types",
+    [
+        # an alias whose place a listed type of another kind takes
+        ("ask quibb.example now", [("quibb.example", "NAME"), ("quibb.example", "URL")], None),
+        # only a name covers
+        ("quibb77 vantor wrote", [("quibb77 vantor", "ID_NUMBER"), ("vantor", "NICK")], None),
+        # a part covered is not covered
+        ("Orla Fenwick Quibb called", [("Orla Fenwick", "PERSON"), ("Fenwick Quibb", "Nick")], None),
+        # an alias of a type that was not asked for
+        ("ask Quibb now", [("Quibb", "NAME")], ("ORG",)),
+    ],
+)
+def test_an_item_that_names_do_not_cover_raises(text, ents, types):
+    items = [{"text": t, "type": k} for t, k in ents]
+    kw = {"types": iter(types)} if types else {}
+    for order in (1, -1):
+        with pytest.raises(DeidentificationError, match="outside its list"):
+            ModelDetector(fake_complete(items[::order]), **kw)(text)
+        kw = {"types": iter(types)} if types else {}
+
+
+def test_an_alias_beside_its_own_type_is_one_item():
+    ents = [{"text": "q@vantor.example", "type": k} for k in ("EMAIL_ADDRESS", "EMAIL")]
+    spans = locate("write q@vantor.example", ents, types=iter(("EMAIL",)))
+    assert [s.entity_type for s in spans] == ["EMAIL"]
+
+
+def test_a_detector_reads_its_types_at_every_call():
+    ents = [{"text": "Tobi", "type": "person "}]
+    detector = ModelDetector(fake_complete(ents), types=iter(["PERSON"]))
+    for _ in range(2):
+        assert [s.entity_type for s in detector("Tobi left")] == ["PERSON"]
+
+
+@pytest.mark.parametrize(
+    "reported, kept",
+    [("NAME", "PERSON"), ("person name", "PERSON"), ("PASSWORD", "CREDENTIAL")],
+)
+def test_an_alias_of_a_listed_type_is_that_type(reported, kept):
+    spans = locate("ask Quibb", [{"text": "Quibb", "type": reported}])
+    assert [s.entity_type for s in spans] == [kept]
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_a_listed_type_wins_over_an_alias(order):
+    ents = [{"text": "Quibb", "type": "PASSWORD"}, {"text": "Quibb", "type": "PERSON"}]
+    spans = locate("ask Quibb", ents[::order])
+    assert [s.entity_type for s in spans] == ["PERSON"]
+
+
+def test_a_number_a_model_reports_unquoted_is_located_or_raises():
+    detector = ModelDetector(
+        lambda *a: '{"entities": [{"text": 90417265, "type": "PHONE"}]}'
+    )
+    spans = detector("Call 90417265.")
+    assert [(s.text, s.entity_type) for s in spans] == [("90417265", "PHONE")]
+    with pytest.raises(DeidentificationError):
+        detector("Call 90 41 72 65.")
+
+
+@pytest.mark.parametrize(
+    "entry",
+    ["Quibb", {"name": "Quibb", "type": "PERSON"}, {"text": ["Quibb"]}, {"text": True}]
+    + [["Quibb", "PERSON"], {"text": None, "name": "Quibb"}, {"text": "", "name": "Quibb"}, {"text": None, "value": 90417265}, {"quibb": 0.9}],
+)
+@pytest.mark.parametrize("wrap", [True, False])
+def test_an_entry_that_cannot_be_read_raises(entry, wrap):
+    entries = [{"text": "Tobi", "type": "PERSON"}, entry]
+    reply = json.dumps({"entities": entries} if wrap else entries)
+    with pytest.raises(DeidentificationError) as e:
+        ModelDetector(lambda *a: reply)("Tobi and Quibb")
+    assert "Quibb" not in str(e.value)
+
+
+@pytest.mark.parametrize("entry", [None, {}, {"text": None, "type": "PERSON"}, {"text": "", "score": 0.9}]
+)
+def test_an_entry_that_names_nothing_is_no_item(entry):
+    assert ModelDetector(fake_complete([entry]))("Tobi, None") == []
 
 
 def test_locate_falls_back_to_case_and_space_tolerance():
