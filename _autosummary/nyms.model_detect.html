@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=97e62c01"></script>
+    <script src="../_static/documentation_options.js?v=7ffc8fc3"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.87" />
+  <meta name="docsearch:version" content="0.0.88" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -456,10 +456,13 @@ silent miss is a leak. Error messages never quote the text.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.MODEL_TYPES" title="nyms.model_detect.MODEL_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MODEL_TYPES</span></code></a></p></td>
 <td><p>The types a model detector may report, with the definition the model is given.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.BASE_GENERATORS" title="nyms.model_detect.BASE_GENERATORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BASE_GENERATORS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.ALIASED_TYPES" title="nyms.model_detect.ALIASED_TYPES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ALIASED_TYPES</span></code></a></p></td>
+<td><p>&quot;NAME&quot;, &quot;EMAIL_ADDRESS&quot;) a model may use for them: those every preset policy replaces.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.BASE_GENERATORS" title="nyms.model_detect.BASE_GENERATORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BASE_GENERATORS</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">text</span> <span class="pre">-&gt;</span> <span class="pre">list[Span]</span></code>, each proposing spans of one shape (capitalised sequences, handles, long numbers).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.model_detect.DEFAULT_GENERATORS" title="nyms.model_detect.DEFAULT_GENERATORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_GENERATORS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.model_detect.DEFAULT_GENERATORS" title="nyms.model_detect.DEFAULT_GENERATORS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFAULT_GENERATORS</span></code></a></p></td>
 <td><p>the base ones and the whole-address generator.</p></td>
 </tr>
 </tbody>
@@ -519,6 +522,18 @@ silent miss is a leak. Error messages never quote the text.</p>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.model_detect.ALIASED_TYPES">
+<span class="sig-prename descclassname"><span class="pre">nyms.model_detect.</span></span><span class="sig-name descname"><span class="pre">ALIASED_TYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('PERSON',</span> <span class="pre">'EMAIL',</span> <span class="pre">'PHONE',</span> <span class="pre">'ADDRESS',</span> <span class="pre">'IBAN',</span> <span class="pre">'CREDENTIAL',</span> <span class="pre">'ID_NUMBER')</span></span><a class="headerlink" href="#nyms.model_detect.ALIASED_TYPES" title="Link to this definition">#</a></dt>
+<dd><p>“NAME”, “EMAIL_ADDRESS”) a model may use for them:
+those every preset policy replaces.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The types whose aliases (<code class="docutils literal notranslate"><span class="pre">taxonomy</span></code></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py data">
 <dt class="sig sig-object py" id="nyms.model_detect.BASE_GENERATORS">
 <span class="sig-prename descclassname"><span class="pre">nyms.model_detect.</span></span><span class="sig-name descname"><span class="pre">BASE_GENERATORS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="nyms.spans.html#nyms.spans.Span" title="nyms.spans.Span"><span class="pre">Span</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">_regex_generator.&lt;locals&gt;.generate&gt;)</span></span><a class="headerlink" href="#nyms.model_detect.BASE_GENERATORS" title="Link to this definition">#</a></dt>
@@ -723,9 +738,16 @@ logged-in <code class="docutils literal notranslate"><span class="pre">claude</s
 <dd><p>Every occurrence in <em>text</em> of each reported entity, as spans.</p>
 <p>Exact match first, word-bounded when the item starts or ends with a word character; then
 the same, case-insensitive and whitespace-tolerant. An item found nowhere is dropped
-(a model’s paraphrase cannot be replaced). Placeholders the model echoed are ignored.</p>
+(a model’s paraphrase cannot be replaced). Placeholders the model echoed are ignored.
+An item under a type outside <em>types</em> is never skipped in silence. An alias of a listed
+type among <a class="reference internal" href="#nyms.model_detect.ALIASED_TYPES" title="nyms.model_detect.ALIASED_TYPES"><code class="xref py py-data docutils literal notranslate"><span class="pre">ALIASED_TYPES</span></code></a> is that type; any other raises, unless names (PERSON)
+cover it, and so does an alias whose place a listed type of another kind takes.
+Guessing a type for it would be worse: what is stored under a wrong type can take the
+place of a name in the texts that follow.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">s</span><span class="o">.</span><span class="n">start</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">text</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">locate</span><span class="p">(</span><span class="s2">"Bo met bo and Bob."</span><span class="p">,</span> <span class="p">[{</span><span class="s2">"text"</span><span class="p">:</span> <span class="s2">"Bo"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"PERSON"</span><span class="p">}])]</span>
 <span class="go">[(0, 'Bo')]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">entity_type</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">locate</span><span class="p">(</span><span class="s2">"Bo left."</span><span class="p">,</span> <span class="p">[{</span><span class="s2">"text"</span><span class="p">:</span> <span class="s2">"Bo"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"Name"</span><span class="p">}])]</span>
+<span class="go">['PERSON']</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
@@ -753,7 +775,8 @@ the text stays on this machine, so a server elsewhere is refused unless <em>allo
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.model_detect.parse_entities">
 <span class="sig-prename descclassname"><span class="pre">nyms.model_detect.</span></span><span class="sig-name descname"><span class="pre">parse_entities</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reply</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/model_detect.html#parse_entities"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.model_detect.parse_entities" title="Link to this definition">#</a></dt>
-<dd><p>The <code class="docutils literal notranslate"><span class="pre">entities</span></code> list of a model’s reply, tolerating code fences and prose around it.</p>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">entities</span></code> list of a model’s reply, tolerating code fences and prose around it.
+An entry that cannot be read raises.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_entities</span><span class="p">(</span><span class="s1">'Sure! ```json</span><span class="se">\n</span><span class="s1">{"entities": [{"text": "Bo", "type": "PERSON"}]}</span><span class="se">\n</span><span class="s1">```'</span><span class="p">)</span>
 <span class="go">[{'text': 'Bo', 'type': 'PERSON'}]</span>
 </pre></div>
@@ -814,6 +837,7 @@ the text stays on this machine, so a server elsewhere is refused unless <em>allo
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.model_detect.ALIASED_TYPES"><code class="docutils literal notranslate"><span class="pre">ALIASED_TYPES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.model_detect.BASE_GENERATORS"><code class="docutils literal notranslate"><span class="pre">BASE_GENERATORS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.model_detect.DEFAULT_GENERATORS"><code class="docutils literal notranslate"><span class="pre">DEFAULT_GENERATORS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.model_detect.JevDetector"><code class="docutils literal notranslate"><span class="pre">JevDetector</span></code></a><ul class="nav section-nav flex-column">

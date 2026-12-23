@@ -9,6 +9,7 @@ nyms.model\_detect
    .. autosummary::
    
       MODEL_TYPES
+      ALIASED_TYPES
       BASE_GENERATORS
       DEFAULT_GENERATORS
    

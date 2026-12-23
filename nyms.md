@@ -1,4 +1,4 @@
-> built 2026-12-22 18:33 UTC from 4ee7652 (main) · nyms 0.0.87. Details: build_info.json
+> built 2026-12-23 02:46 UTC from c1ec126 (main) · nyms 0.0.88. Details: build_info.json
 
 # index.html.md
 
@@ -2580,6 +2580,7 @@ silent miss is a leak. Error messages never quote the text.
 
 | [`MODEL_TYPES`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.MODEL_TYPES)        | The types a model detector may report, with the definition the model is given.                          |
 |---------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
+| [`ALIASED_TYPES`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ALIASED_TYPES)      | "NAME", "EMAIL_ADDRESS") a model may use for them: those every preset policy replaces.                  |
 | [`BASE_GENERATORS`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.BASE_GENERATORS)    | `text -> list[Span]`, each proposing spans of one shape (capitalised sequences, handles, long numbers). |
 | [`DEFAULT_GENERATORS`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.DEFAULT_GENERATORS) | the base ones and the whole-address generator.                                                          |
 
@@ -2604,6 +2605,14 @@ silent miss is a leak. Error messages never quote the text.
 | [`JevDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.JevDetector)([post, model, name, types, ...])   | Jev judges candidate spans: one Choice question per candidate, in batches.   |
 |-------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
 | [`ModelDetector`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ModelDetector)(complete[, name, types, ...])    | A generative model as a detector: `text -> spans`.                           |
+
+### nyms.model_detect.ALIASED_TYPES *= ('PERSON', 'EMAIL', 'PHONE', 'ADDRESS', 'IBAN', 'CREDENTIAL', 'ID_NUMBER')*
+
+“NAME”, “EMAIL_ADDRESS”) a model may use for them:
+those every preset policy replaces.
+
+* **Type:**
+  The types whose aliases (`taxonomy`
 
 ### nyms.model_detect.BASE_GENERATORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Span](_autosummary/nyms.spans.html.md#nyms.spans.Span)]], ...]* *= (<function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>)*
 
@@ -2750,10 +2759,17 @@ Every occurrence in *text* of each reported entity, as spans.
 Exact match first, word-bounded when the item starts or ends with a word character; then
 the same, case-insensitive and whitespace-tolerant. An item found nowhere is dropped
 (a model’s paraphrase cannot be replaced). Placeholders the model echoed are ignored.
+An item under a type outside *types* is never skipped in silence. An alias of a listed
+type among [`ALIASED_TYPES`](_autosummary/nyms.model_detect.html.md#nyms.model_detect.ALIASED_TYPES) is that type; any other raises, unless names (PERSON)
+cover it, and so does an alias whose place a listed type of another kind takes.
+Guessing a type for it would be worse: what is stored under a wrong type can take the
+place of a name in the texts that follow.
 
 ```pycon
 >>> [(s.start, s.text) for s in locate("Bo met bo and Bob.", [{"text": "Bo", "type": "PERSON"}])]
 [(0, 'Bo')]
+>>> [s.entity_type for s in locate("Bo left.", [{"text": "Bo", "type": "Name"}])]
+['PERSON']
 ```
 
 * **Return type:**
@@ -2774,6 +2790,7 @@ the text stays on this machine, so a server elsewhere is refused unless *allow_r
 ### nyms.model_detect.parse_entities(reply)
 
 The `entities` list of a model’s reply, tolerating code fences and prose around it.
+An entry that cannot be read raises.
 
 ```pycon
 >>> parse_entities('Sure! ```json\n{"entities": [{"text": "Bo", "type": "PERSON"}]}\n```')
@@ -3728,7 +3745,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'din', 'sin', 'you', 'de', 'ham', 'she', 'sit', 'hun', 'her', 'he', 'du'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'her', 'ham', 'he', 'you', 'she', 'sin', 'din', 'du', 'hun', 'de', 'sit'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3742,7 +3759,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'modtager', 'user', 'eller', 'or', 'navnet', 'manager', 'mig', 'alle', 'kunderne', 'os', 'us', 'hers', 'anyone', 'modtageren', 'afsender', 'hende', 'them', 'en', 'users', 'mit', 'ansat', 'applicant', 'we', 'administrator', 'visitors', 'enhver', 'landlord', 'yourselves', 'dit', 'yourself', 'they', 'staff', 'colleague', 'support', 'everyone', 'vores', 'patient', 'people', 'nobody', 'theirs', 'patients', 'myself', 'kunden', 'brugerne', 'nogen', 'medarbejdere', 'kunder', 'bruger', 'me', 'brugere', 'yours', 'managers', 'customer', 'and', 'deres', 'customers', 'dem', 'whom', 'kollegaen', 'dig', 'recipient', 'madam', 'somebody', 'anybody', 'department', 'our', 'medarbejderne', 'jeres', 'the', 'admin', 'navn', 'herself', 'kollega', 'name', 'jeg', 'jer', 'et', 'everybody', 'their', 'who', 'brugeren', 'its', 'kære', 'his', 'lederen', 'det', 'i', 'hendes', 'ourselves', 'og', 'employees', 'tenant', 'member', 'a', 'ansatte', 'himself', 'team', 'applicants', 'afsenderen', 'medarbejder', 'ours', 'themselves', 'someone', 'medarbejderen', 'kolleger', 'sir', 'colleagues', 'kollegaer', 'him', 'members', 'client', 'chefen', 'visitor', 'employee', 'it', 'ingen', 'clients', 'your'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'vores', 'ours', 'himself', 'it', 'someone', 'manager', 'we', 'everyone', 'yours', 'clients', 'everybody', 'dem', 'employee', 'mit', 'support', 'users', 'brugere', 'afsender', 'patient', 'ourselves', 'anybody', 'afsenderen', 'eller', 'tenant', 'ingen', 'herself', 'members', 'people', 'theirs', 'your', 'colleague', 'recipient', 'nobody', 'patients', 'kunder', 'ansat', 'lederen', 'det', 'whom', 'kollega', 'visitor', 'who', 'his', 'brugeren', 'them', 'customer', 'name', 'jer', 'et', 'admin', 'i', 'mig', 'themselves', 'brugerne', 'department', 'their', 'team', 'staff', 'him', 'medarbejderne', 'ansatte', 'kollegaer', 'its', 'yourself', 'me', 'modtager', 'os', 'modtageren', 'a', 'colleagues', 'and', 'our', 'somebody', 'alle', 'anyone', 'deres', 'the', 'bruger', 'kunden', 'enhver', 'myself', 'medarbejderen', 'client', 'medarbejdere', 'hers', 'yourselves', 'en', 'navn', 'employees', 'og', 'jeg', 'they', 'dit', 'medarbejder', 'customers', 'chefen', 'applicants', 'navnet', 'madam', 'dig', 'user', 'managers', 'administrator', 'kunderne', 'kolleger', 'kære', 'visitors', 'member', 'landlord', 'jeres', 'kollegaen', 'hende', 'or', 'nogen', 'hendes', 'applicant', 'sir', 'us'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4795,7 +4812,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 18:33 UTC** from commit 4ee7652 on branch main, for **nyms 0.0.87** (from pyproject.toml).
+This documentation was built on **2026-12-23 02:46 UTC** from commit c1ec126 on branch main, for **nyms 0.0.88** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4804,7 +4821,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 4ee76528863f7137587c3946f7bd2c89ac57dd19 |
+| Commit              | c1ec12678da2b3653ba9451808611b4029ae0f0e |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4815,9 +4832,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51136297675                                                                   |
+| Run          | 51230414817                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 4ee76528863f7137587c3946f7bd2c89ac57dd19 (in the history of the built commit) |
+| Event commit | c1ec12678da2b3653ba9451808611b4029ae0f0e (in the history of the built commit) |
 
 ## Tools
 
@@ -4842,13 +4859,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.87, the same as the documented version.
+Latest release: 0.0.88, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 4ee76528863f7137587c3946f7bd2c89ac57dd19
+git checkout c1ec12678da2b3653ba9451808611b4029ae0f0e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

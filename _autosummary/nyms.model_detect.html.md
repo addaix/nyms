@@ -39,6 +39,7 @@ silent miss is a leak. Error messages never quote the text.
 
 | [`MODEL_TYPES`](#nyms.model_detect.MODEL_TYPES)        | The types a model detector may report, with the definition the model is given.                          |
 |---------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
+| [`ALIASED_TYPES`](#nyms.model_detect.ALIASED_TYPES)      | "NAME", "EMAIL_ADDRESS") a model may use for them: those every preset policy replaces.                  |
 | [`BASE_GENERATORS`](#nyms.model_detect.BASE_GENERATORS)    | `text -> list[Span]`, each proposing spans of one shape (capitalised sequences, handles, long numbers). |
 | [`DEFAULT_GENERATORS`](#nyms.model_detect.DEFAULT_GENERATORS) | the base ones and the whole-address generator.                                                          |
 
@@ -63,6 +64,14 @@ silent miss is a leak. Error messages never quote the text.
 | [`JevDetector`](#nyms.model_detect.JevDetector)([post, model, name, types, ...])   | Jev judges candidate spans: one Choice question per candidate, in batches.   |
 |-------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
 | [`ModelDetector`](#nyms.model_detect.ModelDetector)(complete[, name, types, ...])    | A generative model as a detector: `text -> spans`.                           |
+
+### nyms.model_detect.ALIASED_TYPES *= ('PERSON', 'EMAIL', 'PHONE', 'ADDRESS', 'IBAN', 'CREDENTIAL', 'ID_NUMBER')*
+
+“NAME”, “EMAIL_ADDRESS”) a model may use for them:
+those every preset policy replaces.
+
+* **Type:**
+  The types whose aliases (`taxonomy`
 
 ### nyms.model_detect.BASE_GENERATORS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Span](nyms.spans.html.md#nyms.spans.Span)]], ...]* *= (<function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>, <function \_regex_generator.<locals>.generate>)*
 
@@ -209,10 +218,17 @@ Every occurrence in *text* of each reported entity, as spans.
 Exact match first, word-bounded when the item starts or ends with a word character; then
 the same, case-insensitive and whitespace-tolerant. An item found nowhere is dropped
 (a model’s paraphrase cannot be replaced). Placeholders the model echoed are ignored.
+An item under a type outside *types* is never skipped in silence. An alias of a listed
+type among [`ALIASED_TYPES`](#nyms.model_detect.ALIASED_TYPES) is that type; any other raises, unless names (PERSON)
+cover it, and so does an alias whose place a listed type of another kind takes.
+Guessing a type for it would be worse: what is stored under a wrong type can take the
+place of a name in the texts that follow.
 
 ```pycon
 >>> [(s.start, s.text) for s in locate("Bo met bo and Bob.", [{"text": "Bo", "type": "PERSON"}])]
 [(0, 'Bo')]
+>>> [s.entity_type for s in locate("Bo left.", [{"text": "Bo", "type": "Name"}])]
+['PERSON']
 ```
 
 * **Return type:**
@@ -233,6 +249,7 @@ the text stays on this machine, so a server elsewhere is refused unless *allow_r
 ### nyms.model_detect.parse_entities(reply)
 
 The `entities` list of a model’s reply, tolerating code fences and prose around it.
+An entry that cannot be read raises.
 
 ```pycon
 >>> parse_entities('Sure! ```json\n{"entities": [{"text": "Bo", "type": "PERSON"}]}\n```')
