@@ -49,6 +49,7 @@ from dataclasses import dataclass, field
 from nyms.addresses import CANDIDATE_SCORE, address_candidates
 from nyms.errors import DeidentificationError
 from nyms.spans import Span
+from nyms.taxonomy import ENTITY_TYPES
 
 Complete = Callable[[str, str, dict], str]  # (system, user, json_schema) -> reply text
 
@@ -68,6 +69,18 @@ MODEL_TYPES: dict[str, str] = {
     "URL": "a web address that points at a person or a private resource",
     "DATE": "a date that is someone's birthday or another personal date",
 }
+
+#: The types whose aliases (``taxonomy``: "NAME", "EMAIL_ADDRESS") a model may use for them:
+#: those every preset policy replaces.
+ALIASED_TYPES = (
+    "PERSON",
+    "EMAIL",
+    "PHONE",
+    "ADDRESS",
+    "IBAN",
+    "CREDENTIAL",
+    "ID_NUMBER",
+)
 
 DEFAULT_SCORE = 0.85  # strong (above WEAK_SCORE), below checksum-certain detectors
 DEFAULT_MAX_CHARS = 6000  # one model call per chunk of about this many characters
@@ -121,6 +134,7 @@ def entity_schema(types: Iterable[str]) -> dict:
 
 def parse_entities(reply: str) -> list[dict]:
     """The ``entities`` list of a model's reply, tolerating code fences and prose around it.
+    An entry that cannot be read raises.
 
     >>> parse_entities('Sure! ```json\\n{"entities": [{"text": "Bo", "type": "PERSON"}]}\\n```')
     [{'text': 'Bo', 'type': 'PERSON'}]
@@ -131,15 +145,39 @@ def parse_entities(reply: str) -> list[dict]:
             data = json.loads(candidate)
         except ValueError:
             continue
-        if isinstance(data, dict) and isinstance(data.get("entities"), list):
-            return [
-                e
-                for e in data["entities"]
-                if isinstance(e, dict) and isinstance(e.get("text"), str)
-            ]
-        if isinstance(data, list):
-            return [e for e in data if isinstance(e, dict) and "text" in e]
+        entities = data.get("entities") if isinstance(data, dict) else data
+        if isinstance(entities, list):
+            named = [e for e in entities if not _names_nothing(e)]
+            if not all(map(_is_item, named)):
+                raise DeidentificationError(
+                    "a model reported an item that is not an object with a 'text'"
+                )
+            return named
     raise DeidentificationError("model reply is not the expected JSON")
+
+
+def _names_nothing(entry) -> bool:
+    """``null``, or an object with no text and no other words: skipping it loses nothing."""
+    if entry is None:
+        return True
+    if not isinstance(entry, dict) or not _is_blank(entry.get("text")):
+        return False
+    about = ("text", "type", "score", "confidence", "start", "end")
+    return all(_is_blank(v) for k, v in entry.items() if k not in about)
+
+
+def _is_blank(value) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def _is_item(entry) -> bool:
+    """An object whose ``text`` is words, or a number the model left unquoted."""
+    value = entry.get("text") if isinstance(entry, dict) else None
+    return (
+        isinstance(value, (str, int, float))
+        and not isinstance(value, bool)
+        and not _is_blank(value)
+    )
 
 
 def _json_objects(text: str) -> Iterator[str]:
@@ -154,6 +192,22 @@ def _json_objects(text: str) -> Iterator[str]:
             depth -= 1
             if depth == 0 and start is not None:
                 yield text[start : i + 1]
+
+
+def _type_name(name) -> str:
+    """How type names are compared: ``"person name"`` and ``"PERSON_NAME"`` are one."""
+    return "_".join(str(name).upper().split())
+
+
+def _aliases(types: Iterable[str]) -> dict[str, str]:
+    """``{alias: type}`` of the :data:`ALIASED_TYPES` in *types*, without an alias that two
+    types share ("LOCATION": an address or a town)."""
+    owners: dict[str, list[str]] = {}
+    for et in ENTITY_TYPES.values():
+        for alias in et.aliases:
+            owners.setdefault(alias, []).append(et.name)
+    usable = set(types) & set(ALIASED_TYPES)
+    return {a: o[0] for a, o in owners.items() if len(o) == 1 and o[0] in usable}
 
 
 _PLACEHOLDER_RE = re.compile(r"^\s*(\[[^\]]*\]|##[^#]*##)\s*$")
@@ -173,29 +227,59 @@ def locate(
     Exact match first, word-bounded when the item starts or ends with a word character; then
     the same, case-insensitive and whitespace-tolerant. An item found nowhere is dropped
     (a model's paraphrase cannot be replaced). Placeholders the model echoed are ignored.
+    An item under a type outside *types* is never skipped in silence. An alias of a listed
+    type among :data:`ALIASED_TYPES` is that type; any other raises, unless names (PERSON)
+    cover it, and so does an alias whose place a listed type of another kind takes.
+    Guessing a type for it would be worse: what is stored under a wrong type can take the
+    place of a name in the texts that follow.
 
     >>> [(s.start, s.text) for s in locate("Bo met bo and Bob.", [{"text": "Bo", "type": "PERSON"}])]
     [(0, 'Bo')]
+    >>> [s.entity_type for s in locate("Bo left.", [{"text": "Bo", "type": "Name"}])]
+    ['PERSON']
     """
-    allowed = set(types)
+    allowed = tuple(types)
+    names = _aliases(allowed) | {_type_name(t): t for t in allowed}
     out: list[Span] = []
-    seen: set[tuple[int, int]] = set()
-    for e in entities:
-        value = str(e.get("text", "")).strip()
-        etype = str(e.get("type", "")).strip().upper()
-        if etype not in allowed or len(value) < min_chars:
-            continue
-        if _PLACEHOLDER_RE.match(value):
+    seen: dict[tuple[int, int], str] = {}
+    unlisted: list[tuple[int, int]] = []
+
+    def is_alias(e: dict) -> bool:
+        name = _type_name(e.get("type", ""))
+        return name != _type_name(names.get(name, name))
+
+    for e in sorted(entities, key=is_alias):  # an item's own type before an alias
+        reported = e.get("text", "")
+        value = str(reported).strip()
+        etype = names.get(_type_name(e.get("type", "")))
+        if len(value) < min_chars or _PLACEHOLDER_RE.match(value):
             continue
         for pattern in _patterns(value):
             hits = [(m.start(), m.end()) for m in pattern.finditer(text)]
             if hits:
                 break
+        if not hits and not isinstance(reported, str):
+            raise DeidentificationError(
+                "a model reported a number without its quotes, and it is not in the text "
+                "as such"
+            )
+        if etype is None:
+            unlisted += hits
+            continue
         for start, end in hits:
             if (start, end) in seen:
+                if is_alias(e) and seen[start, end] != etype:
+                    unlisted.append((start, end))
                 continue
-            seen.add((start, end))
+            seen[start, end] = etype
             out.append(Span(start, end, etype, text[start:end], score, detector))
+    # only names cover: every policy preset replaces them
+    covers = [(s.start, s.end) for s in out if s.entity_type == "PERSON"]
+    if any(not any(a <= x and y <= b for a, b in covers) for x, y in unlisted):
+        raise DeidentificationError(
+            "a model reported an item under a type outside its list "
+            f"({', '.join(sorted(allowed))}), so the text is not safe to send"
+        )
     return sorted(out, key=lambda s: (s.start, -s.end))
 
 
@@ -264,6 +348,9 @@ class ModelDetector:
     #: chunks sent at once (a hosted model: 4 is reasonable; a local one: 1)
     workers: int = 1
     entity_type: str | None = None  # a model detector emits several types
+
+    def __post_init__(self) -> None:
+        self.types = tuple(self.types)  # read at each call: an iterator would run dry
 
     def __call__(self, text: str) -> list[Span]:
         if not text.strip():
