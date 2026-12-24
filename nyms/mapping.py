@@ -309,19 +309,10 @@ class MappingStore:
         self._counts[rec.entity_type] = self._counts.get(rec.entity_type, 0) + 1
         self._canons[canon(rec.surrogate)] = rec.surrogate
 
-    def issued_in(self, text: str) -> list[str]:
-        """The surrogates of this table that stand in *text* as they were issued, a genitive
-        ``s`` after them or not. For a short text: every run of its words is looked up."""
+    def issued(self) -> set[str]:
+        """The surrogates of this table as they were issued, those of other processes too."""
         self._refresh_if_changed()
-        parts = [m.span() for m in re.finditer(r"\w+|[^\w\s]", text)]
-        found = []
-        for i, (start, _) in enumerate(parts):
-            for _, end in parts[i:]:
-                run = text[start:end]
-                for piece in (run, run[:-1]) if run[-1] in "sS" else (run,):
-                    if self._canons.get(canon(piece)) == piece:
-                        found.append(piece)
-        return found
+        return set(self._canons.values())
 
     def _refresh_if_changed(self) -> None:
         """Another process may have written records since we loaded; pick them up on a miss."""

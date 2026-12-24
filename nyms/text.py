@@ -126,8 +126,9 @@ def _guard(project: str, call):
     raise DeidentificationError(failure)
 
 
-#: What a genitive adds to a name or a token.
+#: What a genitive adds to a token, and what it adds to one that reads as a name.
 _GENITIVE_END = re.compile(r"['\u2019]?s$|['\u2019]$", re.IGNORECASE)
+_MARKED_GENITIVE = re.compile(r"['\u2019]s?$", re.IGNORECASE)
 
 #: The longest value a typed hint accepts: a name, a handle, an address, not a paragraph.
 MAX_TYPED_VALUE_CHARS = 200
@@ -151,14 +152,39 @@ def _check_as_type(as_type: str | None, texts: Sequence[str]) -> None:
             )
 
 
-def _tokens_in(p, value: str) -> list[str]:
-    """The tokens in *value*: those the project issued, whatever their form (the words of
-    ``keyed-words`` have no shape), and what has the shape of one. Looked up, not searched
-    for with the project's detectors: those are compiled anew after every new record."""
+def _takes_bare_s(token: str) -> bool:
+    """Whether *token* with an ``s`` after it is that token still: a delimited one, or the
+    words of a strategy. "Hans" is a name, not the genitive of the code name "Han"."""
+    from nyms.surrogates import made_of_words
+
+    return not token[-1].isalnum() or made_of_words(token)
+
+
+def _tokens_in(p, value: str, issued: set[str], longest: int) -> tuple[list[str], bool]:
+    """The tokens in *value*, and whether it is one of them, in the genitive or not: those
+    *issued* (the words of ``keyed-words`` have no shape), and what has the shape of one.
+    Looked up, not searched for with the project's detectors: those are compiled anew after
+    every new record."""
     from nyms.detect import HASH_TOKEN_RE
 
-    shaped = [m[0] for rx in (p.token_re, HASH_TOKEN_RE) for m in rx.finditer(value)]
-    return shaped + p.mapping.issued_in(value)
+    tokens = [m[0] for rx in (p.token_re, HASH_TOKEN_RE) for m in rx.finditer(value)]
+    parts = [m.span() for m in re.finditer(r"\w+|[^\w\s]", value)]
+    for i, (start, _) in enumerate(parts):
+        for _, end in parts[i:]:
+            if end - start > longest + 1:
+                break
+            run = value[start:end]
+            if run in issued:
+                tokens.append(run)
+            elif run[-1] in "sS" and run[:-1] in issued and _takes_bare_s(run[:-1]):
+                tokens.append(run[:-1])
+    bare = _GENITIVE_END.sub("", value)
+    whole = (
+        value in tokens
+        or _MARKED_GENITIVE.sub("", value) in tokens
+        or (bare in tokens and _takes_bare_s(bare))
+    )
+    return tokens, whole
 
 
 def _run_typed(texts: Sequence[str], project: str, *, learn: bool, as_type: str):
@@ -175,15 +201,13 @@ def _run_typed(texts: Sequence[str], project: str, *, learn: bool, as_type: str)
         with lock:
             q = p if learn else _dry(p)[0]
             out = []
+            issued = q.mapping.issued()  # once: a column may hold thousands of values
+            longest = max(map(len, issued), default=0)
             for t in texts:
                 value = normalise_text(t).strip()
-                tokens = _tokens_in(q, value)
+                tokens, whole = _tokens_in(q, value, issued, longest)
                 # a genitive written after a token is the token's own ("Alder Brooks")
-                if (
-                    not value
-                    or _GENITIVE_END.sub("", value) in tokens
-                    or value in tokens
-                ):
+                if not value or whole:
                     out.append(t)
                 elif tokens:
                     raise DeidentificationError(
@@ -191,6 +215,8 @@ def _run_typed(texts: Sequence[str], project: str, *, learn: bool, as_type: str)
                     )
                 else:
                     surrogate, _ = q.mapping.resolve(as_type, value)
+                    issued.add(surrogate)
+                    longest = max(longest, len(surrogate))
                     out.append(surrogate)
             return out
 

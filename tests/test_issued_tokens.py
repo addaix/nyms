@@ -103,6 +103,45 @@ def test_a_column_of_names_does_not_compile_the_detectors_for_each(env, monkeypa
     assert len(set(out)) == 10 and len(calls) <= 1
 
 
+@pytest.mark.parametrize("strategy", STRATEGIES)
+@pytest.mark.parametrize(
+    "code, name",
+    [
+        ("Han", "Hans"),
+        ("Jame", "James"),
+        ("Han", "Hans Jensen"),
+        ("Peter Han", "Peter Hans"),
+    ],
+)
+def test_a_name_that_is_a_code_name_and_an_s_is_a_name(env, strategy, code, name):
+    from nyms.settings import pseudonymiser
+    from nyms.text import pseudonymise_text, table
+
+    p = _project("code", strategy=strategy)
+    pseudonymiser(p).mapping.add("PERSON", "Marta Quorndahl", surrogate=code)
+    out = pseudonymise_text(name, project=p, as_type="PERSON")
+    assert name not in out and name in table(p).values()
+    for given in (code, code + "'s", code + "\u2019s"):
+        assert pseudonymise_text(given, project=p, as_type="PERSON") == given
+
+
+def test_a_column_looks_at_the_store_once(env, monkeypatch):
+    from nyms.text import pseudonymise_texts
+
+    p = _project("known", strategy="keyed-words")
+    names = [f"Zorb Quorndahl{'abcdefghij'[i]}" for i in range(10)]
+    tokens = pseudonymise_texts(names, project=p, as_type="PERSON")
+    calls = []
+    refresh = MappingStore._refresh_if_changed
+    monkeypatch.setattr(
+        MappingStore,
+        "_refresh_if_changed",
+        lambda self: calls.append(1) or refresh(self),
+    )
+    assert pseudonymise_texts(tokens, project=p, as_type="PERSON") == tokens
+    assert len(calls) <= 2
+
+
 def test_a_token_issued_without_learning_is_no_token_of_the_project(env):
     from nyms.text import pseudonymise_text, table
 

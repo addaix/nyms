@@ -89,6 +89,23 @@ def default_wordlist() -> tuple[str, ...]:
     )
 
 
+def made_of_words(token: str, *, wordlist: Sequence[str] | None = None) -> bool:
+    """Whether *token* is two or more words of *wordlist* (default: the EFF short list), as
+    the word strategies issue them, and not a name that someone chose.
+
+    >>> made_of_words("Aardvark Abandoned"), made_of_words("Aardvark"), made_of_words("Peter Han")
+    (True, False, False)
+    """
+    words = _word_set() if wordlist is None else set(wordlist)
+    parts = token.casefold().split()
+    return len(parts) > 1 and all(w in words for w in parts)
+
+
+@lru_cache(maxsize=1)
+def _word_set() -> frozenset[str]:
+    return frozenset(default_wordlist())
+
+
 def words_from_bytes(
     data: bytes, *, n: int = 2, wordlist: Sequence[str] | None = None
 ) -> list[str]:
