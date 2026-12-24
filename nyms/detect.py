@@ -671,11 +671,19 @@ def towns_beside_no_name(
     """*spans* with a postcode that was cut to its digits before a name or a street
     (:func:`_true_postcodes`) read with its town again, where nothing that is *replaced*
     starts there: a policy that asks for surer names keeps the town."""
-    cut = [s for s in spans if s.entity_type == "POSTCODE_CITY" and s.length == 4]
+    cut = [s for s in spans if s.detector == "dk_postcode_city" and s.length == 4]
     if not cut:
         return spans
+    # what covers a name and stays as it is leaves the name in the text too
+    kept = _touching(
+        [s for s in spans if s.entity_type in ("ADDRESS", "ORG") and not replaced(s)]
+    )
     begins = {
-        s.start for s in spans if s.entity_type in ("PERSON", "ADDRESS") and replaced(s)
+        s.start
+        for s in spans
+        if s.entity_type in ("PERSON", "ADDRESS")
+        and replaced(s)
+        and not any(o.contains(s) and o.length > s.length for o in kept(s.start, s.end))
     }
     whole = {
         id(s): replace(s, end=m.end(), text=m.group())
@@ -702,31 +710,32 @@ def _above_row_label(span: Span, text: str) -> list[Span]:
     if not below:
         return [span]
     label = below["label"].casefold()
-    rows = [_ROW_LABEL.match(text, text.rfind("\n", 0, span.start) + 1, span.start)]
-    if (
-        below.end("label") >= span.end
-    ):  # the name ends in the label: the next row may be below
-        rows.append(_ROW_LABEL.match(text, text.find("\n", span.end) + 1 or len(text)))
-    if not any(row and row["label"].casefold() == label for row in rows):
-        return [span]
     if label in bundled_first_names() or label in bundled_surnames():
+        return [span]
+    known = _is_row_word(label)
+    if not known and not _SHORT_NUMBER.match(text, below.start("digits")):
+        return [span]
+    rows = [_ROW_LABEL.match(text, text.rfind("\n", 0, span.start) + 1, span.start)]
+    if below.end("label") >= span.end:
+        # the name ends in the label: the next row may be below
+        rows.append(_ROW_LABEL.match(text, text.find("\n", span.end) + 1 or len(text)))
+    rows = [row for row in rows if row and row["label"].casefold() == label]
+    if not rows:
         return [span]
     street = _DK_ADDRESS.match(text, below.start("label"))
     if street and _dk_address_validate(street) is not False:
         return [span]  # a list of addresses, "Vestergade 5" on every line
     kept = span.text[:cut].rstrip()
-    score = span.score if " " in kept else min(span.score, SINGLE_WORD_SCORE)
-    parts = [replace(span, end=span.start + len(kept), text=kept, score=score)]
-    if not _is_row_word(label):
-        at, end = below.span("label")
-        parts.append(replace(span, start=at, end=end, text=text[at:end]))
+    parts = [replace(span, end=span.start + len(kept), text=kept)]
+    if not known:
+        for at, end in (row.span("label") for row in (below, *rows)):
+            parts.append(replace(span, start=at, end=end, text=text[at:end]))
     return parts
 
 
 def _is_row_word(label: str) -> bool:
     """Whether *label*, in small letters, is a word that numbers things and names nobody."""
-    head = label.partition("-")[0]
-    return any(w in _ROW_WORDS or w.endswith(("nr", "nummer")) for w in (label, head))
+    return label in _ROW_WORDS or label.endswith(("nr", "nummer"))
 
 
 def _line_reader(found: list[Span], text: str) -> Callable[[Span], Span]:
@@ -918,7 +927,7 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
     def name_in_town(s: Span, digits: Span) -> Span | None:
         """The name that stood in the place of the town of *s*, now cut to its *digits*, with
         every word the town had on that line ("4711 Jensen Vexholt", where only "Jensen" is in
-        a list), up to a full name or a word that is in no name."""
+        a list), up to a full name, a currency, a job or a phone label."""
         at = digits.end + 1
         listed = [o for o in listed_names(at, at + 1) if o.start == at]
         if len(digits.text) != 4 or not listed:
@@ -926,7 +935,7 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
         ends = [o.start for o in full_names(at + 1, s.end) if o.start > at]
         town = text[at : min([s.end, *ends])].partition("\n")[0].rstrip()
         words = town.split()
-        while words and words[-1].casefold().rstrip(".") in _NO_NAME_GOES_ON:
+        while words and words[-1].casefold().rstrip(".") in _BESIDE_A_NAME:
             town = town[: -len(words.pop())].rstrip()
         first = max(listed, key=lambda o: o.end)
         if at + len(town) <= first.end:
@@ -1830,6 +1839,10 @@ _EN_ADDRESS = re.compile(
 )
 
 
+#: Four digits or a word right before a street, on its line.
+_WORD_BEFORE_STREET = re.compile(rf"(?<![\w-])(\d{{4}}|[{_UC}][{_LC}]+){_HSPACE}\Z")
+
+
 def _number_is_a_day(m: re.Match) -> bool:
     """Whether the number that ends the address *m* is the day of a date ("Holm 12. maj")."""
     return (
@@ -1869,6 +1882,15 @@ def _dk_address_validate(m: re.Match):
         and _STREET_OR_SURNAME.search(words[-1])
     ):
         return False  # "Mette Holm 12. maj 2024": a person and a date
+    if "\n" in m.string[m.end("street") : m.start("number")] and _number_is_a_day(m):
+        # "4711 Jensen Skov\n1. maj 2024": the end of a line, and the date below it
+        before = _WORD_BEFORE_STREET.search(
+            m.string[max(0, m.start() - 40) : m.start()]
+        )
+        if before and (
+            before[1].isdigit() or before[1].casefold() in bundled_first_names()
+        ):
+            return False
     if (
         len(digits) == 2
         and re.match(r"[ \t]\d{2}[ \t]\d{2}[ \t]\d{2}(?![ \t]?\d)", rest)
@@ -2518,12 +2540,15 @@ _ALONE = re.compile(
     r"|,?[ \t]+(?:(?i:tlf|tel|telefon|mobil|phone)[.:]*[ \t]*)?[+(]?\d"
 )
 _NAME_STEP_RE = re.compile(_NAME_STEP)
-#: What a row of a table opens with: "Room 1204", "Kundenr. 4711", "Kunde nr. 12", "Sag #7". Not
-#: a longer number: that is a phone's or a person's, and what stands before it a name.
+#: What a row of a table opens with: "Room 1204", "Kundenr. 4711", "Kunde nr. 12", "Sag #7".
+#: Before a longer number (a phone's, a person's) only a known label counts: another word is a
+#: name (:data:`_SHORT_NUMBER`).
 _ROW_LABEL = re.compile(
     rf"{_HSPACE}*(?P<label>{_CAP_WORD}(?:-[{_LC}]+)?)[.:]?{_HSPACE}?"
-    rf"(?:(?:(?i:nr|no)[.:]{{0,2}})?{_HSPACE}?|#)\d{{1,5}}(?![\d-]|{_HSPACE}\d)"
+    rf"(?:(?:(?i:nr|no)[.:]{{0,2}})?{_HSPACE}?|#)(?P<digits>\d)"
 )
+#: A number of a row, not a phone's or a person's.
+_SHORT_NUMBER = re.compile(rf"\d{{1,5}}(?![\d-]|{_HSPACE}\d)")
 #: One more word of a name, on its line.
 _STEP_ON_LINE = re.compile(
     rf"{_HSPACE}(?:{_PARTICLE}{_HSPACE})?(?P<word>{_CAP_WORD}|[{_UC}]\.)(?![{_UC}{_LC}])"
@@ -2536,13 +2561,21 @@ _NO_NAME = (
 _NO_NAME_GOES_ON = _NO_NAME | {"samt", "mod", "vs", "v", "about"}
 #: What numbers the rows of a table and names nobody ("Room 1204"); any word that ends in "nr"
 #: or "nummer" is one as well.
-_ROW_WORDS = (_NO_NAME | LABEL_HEADS) | frozenset(
+_ROW_WORDS = frozenset(
     """
-    room apartment apt flat unit floor seat desk case file order invoice line row page box
-    lot batch group team class entry record question answer version
-    lejlighed lejemål værelse bolig etage plads bord faktura ordre linje række side kasse
-    hold gruppe klasse post spørgsmål svar
+    room apartment apt flat unit seat order invoice row batch record question answer version
+    item ref reference id no number account customer client patient member employee tenant
+    phone tlf telefon mobil mobile journal
+    kunde kunden klient klienten patienten medlem medarbejder lejer lejemål lejlighed værelse
+    bolig etage plads bord faktura ordre linje række side sag sagen gruppe spørgsmål svar bilag
+    punkt konto
     """.split()
+)
+#: What stands right after a name on its line and is no word of it.
+_BESIDE_A_NAME = (
+    JOB_WORDS
+    | PHONE_WORDS
+    | frozenset("dkk kr eur usd gbp sek nok chf cpr cvr".split())
 )
 #: The detectors of a name that is in a list, or has the shape of one, which no town has.
 _NAMES_NO_TOWN_HAS = frozenset(

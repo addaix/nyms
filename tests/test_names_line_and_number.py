@@ -1,12 +1,13 @@
 """A name that opens a line is a person of its own, whatever stands above it and whatever goes
 on after it; and a name after four digits is a name (nyms#187)."""
 
+import re
 import time
 
 import pytest
 
 from nyms import Pseudonymiser
-from nyms.detect import default_detectors, detect, gazetteer_detector
+from nyms.detect import Detector, default_detectors, detect, gazetteer_detector
 from nyms.policy import Policy
 
 POLICIES = [Policy.default(), Policy.strict(), Policy.narrative(), Policy.identifiers()]
@@ -275,7 +276,7 @@ def test_a_policy_that_asks_for_surer_names_leaves_none_there(name, score):
 
 
 @pytest.mark.parametrize("entity_type", ["ORG", "ID_NUMBER"])
-def test_a_list_of_something_else_is_read_as_before(entity_type):
+def test_a_list_of_something_else_is_no_list_of_names(entity_type):
     firms = gazetteer_detector(["Acme"], name="firms", entity_type=entity_type)
     p = _p(detectors=[*default_detectors(), firms])
     out = p.pseudonymise("Acme Byg Holm\nAcme Invest Nord Vest betaler.").text
@@ -379,3 +380,103 @@ def test_what_stands_between_four_digits_and_a_date_is_replaced_under_strict(wor
 def test_a_street_before_a_date_is_an_address(street):
     out = _p().pseudonymise(f"Mødet på {street} 5. maj 2024").text
     assert out == "Mødet på [ADDRESS_1]. maj 2024"
+
+
+@pytest.mark.parametrize("policy", POLICIES[:2], ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "name", ["Page-Vexholt", "Ny-Vexholt", "By-Trimbolt", "Price", "Post", "Case"]
+)
+def test_a_word_of_a_row_that_may_be_a_surname_is_replaced_everywhere(policy, name):
+    p = _p(policy)
+    text = f"Mødet med {name}.\n{name} 3 point, Karen Holm\n{name} 4 point, Bo Lund"
+    out = p.pseudonymise(text).text
+    assert name.split("-")[-1] not in out, out
+    assert p.reidentify(out).text == text
+
+
+@each_policy
+@pytest.mark.parametrize(
+    "numbers",
+    [("4711", "123457"), ("471100", "123457"), ("1204 12", "1205 12"), ("68 47",) * 2],
+)
+@pytest.mark.parametrize("label", ["Kundenr.", "Room", "Kunde"])
+def test_the_number_after_a_known_label_may_be_long(policy, numbers, label):
+    p = _p(policy)
+    text = f"{label} {numbers[0]} Mette Holm\n{label} {numbers[1]} Bo Lund"
+    out = p.pseudonymise(text).text
+    assert [row.split()[0] for row in out.split("\n")] == [label] * 2, out
+    assert "Holm" not in out and "Lund" not in out
+    assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("score", [0.86, 0.9])
+@pytest.mark.parametrize(
+    "text, names",
+    [
+        ("McAllister 12 Karen Holm\nMcAllister 13 Bo Lund", ["McAllister", "Holm"]),
+        ("Mette\nVexholt 3 point\nVexholt 4 point", ["Mette", "Vexholt"]),
+    ],
+)
+def test_a_name_that_opens_the_rows_counts_as_sure_as_the_name_beside_it(
+    score, text, names
+):
+    out = _p(Policy(min_score_by_type={"PERSON": score})).pseudonymise(text).text
+    assert not [n for n in names if n in out], out
+
+
+@pytest.mark.parametrize("name", ["Nielsen Bakke", "Jensen Skov", "Mette Holm Skov"])
+@pytest.mark.parametrize("day", ["12. marts 2024", "1. maj 2024"])
+def test_a_date_on_the_line_below_a_name_stays_a_date(name, day):
+    p, text = _p(Policy.strict()), f"Kunde 4711 {name}\n{day}"
+    out = p.pseudonymise(text).text
+    assert out == "Kunde [POSTCODE_CITY_1] [PERSON_1]\n[DATE_1]"
+    assert p.reidentify(out).text == text
+    out = _p(Policy.narrative()).pseudonymise(text).text
+    assert day not in out and name.split()[0] not in out
+
+
+def test_a_date_below_a_name_of_five_words_stays_a_date():
+    text = "Mette Holm\nBo Lund Nielsen Bech Skov\n12. marts 2024"
+    out = _p(Policy.strict()).pseudonymise(text).text
+    assert out.endswith("\n[DATE_1]") and "Skov" not in out and "Bech" not in out
+
+
+@pytest.mark.parametrize("policy", POLICIES[:2], ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "last", ["København", "Aarhus", "Page", "April", "Danmark", "Price"]
+)
+def test_the_word_after_a_listed_surname_goes_with_it(policy, last):
+    out = _p(policy).pseudonymise(f"Kunde 4711 Jensen {last}").text
+    assert last not in out and "Jensen" not in out, out
+
+
+@pytest.mark.parametrize("after", ["DKK 500", "Direktør", "Tlf. 23456789"])
+def test_what_stands_beside_a_listed_surname_is_no_part_of_it(after):
+    p = _p()
+    out = p.pseudonymise(f"Kunde 4711 Jensen Vexholt {after}").text
+    assert out.startswith("Kunde 4711 [PERSON_1] ")
+    assert [m.text for m in detect(f"4711 Jensen Vexholt {after}")][1] == (
+        "Jensen Vexholt"
+    )
+
+
+@pytest.mark.parametrize(
+    "text", ["4944 Mette Vexholt Vej 12", "4711 Mette Holm ApS betaler"]
+)
+@pytest.mark.parametrize(
+    "policy",
+    [
+        Policy(include={"PERSON", "POSTCODE_CITY"}),
+        Policy.strict(min_score_by_type={"ADDRESS": 0.95, "ORG": 0.99}),
+    ],
+    ids=["types", "scores"],
+)
+def test_a_postcode_keeps_its_town_where_a_longer_reading_stays(policy, text):
+    out = _p(policy).pseudonymise(text).text
+    assert "Mette" not in out, out
+
+
+def test_a_detector_of_four_digits_finds_four_digits():
+    four = Detector("four", "POSTCODE_CITY", re.compile(r"(?<!\d)\d{4}(?!\d)"), 0.9)
+    p = _p(Policy.strict(), detectors=[four])
+    assert p.pseudonymise("0150\nOslo").text == "[POSTCODE_CITY_1]\nOslo"
