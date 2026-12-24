@@ -87,6 +87,9 @@ NEVER_SURNAMES = NOBODYS_NAMES | frozenset(
     "att attn vedr vedrørende mvh emne subject".split()
 )
 
+#: What stands before a surname in small letters ("Mette von Lund"), never a name alone.
+PARTICLES = frozenset("von van de der den ter af la le du di da".split())
+
 #: never a name, wherever it stands: what a trimmed piece loses at its ends
 NOT_NAMES = BESIDE_NAMES | NEVER_SURNAMES
 

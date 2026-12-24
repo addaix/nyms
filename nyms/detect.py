@@ -54,6 +54,7 @@ from nyms.lexicon import (
     NOBODYS_NAMES,
     NOT_GIVEN_NAMES,
     ORGANISATION_ENDINGS,
+    PRONOUNS,
     ROLE_NOUNS,
     ROLE_SURNAMES,
     STATUS_WORDS,
@@ -391,12 +392,35 @@ def _initials_of(initials: list[str], given: list[str]) -> bool:
     return initials[0] == letters[0] and set(initials) <= set(letters)
 
 
+def _ends_a_name(amount: Span, text: str, names_at, others: Iterable[Span]) -> bool:
+    """Whether the names that run into *amount* end before it: it opens with its currency
+    and is an amount in full. "NOK 010190-1234" is a surname and a CPR number, and after a
+    single word, or before one or two digits, "NOK" may be a surname, so the name keeps it
+    (nyms#179)."""
+    if not _AMOUNT_AFTER_NAME.match(text, amount.start):
+        return False
+    if any(o.entity_type != "AMOUNT" and o.overlaps(amount) for o in others):
+        return False
+    if amount.text[:3] not in ("NOK", "SEK"):
+        return True
+    if sum(c.isdigit() for c in amount.text) < 3:  # "Mette Holm Nok 12 år"
+        return False
+    if re.match(r"\D*0\d", amount.text):  # "Mette Holm Nok 010190"
+        return False
+    return all(
+        len(text[n.start : amount.start].split()) > 1
+        for n in names_at(amount.start, amount.start + 1)
+    )
+
+
 def _end_names(found: list[Span], text: str) -> list[Span]:
     """*found* with the names ended where something else begins. The longer of two spans that
     overlap wins whole, and what the loser alone covered would stay in clear: here each keeps
     its own words, so neither has to lose (nyms#154, nyms#155):
 
     - a VAT number or IBAN: "Anne Berg DK 10150817" is a name, then ``DK 10150817``;
+    - an amount that opens with its currency: "Mette Holm EUR 12,50" is a name, then
+      ``EUR 12,50`` (nyms#179);
     - a street after a particle: "Anne da Vestergade 12" is Anne, then a street;
     - the street on the next line, whichever of the two ran into the other;
     - the same first name again on the next line: "Dear Mette Jensen", then the address
@@ -449,6 +473,8 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
                 below = _company_below_name(town_gone, text, names_at)
             rest[i] = replace(s, start=below, text=text[below : s.end], value=None)
         elif s.entity_type in ("CVR", "IBAN") and s.score >= WEAK_SCORE:
+            cuts.append((s.start, s.start))
+        elif s.detector == "amount" and _ends_a_name(s, text, names_at, rest):
             cuts.append((s.start, s.start))
         elif s.detector == "dk_address":
             if below := _street_below_names(s, text, names_at):
@@ -612,6 +638,14 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
         ]
     )
 
+    full_names = _touching(
+        [
+            s
+            for s in found
+            if s.detector in ("first_names", "two_particle_name") and " " in s.text
+        ]
+    )
+
     def is_one(s: Span) -> bool:
         digits = len(re.match(r"\d*", s.text)[0])
         if any(o.entity_type == "CPR" for o in better(s.start, s.start + 1)):
@@ -632,6 +666,27 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
             return None
         return replace(s, start=at, end=m.end(), text=m.group(), score=score)
 
+    def before_name(s: Span) -> Span:
+        """*s* without the full name on its line that its town ran into ("8000 Aarhus Mette
+        Holm"): one that opens with a listed first name, or has two particles (nyms#179)."""
+        post = _TOWN_WORD.search(s.text)
+        at = s.start + post.end() if post else s.end
+        names = [
+            o.start
+            for o in full_names(at, s.end)
+            # "Peter Bangs Vej 73" is the next address
+            if o.start >= at and not _DK_ADDRESS.match(text, o.start)
+        ]
+        if not names:
+            return s
+        # "4300 Holbæk Zorb Mette Holm": Zorb is her first name, not the town's second word
+        if text[at : min(names)].strip() and not _TOWN_OF_TWO_WORDS.search(
+            s.text[: at - s.start]
+        ):
+            return s
+        kept = s.text[: min(names) - s.start].rstrip()
+        return replace(s, end=s.start + len(kept), text=kept, value=None)
+
     def ended(s: Span) -> list[Span]:
         parts: list[Span] = []
         while (post := _TOWN_BELOW.search(s.text)) and (
@@ -643,7 +698,7 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
                 return parts
             read_again.add(below.start)
             s = below
-        last = town_ended(s)
+        last = before_name(town_ended(s))
         parts.append(last)
         # "2000 Holbæk\nSkov\nPeter" cut to its first line: the street that opens with "Peter"
         at = s.start + s.text.rfind("\n") + 1
@@ -1060,6 +1115,19 @@ def names_before_values(
     ]
     if not names:
         return found
+    near = _touching(names)
+    # "Lund 12" of "Anne van der Lund 12" is her surname and a number (nyms#179)
+    found = [
+        s
+        for s in found
+        if s.detector != "dk_address"
+        or not _SURNAME_AND_NUMBER.fullmatch(s.text)
+        or not any(
+            _ENDS_WITH_TWO_PARTICLES.search(o.text[: s.start - o.start])
+            for o in near(s.start, s.start + 1)
+            if o.start < s.start
+        )
+    ]
     values = [s for s in found if s.entity_type != "PERSON"]
     near = _touching(values)
     ends = [
@@ -1336,9 +1404,20 @@ _LC = re.escape(_latin_letters("Ll"))
 #: Either half may open with an elided prefix (``O'Brien``, ``d'Angelo``, ``Holm-O'Brien``).
 #: "McDonald" and "MacLeod" have one too, a MacBook is none (nyms#114).
 _ELIDED = rf"(?:[ODLdl]['\u2019]|Mc(?=[{_UC}])(?!Donald['\u2019]?s(?![{_LC}])|Afee|Kinsey)|Mac(?=[{_UC}][{_LC}])(?!Book|Port|Mini|Pro|Studio))?"
+#: A currency and its number, not the start of a longer one (a CPR number, a phone number, a
+#: date) or of a postcode and town: Nok and Sek are surnames too.
+_AMOUNT_OPENING = (
+    rf"(?:DKK|EUR|USD|GBP|SEK|NOK|CHF)[ \t\xa0]?\d{{1,7}}(?:[.,]\d{{3}})*(?:[.,]\d{{1,2}})?"
+    rf"(?![\d]|[.,/:-]\d|[ \t\xa0](?:\d|[{_UC}])|,[ \t\xa0]\d{{4}}(?!\d)"
+    r"|\.?[ \t\xa0](?i:jan|feb|mar|apr|maj|may|jun|jul|aug|sep|okt|oct|nov|dec))"
+)
+_AMOUNT_AFTER_NAME = re.compile(_AMOUNT_OPENING)
+#: A currency before its number is no half of one ("Holm-EUR 12,50", nyms#179). Nok and Sek
+#: may be: :func:`_ends_a_name` decides.
+_NO_AMOUNT = rf"(?!(?!NOK|SEK){_AMOUNT_OPENING})"
 _CAP_WORD = (
     rf"(?:{_ELIDED}[{_UC}][{_LC}]+(?:-{_ELIDED}[{_UC}][{_LC}]+)?"
-    rf"|{_ELIDED}[{_UC}]{{2,}}(?:-{_ELIDED}[{_UC}]{{2,}})?)"
+    rf"|{_ELIDED}[{_UC}]{{2,}}(?:-{_NO_AMOUNT}{_ELIDED}[{_UC}]{{2,}})?)"
 )
 #: White space inside a line (a space, a no-break space, a tab), never a line break.
 _HSPACE = r"[^\S\r\n\v\f\x1c-\x1e\x85\u2028\u2029]"
@@ -1374,6 +1453,44 @@ _PARTICLE = rf"(?:{_TWO_PARTICLES}|{_ONE_PARTICLE})"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
 _NAME_STEP = rf"{_NSEP}(?:{_PARTICLE}{_NSEP})?(?:{_CAP_WORD}|[{_UC}]\.)"
+#: Capitalised words that start or end a sequence which is not a person's name.
+NAME_STOPWORDS = frozenset(
+    w.casefold()
+    for w in (
+        "Den Det De Der Her Hvis Når Som Men Og Eller For Med Til Fra Ved Om På Af I Jeg Du Vi Han Hun Dette Denne Disse "
+        "Kære Hilsen Venlig Mvh Bilag Punkt Side Dato Emne Vedr Vedrørende Att Retten Byretten Landsretten Højesteret "
+        "Østre Vestre Sø Danmark Dansk Danske Danmarks København Københavns Aarhus Odense Aalborg Europa Europæiske Ministeriet "
+        "Styrelsen Kommune Kommunen Region Regionen Staten Folketinget Regeringen Domstolen Domstolene Nævnet Ankestyrelsen "
+        "The This That These Those In On At By For From With To Of And Or But If When Dear Regards Sincerely Best Kind Yours "
+        "Subject Re Date Page Attachment Section Article Court High Supreme District Appeal Appeals European Union United Kingdom "
+        "States America Denmark Danish English Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March "
+        "April June July August September October November December Mandag Tirsdag Onsdag Torsdag Fredag Lørdag Søndag "
+        "Januar Februar Marts Maj Juni Juli Oktober Jan Feb Mar Apr Jun Jul Aug Sep Sept Okt Oct Nov Dec "
+        "CPR CVR IBAN BIC SWIFT DKK EUR USD GBP SEK NOK NR Nr ApS IVS LLC Ltd PLC GmbH Google Microsoft Apple Claude Anthropic OpenAI ChatGPT"
+    ).split()
+)
+
+_NEVER_NAMES = (
+    "(?i:"
+    + "|".join(
+        re.escape(w)
+        for w in sorted(
+            NAME_STOPWORDS | NOT_NAMES | PRONOUNS | LABEL_HEADS | {"navn", "name"},
+            key=len,
+            reverse=True,
+        )
+    )
+    + ")"
+)
+#: Three steps; four where the third has two particles ("Peter Holm Jensen van der Vexholt
+#: Krone"): these are one surname, and the word after it stayed in clear (nyms#179). That
+#: word ends its run on the line, or it may open the next name, and is no word that is
+#: never a name ("Hr", "Navn", "Det").
+_LONG_NAME = (
+    rf"(?=(?:{_NSEP}(?:{_CAP_WORD}|[{_UC}]\.)){{2}}{_NSEP}{_TWO_PARTICLES}{_NSEP}{_CAP_WORD}"
+    rf"{_HSPACE}(?!{_NEVER_NAMES}(?![{_UC}{_LC}])){_CAP_WORD}"
+    rf"(?![{_UC}{_LC}\-]|{_NSEP}(?:{_PARTICLE}{_NSEP})?[{_UC}]))"
+)
 _NAME_TAIL = rf"(?:{_NAME_STEP}){{0,3}}"
 #: In capitals a word between two names looks like one of them ("ANNE HOLM OG PETER BERG",
 #: "FRA PETER BERG TIL METTE HOLM"). Where a name's tail stops at one of these it must stop at
@@ -1423,8 +1540,20 @@ _DK_ADDRESS = re.compile(
     rf"(?!\d|[./-]\d{{1,2}}[./-]\d{{2}}){_DK_FLOOR}"
     rf"(?P<post>,?\s{_DK_POSTCODE_CITY})?(?![{_LC}])"
 )
+#: Towns that may stand between a postcode and a name of two particles. A short list: after
+#: a word that is not on it the name keeps that word ("Zorb" in "4412 Zorb Dahl van der Holm").
+_LARGE_TOWN = (
+    r"(?:København|Frederiksberg|Aarhus|Århus|Odense|Aalborg|Ålborg|Esbjerg|Randers|Horsens"
+    r"|Vejle|Roskilde|Herning|Silkeborg|Helsingør|Næstved|Fredericia|Køge|Holstebro"
+    r"|Slagelse|Hillerød|Sønderborg|Svendborg|Hjørring)"
+)
 #: Up to the line break inside a town ("8800 Viborg\\n").
 _TOWN_BELOW = re.compile(rf"\d{{4}}\s{_CAP_WORD}(?:{_HSPACE}{_CAP_WORD})?{_HSPACE}?\n")
+_TOWN_OF_TWO_WORDS = re.compile(
+    r"\s(?:Kongens|Nykøbing|Kirke|Store|Lille|Nørre|Sønder|Øster|Vester|Gammel|Ny|Høje)\s$"
+)
+#: A town's first word and the blank after it, on its line.
+_TOWN_WORD = re.compile(rf"\d{{4}}\s{_CAP_WORD}{_HSPACE}")
 _EN_STREET_SUFFIX = (
     r"(?:Street|St\.?|Road|Rd\.?|Avenue|Ave\.?|Lane|Ln\.?|Drive|Dr\.?|Boulevard|Blvd\.?|Court|Ct\.?|"
     r"Place|Pl\.?|Way|Square|Sq\.?|Terrace|Close|Crescent|Gardens|Row)"
@@ -1618,8 +1747,15 @@ _TITLE_SEP = (
 #: name is the one after the second title, but "Fru Klager-Quorndal" and "Hr. Dommer kom"
 #: are surnames.
 _NOT_A_TITLE = rf"(?!{_TITLES}(?:(?<=\.)|{_TITLE_SEP}[{_UC}]))"
+_ORG_SUFFIX = r"(?:ApS|A/S|I/S|IVS|K/S|P/S|Ltd\.?|Limited|Inc\.?|LLC|LLP|PLC|GmbH|AG|SA|S\.A\.|BV|B\.V\.|AB|AS|ASA|Oy|Oyj|Corp\.?|Co\.|Holding|Fonden|Foundation)"
+#: "Hr. von Lund", not "Hr. von Lund ApS", which is a company.
+_TITLED_PARTICLES = (
+    rf"(?:{_TWO_PARTICLES}|v[ao]n){_HSPACE}"
+    rf"(?!{_CAP_WORD}(?:{_NSEP}{_CAP_WORD}){{0,3}}{_NSEP}(?:&{_NSEP}{_CAP_WORD}{_NSEP})?"
+    rf"{_ORG_SUFFIX}(?![{_UC}{_LC}]))"
+)
 _TITLE_NAME = re.compile(
-    rf"{_TITLES}{_TITLE_SEP}{_NOT_A_TITLE}(?P<name>(?:{_INITIALS})?{_CAP_WORD}{_NAME_TAIL})"
+    rf"{_TITLES}{_TITLE_SEP}{_NOT_A_TITLE}(?P<name>(?:{_INITIALS}|{_TITLED_PARTICLES})?{_CAP_WORD}{_NAME_TAIL})"
 )
 
 #: two to four capitalised words; ``first`` and ``rest`` split them for
@@ -1631,7 +1767,9 @@ _HEURISTIC_NAME = re.compile(
 #: "Zorb Dahl van der Holm", up to the surname: what follows it ("DKK", "Det") would make
 #: :data:`_HEURISTIC_NAME` refuse the whole run (nyms#177).
 _TWO_PARTICLE_NAME = re.compile(
-    rf"(?<![{_UC}{_LC}\-])(?P<name>(?:{_INITIALS}|{_CAP_WORD}){_NSEP}(?:{_CAP_WORD}{_NSEP})?"
+    # not from a town before it ("8000 Aarhus Zorb van der Holm", nyms#179)
+    rf"(?<![{_UC}{_LC}\-])(?:(?<=\d{{4}}\s){_LARGE_TOWN}{_HSPACE})?"
+    rf"(?P<name>(?:{_INITIALS}|{_CAP_WORD}){_NSEP}(?:{_CAP_WORD}{_NSEP})?"
     rf"{_TWO_PARTICLES}{_NSEP}{_CAP_WORD})(?![{_UC}{_LC}])"
 )
 
@@ -1698,8 +1836,6 @@ def is_joined_name(name: str) -> bool:
     return bool(m and _joined_name_validate(m))
 
 
-_ORG_SUFFIX = r"(?:ApS|A/S|I/S|IVS|K/S|P/S|Ltd\.?|Limited|Inc\.?|LLC|LLP|PLC|GmbH|AG|SA|S\.A\.|BV|B\.V\.|AB|AS|ASA|Oy|Oyj|Corp\.?|Co\.|Holding|Fonden|Foundation)"
-
 #: A name typed with a wide gap between two of its words ("Anne  Berg", "Anne Marie  Berg",
 #: "Anne  Berg Jensen"). The gap may be the edge of a table's column too, so
 #: :func:`_spaced_name_validate` wants nothing but given names before it. A company's
@@ -1715,24 +1851,6 @@ _SPACED_NAME = re.compile(
 _ORG_NAME = re.compile(
     rf"(?<![{_UC}{_LC}\-])(?P<name>{_CAP_WORD}(?:{_NSEP}(?:(?:&|og|and|{_ONE_PARTICLE}){_NSEP})?{_CAP_WORD}){{0,4}}{_NSEP}{_ORG_SUFFIX})(?![{_UC}{_LC}])"
 )
-
-#: Capitalised words that start or end a sequence which is not a person's name.
-NAME_STOPWORDS = frozenset(
-    w.casefold()
-    for w in (
-        "Den Det De Der Her Hvis Når Som Men Og Eller For Med Til Fra Ved Om På Af I Jeg Du Vi Han Hun Dette Denne Disse "
-        "Kære Hilsen Venlig Mvh Bilag Punkt Side Dato Emne Vedr Vedrørende Att Retten Byretten Landsretten Højesteret "
-        "Østre Vestre Sø Danmark Dansk Danske Danmarks København Københavns Aarhus Odense Aalborg Europa Europæiske Ministeriet "
-        "Styrelsen Kommune Kommunen Region Regionen Staten Folketinget Regeringen Domstolen Domstolene Nævnet Ankestyrelsen "
-        "The This That These Those In On At By For From With To Of And Or But If When Dear Regards Sincerely Best Kind Yours "
-        "Subject Re Date Page Attachment Section Article Court High Supreme District Appeal Appeals European Union United Kingdom "
-        "States America Denmark Danish English Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March "
-        "April June July August September October November December Mandag Tirsdag Onsdag Torsdag Fredag Lørdag Søndag "
-        "Januar Februar Marts Maj Juni Juli Oktober Jan Feb Mar Apr Jun Jul Aug Sep Sept Okt Oct Nov Dec "
-        "CPR CVR IBAN BIC SWIFT DKK EUR USD GBP SEK NOK NR Nr ApS IVS LLC Ltd PLC GmbH Google Microsoft Apple Claude Anthropic OpenAI ChatGPT"
-    ).split()
-)
-
 
 #: Words of headings and form fields ("Medical Record Number", "Employment Contract"): a
 #: Title Case sequence starting or ending with one is a heading, not a person.
@@ -2071,6 +2189,10 @@ def _heuristic_score(m: re.Match):
 _STREET_ONLY = re.compile(
     r"(?:gaden?|vej(?:en)?|allé|stræde|boulevard|plads)$", re.IGNORECASE
 )
+#: "van der Holm" of "Mette van der Holm".
+_PARTICLES_AND_SURNAME = re.compile(
+    rf"(?<!\S){_PARTICLE}\s+(?P<surname>{_CAP_WORD})(?!\S)"
+)
 _AFTER_PARTICLE = re.compile(r"(?<=\s)(?:da|af)\s$")
 #: White space and particles a name cannot end with.
 _TRAILING = re.compile(rf"(?:\s+{_PARTICLE})*\s*$")
@@ -2078,6 +2200,11 @@ _TRAILING = re.compile(rf"(?:\s+{_PARTICLE})*\s*$")
 _PARTICLE_BELOW = re.compile(rf"\s*\n\s*(?i:{_PARTICLE})\Z")
 #: Two particles in a row stand in a name ("Zorb van der Quist"), hardly ever in a heading.
 _HAS_TWO_PARTICLES = re.compile(rf"(?<!\S){_TWO_PARTICLES}\s")
+_ENDS_WITH_TWO_PARTICLES = re.compile(rf"(?<!\S){_TWO_PARTICLES}\s\Z")
+#: A street of one word that is a surname as often ("Lund 12"), and nothing after the number.
+_SURNAME_AND_NUMBER = re.compile(
+    rf"(?!\S*(?i:gade|gaden|vej|vejen|allé|alle|stræde|boulevard|plads)\s){_CAP_WORD}\s\d+"
+)
 #: "20261014", a date without its marks.
 _PLAIN_DATE = re.compile(r"(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])")
 #: A label read as the last word of the name before it ("Jan Jensen\\tTlf. 23 45 67 89").
@@ -2245,7 +2372,7 @@ def gazetteer_detector(
     next_name = rf"{_NSEP}{_BETWEEN_NAMES}{_NSEP}{listed}(?![{_UC}{_LC}])"
     one_line = "" if tail_over_lines else r"(?![\r\n])"
     step = rf"(?:(?!{next_name}){one_line}{_NAME_STEP})"
-    tail = rf"{step}{{0,3}}" if surname_tail else ""
+    tail = rf"(?:{_LONG_NAME}{step}{{4}}|{step}{{0,3}})" if surname_tail else ""
     if tail and short:
         # a short name alone is refused: before a conjunction it keeps that word, and the
         # next name is left whole ("Bo And", "Anne")
@@ -2254,7 +2381,7 @@ def gazetteer_detector(
     # with a capital: "jan" in "1. jan. 2024" is a month, "Jan" is a name. A genitive "s" after
     # the name is matched but left outside the span.
     pattern = re.compile(
-        rf"(?<![{_UC}{_LC}])(?P<name>(?:(?i:{alt}){short_alt})(?:-{_CAP_WORD})?{tail})(?:(?:'s|’s|s)(?![{_UC}{_LC}])|(?![{_UC}{_LC}]))"
+        rf"(?<![{_UC}{_LC}])(?P<name>(?:(?i:{alt}){short_alt})(?:-{_NO_AMOUNT}{_CAP_WORD})?{tail})(?:(?:'s|’s|s)(?![{_UC}{_LC}])|(?![{_UC}{_LC}]))"
     )
 
     def validate(m: re.Match):
@@ -2665,6 +2792,56 @@ def _is_handle(value: str) -> bool:
     return len(v) >= MIN_HANDLE_CHARS or any(c.isdigit() or c in "_.-@" for c in v)
 
 
+def _with_particles(
+    persons: Iterable[str], components: Mapping[str, str]
+) -> dict[str, str]:
+    """``{"van der holm": "Mette van der Holm"}``: the surnames that stand for one known
+    person, with the particles that person's name has before them; or that are a value as
+    they are ("von Lund", after "Hr. von Lund")."""
+    out, whole = {}, {}
+    for name in persons:
+        for m in _PARTICLES_AND_SURNAME.finditer(name):
+            surname = fold_apostrophes(m["surname"].casefold())
+            phrase = fold_apostrophes(" ".join(m.group().split()).casefold())
+            if m.group() == name:
+                whole[phrase] = name
+            # "skrevet af Holm", "de Holm": a word of the sentence as often as of the name
+            elif phrase.split()[:-1] in (["af"], ["da"], ["de"], ["den"]):
+                continue
+            elif components.get(surname) == name:
+                out[phrase] = name
+    return out | whole
+
+
+def _particle_names(value_of: Mapping[str, str]) -> Detector:
+    """Finds the names of :func:`_with_particles`, each for its person: "Hr. von Lund" was
+    ``Hr. von [PERSON_1]``, which came back with "von" twice (nyms#179)."""
+
+    def key(m: re.Match) -> str:
+        return fold_apostrophes(" ".join(m["name"].split()).casefold())
+
+    alt = _either_apostrophe(
+        re.escape(p).replace(r"\ ", _HSPACE + "+")
+        for p in sorted(value_of, key=len, reverse=True)
+    )
+    return Detector(
+        "known_components",
+        "PERSON",
+        re.compile(
+            rf"(?<![\w])(?P<name>(?i:{alt}))(?!-[{_UC}])(?=(?:'s|\u2019s|s)?(?![{_UC}{_LC}]))"
+            rf"(?!{_NSEP}{_ORG_SUFFIX}(?![{_UC}{_LC}]))"  # "von Lund ApS" is a company
+        ),
+        0.95,
+        lambda m: (
+            m["name"].split()[-1][0].isupper()
+            or bool(_ELIDED_WORD.match(m["name"].split()[-1]))
+        ),
+        "name",
+        # "VON YILDIZ" for "von Y\u0131ld\u0131z": the pattern ignores case more widely
+        value_of=lambda m: value_of.get(key(m)),
+    )
+
+
 def known_values_detectors(
     records: Iterable,
     *,
@@ -2820,6 +2997,8 @@ def known_values_detectors(
         if detector == "known_components":
             d = replace(d, validate=_not_in_a_date(d.validate))
         out.append(d)
+    if with_particles := _with_particles(persons, components):
+        out.append(_particle_names(with_particles))
     # the tail of a known name that opens with a word that is no given name ("Smed Jensen"
     # of "Peter Smed Jensen") is matched whole, standing for itself: described_name would
     # leave the word out and the surname would stand alone

@@ -23,7 +23,13 @@ from bisect import bisect_left
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, asdict, replace
 
-from nyms.lexicon import BESIDE_NAMES, NAME_TITLES, NOBODYS_COMPONENTS, NOT_NAMES  # noqa: F401  (BESIDE_NAMES, NAME_TITLES: re-exported)
+from nyms.lexicon import (
+    BESIDE_NAMES,
+    NAME_TITLES,
+    NOBODYS_COMPONENTS,
+    NOT_NAMES,
+    PARTICLES,
+)  # noqa: F401  (BESIDE_NAMES, NAME_TITLES: re-exported)
 
 
 @dataclass(frozen=True)
@@ -87,8 +93,11 @@ def _is_name_piece(
 
     Two letters, not three: Ib, Bo and Ek are names. A lone initial ("A.") beside a label is not.
     With ``capitalised``, the word must also start with a capital: beside a name of the same
-    type, "chef" is a job title and "Hansen" a surname.
+    type, "chef" is a job title and "Hansen" a surname. Particles alone ("von", when an
+    address took "Lund 12") are no name.
     """
+    if text.split() and all(w in PARTICLES for w in text.split()):
+        return False
     return any(
         w.casefold() not in not_names and (w[0].isupper() or not capitalised)
         for w in _WORD.findall(text)
