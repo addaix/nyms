@@ -850,12 +850,13 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
 
     def street_at(at: int) -> bool:
         """Whether a street with its number stands at *at*, on one line; the number is not
-        the postcode of a town ("Holm 4300 Holbæk")."""
+        the postcode of a town ("Holm 4300 Holbæk") or the day of a date ("Holm 12. maj")."""
         m = _DK_ADDRESS.match(text, at)
         return (
             m is not None
             and "\n" not in m["street"]
             and not _TOWN.match(text, m.start("number"))
+            and not _number_is_a_day(m)
             and _dk_address_validate(m) is not False
         )
 
@@ -1780,6 +1781,11 @@ _DK_DISTRICT = (
     rf"(?:(?:[NS][ØV]?|[ØVK])(?![{_UC}{_LC}])"
     rf"|[CMJ](?![{_UC}{_LC}]|\.{_HSPACE}*[{_UC}]))"
 )
+#: The last word of a street that is a surname as well ("Holm", "Lindholm", "Skov").
+_STREET_OR_SURNAME = re.compile(
+    r"(?:holm|lund|skov|dal|bakke|høj|krog|strand|bro|gård|mark|kær|eng|toft|ager|hegn|led)$",
+    re.IGNORECASE,
+)
 _DK_POSTCODE_CITY = (
     rf"\d{{4}}\s{_CAP_WORD}(?:\s{_CAP_WORD}){{0,2}}(?:{_HSPACE}{_DK_DISTRICT})?"
 )
@@ -1824,9 +1830,22 @@ _EN_ADDRESS = re.compile(
 )
 
 
+def _number_is_a_day(m: re.Match) -> bool:
+    """Whether the number that ends the address *m* is the day of a date ("Holm 12. maj")."""
+    return (
+        m.end() == m.end("number")
+        and m["number"].isdigit()
+        and 1 <= int(m["number"]) <= 31
+        and _MONTH_AFTER_DAY.match(m.string, m.end()) is not None
+    )
+
+
 def _dk_address_validate(m: re.Match):
     """A street then a number: Danish ("Nørregade 4"), or two words or more ending in an
     English street word ("Baker Street 221"; a lone "Close 3" is not a street).
+
+    A listed first name, a word that is a surname as well and the day of a date are no
+    address ("Mette Holm 12. maj").
 
     Without a postcode, a number that is the first group of an eight-digit phone number
     is no house number ("Ring til Mette Holm 23 45 67 89", "Holm 2345 6789"), and the
@@ -1842,6 +1861,14 @@ def _dk_address_validate(m: re.Match):
         return 0.95
     rest = m.string[m.end() :]
     digits = re.match(r"\d+", m.group("number")).group()
+    if (
+        _number_is_a_day(m)
+        and len(words) > 1
+        and len(words[0]) > SHORT_NAME_LETTERS
+        and words[0].casefold() in bundled_first_names()
+        and _STREET_OR_SURNAME.search(words[-1])
+    ):
+        return False  # "Mette Holm 12. maj 2024": a person and a date
     if (
         len(digits) == 2
         and re.match(r"[ \t]\d{2}[ \t]\d{2}[ \t]\d{2}(?![ \t]?\d)", rest)
@@ -1874,6 +1901,10 @@ _MONTHS_DA = r"(?:januar|februar|marts|april|maj|juni|juli|august|september|okto
 _MONTHS_EN = (
     r"(?:January|February|March|April|May|June|July|August|September|October|November|December|"
     r"Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?"
+)
+#: What follows the day of a date: "12. maj", "12 May".
+_MONTH_AFTER_DAY = re.compile(
+    rf"\.?{_HSPACE}?(?:{_MONTHS_DA}|{_MONTHS_EN})(?![{_UC}{_LC}])", re.IGNORECASE
 )
 _YEAR = r"(?!00)\d{4}"  # "0045" opens a phone
 _DATE = re.compile(

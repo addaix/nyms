@@ -355,3 +355,27 @@ def test_a_line_above_the_rows_stays_a_line_of_its_own(policy, label, above, dig
     assert out.count("\n") == 2 and out.count(label) == 2, out
     assert "Skov" not in out and "Lund" not in out
     assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("policy", POLICIES[:2], ids=lambda p: p.name)
+@pytest.mark.parametrize("name", ["Mary Dahl Lund", "Karen Skov", "Mette Lindholm"])
+@pytest.mark.parametrize("day", ["12. maj 2024", "3. juni", "12 May 2024", "1 maj"])
+@pytest.mark.parametrize("before", ["", "Kunde 4711 "])
+def test_a_name_before_a_date_is_a_person(policy, name, day, before):
+    p = _p(policy)
+    out = p.pseudonymise(f"{before}{name} {day}").text
+    assert "PERSON" in out and "ADDRESS" not in out, out
+    assert not [w for w in name.split() if w in out], out
+    assert p.reidentify(out).text == f"{before}{name} {day}"
+
+
+@pytest.mark.parametrize("words", ["June Holm", "Holm", "Zorb Lund"])
+def test_what_stands_between_four_digits_and_a_date_is_replaced_under_strict(words):
+    out = _p(Policy.strict()).pseudonymise(f"Kunde 4711 {words} 12. maj 2024").text
+    assert not [w for w in words.split() if w in out], out
+
+
+@pytest.mark.parametrize("street", ["Vestergade", "Peter Bangs Vej"])
+def test_a_street_before_a_date_is_an_address(street):
+    out = _p().pseudonymise(f"Mødet på {street} 5. maj 2024").text
+    assert out == "Mødet på [ADDRESS_1]. maj 2024"
