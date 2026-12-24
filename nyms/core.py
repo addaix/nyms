@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import re
 import unicodedata
 from collections import Counter as _Counter
@@ -307,13 +308,15 @@ class Pseudonymiser:
                     d for d in default_detectors() if detector_name(d) == name
                 ]
         self._date_check = self._amount_check = self._state_secret = None
-        self._key_ok: set[str] = set()
+        self._date_setting = None
+        self._key_ok: set[str | tuple[str, int]] = set()
         lock = None
         generation = None
         if store is None:
             self._date_check = (
                 project_dir(project, rootdir=rootdir) / "date-shift.check"
             )
+            self._date_setting = self._date_check.with_name("date-shift.setting.json")
             self._amount_check = (
                 project_dir(project, rootdir=rootdir) / "amount-scale.check"
             )
@@ -728,14 +731,17 @@ class Pseudonymiser:
         out = apply_replacements(text, replacements + transformed)
         return replaced, kept, transformed, unread, replacements, out
 
-    def _date_offset(self, action: str) -> int:
-        self._check_date_key()
-        return date_offset(
+    def _date_offset(self, action: str, *, back: bool = False) -> int:
+        """The days *action* moves a date by; *back*: for dates moved before."""
+        days = date_offset(  # first: a setting it refuses is not written down
             self.key,
             self.quasi_scope,
             max_days=self.max_shift_days,
             whole_weeks=action == "shift_weeks",
         )
+        self._check_date_key()
+        self._check_date_setting(action, back=back)
+        return days
 
     def _amount_factor(self):
         self._check_key(
@@ -747,6 +753,39 @@ class Pseudonymiser:
 
     def _check_date_key(self) -> None:
         self._check_key(self._date_check, "nyms date shift check")
+
+    def _check_date_setting(self, action: str, *, back: bool) -> None:
+        """The offset depends on the action and on ``max_shift_days`` too: the first move
+        writes both next to the key's fingerprint, and others raise. A project whose dates an
+        earlier version moved has no such file: it is read as it is, and its next move (not
+        a move *back*) writes the file."""
+        path, now = self._date_setting, (action, self.max_shift_days)
+        if path is None or now in self._key_ok:
+            return
+        from dol.atomic import atomic_write
+
+        if path.exists():
+            try:
+                kept = json.loads(path.read_text("utf-8"))
+                was = kept["action"], kept["max_shift_days"]
+            except (ValueError, TypeError, KeyError) as e:
+                raise DeidentificationError(
+                    f"project {self.project!r}: {path.name}, the setting its dates were moved "
+                    "with, cannot be read; put it back from a backup"
+                ) from e
+            if was != now:
+                raise DeidentificationError(
+                    f"project {self.project!r}: its dates were moved with the action "
+                    f"{was[0]!r} and max_shift_days={was[1]!r}; with {action!r} and "
+                    f"max_shift_days={self.max_shift_days!r} they would come back wrong. "
+                    "Use the first two again, or another project"
+                )
+        elif back:
+            return
+        else:
+            kept = {"action": action, "max_shift_days": self.max_shift_days}
+            atomic_write(path, json.dumps(kept).encode())
+        self._key_ok.add(now)
 
     def _check_key(self, path, what: str) -> None:
         """Dates move by an offset and amounts by a factor derived from the key, so what was
@@ -1467,7 +1506,7 @@ class Pseudonymiser:
             for s in date_spans(text, phones=self._phones)
             if s.text.casefold().strip() not in self.policy.allow
         ]
-        return shift_dates(text, -self._date_offset(action), spans=spans)
+        return shift_dates(text, -self._date_offset(action, back=True), spans=spans)
 
     def check(self, text: str) -> list[str]:
         """Originals from the mapping that occur in *text*: what would leak if it were sent."""
