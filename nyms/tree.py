@@ -64,6 +64,7 @@ import json
 import os
 import re
 import shutil
+import time
 from bisect import bisect_left
 import unicodedata
 import uuid
@@ -104,7 +105,8 @@ MANIFEST_NAME = "nyms-manifest.json"
 #: written otherwise than the mapping spells it (:func:`_spelling`), and ``targets`` and
 #: ``written``, the same for the link targets of a Markdown file (:func:`_pseudonymise_links`);
 #: 4 has ``spelled`` in its place, the same for every value in a text of any kind
-#: (:func:`_spelled_in_text`), and ``relinks``, which originals the file was written under
+#: (:func:`_spelled_in_text`), and ``relinks``, which originals the file was written under.
+#: A file may also have ``line_ends`` (``"crlf"``), where its text has none left to show them
 MANIFEST_VERSION = 4
 _NAME_SEPARATORS = re.compile(r"[_\-.+]")
 #: a date as names and paths write it, which text seldom does: ``20240305`` (a time may follow:
@@ -482,17 +484,29 @@ _ENCODINGS = (
     lambda s: s.replace(" ", "%20"),
     lambda s: quote(s, safe=""),
     lambda s: _PERCENT.sub(lambda m: m[0].lower(), quote(s, safe="")),
+    # an accent apart from its letter, as macOS often writes a file's name
+    lambda s: quote(unicodedata.normalize("NFD", s), safe=""),
+    lambda s: _PERCENT.sub(
+        lambda m: m[0].lower(), quote(unicodedata.normalize("NFD", s), safe="")
+    ),
 )
 #: in place of a :data:`Spelling`'s words: the whole value, as the mapping has it
 _WHOLE = (0, 0, "as is", [])
 
 
+#: a character and the marks written after it
+_LETTER_AND_MARKS = re.compile(r".[\u0300-\u036f]*", re.DOTALL)
+
+
 def _decoded(target: str) -> tuple[str, list[int]]:
     """*target* without its percent escapes, and where each character of that starts in
-    *target* (the end last). Escapes that are not UTF-8 stay as they are.
+    *target* (the end last). Escapes that are not UTF-8 stay as they are, and an accent
+    written apart from its letter is read with it.
 
     >>> _decoded("J%C3%B8rgen")
     ('Jørgen', [0, 1, 7, 8, 9, 10, 11])
+    >>> _decoded("A%CC%8Ase")
+    ('Åse', [0, 7, 8, 9])
     """
     out, starts, done = "", [], 0
     for m in _PERCENT.finditer(target):
@@ -507,7 +521,19 @@ def _decoded(target: str) -> tuple[str, list[int]]:
             starts.append(at)
             at += 3 * len(c.encode("utf-8"))
         done = m.end()
-    return out + target[done:], [*starts, *range(done, len(target) + 1)]
+    return _composed(out + target[done:], [*starts, *range(done, len(target) + 1)])
+
+
+def _composed(text: str, starts: list[int]) -> tuple[str, list[int]]:
+    """*text* in NFC, and *starts* (a place for each of its characters, the end last) for that."""
+    if unicodedata.is_normalized("NFC", text):
+        return text, starts
+    out, places = "", []
+    for m in _LETTER_AND_MARKS.finditer(text):
+        letter = unicodedata.normalize("NFC", m[0])
+        out += letter
+        places += [starts[m.start()]] * len(letter)
+    return out, [*places, starts[-1]]
 
 
 def _target_findings(
@@ -543,7 +569,7 @@ def _target_findings(
 
 
 #: what may stand between the parts of an undone token
-_BETWEEN = re.compile(r"(?:[ _\-.,+'’@]|%20){0,3}")
+_BETWEEN = re.compile(r"(?:[ _\-.,+'’@]|%(?:20|5[Ff]|2[DdEeCcBb7]|40)){0,3}")
 
 #: What a token in a link target was before :func:`_pseudonymise_links` put it there: words of
 #: the value (``[first, count, case, gaps, encoding]``: a :data:`Spelling`, then an index of
@@ -634,9 +660,8 @@ def _joined(
             return None
         used |= mine
         if token and not as_written:
-            if not _words(originals.get(token[0], "")) <= _words(original):
-                return None
-            if token[0] not in originals:
+            # "Nordvang" of a firm, in a token of the person who has that name
+            if not _words(spelled) <= _words(originals.get(token[0], "")):
                 return None
             tokens[len(out)] = _ENCODINGS[number](spelled)
             out += token[0]
@@ -1007,6 +1032,8 @@ class _Recorded:
     #: how many relinks the mapping had seen when the names and the text were written, and
     #: when the link targets were (``None``: not said, before version 4)
     relinks: tuple[int, int] | None = None
+    #: the text had CRLF line ends, all of them inside values, so what was written has none
+    crlf: bool = False
 
 
 def _relinks(entry: dict, manifest: dict) -> tuple[int, int] | None:
@@ -1037,7 +1064,8 @@ def _recorded_texts(manifest: dict | None) -> dict[str, _Recorded]:
         except (TypeError, ValueError, KeyError, IndexError):
             places, written, spelled = [], {}, {}
         sha256, relinks = str(entry.get("sha256")), _relinks(entry, manifest)
-        found[path] = _Recorded(sha256, places, spelled, written, relinks)
+        crlf = entry.get("line_ends") == "crlf"
+        found[path] = _Recorded(sha256, places, spelled, written, relinks, crlf)
     return found
 
 
@@ -1231,14 +1259,22 @@ def _check_targets(targets: list[str], shown: list[str] | None = None) -> None:
 
 
 _PARTIAL = re.compile(r"\.nyms-partial-[0-9a-f]{32}")
+#: a lock file that is still being taken is this young, in seconds
+_TAKING_A_LOCK = 60
 
 
 def _clean_partial(parent: Path) -> None:
     """Remove the partial folders that a killed run left in *parent*: on the way back they
     hold originals. One whose run still holds its lock stays, and so does one without a lock
-    (written before there was one) or one that is not this user's."""
+    (written before there was one) or one that is not this user's. A lock file that a run
+    never came to hold goes too."""
     try:
         locks = list(parent.glob(".nyms-partial-*.lock"))
+        locks += [
+            new
+            for new in parent.glob(".nyms-partial-*.new")
+            if time.time() - new.lstat().st_mtime > _TAKING_A_LOCK
+        ]
     except OSError:
         return
     for lock in locks:
@@ -1380,11 +1416,15 @@ def pseudonymise_tree(
         how = {"spelling": spelling, "spelled": _spelled_in_text(result, p, read[-1])}
         planned.append(("/".join(names), how, spans))
     written, relinks = [], p.mapping.relinks
-    for (target, how, spans), result, links in zip(planned, results, read):
+    for (target, how, spans), (_, text), result, links in zip(
+        planned, files, results, read
+    ):
         new_text, found = _pseudonymise_links(result, p, links)
         spans += sum(len(changes) for _, _, changes in found.get("targets", ()))
         now = p.mapping.relinks
         found["relinks"] = [relinks, now] if now else []
+        if uses_crlf(text) and "\n" not in new_text:
+            found["line_ends"] = "crlf"
         how = {k: v for k, v in {**how, **found}.items() if v}
         spans += _span_count(result)
         written.append((target, new_text.encode(), spans, how))
@@ -1456,6 +1496,8 @@ def reidentify_tree(
             result = _reidentify_recorded(text, then, linked=linked, recorded=targets)
         else:
             result = then.reidentify(text)
+        if same and mine.crlf and not uses_crlf(result.text):
+            result = replace(result, text=result.text.replace("\n", "\r\n"))
         restored += result.restored
         unmatched.update(result.unmatched)
         planned.append(("/".join(names), result.text.encode()))

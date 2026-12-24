@@ -1426,8 +1426,15 @@ class Pseudonymiser:
         surrogate among those in *text* that stand exactly as they were issued, from 0:
         ``{number: (surrogate, how it was written)}``; one that names another surrogate
         than stands there is ignored."""
-        # a value written over two lines comes back with the line ends of the text it goes into
+        # read with the line ends it was pseudonymised with, given back with its own: a date
+        # or a value over two lines is the same one in both
         crlf = uses_crlf(text)
+        if crlf:
+            text = text.replace("\r\n", "\n")
+
+        def with_its_line_ends(text: str) -> str:
+            return text.replace("\n", "\r\n") if crlf else text
+
         own = self._forms.get(_digest(text.replace("\r\n", "\n")), {})
         # dates first: the ones in the model's text are all moved ones (or computed from
         # them); a date a surrogate stands for comes back below, as it was, and stays put
@@ -1436,7 +1443,7 @@ class Pseudonymiser:
         records = list(self.mapping.records())
         if not records:
             return Reidentified(
-                text,
+                with_its_line_ends(text),
                 0,
                 _leftover_tokens(text, self.token_re),
                 [],
@@ -1491,8 +1498,6 @@ class Pseudonymiser:
                     ambiguous.add(hit)
                     return hit
                 count += 1
-                if crlf:
-                    original = original.replace("\n", "\r\n")
                 return (m.group("title") if titled else "") + original
             loose = hit.startswith(("[", "#"))
             original = exact.get(hit) if not loose else by_canon.get(canon(hit))
@@ -1507,9 +1512,9 @@ class Pseudonymiser:
             original = as_written(surrogate_of(m), original)
             if hit in exact and written.get(number, ("",))[0] == hit:
                 original = written[number][1]
-            return original.replace("\n", "\r\n") if crlf else original
+            return original
 
-        restored = pattern.sub(sub, text)
+        restored = with_its_line_ends(pattern.sub(sub, text))
         return Reidentified(
             restored,
             count,
@@ -2163,6 +2168,9 @@ def _resolve_part(candidates: dict[str, set[str]], *, titled: bool) -> str | Non
     return None
 
 
+_WORD_END_OR_GENITIVE = r"(?=[sS]?(?![\w]))"
+
+
 def _tolerant_pattern(
     surrogates: list[str], *, parts: dict | None = None
 ) -> re.Pattern:
@@ -2172,7 +2180,9 @@ def _tolerant_pattern(
     any case, a genitive allowed after the closing bracket, and a word boundary required when
     the bracket is missing so ``PERSON_1`` never matches inside ``PERSON_11``. Unbracketed
     surrogates (``Alder Brook``, a user alias) match exactly, case included, at word
-    boundaries, so ordinary prose that happens to contain the words is left alone.
+    boundaries, so ordinary prose that happens to contain the words is left alone. A
+    genitive "s" may follow a token without its bracket (``PERSON_1s``) and a surrogate of
+    several words (``Alder Brooks`` from "Mette Holms"); it stays in the text.
 
     With ``parts`` (see :func:`_name_part_index`), a single word of a person surrogate also
     matches, after a title (``Mr Zodiac``, group ``titled``) or alone (group ``alone``),
@@ -2190,14 +2200,16 @@ def _tolerant_pattern(
             pieces = [re.escape(p) for p in canon(s).split("_")]
             loose = r"[\s_\-]*".join(pieces)
             glued.append(rf"(?!#+{re.escape(s)})#{{1,3}}\s*(?i:{loose})#{{0,2}}")
-            worded.append(rf"(?i:{loose})(?![\w])")
+            worded.append(rf"(?i:{loose}){_WORD_END_OR_GENITIVE}")
         elif s.startswith("[") and s.endswith("]"):
             pieces = [re.escape(p) for p in canon(s).split("_")]
             loose = r"[\s_\-]*".join(pieces)
             glued.append(rf"\[\s*(?i:{loose})\s*\]")
-            worded.append(rf"(?i:{loose})(?![\w])")
+            worded.append(rf"(?i:{loose}){_WORD_END_OR_GENITIVE}")
         else:
-            exact = r"\s+".join(re.escape(p) for p in s.split()) + r"(?![\w])"
+            words = s.split()
+            end = _WORD_END_OR_GENITIVE if len(words) > 1 else r"(?![\w])"
+            exact = r"\s+".join(map(re.escape, words)) + end
             if re.match(
                 r"\w", s.lstrip()
             ):  # the form drops leading space, so must its group

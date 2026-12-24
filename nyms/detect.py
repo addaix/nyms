@@ -561,6 +561,8 @@ def _with_initials(span: Span, text: str) -> Span | None:
     given = [w for w in re.split(r"[\s\-]+", span.value.casefold())[:-1] if w]
     if not _initials_of(re.findall(r"\w", (before or after)[0].casefold()), given):
         return None
+    if before and before[0][-1:] == "." and _FILE_SUFFIX.match(text, span.end):
+        return None  # "M.Holm.txt" is a file's name, read as file names are
     if after:
         return replace(span, end=after.end(), text=text[span.start : after.end()])
     if _LETTERED.search(text, max(0, before.start() - 12), before.start()):
@@ -2386,6 +2388,7 @@ _INITIALS_AFTER = re.compile(
     rf",{_HSPACE}[{_UC}]\.(?:{_HSPACE}?[{_UC}]\.){{0,2}}(?!{_HSPACE}?-?(?:{_PARTICLE}{_HSPACE})?[{_UC}])(?!\w)"
 )
 
+_FILE_SUFFIX = re.compile(r"\.\w")
 _TURNED = re.compile(rf"[^\s,]+,{_HSPACE}[{_UC}]\.")
 
 #: Initials that stand apart from the word after them: a line break, a wide gap or a
