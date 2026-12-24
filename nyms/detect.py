@@ -1868,6 +1868,21 @@ def _number_goes_on(m: re.Match) -> bool:
     )
 
 
+def _is_postcode_of_name(m: re.Match, before: re.Match, words: list[str]) -> bool:
+    """Whether the word *before* the address *m* is four digits that are read with its *words*
+    as a postcode and a town ("4711 Lund 500 kr"): only then are the words still covered when
+    they are no street. Not the year of a date, nor digits in a column of their own, nor words
+    that open with one that starts no name, nor two words before an account's number."""
+    return (
+        before[1].isdigit()
+        and before.end() - before.end(1) == 1
+        and not before[0].endswith("\t")
+        and not _DATE_BEFORE_YEAR.search(before.string[: before.start(1)])
+        and not any(w.casefold() in NAME_STOPWORDS for w in words[:-1])
+        and (len(words) == 1 or not _LONG_NUMBER.match(m.string, m.start("number")))
+    )
+
+
 def _is_name_and_value(m: re.Match, words: list[str]) -> bool:
     """Whether what reads as the address *m* is a name and what a list or a letter says beside
     it: "Mette Holm 12. maj 2024", "4711 Jensen Lund 1.250,00 kr". Its last word is a surname
@@ -1882,7 +1897,9 @@ def _is_name_and_value(m: re.Match, words: list[str]) -> bool:
         )
 
     before = _WORD_BEFORE_STREET.search(m.string[max(0, m.start() - 40) : m.start()])
-    after = before is not None and (before[1].isdigit() or is_first_name(before[1]))
+    after = before is not None and (
+        is_first_name(before[1]) or _is_postcode_of_name(m, before, words)
+    )
     if "\n" in m["street"]:  # the line below may open with a street
         return False
     if "\n" in m.string[m.end("street") : m.start("number")]:
@@ -1952,6 +1969,8 @@ _MONTH_AFTER_DAY = re.compile(
 )
 #: Four digits that more digits follow: an account, or a phone with its country.
 _LONG_NUMBER = re.compile(r"\d{4}[ \t-]\d{4,}")
+#: What stands before the year of a date: "12. maj ", "12/5-".
+_DATE_BEFORE_YEAR = re.compile(rf"(?:\d[./-]|(?:{_MONTHS_DA}|{_MONTHS_EN}),?\s)\Z")
 _YEAR = r"(?!00)\d{4}"  # "0045" opens a phone
 _DATE = re.compile(
     r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2}))(?!\d)"

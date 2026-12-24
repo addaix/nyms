@@ -519,9 +519,14 @@ def test_a_value_beside_a_name_stays_a_value(policy, sep, before, name, value, k
     assert p.reidentify(out).text == text
 
 
-@pytest.mark.parametrize("name", ["Lund", "Holm", "Lindholm", "Jensen Lund"])
 @pytest.mark.parametrize(
-    "value", ["1.250,00 kr", "1234 0001234567", "0045 23456789", "12. maj 2024"]
+    "name, value",
+    [
+        (name, value)
+        for name in ("Lund", "Holm", "Lindholm")
+        for value in ("1.250,00 kr", "1234 0001234567", "0045 23456789", "12. maj 2024")
+    ]
+    + [("Jensen Lund", "1.250,00 kr"), ("Jensen Lund", "12. maj 2024")],
 )
 def test_a_surname_between_four_digits_and_a_value_is_replaced_under_strict(
     name, value
@@ -548,3 +553,23 @@ def test_streets_that_open_the_rows_stay_addresses(policy):
 )
 def test_a_street_with_a_house_number_is_an_address(text):
     assert _p().pseudonymise(text).text.startswith("[ADDRESS_1]")
+
+
+@pytest.mark.parametrize("policy", POLICIES[:2], ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Dag 12. maj 2024 April Skov 12. maj 2024",
+        "Dag 12. maj 2024\tApril Skov 500 kr",
+        "Dag 12. maj 2024 April Skov\n12. maj 2024",
+        "Dag 12. maj 2024 Skov 500 kr",
+        "Dag 12. maj 2024\tSkov 500 kr",
+        "4711 April Skov 1234 0001234567",
+        "4711\tZorb Østergård 1234 0001234567",
+        "4711 Zorb Jensen Skov 1234 0001234567",
+    ],
+)
+def test_words_that_are_no_person_after_four_digits_are_an_address(policy, text):
+    out = _p(policy).pseudonymise(text).text
+    assert "[ADDRESS_1]" in out, out
+    assert not [w for w in ("April", "Skov", "Zorb", "Østergård") if w in out], out
