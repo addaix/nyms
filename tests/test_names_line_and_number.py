@@ -568,6 +568,8 @@ def test_a_street_with_a_house_number_is_an_address(text):
         "4711\tZorb Østergård 1234 0001234567",
         "4711 Zorb Jensen Skov 1234 0001234567",
         "Lund 4712\tSkov 500 kr",
+        "Bor i 8000 Aarhus April Jensen Skov\n1. maj 2024",
+        "8000 Aarhus Zorb Bech Skov\n12. maj 2024",
         "Kunde 4711 Skov 1234 5678 9012 3456",
     ],
 )

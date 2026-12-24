@@ -1887,8 +1887,11 @@ def _is_postcode_of_name(m: re.Match, before: re.Match) -> bool:
     if not before[1].isdigit() or before.end() - before.end(1) != 1:
         return False
     above = before.string[: before.start(1)]
+    town = _TOWN.match(m.string, m.start() - 5)  # the four digits and the blank
     return (
-        not _DATE_BEFORE_YEAR.search(above)
+        town is not None
+        and town.end() >= m.end("street")
+        and not _DATE_BEFORE_YEAR.search(above)
         and not _STREET_OR_SURNAME.search(above.rstrip(" \t"))
         and not _LONG_NUMBER.match(m.string, m.start("number"))
     )
