@@ -38,7 +38,9 @@ def measure(messages: list[dict], generators) -> dict:
         cands = candidate_spans(text, generators=generators)
         labelled = []
         for item in msg["sensitive"]:
-            for a, b in occurrences(text, item["text"]):
+            for a, b in occurrences(
+                text, item["text"], genitive=item["type"] == "PERSON"
+            ):
                 labelled.append((a, b))
                 chars = [i for i in range(a, b) if text[i].isalnum()]
                 hit = any(all(c.start <= i < c.end for i in chars) for c in cands)

@@ -5,12 +5,14 @@ Usage::
     python misc/eval/detectors.py                       # every set-up, all messages
     python misc/eval/detectors.py --setups deterministic deterministic+claude --limit 10
     python misc/eval/detectors.py --replay out/         # recompute from saved spans, no calls
+    python misc/eval/detectors.py --setups deterministic --data misc/eval/data/da_synthetic.json
 
 The set (``misc/eval/data/comms_synthetic.json``, invented, no real person) is short
 messages in the shape of e-mail, Slack, Discord and WhatsApp, mostly English, some Danish and
 French. Each message lists its ``sensitive`` strings with a type (people, e-mail, phone,
 address, identifier numbers, IBAN, credentials) and ``optional`` strings that are neither
 required nor counted as false positives (organisations, public places, dates, URLs).
+``misc/eval/data/da_synthetic.json`` is its Danish counterpart, 100 messages.
 
 Measure, per message, with a fresh in-memory mapping and ``Policy.identifiers()``:
 
@@ -53,9 +55,15 @@ DEFAULT_SETUPS = (
 WORKERS = {"claude": 4, "jev": 4, "local": 1, "deterministic": 8}
 
 
-def occurrences(text: str, value: str) -> list[tuple[int, int]]:
+def occurrences(
+    text: str, value: str, *, genitive: bool = False
+) -> list[tuple[int, int]]:
+    """Where *value* stands in *text* as whole words, with *genitive* also before its ``s``
+    ("Storm" in "Storms mor"), which is not part of what is found."""
     left = r"(?<![\w])" if re.match(r"\w", value) else ""
     right = r"(?![\w])" if re.search(r"\w$", value) else ""
+    if right and genitive:
+        right = r"(?=s?(?![\w]))"
     return [
         (m.start(), m.end()) for m in re.finditer(left + re.escape(value) + right, text)
     ]
@@ -90,19 +98,24 @@ def score_message(msg: dict, spans: list[tuple[int, int, str, str]]) -> dict:
     covered = set()
     for a, b, *_ in spans:
         covered.update(range(a, b))
-    gold, labelled = [], []
+    optional = [o for value in msg["optional"] for o in occurrences(text, value)]
+    gold, labelled = [], list(optional)
     for item in msg["sensitive"]:
-        for a, b in occurrences(text, item["text"]):
+        person = item["type"] == "PERSON"
+        exact = occurrences(text, item["text"])
+        for a, b in occurrences(text, item["text"], genitive=person):
+            # "Karen" in "Karens Køkken", an optional café, is no person in the genitive
+            if (a, b) not in exact and any(x <= a and b < y for x, y in optional):
+                continue
             gold.append((a, b, item["type"], item["text"]))
             labelled.append((a, b))
-    for value in msg["optional"]:
-        labelled.extend(occurrences(text, value))
     # an occurrence inside a longer gold one ("Hartvig" in "Dagny Hartvig") is that one
     gold = [
         g
         for g in gold
         if not any(
-            o[0] <= g[0] and g[1] <= o[1] and (o[0], o[1]) != (g[0], g[1]) for o in gold
+            o[0] <= g[0] and g[1] <= o[1] and (o[0], o[1]) != (g[0], g[1])
+            for o in gold
         )
     ]
     rows = []
