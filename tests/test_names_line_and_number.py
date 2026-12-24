@@ -6,7 +6,7 @@ import time
 import pytest
 
 from nyms import Pseudonymiser
-from nyms.detect import detect
+from nyms.detect import default_detectors, detect, gazetteer_detector
 from nyms.policy import Policy
 
 POLICIES = [Policy.default(), Policy.strict(), Policy.narrative(), Policy.identifiers()]
@@ -34,6 +34,10 @@ AFTER = [
     " <peter@example.dk>",
     "s brev kom i går.",
     " og Karen Dahl kom.",
+    " DKK 500",
+    " Tlf. 23456789",
+    " CPR 010190-1234",
+    " Direktør ringede.",
     "",
 ]
 
@@ -185,3 +189,169 @@ def test_the_same_street_on_every_row_stays_hidden(policy):
     text = "Vestergade 5, 4300 Holbæk\n" * 5
     out = _p(policy).pseudonymise(text).text
     assert "Vestergade" not in out and "Holbæk" not in out
+
+
+@each_policy
+@pytest.mark.parametrize(
+    "row",
+    [
+        "Kunde nr. {} ",
+        "Kunde nr.: {} ",
+        "Kunde #{} ",
+        "Kunde-nr. {} ",
+        "Kundenr.: {}\t",
+    ],
+)
+def test_a_label_of_two_words_opens_a_row_too(policy, row):
+    names = ["Mette Holm", "Bo Lund", "Karen Bech Krogh"]
+    text = "\n".join(row.format(4711 + i) + name for i, name in enumerate(names))
+    p = _p(policy)
+    out = p.pseudonymise(text).text
+    assert all(
+        line.startswith(row.split()[0].split("{")[0]) for line in out.split("\n")
+    )
+    assert [f"[PERSON_{i}]" in line for i, line in enumerate(out.split("\n"), 1)] == [
+        True
+    ] * 3
+    assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("rows", ["ROOM 12 Mette Holm\nRoom 13 Bo Lund"])
+def test_the_letter_case_of_a_label_does_not_matter(rows):
+    p = _p()
+    assert p.pseudonymise(rows).text == "ROOM 12 [PERSON_1]\nRoom 13 [PERSON_2]"
+
+
+@each_policy
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Vexholt 23456789 Mette\nVexholt 34567890 Peter",
+        "Vexholt 010190 1234 Mette\nVexholt 020290 1234 Peter",
+        "Vexholt 23 45 67 89 Mette\nVexholt 34 56 78 90 Peter",
+    ],
+)
+def test_what_stands_before_a_phone_or_a_person_s_number_is_no_label(policy, text):
+    second = _p(policy).pseudonymise(text).text
+    assert second.count("Vexholt") == 0 and "34567890" not in second
+    assert "020290" not in second
+
+
+def test_a_surname_that_opens_every_row_is_no_label():
+    out = _p().pseudonymise("Jensen 1 Mette Holm\nJensen 2 Bo Lund").text
+    assert "Holm" not in out and "Lund" not in out
+    assert [s.text for s in detect("Room 1 Mette Holm\nSag 2 Bo Lund")][:1] == [
+        "Mette Holm\nSag"  # another word on each row: it may be his surname
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "4711\tHolm\t4300\tHolbæk",
+        "Kundenr. 4711 Lund 2800 Kongens Lyngby",
+        "2024 Lund 4300 Holbæk",
+        "4711 Vexholm 8000 Aarhus C",
+    ],
+)
+def test_a_word_between_two_postcodes_is_no_street(text):
+    out = _p(Policy.strict()).pseudonymise(text).text
+    assert "[POSTCODE_CITY_1]" in out and "[POSTCODE_CITY_2]" in out
+    assert not any(w in out for w in ("Holm", "Lund", "Vexholm", "Holbæk", "Aarhus"))
+
+
+@pytest.mark.parametrize("name", ["Jensen", "Mette Holm", "Karen O'Neill"])
+@pytest.mark.parametrize("score", [0.6, 0.9, 0.99])
+def test_a_policy_that_asks_for_surer_names_leaves_none_there(name, score):
+    text = f"Kundenr. 4711 {name} ringede"
+    for policy in (
+        Policy.strict(min_score_by_type={"PERSON": score}),
+        Policy(include=None, min_score_by_type={"PERSON": score}),
+    ):
+        p = _p(policy)
+        out = p.pseudonymise(text).text
+        assert not any(w in out for w in name.split())
+        assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("entity_type", ["ORG", "ID_NUMBER"])
+def test_a_list_of_something_else_is_read_as_before(entity_type):
+    firms = gazetteer_detector(["Acme"], name="firms", entity_type=entity_type)
+    p = _p(detectors=[*default_detectors(), firms])
+    out = p.pseudonymise("Acme Byg Holm\nAcme Invest Nord Vest betaler.").text
+    assert out == f"[{entity_type}_1] [PERSON_1] betaler."
+
+
+def test_a_detector_that_says_who_it_is_decides_where_the_name_ends():
+    staff = gazetteer_detector(
+        ["Zorb Quist"],
+        name="staff",
+        surname_tail=False,
+        value_of_name=lambda t: " ".join(t.split()),
+    )
+    p = _p(detectors=[staff])
+    out = p.pseudonymise("Zorb Quist kom. Så gik Zorb\nQuist Nordlys hjem.").text
+    assert out == "[PERSON_1] kom. Så gik [PERSON_1] Nordlys hjem."
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Mette Holm\nZorb Bech med Tom Hill", "[PERSON_1] med [PERSON_2]"),
+        ("Mette Holm\nZorb Bech Karen Dahl", "[PERSON_1] [PERSON_2]"),
+        ("Mette Holm\nZorb Bech Vexholt Quist Nordlys Tramb", "[PERSON_1] [PERSON_2]"),
+    ],
+)
+def test_where_the_last_line_of_a_name_stops(text, expected):
+    assert _p().pseudonymise(text).text == expected
+
+
+@each_policy
+@pytest.mark.parametrize("name", ["Zorb van der Quist", "Zorb de la Tramb"])
+def test_a_name_by_its_shape_after_four_digits(policy, name):
+    out = _p(policy).pseudonymise(f"Kundenr. 4711 {name} ringede.").text
+    assert out.endswith("[PERSON_1] ringede.") and "Zorb" not in out
+
+
+@pytest.mark.parametrize("policy", POLICIES[:2], ids=lambda p: p.name)
+@pytest.mark.parametrize(
+    "text, words",
+    [
+        ("Kunde 4711 Nielsen Holm Trimbolt\nMvh Bo Lund", "Nielsen Holm Trimbolt"),
+        ("Kunde 4711 Jensen Vexholt\nJeg ringer i morgen.", "Jensen Vexholt"),
+        ("Født 1985 Jensen Vexholt\nDen 3. maj 2024 kom han.", "Jensen Vexholt"),
+        ("4711 NIELSEN TRAMB VEXHOLT DKK 500", "NIELSEN TRAMB VEXHOLT"),
+        ("Bor 5000 Jensen Aarhus N", "Jensen Aarhus"),
+    ],
+)
+def test_a_name_after_four_digits_keeps_all_its_words(policy, text, words):
+    p = _p(policy)
+    out = p.pseudonymise(text).text
+    assert not [w for w in words.split() if w in out], out
+    assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("policy", POLICIES[:2], ids=lambda p: p.name)
+@pytest.mark.parametrize("name", ["McAllister", "O'Neill", "Vexholt", "Trimbolt"])
+@pytest.mark.parametrize("after", [" ", " point, ", ". maj 2024 "])
+def test_a_word_that_opens_every_row_and_is_no_known_label_is_a_name(
+    policy, name, after
+):
+    p = _p(policy)
+    text = f"{name} 3{after}Karen Holm\n{name} 4{after}Bo Lund"
+    out = p.pseudonymise(text).text
+    assert name not in out and "Holm" not in out and "Lund" not in out, out
+    assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("policy", POLICIES[:2], ids=lambda p: p.name)
+@pytest.mark.parametrize("label", ["Kundenr.", "Room", "Lejlighed"])
+@pytest.mark.parametrize("above", ["Hej", "Lejere", "Liste"])
+@pytest.mark.parametrize("digits", ["12", "4711"])
+def test_a_line_above_the_rows_stays_a_line_of_its_own(policy, label, above, digits):
+    p = _p(policy)
+    text = f"{above}\n{label} {digits} Jens Skov\n{label} {digits} Bo Lund"
+    out = p.pseudonymise(text).text
+    assert out.count("\n") == 2 and out.count(label) == 2, out
+    assert "Skov" not in out and "Lund" not in out
+    assert p.reidentify(out).text == text

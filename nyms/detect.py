@@ -471,7 +471,8 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
         _without_label(part)
         for whole in _true_postcodes(found, text)
         for s in _cut_below_declared(whole, declared, text)
-        for one in _cut_above_names(_above_row_label(s, text), opened, text)
+        for cut in _above_row_label(s, text)
+        for one in _cut_above_names(cut, opened, text)
         for part in _line_by_line(to_line_end(one), text)
     ]
     found = [_as_on_one_line(s, text) for s in found]
@@ -606,17 +607,26 @@ def _cut_below_declared(span: Span, ends: list[int], text: str) -> list[Span]:
 
 
 def _is_read_on(span: Span) -> bool:
-    """Whether where *span* ends was read from the text: a guessed name, or a declared one of
-    one word with what stands after it. A full name that someone declared, or that the
-    project knows, ends where it does."""
-    return span.entity_type == "PERSON" and (
-        not span.detector.startswith("known_")
-        or (span.detector == "known_names" and not span.value)
+    """Whether where *span* ends was read from the text: a guessed name, or a declared one with
+    what stands after it. A name that the project knows, or whose detector says which name it
+    is (its value), ends where it does."""
+    return (
+        span.entity_type == "PERSON"
+        and span.value is None
+        and (not span.detector.startswith("known_") or span.detector == "known_names")
     )
 
 
 def _names_that_open_lines(found: list[Span], text: str) -> list[int]:
-    """Where the full names of *found* start that open a line of *text*."""
+    """Where the full names of *found* start that open a line of *text*, whatever was read as
+    their last word ("Peter Bech Krogh DKK")."""
+
+    def on_its_line(s: Span) -> str:
+        words = s.text.partition("\n")[0].split()
+        while words and words[-1].casefold().rstrip(".") in _NO_NAME_GOES_ON:
+            words.pop()
+        return " ".join(words)
+
     return sorted(
         {
             s.start
@@ -624,7 +634,7 @@ def _names_that_open_lines(found: list[Span], text: str) -> list[int]:
             if s.entity_type == "PERSON"
             and s.score >= WEAK_SCORE
             and text[s.start - 1 : s.start] == "\n"
-            and " " in (line := s.text.partition("\n")[0])
+            and " " in (line := on_its_line(s))
             and (s.detector.startswith("known_") or _is_full_name(line))
         }
     )
@@ -655,27 +665,68 @@ def _cut_above_names(span: Span, opened: list[int], text: str) -> list[Span]:
     return [*parts, replace(span, start=start, text=text[start : span.end], value=None)]
 
 
-def _above_row_label(span: Span, text: str) -> Span:
+def towns_beside_no_name(
+    spans: list[Span], text: str, replaced: Callable[[Span], bool]
+) -> list[Span]:
+    """*spans* with a postcode that was cut to its digits before a name or a street
+    (:func:`_true_postcodes`) read with its town again, where nothing that is *replaced*
+    starts there: a policy that asks for surer names keeps the town."""
+    cut = [s for s in spans if s.entity_type == "POSTCODE_CITY" and s.length == 4]
+    if not cut:
+        return spans
+    begins = {
+        s.start for s in spans if s.entity_type in ("PERSON", "ADDRESS") and replaced(s)
+    }
+    whole = {
+        id(s): replace(s, end=m.end(), text=m.group())
+        for s in cut
+        if s.end + 1 not in begins and (m := _TOWN.match(text, s.start))
+    }
+    return [whole.get(id(s), s) for s in spans]
+
+
+def _above_row_label(span: Span, text: str) -> list[Span]:
     """A name that ran over a line break into the word its own line opens with, before a
     number in both ("Room 1204 Jens Skov\\nRoom 1205 Bo Lund"), ended at its line: rows of a
-    table, and "Room" is no part of him.
+    table, and "Room" is no part of him. So does one that ends in the word that opens the first
+    of such rows ("Hej\\nKundenr. 4711"). A word that is no known label (:data:`_ROW_WORDS`)
+    may be somebody's name, and is given as one of its own.
 
     >>> [s.text for s in detect("Room 1204 Jens Skov\\nRoom 1205 Bo Lund")]
     ['1204', 'Jens Skov', '1205', 'Bo Lund']
     """
     cut = span.text.find("\n")
     if cut < 0 or not _is_read_on(span):
-        return span
-    row = _ROW_LABEL.match(text, text.rfind("\n", 0, span.start) + 1, span.start)
+        return [span]
     below = _ROW_LABEL.match(text, span.start + cut + 1)
-    if not row or not below or row["label"] != below["label"]:
-        return span
+    if not below:
+        return [span]
+    label = below["label"].casefold()
+    rows = [_ROW_LABEL.match(text, text.rfind("\n", 0, span.start) + 1, span.start)]
+    if (
+        below.end("label") >= span.end
+    ):  # the name ends in the label: the next row may be below
+        rows.append(_ROW_LABEL.match(text, text.find("\n", span.end) + 1 or len(text)))
+    if not any(row and row["label"].casefold() == label for row in rows):
+        return [span]
+    if label in bundled_first_names() or label in bundled_surnames():
+        return [span]
     street = _DK_ADDRESS.match(text, below.start("label"))
     if street and _dk_address_validate(street) is not False:
-        return span  # a list of addresses, "Vestergade 5" on every line
+        return [span]  # a list of addresses, "Vestergade 5" on every line
     kept = span.text[:cut].rstrip()
     score = span.score if " " in kept else min(span.score, SINGLE_WORD_SCORE)
-    return replace(span, end=span.start + len(kept), text=kept, score=score, value=None)
+    parts = [replace(span, end=span.start + len(kept), text=kept, score=score)]
+    if not _is_row_word(label):
+        at, end = below.span("label")
+        parts.append(replace(span, start=at, end=end, text=text[at:end]))
+    return parts
+
+
+def _is_row_word(label: str) -> bool:
+    """Whether *label*, in small letters, is a word that numbers things and names nobody."""
+    head = label.partition("-")[0]
+    return any(w in _ROW_WORDS or w.endswith(("nr", "nummer")) for w in (label, head))
 
 
 def _line_reader(found: list[Span], text: str) -> Callable[[Span], Span]:
@@ -722,14 +773,7 @@ def _may_go_on(word: str, text: str, name: int, start: int) -> bool:
     word = word.casefold()
     if word in bundled_first_names() or word in bundled_surnames():
         return True
-    if word in (
-        NAME_STOPWORDS
-        | HEADING_WORDS
-        | JOB_WORDS
-        | NOT_NAMES
-        | FORM_WORDS
-        | PHONE_WORDS
-    ):
+    if word in _NO_NAME:
         return False
     before = text[text.rfind("\n", 0, name) + 1 : name]
     in_prose = before.strip(" \t>*_#|•-") and not _LETTER_WORDS.match(before)
@@ -802,12 +846,16 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
         ]
     )
 
+    listed_names = _touching([s for s in found if s.detector in _NAMES_NO_TOWN_HAS])
+
     def street_at(at: int) -> bool:
-        """Whether a street with its number stands at *at*, on one line."""
+        """Whether a street with its number stands at *at*, on one line; the number is not
+        the postcode of a town ("Holm 4300 Holbæk")."""
         m = _DK_ADDRESS.match(text, at)
         return (
             m is not None
             and "\n" not in m["street"]
+            and not _TOWN.match(text, m.start("number"))
             and _dk_address_validate(m) is not False
         )
 
@@ -866,6 +914,24 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
         kept = s.text[: min(names) - s.start].rstrip()
         return replace(s, end=s.start + len(kept), text=kept, value=None)
 
+    def name_in_town(s: Span, digits: Span) -> Span | None:
+        """The name that stood in the place of the town of *s*, now cut to its *digits*, with
+        every word the town had on that line ("4711 Jensen Vexholt", where only "Jensen" is in
+        a list), up to a full name or a word that is in no name."""
+        at = digits.end + 1
+        listed = [o for o in listed_names(at, at + 1) if o.start == at]
+        if len(digits.text) != 4 or not listed:
+            return None
+        ends = [o.start for o in full_names(at + 1, s.end) if o.start > at]
+        town = text[at : min([s.end, *ends])].partition("\n")[0].rstrip()
+        words = town.split()
+        while words and words[-1].casefold().rstrip(".") in _NO_NAME_GOES_ON:
+            town = town[: -len(words.pop())].rstrip()
+        first = max(listed, key=lambda o: o.end)
+        if at + len(town) <= first.end:
+            return None
+        return replace(first, end=at + len(town), text=town, value=None)
+
     def ended(s: Span) -> list[Span]:
         parts: list[Span] = []
         while (post := _TOWN_BELOW.search(s.text)) and (
@@ -877,8 +943,11 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
                 return parts
             read_again.add(below.start)
             s = below
-        last = before_name(town_ended(s))
+        whole = town_ended(s)
+        last = before_name(whole)
         parts.append(last)
+        if name := name_in_town(whole, last):
+            parts.append(name)
         # "2000 Holbæk\nSkov\nPeter" cut to its first line: the street that opens with "Peter"
         at = s.start + s.text.rfind("\n") + 1
         if last.end < at and (below := next_street(s, at)):
@@ -1670,7 +1739,9 @@ _LONG_NAME = (
     rf"{_HSPACE}(?!{_NEVER_NAMES}(?![{_UC}{_LC}])){_CAP_WORD}"
     rf"(?![{_UC}{_LC}\-]|{_NSEP}(?:{_PARTICLE}{_NSEP})?[{_UC}]))"
 )
-_NAME_TAIL = rf"(?:{_NAME_STEP}){{0,3}}"
+#: How many words a name has at most.
+_NAME_WORDS = 4
+_NAME_TAIL = rf"(?:{_NAME_STEP}){{0,{_NAME_WORDS - 1}}}"
 #: In capitals a word between two names looks like one of them ("ANNE HOLM OG PETER BERG",
 #: "FRA PETER BERG TIL METTE HOLM"). Where a name's tail stops at one of these it must stop at
 #: all of them, or the next name's tail swallows the first name of the third.
@@ -1731,6 +1802,7 @@ _TOWN_BELOW = re.compile(rf"\d{{4}}\s{_CAP_WORD}(?:{_HSPACE}{_CAP_WORD})?{_HSPAC
 _TOWN_OF_TWO_WORDS = re.compile(
     r"\s(?:Kongens|Nykøbing|Kirke|Store|Lille|Nørre|Sønder|Øster|Vester|Gammel|Ny|Høje)\s$"
 )
+_TOWN = re.compile(_DK_POSTCODE_CITY)
 #: The digits before a town, and the blank after them, on its line.
 _DIGITS_ON_LINE = re.compile(rf"\d{{4}}{_HSPACE}")
 #: A town's first word and the blank after it, on its line.
@@ -2415,23 +2487,31 @@ _ALONE = re.compile(
     r"|,?[ \t]+(?:(?i:tlf|tel|telefon|mobil|phone)[.:]*[ \t]*)?[+(]?\d"
 )
 _NAME_STEP_RE = re.compile(_NAME_STEP)
-#: What a row of a table opens with: "Room 1204", "Kundenr. 4711".
-_ROW_LABEL = re.compile(rf"{_HSPACE}*(?P<label>{_CAP_WORD})[.:]?{_HSPACE}?\d")
-#: How many words a name has at most (:data:`_NAME_TAIL`).
-_NAME_WORDS = 4
+#: What a row of a table opens with: "Room 1204", "Kundenr. 4711", "Kunde nr. 12", "Sag #7". Not
+#: a longer number: that is a phone's or a person's, and what stands before it a name.
+_ROW_LABEL = re.compile(
+    rf"{_HSPACE}*(?P<label>{_CAP_WORD}(?:-[{_LC}]+)?)[.:]?{_HSPACE}?"
+    rf"(?:(?:(?i:nr|no)[.:]{{0,2}})?{_HSPACE}?|#)\d{{1,5}}(?![\d-]|{_HSPACE}\d)"
+)
 #: One more word of a name, on its line.
 _STEP_ON_LINE = re.compile(
     rf"{_HSPACE}(?:{_PARTICLE}{_HSPACE})?(?P<word>{_CAP_WORD}|[{_UC}]\.)(?![{_UC}{_LC}])"
 )
+#: The words of texts and forms, which are no part of a name.
+_NO_NAME = (
+    NAME_STOPWORDS | HEADING_WORDS | JOB_WORDS | NOT_NAMES | FORM_WORDS | PHONE_WORDS
+)
 #: What ends a name on its line.
-_NO_NAME_GOES_ON = (
-    NAME_STOPWORDS
-    | HEADING_WORDS
-    | JOB_WORDS
-    | NOT_NAMES
-    | FORM_WORDS
-    | PHONE_WORDS
-    | {"samt", "mod", "vs", "v", "about"}
+_NO_NAME_GOES_ON = _NO_NAME | {"samt", "mod", "vs", "v", "about"}
+#: What numbers the rows of a table and names nobody ("Room 1204"); any word that ends in "nr"
+#: or "nummer" is one as well.
+_ROW_WORDS = (_NO_NAME | LABEL_HEADS) | frozenset(
+    """
+    room apartment apt flat unit floor seat desk case file order invoice line row page box
+    lot batch group team class entry record question answer version
+    lejlighed lejemål værelse bolig etage plads bord faktura ordre linje række side kasse
+    hold gruppe klasse post spørgsmål svar
+    """.split()
 )
 #: The detectors of a name that is in a list, or has the shape of one, which no town has.
 _NAMES_NO_TOWN_HAS = frozenset(
@@ -2609,7 +2689,7 @@ def gazetteer_detector(
         return score if len(words) > 1 else min(score, single_word_score)
 
     value_of = (lambda m: value_of_name(m.group("name"))) if value_of_name else None
-    over_lines = surname_tail and tail_over_lines
+    over_lines = surname_tail and tail_over_lines and entity_type == "PERSON"
     return (LineRestartingDetector if over_lines else Detector)(
         name, entity_type, pattern, score, validate, "name", value_of=value_of
     )

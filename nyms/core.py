@@ -90,6 +90,7 @@ from nyms.detect import (
     JOINED_NAME_DETECTOR,
     NAME_STOPWORDS,
     PLACED_NAME_YIELDS_TO,
+    towns_beside_no_name,
     known_values_detectors,
     lone_surnames_last,
     normalise_text,
@@ -1186,6 +1187,9 @@ class Pseudonymiser:
         known people share takes the places nothing else covers; without *with_shared*, only
         where something cuts it (:meth:`_with_shared`, also for *closed*, *dated* and
         *days*)."""
+        raw = towns_beside_no_name(
+            raw, text, lambda s: self.policy.accepts(s) or self.policy.transforms(s)
+        )
         # a name read over a wide gap is the reading to give up where anything else was found:
         # "Anne Marie  DK 10150817" is a VAT number beside a name, "Anne  Holm & Lund A/S" a firm
         others = [s for s in raw if s.entity_type != "PERSON"]
