@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=7ffc8fc3"></script>
+    <script src="../_static/documentation_options.js?v=db840bda"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.88" />
+  <meta name="docsearch:version" content="0.0.89" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -429,8 +429,8 @@ case, where detectors see it less well.</p>
 <code class="docutils literal notranslate"><span class="pre">path</span> <span class="pre">-&gt;</span> <span class="pre">str</span></code> entry, given to <a class="reference internal" href="nyms.tree.html#nyms.tree.pseudonymise_tree" title="nyms.tree.pseudonymise_tree"><code class="xref py py-func docutils literal notranslate"><span class="pre">nyms.tree.pseudonymise_tree()</span></code></a>.</p>
 <p>A PDF is read the same way, one way only (nyms#6): the text layer of its pages, in the order
 <code class="docutils literal notranslate"><span class="pre">pypdf</span></code> finds it. A scan has no text layer and comes out empty; letters a PDF places one
-by one may come out spaced (<code class="docutils literal notranslate"><span class="pre">H</span> <span class="pre">a</span> <span class="pre">n</span> <span class="pre">s</span></code>), where no detector reads a name, so **check the
-text of a PDF before sharing it**. Without <code class="docutils literal notranslate"><span class="pre">pypdf</span></code> installed, <code class="docutils literal notranslate"><span class="pre">.pdf</span></code> is not in
+by one may come out spaced (<code class="docutils literal notranslate"><span class="pre">H</span> <span class="pre">a</span> <span class="pre">n</span> <span class="pre">s</span></code>), where no detector reads a name, so <strong>check the
+text of a PDF before sharing it</strong>. Without <code class="docutils literal notranslate"><span class="pre">pypdf</span></code> installed, <code class="docutils literal notranslate"><span class="pre">.pdf</span></code> is not in
 <a class="reference internal" href="#nyms.documents.EXTRACTORS" title="nyms.documents.EXTRACTORS"><code class="xref py py-data docutils literal notranslate"><span class="pre">EXTRACTORS</span></code></a>, and a folder run leaves PDF files out, as it does any unknown file.</p>
 <p class="rubric">Module Attributes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">

@@ -1,4 +1,4 @@
-> built 2026-12-23 02:46 UTC from c1ec126 (main) · nyms 0.0.88. Details: build_info.json
+> built 2026-12-24 12:45 UTC from 2be89b1 (main) · nyms 0.0.89. Details: build_info.json
 
 # index.html.md
 
@@ -75,7 +75,7 @@ p.reidentify("[PERSON_1] must answer by 10 December 2022.").text
          # 'Hans Jensen must answer by 1 April 2023.'  a date the model computed shifts back too
 ```
 
-Intervals and order survive, and `quasi_scope=` gives each matter its own offset (100 to 400 days either way; the year does not always change). A date nyms cannot move safely (no year, a range, one only a model found) is replaced by a surrogate instead. One known real date reveals the offset for the whole scope, so this lowers risk, it does not remove it; and a real date the model brings in from outside comes back moved. `actions={"DATE": "month"}` (or `"year"`) generalises instead, irreversibly. `nyms.quasi` also holds `k_anonymity`, `uniqueness`, `bucket` and `generalise` for records. `actions={"PHONE": "mask"}` (also CPR, EMAIL, IBAN, BANK_ACCOUNT, ID_NUMBER, CASE_ID) writes an identifier as `*`, keeping separators and, for an IBAN, a bank account and a phone number, the last four characters; it is irreversible and reported as such. An entity type registered with `special_category=True` (GDPR Art. 9) is replaced by every preset whatever its tier, and `report["special_category"]` counts such spans. Design and limits: [ADR 0007](docs/adr/0007-quasi-identifier-actions-and-routes.md).
+Intervals and order survive, and `quasi_scope=` gives each matter its own offset (100 to 400 days either way; the year does not always change). A date nyms cannot move safely (no year, a range, one only a model found) is replaced by a surrogate instead. One known real date reveals the offset for the whole scope, so this lowers risk, it does not remove it; and a real date the model brings in from outside comes back moved. `actions={"DATE": "month"}` (or `"year"`) generalises instead, irreversibly. `nyms.quasi` also holds `k_anonymity`, `uniqueness`, `bucket` and `generalise` for records. `actions={"PHONE": "mask"}` (also CPR, EMAIL, IBAN, BANK_ACCOUNT, ID_NUMBER, CASE_ID) writes an identifier as `*`, keeping separators and, for an IBAN, a bank account and a phone number, the last four characters; it is irreversible and reported as such. An entity type registered with `special_category=True` (GDPR Art. 9) is replaced by every preset whatever its tier, and `report["special_category"]` counts such spans. Design and limits: [ADR 0007]().
 
 ### Which model may see which data
 
@@ -88,7 +88,7 @@ check_route("personal", "contracted_cloud", controls={"processing_agreement"})
 # RouteDecision(allowed=False, pseudonymise=True, rule='pseudonymise', missing=('lawful_basis_recorded', ...))
 ```
 
-The table is data (`nyms/data/routes.json`); pass your own scheme with `table=`. The research behind it: [privacy-toolkit-2026-12-04](docs/research/privacy-toolkit-2026-12-04.md).
+The table is data (`nyms/data/routes.json`); pass your own scheme with `table=`. The research behind it: [privacy-toolkit-2026-12-04]().
 
 ## Choosing the surrogates
 
@@ -127,7 +127,7 @@ detectors, post = detection_detectors("deterministic+claude")
 p = Pseudonymiser("case-2026", detectors=detectors, post_detectors=post)
 ```
 
-A name that several known people share (`Jensen`) is shown to the model pass as it is, because it may be part of a name nobody knows yet (`Zorb Jensen`). So is a known person’s surname or first name with another capitalised word beside it that nothing replaced (`Zorb Vexholt`, where Mette Vexholt is known), and a trade joined to a surname (`Bager-Lund`). What the model does not report is replaced after it. The Claude pass needs the `claude` extra (`nyms[claude]`): it goes through [aix](https://github.com/thorwhalen/aix)’s isolated `claude -p` call (no API key, no tools, no session kept). Ollama needs only a running server on this machine (`OLLAMA_HOST`; model `qwen3.6:35b-a3b-coding` by default). Jev reads `TYPESAFE_API_KEY`. A model pass that fails raises `nyms.errors.DeidentificationError` and returns nothing partial. Measured false-negative and false-positive rates of each set-up, on a synthetic labelled set of e-mail and chat messages, are in [`docs/research/detectors-measured-2026-12-02.md`](docs/research/detectors-measured-2026-12-02.md); the evaluation reruns with `python misc/eval/detectors.py`.
+A name that several known people share (`Jensen`) is shown to the model pass as it is, because it may be part of a name nobody knows yet (`Zorb Jensen`). So is a known person’s surname or first name with another capitalised word beside it that nothing replaced (`Zorb Vexholt`, where Mette Vexholt is known), and a trade joined to a surname (`Bager-Lund`). What the model does not report is replaced after it. The Claude pass needs the `claude` extra (`nyms[claude]`): it goes through [aix](https://github.com/thorwhalen/aix)’s isolated `claude -p` call (no API key, no tools, no session kept). Ollama needs only a running server on this machine (`OLLAMA_HOST`; model `qwen3.6:35b-a3b-coding` by default). Jev reads `TYPESAFE_API_KEY`. A model pass that fails raises `nyms.errors.DeidentificationError` and returns nothing partial. Measured false-negative and false-positive rates of each set-up, on a synthetic labelled set of e-mail and chat messages, are in [`docs/research/detectors-measured-2026-12-02.md`](); the evaluation reruns with `python misc/eval/detectors.py`.
 
 ## Whole folders
 
@@ -195,7 +195,7 @@ The skill folder also ships inside the wheel: `python -c "import nyms, os; print
 
 ## Design
 
-The research behind the design (terminology and regulation, detection libraries and methods, surrogates and key management, pipeline architecture) is in [`docs/research/`](docs/research/), with a [synthesis](docs/research/deidentification-synthesis.md); the decisions are in [`docs/adr/`](docs/adr/). Six seams, each one keyword argument of `Pseudonymiser`: `detectors`, `post_detectors`, `policy`, `strategy`, `store`, `key`. The model-based detectors (`nyms.model_detect`: Claude, a local Ollama model, Jev) are ordinary detectors, usable in either slot; `nyms.detection` names the combinations and `nyms.settings` stores a project’s choice.
+The research behind the design (terminology and regulation, detection libraries and methods, surrogates and key management, pipeline architecture) is in [`docs/research/`](), with a [synthesis](); the decisions are in [`docs/adr/`](). Six seams, each one keyword argument of `Pseudonymiser`: `detectors`, `post_detectors`, `policy`, `strategy`, `store`, `key`. The model-based detectors (`nyms.model_detect`: Claude, a local Ollama model, Jev) are ordinary detectors, usable in either slot; `nyms.detection` names the combinations and `nyms.settings` stores a project’s choice.
 
 The EFF wordlist is CC BY 3.0 (see `nyms/data/wordlists/NOTICE.md`). Everything else is MIT.
 
@@ -1476,8 +1476,8 @@ case, where detectors see it less well.
 
 A PDF is read the same way, one way only (nyms#6): the text layer of its pages, in the order
 `pypdf` finds it. A scan has no text layer and comes out empty; letters a PDF places one
-by one may come out spaced (`H a n s`), where no detector reads a name, so \*\*check the
-text of a PDF before sharing it\*\*. Without `pypdf` installed, `.pdf` is not in
+by one may come out spaced (`H a n s`), where no detector reads a name, so **check the
+text of a PDF before sharing it**. Without `pypdf` installed, `.pdf` is not in
 [`EXTRACTORS`](_autosummary/nyms.documents.html.md#nyms.documents.EXTRACTORS), and a folder run leaves PDF files out, as it does any unknown file.
 
 ### Module Attributes
@@ -1550,13 +1550,14 @@ store nor send it, and retry later. The message never quotes the text being proc
 
 ### Exceptions
 
-| [`DamagedRecordWarning`](_autosummary/nyms.errors.html.md#nyms.errors.DamagedRecordWarning)   | Records of the mapping could not be read and are left aside: text holding their surrogates is not restored until they are put back from a backup.   |
-|-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`DeidentificationError`](_autosummary/nyms.errors.html.md#nyms.errors.DeidentificationError)  | Pseudonymisation failed as a whole; no partial result exists.                                                                                       |
-| [`KeyTextError`](_autosummary/nyms.errors.html.md#nyms.errors.KeyTextError)           | The text of a key is neither hex nor base64.                                                                                                        |
-| [`MappingChangedWarning`](_autosummary/nyms.errors.html.md#nyms.errors.MappingChangedWarning)  | What is being restored was written under another state of the mapping (records added or set aside since) or another key: check what came back.      |
-| [`OtherRootKeyError`](_autosummary/nyms.errors.html.md#nyms.errors.OtherRootKeyError)      | The root key set now is another one than the project was keyed by.                                                                                  |
-| [`WeakKeyWarning`](_autosummary/nyms.errors.html.md#nyms.errors.WeakKeyWarning)         | The key or root key in the environment may have been typed: it could be guessed from what a pseudonymised folder carries.                           |
+| [`DamagedRecordWarning`](_autosummary/nyms.errors.html.md#nyms.errors.DamagedRecordWarning)   | Records of the mapping could not be read and are left aside: text holding their surrogates is not restored until they are put back from a backup.                      |
+|-------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DateSettingWarning`](_autosummary/nyms.errors.html.md#nyms.errors.DateSettingWarning)     | Dates are moved back with another setting than the one on file, in a project where an earlier version moved dates and kept no setting: check the dates that came back. |
+| [`DeidentificationError`](_autosummary/nyms.errors.html.md#nyms.errors.DeidentificationError)  | Pseudonymisation failed as a whole; no partial result exists.                                                                                                          |
+| [`KeyTextError`](_autosummary/nyms.errors.html.md#nyms.errors.KeyTextError)           | The text of a key is neither hex nor base64.                                                                                                                           |
+| [`MappingChangedWarning`](_autosummary/nyms.errors.html.md#nyms.errors.MappingChangedWarning)  | What is being restored was written under another state of the mapping (records added or set aside since) or another key: check what came back.                         |
+| [`OtherRootKeyError`](_autosummary/nyms.errors.html.md#nyms.errors.OtherRootKeyError)      | The root key set now is another one than the project was keyed by.                                                                                                     |
+| [`WeakKeyWarning`](_autosummary/nyms.errors.html.md#nyms.errors.WeakKeyWarning)         | The key or root key in the environment may have been typed: it could be guessed from what a pseudonymised folder carries.                                              |
 
 ### *exception* nyms.errors.DamagedRecordWarning
 
@@ -1564,6 +1565,13 @@ Bases: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWa
 
 Records of the mapping could not be read and are left aside: text holding their
 surrogates is not restored until they are put back from a backup.
+
+### *exception* nyms.errors.DateSettingWarning
+
+Bases: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+Dates are moved back with another setting than the one on file, in a project where an
+earlier version moved dates and kept no setting: check the dates that came back.
 
 ### *exception* nyms.errors.DeidentificationError
 
@@ -3745,7 +3753,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'her', 'ham', 'he', 'you', 'she', 'sin', 'din', 'du', 'hun', 'de', 'sit'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'she', 'you', 'du', 'de', 'ham', 'sit', 'her', 'din', 'he', 'sin', 'hun'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3759,7 +3767,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'vores', 'ours', 'himself', 'it', 'someone', 'manager', 'we', 'everyone', 'yours', 'clients', 'everybody', 'dem', 'employee', 'mit', 'support', 'users', 'brugere', 'afsender', 'patient', 'ourselves', 'anybody', 'afsenderen', 'eller', 'tenant', 'ingen', 'herself', 'members', 'people', 'theirs', 'your', 'colleague', 'recipient', 'nobody', 'patients', 'kunder', 'ansat', 'lederen', 'det', 'whom', 'kollega', 'visitor', 'who', 'his', 'brugeren', 'them', 'customer', 'name', 'jer', 'et', 'admin', 'i', 'mig', 'themselves', 'brugerne', 'department', 'their', 'team', 'staff', 'him', 'medarbejderne', 'ansatte', 'kollegaer', 'its', 'yourself', 'me', 'modtager', 'os', 'modtageren', 'a', 'colleagues', 'and', 'our', 'somebody', 'alle', 'anyone', 'deres', 'the', 'bruger', 'kunden', 'enhver', 'myself', 'medarbejderen', 'client', 'medarbejdere', 'hers', 'yourselves', 'en', 'navn', 'employees', 'og', 'jeg', 'they', 'dit', 'medarbejder', 'customers', 'chefen', 'applicants', 'navnet', 'madam', 'dig', 'user', 'managers', 'administrator', 'kunderne', 'kolleger', 'kære', 'visitors', 'member', 'landlord', 'jeres', 'kollegaen', 'hende', 'or', 'nogen', 'hendes', 'applicant', 'sir', 'us'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'everyone', 'him', 'applicant', 'sir', 'medarbejderne', 'kunderne', 'manager', 'kunder', 'yours', 'jeres', 'anybody', 'medarbejderen', 'ansatte', 'me', 'or', 'and', 'hers', 'kunden', 'i', 'dem', 'kollegaen', 'og', 'department', 'modtageren', 'them', 'it', 'tenant', 'herself', 'afsenderen', 'client', 'whom', 'navn', 'colleague', 'dig', 'myself', 'managers', 'enhver', 'the', 'madam', 'lederen', 'support', 'mig', 'their', 'landlord', 'they', 'bruger', 'visitor', 'his', 'theirs', 'jer', 'medarbejdere', 'user', 'ingen', 'brugere', 'visitors', 'members', 'hende', 'deres', 'everybody', 'kolleger', 'admin', 'dit', 'administrator', 'colleagues', 'yourself', 'himself', 'os', 'customers', 'et', 'team', 'users', 'anyone', 'kollega', 'customer', 'navnet', 'us', 'eller', 'chefen', 'we', 'alle', 'nobody', 'modtager', 'who', 'hendes', 'det', 'your', 'ours', 'employees', 'name', 'recipient', 'applicants', 'our', 'employee', 'someone', 'staff', 'its', 'kollegaer', 'themselves', 'clients', 'medarbejder', 'afsender', 'ansat', 'mit', 'en', 'kære', 'a', 'patient', 'nogen', 'somebody', 'member', 'people', 'brugerne', 'vores', 'jeg', 'yourselves', 'brugeren', 'ourselves', 'patients'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4812,16 +4820,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 02:46 UTC** from commit c1ec126 on branch main, for **nyms 0.0.88** (from pyproject.toml).
+This documentation was built on **2026-12-24 12:45 UTC** from commit 2be89b1 on branch main, for **nyms 0.0.89** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.89) is behind the latest release on PyPI (0.0.90): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | c1ec12678da2b3653ba9451808611b4029ae0f0e |
+| Commit              | 2be89b1f446e5bc13949c93390dd7588f415d2f5 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4832,15 +4842,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51230414817                                                                   |
+| Run          | 51586895451                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | c1ec12678da2b3653ba9451808611b4029ae0f0e (in the history of the built commit) |
+| Event commit | 2be89b1f446e5bc13949c93390dd7588f415d2f5 (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -4859,14 +4869,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.88, the same as the documented version.
+Latest release: 0.0.90, newer than the documented version (0.0.89).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout c1ec12678da2b3653ba9451808611b4029ae0f0e
-pip install "epythet==0.2.26"
+git checkout 2be89b1f446e5bc13949c93390dd7588f415d2f5
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

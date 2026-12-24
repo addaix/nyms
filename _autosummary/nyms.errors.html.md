@@ -9,13 +9,14 @@ store nor send it, and retry later. The message never quotes the text being proc
 
 ### Exceptions
 
-| [`DamagedRecordWarning`](#nyms.errors.DamagedRecordWarning)   | Records of the mapping could not be read and are left aside: text holding their surrogates is not restored until they are put back from a backup.   |
-|-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`DeidentificationError`](#nyms.errors.DeidentificationError)  | Pseudonymisation failed as a whole; no partial result exists.                                                                                       |
-| [`KeyTextError`](#nyms.errors.KeyTextError)           | The text of a key is neither hex nor base64.                                                                                                        |
-| [`MappingChangedWarning`](#nyms.errors.MappingChangedWarning)  | What is being restored was written under another state of the mapping (records added or set aside since) or another key: check what came back.      |
-| [`OtherRootKeyError`](#nyms.errors.OtherRootKeyError)      | The root key set now is another one than the project was keyed by.                                                                                  |
-| [`WeakKeyWarning`](#nyms.errors.WeakKeyWarning)         | The key or root key in the environment may have been typed: it could be guessed from what a pseudonymised folder carries.                           |
+| [`DamagedRecordWarning`](#nyms.errors.DamagedRecordWarning)   | Records of the mapping could not be read and are left aside: text holding their surrogates is not restored until they are put back from a backup.                      |
+|-------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DateSettingWarning`](#nyms.errors.DateSettingWarning)     | Dates are moved back with another setting than the one on file, in a project where an earlier version moved dates and kept no setting: check the dates that came back. |
+| [`DeidentificationError`](#nyms.errors.DeidentificationError)  | Pseudonymisation failed as a whole; no partial result exists.                                                                                                          |
+| [`KeyTextError`](#nyms.errors.KeyTextError)           | The text of a key is neither hex nor base64.                                                                                                                           |
+| [`MappingChangedWarning`](#nyms.errors.MappingChangedWarning)  | What is being restored was written under another state of the mapping (records added or set aside since) or another key: check what came back.                         |
+| [`OtherRootKeyError`](#nyms.errors.OtherRootKeyError)      | The root key set now is another one than the project was keyed by.                                                                                                     |
+| [`WeakKeyWarning`](#nyms.errors.WeakKeyWarning)         | The key or root key in the environment may have been typed: it could be guessed from what a pseudonymised folder carries.                                              |
 
 ### *exception* nyms.errors.DamagedRecordWarning
 
@@ -23,6 +24,13 @@ Bases: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWa
 
 Records of the mapping could not be read and are left aside: text holding their
 surrogates is not restored until they are put back from a backup.
+
+### *exception* nyms.errors.DateSettingWarning
+
+Bases: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+Dates are moved back with another setting than the one on file, in a project where an
+earlier version moved dates and kept no setting: check the dates that came back.
 
 ### *exception* nyms.errors.DeidentificationError
 

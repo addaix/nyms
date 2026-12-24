@@ -16,8 +16,8 @@ case, where detectors see it less well.
 
 A PDF is read the same way, one way only (nyms#6): the text layer of its pages, in the order
 `pypdf` finds it. A scan has no text layer and comes out empty; letters a PDF places one
-by one may come out spaced (`H a n s`), where no detector reads a name, so \*\*check the
-text of a PDF before sharing it\*\*. Without `pypdf` installed, `.pdf` is not in
+by one may come out spaced (`H a n s`), where no detector reads a name, so **check the
+text of a PDF before sharing it**. Without `pypdf` installed, `.pdf` is not in
 [`EXTRACTORS`](#nyms.documents.EXTRACTORS), and a folder run leaves PDF files out, as it does any unknown file.
 
 ### Module Attributes

@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T02:46:26Z",
+  "built_at": "2026-12-24T12:45:49Z",
   "package": {
     "name": "nyms",
-    "version": "0.0.88",
+    "version": "0.0.89",
     "display_name": "nyms",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "c1ec12678da2b3653ba9451808611b4029ae0f0e",
-    "short_commit": "c1ec126",
+    "commit": "2be89b1f446e5bc13949c93390dd7588f415d2f5",
+    "short_commit": "2be89b1",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/nyms",
-    "commit_url": "https://github.com/addaix/nyms/commit/c1ec12678da2b3653ba9451808611b4029ae0f0e",
+    "commit_url": "https://github.com/addaix/nyms/commit/2be89b1f446e5bc13949c93390dd7588f415d2f5",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/nyms",
-    "sha": "c1ec12678da2b3653ba9451808611b4029ae0f0e",
+    "sha": "2be89b1f446e5bc13949c93390dd7588f415d2f5",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51230414817",
-    "run_url": "https://github.com/addaix/nyms/actions/runs/51230414817",
+    "run_id": "51586895451",
+    "run_url": "https://github.com/addaix/nyms/actions/runs/51586895451",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.26",
+    "epythet": "0.2.32",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -56,18 +56,20 @@
   },
   "site": {
     "modules_documented": 28,
-    "objects_documented": 358
+    "objects_documented": 359
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.88",
-    "relation": "same",
+    "latest": "0.0.90",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout c1ec12678da2b3653ba9451808611b4029ae0f0e\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout 2be89b1f446e5bc13949c93390dd7588f415d2f5\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.89) is behind the latest release on PyPI (0.0.90): `pip install nyms` gives newer code than these docs describe."
+    ]
   }
 }

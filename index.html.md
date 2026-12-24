@@ -71,7 +71,7 @@ p.reidentify("[PERSON_1] must answer by 10 December 2022.").text
          # 'Hans Jensen must answer by 1 April 2023.'  a date the model computed shifts back too
 ```
 
-Intervals and order survive, and `quasi_scope=` gives each matter its own offset (100 to 400 days either way; the year does not always change). A date nyms cannot move safely (no year, a range, one only a model found) is replaced by a surrogate instead. One known real date reveals the offset for the whole scope, so this lowers risk, it does not remove it; and a real date the model brings in from outside comes back moved. `actions={"DATE": "month"}` (or `"year"`) generalises instead, irreversibly. `nyms.quasi` also holds `k_anonymity`, `uniqueness`, `bucket` and `generalise` for records. `actions={"PHONE": "mask"}` (also CPR, EMAIL, IBAN, BANK_ACCOUNT, ID_NUMBER, CASE_ID) writes an identifier as `*`, keeping separators and, for an IBAN, a bank account and a phone number, the last four characters; it is irreversible and reported as such. An entity type registered with `special_category=True` (GDPR Art. 9) is replaced by every preset whatever its tier, and `report["special_category"]` counts such spans. Design and limits: [ADR 0007](docs/adr/0007-quasi-identifier-actions-and-routes.md).
+Intervals and order survive, and `quasi_scope=` gives each matter its own offset (100 to 400 days either way; the year does not always change). A date nyms cannot move safely (no year, a range, one only a model found) is replaced by a surrogate instead. One known real date reveals the offset for the whole scope, so this lowers risk, it does not remove it; and a real date the model brings in from outside comes back moved. `actions={"DATE": "month"}` (or `"year"`) generalises instead, irreversibly. `nyms.quasi` also holds `k_anonymity`, `uniqueness`, `bucket` and `generalise` for records. `actions={"PHONE": "mask"}` (also CPR, EMAIL, IBAN, BANK_ACCOUNT, ID_NUMBER, CASE_ID) writes an identifier as `*`, keeping separators and, for an IBAN, a bank account and a phone number, the last four characters; it is irreversible and reported as such. An entity type registered with `special_category=True` (GDPR Art. 9) is replaced by every preset whatever its tier, and `report["special_category"]` counts such spans. Design and limits: [ADR 0007]().
 
 ### Which model may see which data
 
@@ -84,7 +84,7 @@ check_route("personal", "contracted_cloud", controls={"processing_agreement"})
 # RouteDecision(allowed=False, pseudonymise=True, rule='pseudonymise', missing=('lawful_basis_recorded', ...))
 ```
 
-The table is data (`nyms/data/routes.json`); pass your own scheme with `table=`. The research behind it: [privacy-toolkit-2026-12-04](docs/research/privacy-toolkit-2026-12-04.md).
+The table is data (`nyms/data/routes.json`); pass your own scheme with `table=`. The research behind it: [privacy-toolkit-2026-12-04]().
 
 ## Choosing the surrogates
 
@@ -123,7 +123,7 @@ detectors, post = detection_detectors("deterministic+claude")
 p = Pseudonymiser("case-2026", detectors=detectors, post_detectors=post)
 ```
 
-A name that several known people share (`Jensen`) is shown to the model pass as it is, because it may be part of a name nobody knows yet (`Zorb Jensen`). So is a known person’s surname or first name with another capitalised word beside it that nothing replaced (`Zorb Vexholt`, where Mette Vexholt is known), and a trade joined to a surname (`Bager-Lund`). What the model does not report is replaced after it. The Claude pass needs the `claude` extra (`nyms[claude]`): it goes through [aix](https://github.com/thorwhalen/aix)’s isolated `claude -p` call (no API key, no tools, no session kept). Ollama needs only a running server on this machine (`OLLAMA_HOST`; model `qwen3.6:35b-a3b-coding` by default). Jev reads `TYPESAFE_API_KEY`. A model pass that fails raises `nyms.errors.DeidentificationError` and returns nothing partial. Measured false-negative and false-positive rates of each set-up, on a synthetic labelled set of e-mail and chat messages, are in [`docs/research/detectors-measured-2026-12-02.md`](docs/research/detectors-measured-2026-12-02.md); the evaluation reruns with `python misc/eval/detectors.py`.
+A name that several known people share (`Jensen`) is shown to the model pass as it is, because it may be part of a name nobody knows yet (`Zorb Jensen`). So is a known person’s surname or first name with another capitalised word beside it that nothing replaced (`Zorb Vexholt`, where Mette Vexholt is known), and a trade joined to a surname (`Bager-Lund`). What the model does not report is replaced after it. The Claude pass needs the `claude` extra (`nyms[claude]`): it goes through [aix](https://github.com/thorwhalen/aix)’s isolated `claude -p` call (no API key, no tools, no session kept). Ollama needs only a running server on this machine (`OLLAMA_HOST`; model `qwen3.6:35b-a3b-coding` by default). Jev reads `TYPESAFE_API_KEY`. A model pass that fails raises `nyms.errors.DeidentificationError` and returns nothing partial. Measured false-negative and false-positive rates of each set-up, on a synthetic labelled set of e-mail and chat messages, are in [`docs/research/detectors-measured-2026-12-02.md`](); the evaluation reruns with `python misc/eval/detectors.py`.
 
 ## Whole folders
 
@@ -191,6 +191,6 @@ The skill folder also ships inside the wheel: `python -c "import nyms, os; print
 
 ## Design
 
-The research behind the design (terminology and regulation, detection libraries and methods, surrogates and key management, pipeline architecture) is in [`docs/research/`](docs/research/), with a [synthesis](docs/research/deidentification-synthesis.md); the decisions are in [`docs/adr/`](docs/adr/). Six seams, each one keyword argument of `Pseudonymiser`: `detectors`, `post_detectors`, `policy`, `strategy`, `store`, `key`. The model-based detectors (`nyms.model_detect`: Claude, a local Ollama model, Jev) are ordinary detectors, usable in either slot; `nyms.detection` names the combinations and `nyms.settings` stores a project’s choice.
+The research behind the design (terminology and regulation, detection libraries and methods, surrogates and key management, pipeline architecture) is in [`docs/research/`](), with a [synthesis](); the decisions are in [`docs/adr/`](). Six seams, each one keyword argument of `Pseudonymiser`: `detectors`, `post_detectors`, `policy`, `strategy`, `store`, `key`. The model-based detectors (`nyms.model_detect`: Claude, a local Ollama model, Jev) are ordinary detectors, usable in either slot; `nyms.detection` names the combinations and `nyms.settings` stores a project’s choice.
 
 The EFF wordlist is CC BY 3.0 (see `nyms/data/wordlists/NOTICE.md`). Everything else is MIT.

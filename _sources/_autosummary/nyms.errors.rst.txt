@@ -9,6 +9,7 @@ nyms.errors
    .. autosummary::
    
       DamagedRecordWarning
+      DateSettingWarning
       DeidentificationError
       KeyTextError
       MappingChangedWarning
