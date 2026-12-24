@@ -132,3 +132,108 @@ def test_a_surname_with_two_particles_before_a_number_is_no_street(policy):
 )
 def test_a_street_beside_a_name_is_still_one(policy, text, expected):
     assert expected in _run(text, policy)
+
+
+# ------------------------------------------------------------ what a review found
+
+
+def _all_policies(text, **given):
+    for make in (Policy.default, Policy.strict, Policy.narrative, Policy.identifiers):
+        p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=make(), **given)
+        yield p, p.pseudonymise(text).text
+
+
+@pytest.mark.parametrize("pair", [("Yıldız", "YILDIZ"), ("Yildiz", "Yıldız")])
+def test_a_letter_the_pattern_and_casefold_read_differently(pair):
+    known, written = pair
+    for _, out in _all_policies(f"von {written} kom", names=[f"Kim von {known}"]):
+        assert out.endswith(" kom")
+
+
+@pytest.mark.parametrize("title", ["Hr.", "Dr."])
+def test_the_title_of_the_next_name_is_no_part_of_a_name(title):
+    text = f"{title} Peter Holm Jensen van der Vexholt {title} Quorn kom"
+    for _, out in _all_policies(text):
+        assert "Quorn" not in out and out.endswith(f"{title} [PERSON_2] kom"), out
+
+
+@pytest.mark.parametrize("word", ["Hr", "Navn", "Kære", "Det", "Han"])
+def test_a_word_that_is_never_a_name_ends_a_long_one(word):
+    long = "Peter Holm Jensen van der Vexholt"
+    for p, _ in _all_policies(f"{long} {word} kom"):
+        assert not any(word in r.original.split() for r in p.mapping.records())
+
+
+def test_the_next_name_is_not_cut_in_two():
+    text = "Peter Holm Jensen van der Vexholt Mette Quorn kom"
+    for p, out in _all_policies(text):
+        assert "Mette Quorn" in {r.original for r in p.mapping.records()}, out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "METTE NOK 010190-1234",
+        "ANNA SEK 12 34 56 78",
+        "ANNA SEK\n12 34 56 78",
+        "METTE SEK 12.03.2024",
+        "Mette Holm-NOK 010190-1234",
+        "METTE NOK 500",
+        "METTE NOK 8000 Aarhus",
+    ],
+)
+def test_a_surname_that_is_also_a_currency_is_hidden(text):
+    for _, out in _all_policies(text):
+        assert "NOK" not in out and "SEK" not in out, out
+
+
+@pytest.mark.parametrize("currency", ["SEK", "NOK", "GBP", "EUR"])
+def test_a_currency_after_a_whole_name_opens_its_amount(policy, currency):
+    assert _run(f"METTE HOLM-{currency} 500", policy) == "[PERSON_1]-[AMOUNT_1]"
+    assert _run(f"Mette Holm {currency} 1.500,50", policy) == "[PERSON_1] [AMOUNT_1]"
+
+
+def _never_a_person(texts, words, **given):
+    for make in (Policy.default, Policy.strict, Policy.identifiers):
+        p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=make(), **given)
+        outs = [p.pseudonymise(t).text for t in texts]
+        assert not words & {r.original for r in p.mapping.records()}, outs
+        yield outs
+
+
+def test_particles_alone_are_nobody():
+    texts = ["Hr. von Lund 12, 2100 København"]
+    list(_never_a_person(texts, {"von"}))
+    for name in ("af", "da", "de", "von"):
+        texts = [f"ejet {name} Quorndahl Allé 5", f"{name.title()} {name}."]
+        known = [f"Mette {name} Quorndahl"]
+        for outs in _never_a_person(texts, {name}, names=known):
+            assert outs[1] == texts[1]
+
+
+def test_a_street_named_after_a_person_is_an_address_after_a_town():
+    for make in (Policy.default, Policy.strict, Policy.identifiers):
+        p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=make())
+        out = p.pseudonymise("Nørregade 4, 8000 Aarhus Peter Bangs Vej 73").text
+        assert "PERSON" not in out and "Bangs" not in out, out
+
+
+@pytest.mark.parametrize("word", ["af", "da", "de", "den"])
+def test_a_word_of_the_sentence_stays_before_a_known_surname(policy, word):
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, policy=POLICIES[policy](), names=[f"Ib {word} Quorndahl"]
+    )
+    out = p.pseudonymise(f"skrevet {word} Quorndahl").text
+    assert out == f"skrevet {word} [PERSON_1]"
+
+
+def test_a_company_with_a_known_persons_surname_is_a_company():
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Mette von Quorndahl"])
+    assert "[PERSON_1] ApS" not in p.pseudonymise("von Quorndahl ApS").text
+
+
+def test_a_surname_two_people_share_stands_for_neither():
+    names = ["Mette von Quorndahl", "Ib von Quorndahl"]
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, names=names)
+    p.pseudonymise("hilsen von Quorndahl")
+    assert not set(names) & {r.original for r in p.mapping.records()}

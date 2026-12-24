@@ -54,6 +54,7 @@ from nyms.lexicon import (
     NOBODYS_NAMES,
     NOT_GIVEN_NAMES,
     ORGANISATION_ENDINGS,
+    PRONOUNS,
     ROLE_NOUNS,
     ROLE_SURNAMES,
     STATUS_WORDS,
@@ -391,6 +392,22 @@ def _initials_of(initials: list[str], given: list[str]) -> bool:
     return initials[0] == letters[0] and set(initials) <= set(letters)
 
 
+def _ends_a_name(amount: Span, text: str, names_at, others: Iterable[Span]) -> bool:
+    """Whether the names that run into *amount* end before it: it opens with its currency
+    and is an amount in full. "NOK 010190-1234" is a surname and a CPR number, and after a
+    single word "NOK 500" may be a surname and a number, so the name keeps it (nyms#179)."""
+    if not _AMOUNT_AFTER_NAME.match(text, amount.start):
+        return False
+    if any(o.entity_type != "AMOUNT" and o.overlaps(amount) for o in others):
+        return False
+    if amount.text[:3] not in ("NOK", "SEK"):
+        return True
+    return all(
+        len(text[n.start : amount.start].split()) > 1
+        for n in names_at(amount.start, amount.start + 1)
+    )
+
+
 def _end_names(found: list[Span], text: str) -> list[Span]:
     """*found* with the names ended where something else begins. The longer of two spans that
     overlap wins whole, and what the loser alone covered would stay in clear: here each keeps
@@ -452,7 +469,7 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
             rest[i] = replace(s, start=below, text=text[below : s.end], value=None)
         elif s.entity_type in ("CVR", "IBAN") and s.score >= WEAK_SCORE:
             cuts.append((s.start, s.start))
-        elif s.detector == "amount" and s.text[0].isalpha():
+        elif s.detector == "amount" and _ends_a_name(s, text, names_at, rest):
             cuts.append((s.start, s.start))
         elif s.detector == "dk_address":
             if below := _street_below_names(s, text, names_at):
@@ -649,7 +666,12 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
         Holm"): one that opens with a listed first name, or has two particles (nyms#179)."""
         post = _TOWN_WORD.search(s.text)
         at = s.start + post.end() if post else s.end
-        names = [o.start for o in full_names(at, s.end) if o.start >= at]
+        names = [
+            o.start
+            for o in full_names(at, s.end)
+            # "Peter Bangs Vej 73" is the next address
+            if o.start >= at and not _DK_ADDRESS.match(text, o.start)
+        ]
         if not names:
             return s
         kept = s.text[: min(names) - s.start].rstrip()
@@ -1372,8 +1394,15 @@ _LC = re.escape(_latin_letters("Ll"))
 #: Either half may open with an elided prefix (``O'Brien``, ``d'Angelo``, ``Holm-O'Brien``).
 #: "McDonald" and "MacLeod" have one too, a MacBook is none (nyms#114).
 _ELIDED = rf"(?:[ODLdl]['\u2019]|Mc(?=[{_UC}])(?!Donald['\u2019]?s(?![{_LC}])|Afee|Kinsey)|Mac(?=[{_UC}][{_LC}])(?!Book|Port|Mini|Pro|Studio))?"
+#: A currency and its number, not the start of a longer one (a CPR number, a phone number, a
+#: date) or of a postcode and town: Nok and Sek are surnames too.
+_AMOUNT_OPENING = (
+    rf"(?:DKK|EUR|USD|GBP|SEK|NOK|CHF)[ \t\xa0]?\d{{1,7}}(?:[.,]\d{{3}})*(?:[.,]\d{{1,2}})?"
+    rf"(?![\d]|[.,/-]\d|[ \t\xa0](?:\d|[{_UC}]))"
+)
+_AMOUNT_AFTER_NAME = re.compile(_AMOUNT_OPENING)
 #: A currency before its number is no half of one ("Holm-EUR 12,50", nyms#179).
-_NO_AMOUNT = r"(?!(?:DKK|EUR|USD|GBP|SEK|NOK|CHF)\s?\d)"
+_NO_AMOUNT = rf"(?!{_AMOUNT_OPENING})"
 _CAP_WORD = (
     rf"(?:{_ELIDED}[{_UC}][{_LC}]+(?:-{_ELIDED}[{_UC}][{_LC}]+)?"
     rf"|{_ELIDED}[{_UC}]{{2,}}(?:-{_NO_AMOUNT}{_ELIDED}[{_UC}]{{2,}})?)"
@@ -1412,14 +1441,45 @@ _PARTICLE = rf"(?:{_TWO_PARTICLES}|{_ONE_PARTICLE})"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
 _NAME_STEP = rf"{_NSEP}(?:{_PARTICLE}{_NSEP})?(?:{_CAP_WORD}|[{_UC}]\.)"
+#: Capitalised words that start or end a sequence which is not a person's name.
+NAME_STOPWORDS = frozenset(
+    w.casefold()
+    for w in (
+        "Den Det De Der Her Hvis Når Som Men Og Eller For Med Til Fra Ved Om På Af I Jeg Du Vi Han Hun Dette Denne Disse "
+        "Kære Hilsen Venlig Mvh Bilag Punkt Side Dato Emne Vedr Vedrørende Att Retten Byretten Landsretten Højesteret "
+        "Østre Vestre Sø Danmark Dansk Danske Danmarks København Københavns Aarhus Odense Aalborg Europa Europæiske Ministeriet "
+        "Styrelsen Kommune Kommunen Region Regionen Staten Folketinget Regeringen Domstolen Domstolene Nævnet Ankestyrelsen "
+        "The This That These Those In On At By For From With To Of And Or But If When Dear Regards Sincerely Best Kind Yours "
+        "Subject Re Date Page Attachment Section Article Court High Supreme District Appeal Appeals European Union United Kingdom "
+        "States America Denmark Danish English Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March "
+        "April June July August September October November December Mandag Tirsdag Onsdag Torsdag Fredag Lørdag Søndag "
+        "Januar Februar Marts Maj Juni Juli Oktober Jan Feb Mar Apr Jun Jul Aug Sep Sept Okt Oct Nov Dec "
+        "CPR CVR IBAN BIC SWIFT DKK EUR USD GBP SEK NOK NR Nr ApS IVS LLC Ltd PLC GmbH Google Microsoft Apple Claude Anthropic OpenAI ChatGPT"
+    ).split()
+)
+
+_NEVER_NAMES = (
+    "(?i:"
+    + "|".join(
+        re.escape(w)
+        for w in sorted(
+            NAME_STOPWORDS | NOT_NAMES | PRONOUNS | LABEL_HEADS | {"navn", "name"},
+            key=len,
+            reverse=True,
+        )
+    )
+    + ")"
+)
 #: Three steps; four where the third has two particles ("Peter Holm Jensen van der Vexholt
 #: Krone"): these are one surname, and the word after it stayed in clear (nyms#179). That
-#: word ends its run on the line, or it may open the next name.
+#: word ends its run on the line, or it may open the next name, and is no word that is
+#: never a name ("Hr", "Navn", "Det").
 _LONG_NAME = (
     rf"(?=(?:{_NSEP}(?:{_CAP_WORD}|[{_UC}]\.)){{2}}{_NSEP}{_TWO_PARTICLES}{_NSEP}{_CAP_WORD}"
-    rf"{_HSPACE}{_CAP_WORD}(?!{_NSEP}(?:{_PARTICLE}{_NSEP})?[{_UC}]))"
+    rf"{_HSPACE}(?!{_NEVER_NAMES}(?![{_UC}{_LC}])){_CAP_WORD}"
+    rf"(?![{_UC}{_LC}\-]|{_NSEP}(?:{_PARTICLE}{_NSEP})?[{_UC}]))"
 )
-_NAME_TAIL = rf"(?:{_LONG_NAME}(?:{_NAME_STEP}){{4}}|(?:{_NAME_STEP}){{0,3}})"
+_NAME_TAIL = rf"(?:{_NAME_STEP}){{0,3}}"
 #: In capitals a word between two names looks like one of them ("ANNE HOLM OG PETER BERG",
 #: "FRA PETER BERG TIL METTE HOLM"). Where a name's tail stops at one of these it must stop at
 #: all of them, or the next name's tail swallows the first name of the third.
@@ -1764,24 +1824,6 @@ _SPACED_NAME = re.compile(
 _ORG_NAME = re.compile(
     rf"(?<![{_UC}{_LC}\-])(?P<name>{_CAP_WORD}(?:{_NSEP}(?:(?:&|og|and|{_ONE_PARTICLE}){_NSEP})?{_CAP_WORD}){{0,4}}{_NSEP}{_ORG_SUFFIX})(?![{_UC}{_LC}])"
 )
-
-#: Capitalised words that start or end a sequence which is not a person's name.
-NAME_STOPWORDS = frozenset(
-    w.casefold()
-    for w in (
-        "Den Det De Der Her Hvis Når Som Men Og Eller For Med Til Fra Ved Om På Af I Jeg Du Vi Han Hun Dette Denne Disse "
-        "Kære Hilsen Venlig Mvh Bilag Punkt Side Dato Emne Vedr Vedrørende Att Retten Byretten Landsretten Højesteret "
-        "Østre Vestre Sø Danmark Dansk Danske Danmarks København Københavns Aarhus Odense Aalborg Europa Europæiske Ministeriet "
-        "Styrelsen Kommune Kommunen Region Regionen Staten Folketinget Regeringen Domstolen Domstolene Nævnet Ankestyrelsen "
-        "The This That These Those In On At By For From With To Of And Or But If When Dear Regards Sincerely Best Kind Yours "
-        "Subject Re Date Page Attachment Section Article Court High Supreme District Appeal Appeals European Union United Kingdom "
-        "States America Denmark Danish English Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March "
-        "April June July August September October November December Mandag Tirsdag Onsdag Torsdag Fredag Lørdag Søndag "
-        "Januar Februar Marts Maj Juni Juli Oktober Jan Feb Mar Apr Jun Jul Aug Sep Sept Okt Oct Nov Dec "
-        "CPR CVR IBAN BIC SWIFT DKK EUR USD GBP SEK NOK NR Nr ApS IVS LLC Ltd PLC GmbH Google Microsoft Apple Claude Anthropic OpenAI ChatGPT"
-    ).split()
-)
-
 
 #: Words of headings and form fields ("Medical Record Number", "Employment Contract"): a
 #: Title Case sequence starting or ending with one is a heading, not a person.
@@ -2736,6 +2778,9 @@ def _with_particles(
             phrase = fold_apostrophes(" ".join(m.group().split()).casefold())
             if m.group() == name:
                 whole[phrase] = name
+            # "skrevet af Holm", "de Holm": a word of the sentence as often as of the name
+            elif phrase.split()[:-1] in (["af"], ["da"], ["de"], ["den"]):
+                continue
             elif components.get(surname) == name:
                 out[phrase] = name
     return out | whole
@@ -2757,6 +2802,7 @@ def _particle_names(value_of: Mapping[str, str]) -> Detector:
         "PERSON",
         re.compile(
             rf"(?<![\w])(?P<name>(?i:{alt}))(?=(?:'s|\u2019s|s)?(?![{_UC}{_LC}]))"
+            rf"(?!{_HSPACE}{_ORG_SUFFIX}(?![{_UC}{_LC}]))"  # "von Lund ApS" is a company
         ),
         0.95,
         lambda m: (
@@ -2764,7 +2810,8 @@ def _particle_names(value_of: Mapping[str, str]) -> Detector:
             or bool(_ELIDED_WORD.match(m["name"].split()[-1]))
         ),
         "name",
-        value_of=lambda m: value_of[key(m)],
+        # "VON YILDIZ" for "von Y\u0131ld\u0131z": the pattern ignores case more widely
+        value_of=lambda m: value_of.get(key(m)),
     )
 
 
