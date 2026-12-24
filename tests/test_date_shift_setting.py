@@ -2,6 +2,7 @@
 another one raises instead of moving them back wrong. Synthetic text only."""
 
 import json
+import os
 import threading
 import warnings
 from concurrent.futures import ThreadPoolExecutor
@@ -21,11 +22,15 @@ WEEKS = Policy.default(actions={"DATE": "shift_weeks"})
 def project(tmp_path):
     """One project on disk; each call opens it anew, as another run would."""
 
-    def open_(policy=DAYS, key=b"k" * 32, **kwargs):
-        return Pseudonymiser("t", rootdir=tmp_path, key=key, policy=policy, **kwargs)
+    def open_(policy=DAYS, key=b"k" * 32, project="t", **kwargs):
+        return Pseudonymiser(
+            project, rootdir=tmp_path, key=key, policy=policy, **kwargs
+        )
+
+    open_.root = tmp_path
 
     open_.setting = lambda: next(tmp_path.rglob("date-shift.setting.json"), None)
-    open_.check = lambda: next(tmp_path.rglob("date-shift.check"))
+    open_.check = lambda: next(tmp_path.rglob("date-shift.check"), None)
     return open_
 
 
@@ -66,6 +71,12 @@ def test_one_object_whose_setting_changes_raises_too(project):
     p.max_shift_days = 200
     with pytest.raises(DeidentificationError, match="max_shift_days"):
         p.pseudonymise(TEXT)
+    p.max_shift_days, p.policy = 400, WEEKS
+    with pytest.raises(DeidentificationError, match="max_shift_days"):
+        p.pseudonymise(TEXT)
+    p.quasi_scope = "another"
+    p.pseudonymise(TEXT)
+    assert len(json.loads(project.setting().read_text("utf-8"))["scopes"]) == 2
 
 
 @pytest.fixture
@@ -104,10 +115,57 @@ def test_an_object_that_read_an_old_project_writes_the_setting_when_it_moves(
     assert project.setting() is not None
 
 
-def test_a_text_without_dates_is_read_under_any_setting(project):
-    project().pseudonymise(f"Rasmus Jensen ringede. {TEXT}")
-    back = project(WEEKS).reidentify("[PERSON_1] ringede.")
-    assert back.text == "Rasmus Jensen ringede."
+@pytest.mark.parametrize("day", ["", " den 3. marts", " 31.02.2023"])
+def test_a_text_where_no_date_moves_needs_no_setting(project, day):
+    """A day without a year, or one that is none, stays or is replaced; it never moves."""
+    project(WEEKS).pseudonymise(f"Rasmus Jensen ringede{day}.")
+    assert project.setting() is None
+    project(DAYS).pseudonymise(TEXT)
+    back = project(WEEKS).reidentify(f"[PERSON_1] ringede{day}.")
+    assert back.text == f"Rasmus Jensen ringede{day}."
+
+
+def test_reading_back_first_writes_nothing(project):
+    project(WEEKS).reidentify("Et svar fra 3. marts 2023.")
+    assert project.check() is None and project.setting() is None
+    out = project(DAYS).pseudonymise(TEXT).text
+    with pytest.raises(DeidentificationError, match="max_shift_days"):
+        project(WEEKS).reidentify(out)
+
+
+def test_a_warning_does_not_let_the_object_move_dates_with_that_setting(old_project):
+    project, out = old_project
+    project(DAYS).pseudonymise(TEXT)
+    p = project(WEEKS)
+    with pytest.warns(DateSettingWarning):
+        p.reidentify(out)
+    with pytest.raises(DeidentificationError, match="max_shift_days"):
+        p.pseudonymise(TEXT)
+
+
+def test_a_project_that_cannot_be_written_still_moves_as_before(project):
+    out = project().pseudonymise(TEXT).text
+    folder = project.setting().parent
+    folder.chmod(0o500)
+    try:
+        if os.access(folder, os.W_OK):
+            pytest.skip("this user writes anywhere")
+        assert project().pseudonymise(TEXT).text == out
+    finally:
+        folder.chmod(0o700)
+
+
+def test_a_known_setting_takes_no_lock(project):
+    out = project().pseudonymise(TEXT).text
+    p = project()
+    p.mapping._lock = None  # entering it would raise
+    assert p.reidentify(out).text == TEXT
+    assert p._date_offset("shift") == project()._date_offset("shift")
+
+
+def test_a_setting_that_moves_dates_by_the_same_days_is_no_other_one(project):
+    out = project(WEEKS, max_shift_days=400).pseudonymise(TEXT).text
+    assert project(WEEKS, max_shift_days=402).reidentify(out).text == TEXT
 
 
 def test_two_first_moves_at_the_same_time_keep_one_setting(project, monkeypatch):
@@ -157,18 +215,14 @@ def test_a_setting_that_allows_no_move_is_not_kept(project):
     assert project().reidentify(out).text == TEXT
 
 
-def test_a_whole_number_written_with_a_point_is_another_setting(project):
-    project(max_shift_days=400).pseudonymise(TEXT)
-    with pytest.raises(DeidentificationError, match="max_shift_days=400.0"):
-        project(max_shift_days=400.0).pseudonymise(TEXT)
-
-
 @pytest.mark.parametrize(
     "damaged",
-    ["", "{", "[]", "{}", '{"moved_before": false, "scopes": {"a": ["shift"]}}'],
+    ["", "{", "[]", "{}", '["shift"]', '["shift", "400"]', '["shift", 0]', "null"],
 )
 def test_a_damaged_setting_file_raises(project, damaged):
     project().pseudonymise(TEXT)
+    if damaged[2:3].isalpha() or damaged == "null":  # what it holds for the one scope
+        damaged = project.setting().read_text("utf-8").replace('["shift", 400]', damaged)
     project.setting().write_text(damaged, "utf-8")
     with pytest.raises(DeidentificationError, match="date-shift.setting.json"):
         project().pseudonymise(TEXT)
@@ -184,8 +238,14 @@ def test_each_scope_has_its_own_setting(project):
         assert open_().reidentify(outs[scope]).text == TEXT
     with pytest.raises(DeidentificationError, match="max_shift_days"):
         project(DAYS, quasi_scope="matter-b").pseudonymise(TEXT)
+    # the name of a scope may say whose case it is: it cannot be guessed without the key
     kept = project.setting().read_text("utf-8")
-    assert "matter" not in kept  # the name of a scope may say whose case it is
+    assert "matter" not in kept
+    elsewhere = project(key=b"q" * 32, project="other", quasi_scope="matter-a")
+    elsewhere.pseudonymise(TEXT)
+    files = {f for f in project.root.rglob("date-shift.setting.json")}
+    scopes = [set(json.loads(f.read_text("utf-8"))["scopes"]) for f in files]
+    assert len(scopes) == 2 and not set.intersection(*scopes)
     assert sorted(json.loads(kept)["scopes"].values()) == [
         ["shift", 400],
         ["shift_weeks", 400],
