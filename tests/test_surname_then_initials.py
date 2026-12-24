@@ -1,0 +1,68 @@
+"""A surname before its initials ("Holm, M."), and a declared name that is also a label word
+at every place overlaps are resolved (nyms#91). Synthetic text, invented names."""
+
+import pytest
+
+from nyms import Policy, Pseudonymiser
+from nyms.spans import Span
+
+
+def _run(*texts, names=("Mette Karen Holm",), policy=Policy.default, **kwargs):
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, names=list(names), policy=policy(), **kwargs
+    )
+    return [p.pseudonymise(text).text for text in texts]
+
+
+@pytest.mark.parametrize("policy", [Policy.default, Policy.strict])
+@pytest.mark.parametrize(
+    ("text", "out"),
+    [
+        ("Holm, M. ringede.", "[PERSON_1] ringede."),
+        ("jf. Holm, M. K. (2020).", "jf. [PERSON_1] (2020)."),
+        ("jf. Holm, M.K., side 4.", "jf. [PERSON_1], side 4."),
+        ("jf. Holm, K.", "jf. [PERSON_1], K."),  # someone else's initial, or none
+        ("jf. Holm, M. P. nu.", "jf. [PERSON_1], M. P. nu."),
+        ("Holm, MK. og flere", "[PERSON_1], MK. og flere"),
+        ("Holm, m. kaffe", "[PERSON_1], m. kaffe"),  # "med"
+        ("Holm,\nM. K.", "[PERSON_1],\nM. K."),
+    ],
+)
+def test_the_initials_after_a_known_surname_go_with_it(policy, text, out):
+    assert _run(text, policy=policy) == [out]
+
+
+@pytest.mark.parametrize(
+    "text", ["Holm, M. Quorndahl og Lund", "Holm, M. von Quorndahl og Lund"]
+)
+def test_the_initial_of_the_next_name_of_a_list_is_that_ones(text):
+    assert _run(text) == ["[PERSON_1], [PERSON_2] og Lund"]
+
+
+@pytest.mark.parametrize("text", ["Holm, M. ringede.", "M. Holm ringede."])
+def test_the_initials_of_a_person_of_an_earlier_text(text):
+    _, out = _run("Mette Holm kom.", text, names=())
+    assert out == "[PERSON_1] ringede."
+
+
+@pytest.mark.parametrize("second_stage", [False, True])
+def test_a_declared_surname_that_is_a_label_word_is_never_stripped(second_stage):
+    """What a stronger reading leaves of a declared name is a name, whatever the lists say
+    of its words; of any other name it is a label, in clear."""
+
+    def sure(text):
+        return [Span(0, 13, "ADDRESS", "Nyvej ved Kim", 1.0, "sure")]
+
+    def model(text):
+        return [Span(10, 17, "PERSON", "Kim Ceo", 0.9, "model")]
+
+    text = "Nyvej ved Kim Ceo ringede."
+    given = {"detectors": [sure, model]}
+    if second_stage:
+        given = {"detectors": [], "post_detectors": [sure, model]}
+    for names, hidden in ((["Lone Ceo"], True), (["Lone Ceo", "Bo Ceo"], True), ([], False)):
+        p = Pseudonymiser("t", store={}, key=b"k" * 32, names=names, **given)
+        out = p.pseudonymise(text).text
+        assert ("Ceo" not in out) == hidden, (names, out)
+        if not second_stage:
+            assert ("Ceo" in {s.text for s in p.detect(text)}) == hidden
