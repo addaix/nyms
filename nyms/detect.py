@@ -395,13 +395,16 @@ def _initials_of(initials: list[str], given: list[str]) -> bool:
 def _ends_a_name(amount: Span, text: str, names_at, others: Iterable[Span]) -> bool:
     """Whether the names that run into *amount* end before it: it opens with its currency
     and is an amount in full. "NOK 010190-1234" is a surname and a CPR number, and after a
-    single word "NOK 500" may be a surname and a number, so the name keeps it (nyms#179)."""
+    single word, or before one or two digits, "NOK" may be a surname, so the name keeps it
+    (nyms#179)."""
     if not _AMOUNT_AFTER_NAME.match(text, amount.start):
         return False
     if any(o.entity_type != "AMOUNT" and o.overlaps(amount) for o in others):
         return False
     if amount.text[:3] not in ("NOK", "SEK"):
         return True
+    if sum(c.isdigit() for c in amount.text) < 3:  # "Mette Holm Nok 12 \u00e5r"
+        return False
     return all(
         len(text[n.start : amount.start].split()) > 1
         for n in names_at(amount.start, amount.start + 1)
@@ -1398,11 +1401,13 @@ _ELIDED = rf"(?:[ODLdl]['\u2019]|Mc(?=[{_UC}])(?!Donald['\u2019]?s(?![{_LC}])|Af
 #: date) or of a postcode and town: Nok and Sek are surnames too.
 _AMOUNT_OPENING = (
     rf"(?:DKK|EUR|USD|GBP|SEK|NOK|CHF)[ \t\xa0]?\d{{1,7}}(?:[.,]\d{{3}})*(?:[.,]\d{{1,2}})?"
-    rf"(?![\d]|[.,/-]\d|[ \t\xa0](?:\d|[{_UC}]))"
+    rf"(?![\d]|[.,/:-]\d|[ \t\xa0](?:\d|[{_UC}])|,[ \t\xa0]\d{{4}}(?!\d)"
+    r"|\.?[ \t\xa0](?i:jan|feb|mar|apr|maj|may|jun|jul|aug|sep|okt|oct|nov|dec))"
 )
 _AMOUNT_AFTER_NAME = re.compile(_AMOUNT_OPENING)
-#: A currency before its number is no half of one ("Holm-EUR 12,50", nyms#179).
-_NO_AMOUNT = rf"(?!{_AMOUNT_OPENING})"
+#: A currency before its number is no half of one ("Holm-EUR 12,50", nyms#179). Nok and Sek
+#: may be: :func:`_ends_a_name` decides.
+_NO_AMOUNT = rf"(?!(?!NOK|SEK){_AMOUNT_OPENING})"
 _CAP_WORD = (
     rf"(?:{_ELIDED}[{_UC}][{_LC}]+(?:-{_ELIDED}[{_UC}][{_LC}]+)?"
     rf"|{_ELIDED}[{_UC}]{{2,}}(?:-{_NO_AMOUNT}{_ELIDED}[{_UC}]{{2,}})?)"
@@ -1527,6 +1532,13 @@ _DK_ADDRESS = re.compile(
     rf"(?<![{_UC}{_LC}])(?P<street>{_DK_STREET})\s(?P<number>\d{{1,4}}[A-Za-z]?)"
     rf"(?!\d|[./-]\d{{1,2}}[./-]\d{{2}}){_DK_FLOOR}"
     rf"(?P<post>,?\s{_DK_POSTCODE_CITY})?(?![{_LC}])"
+)
+#: Towns that may stand between a postcode and a name of two particles. A short list: after
+#: a word that is not on it the name keeps that word ("Zorb" in "4412 Zorb Dahl van der Holm").
+_LARGE_TOWN = (
+    r"(?:København|Frederiksberg|Aarhus|Århus|Odense|Aalborg|Ålborg|Esbjerg|Randers|Horsens"
+    r"|Vejle|Roskilde|Herning|Silkeborg|Helsingør|Næstved|Fredericia|Køge|Holstebro"
+    r"|Slagelse|Hillerød|Sønderborg|Svendborg|Hjørring)"
 )
 #: Up to the line break inside a town ("8800 Viborg\\n").
 _TOWN_BELOW = re.compile(rf"\d{{4}}\s{_CAP_WORD}(?:{_HSPACE}{_CAP_WORD})?{_HSPACE}?\n")
@@ -1725,8 +1737,15 @@ _TITLE_SEP = (
 #: name is the one after the second title, but "Fru Klager-Quorndal" and "Hr. Dommer kom"
 #: are surnames.
 _NOT_A_TITLE = rf"(?!{_TITLES}(?:(?<=\.)|{_TITLE_SEP}[{_UC}]))"
+_ORG_SUFFIX = r"(?:ApS|A/S|I/S|IVS|K/S|P/S|Ltd\.?|Limited|Inc\.?|LLC|LLP|PLC|GmbH|AG|SA|S\.A\.|BV|B\.V\.|AB|AS|ASA|Oy|Oyj|Corp\.?|Co\.|Holding|Fonden|Foundation)"
+#: "Hr. von Lund", not "Hr. von Lund ApS", which is a company.
+_TITLED_PARTICLES = (
+    rf"(?:{_TWO_PARTICLES}|v[ao]n){_HSPACE}"
+    rf"(?!{_CAP_WORD}(?:{_NSEP}{_CAP_WORD}){{0,3}}{_NSEP}(?:&{_NSEP}{_CAP_WORD}{_NSEP})?"
+    rf"{_ORG_SUFFIX}(?![{_UC}{_LC}]))"
+)
 _TITLE_NAME = re.compile(
-    rf"{_TITLES}{_TITLE_SEP}{_NOT_A_TITLE}(?P<name>(?:{_INITIALS}|(?:{_TWO_PARTICLES}|v[ao]n){_HSPACE})?{_CAP_WORD}{_NAME_TAIL})"
+    rf"{_TITLES}{_TITLE_SEP}{_NOT_A_TITLE}(?P<name>(?:{_INITIALS}|{_TITLED_PARTICLES})?{_CAP_WORD}{_NAME_TAIL})"
 )
 
 #: two to four capitalised words; ``first`` and ``rest`` split them for
@@ -1739,7 +1758,7 @@ _HEURISTIC_NAME = re.compile(
 #: :data:`_HEURISTIC_NAME` refuse the whole run (nyms#177).
 _TWO_PARTICLE_NAME = re.compile(
     # not from a town before it ("8000 Aarhus Zorb van der Holm", nyms#179)
-    rf"(?<![{_UC}{_LC}\-])(?:(?<=\d{{4}}\s){_CAP_WORD}{_HSPACE})?"
+    rf"(?<![{_UC}{_LC}\-])(?:(?<=\d{{4}}\s){_LARGE_TOWN}{_HSPACE})?"
     rf"(?P<name>(?:{_INITIALS}|{_CAP_WORD}){_NSEP}(?:{_CAP_WORD}{_NSEP})?"
     rf"{_TWO_PARTICLES}{_NSEP}{_CAP_WORD})(?![{_UC}{_LC}])"
 )
@@ -1806,8 +1825,6 @@ def is_joined_name(name: str) -> bool:
     m = _JOINED_NAME.fullmatch(name)
     return bool(m and _joined_name_validate(m))
 
-
-_ORG_SUFFIX = r"(?:ApS|A/S|I/S|IVS|K/S|P/S|Ltd\.?|Limited|Inc\.?|LLC|LLP|PLC|GmbH|AG|SA|S\.A\.|BV|B\.V\.|AB|AS|ASA|Oy|Oyj|Corp\.?|Co\.|Holding|Fonden|Foundation)"
 
 #: A name typed with a wide gap between two of its words ("Anne  Berg", "Anne Marie  Berg",
 #: "Anne  Berg Jensen"). The gap may be the edge of a table's column too, so
@@ -2802,7 +2819,7 @@ def _particle_names(value_of: Mapping[str, str]) -> Detector:
         "PERSON",
         re.compile(
             rf"(?<![\w])(?P<name>(?i:{alt}))(?=(?:'s|\u2019s|s)?(?![{_UC}{_LC}]))"
-            rf"(?!{_HSPACE}{_ORG_SUFFIX}(?![{_UC}{_LC}]))"  # "von Lund ApS" is a company
+            rf"(?!{_NSEP}{_ORG_SUFFIX}(?![{_UC}{_LC}]))"  # "von Lund ApS" is a company
         ),
         0.95,
         lambda m: (

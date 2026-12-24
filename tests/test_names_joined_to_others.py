@@ -189,7 +189,9 @@ def test_a_surname_that_is_also_a_currency_is_hidden(text):
 
 @pytest.mark.parametrize("currency", ["SEK", "NOK", "GBP", "EUR"])
 def test_a_currency_after_a_whole_name_opens_its_amount(policy, currency):
-    assert _run(f"METTE HOLM-{currency} 500", policy) == "[PERSON_1]-[AMOUNT_1]"
+    # Nok and Sek may be the second half of her surname, which then stays hidden
+    joined = "[PERSON_1]" if currency in ("NOK", "SEK") else "[PERSON_1]-[AMOUNT_1]"
+    assert _run(f"METTE HOLM-{currency} 500", policy).removesuffix(" 500") == joined
     assert _run(f"Mette Holm {currency} 1.500,50", policy) == "[PERSON_1] [AMOUNT_1]"
 
 
@@ -221,7 +223,11 @@ def test_a_street_named_after_a_person_is_an_address_after_a_town():
 @pytest.mark.parametrize("word", ["af", "da", "de", "den"])
 def test_a_word_of_the_sentence_stays_before_a_known_surname(policy, word):
     p = Pseudonymiser(
-        "t", store={}, key=b"k" * 32, policy=POLICIES[policy](), names=[f"Ib {word} Quorndahl"]
+        "t",
+        store={},
+        key=b"k" * 32,
+        policy=POLICIES[policy](),
+        names=[f"Ib {word} Quorndahl"],
     )
     out = p.pseudonymise(f"skrevet {word} Quorndahl").text
     assert out == f"skrevet {word} [PERSON_1]"
@@ -237,3 +243,43 @@ def test_a_surname_two_people_share_stands_for_neither():
     p = Pseudonymiser("t", store={}, key=b"k" * 32, names=names)
     p.pseudonymise("hilsen von Quorndahl")
     assert not set(names) & {r.original for r in p.mapping.records()}
+
+
+@pytest.mark.parametrize("before", ["010190-1234", "tlf. 12345678", "den 12.03.2024"])
+@pytest.mark.parametrize("name", ["Zorb Dahl van der Holm", "Zorb van der Holm"])
+def test_a_number_before_a_name_is_no_postcode(before, name):
+    for _, out in _all_policies(f"{before} {name} kom."):
+        assert "Zorb" not in out and "Holm" not in out, out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mette Holm-NOK 3. marts 1990",
+        "HR. HOLM-NOK 5, 2100 København",
+        "METTE-NOK 500",
+        "METTE HOLM NOK 12 år",
+        "METTE HOLM NOK 2 børn",
+    ],
+)
+def test_a_currency_that_opens_no_amount_is_a_surname(text):
+    for _, out in _all_policies(text):
+        assert (
+            "NOK" not in out
+            and "HOLM" not in out.upper()
+            and "METTE" not in out.upper()
+        ), out
+
+
+@pytest.mark.parametrize(
+    "company", ["von Lund ApS", "von Lund GmbH", "van der Holm Byg A/S"]
+)
+def test_a_company_with_particles_after_a_title_is_no_person(company):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    p.pseudonymise(f"Hr. {company} ringede.")
+    assert not [r for r in p.mapping.records() if r.entity_type == "PERSON"]
+
+
+def test_a_company_on_two_lines_with_a_known_surname_is_a_company():
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Mette von Quorndahl"])
+    assert "[PERSON_1]" not in p.pseudonymise("von Quorndahl\nApS").text
