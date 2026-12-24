@@ -23,6 +23,8 @@ def rt():
 @pytest.fixture(scope="module")
 def en_names(rt):
     p, _, issued = rt._pseudonymised("en", "keyed-names")
+    # a name of one word twice, whatever words the key gives the names of the letter
+    issued.append(p.mapping.add("PERSON", "Zerlinda Quorndahl", surrogate="Zodiac Zodiac"))
     names = [s for s in issued if not s.startswith("[")]
     return p, issued, names
 
