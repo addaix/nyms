@@ -567,9 +567,22 @@ def test_a_street_with_a_house_number_is_an_address(text):
         "4711 April Skov 1234 0001234567",
         "4711\tZorb Østergård 1234 0001234567",
         "4711 Zorb Jensen Skov 1234 0001234567",
+        "Lund 4712\tSkov 500 kr",
+        "Kunde 4711 Skov 1234 5678 9012 3456",
     ],
 )
 def test_words_that_are_no_person_after_four_digits_are_an_address(policy, text):
     out = _p(policy).pseudonymise(text).text
     assert "[ADDRESS_1]" in out, out
     assert not [w for w in ("April", "Skov", "Zorb", "Østergård") if w in out], out
+
+
+@pytest.mark.parametrize("name", ["Lund", "Holm", "Lindholm", "Østergård"])
+@pytest.mark.parametrize("sep", [" ", "\t"])
+@pytest.mark.parametrize("value", ["45 23 45 67 89", "12@example.dk", "12 34 56 78 90"])
+def test_a_town_stays_with_its_postcode_where_no_address_stands(name, sep, value):
+    text = f"Kunde 4711{sep}{name} {value}"
+    p = _p(Policy.strict())
+    out = p.pseudonymise(text).text
+    assert out.startswith("Kunde [POSTCODE_CITY_1]") and name not in out, out
+    assert p.reidentify(out).text == text

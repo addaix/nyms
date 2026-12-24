@@ -678,11 +678,22 @@ def towns_beside_no_name(
     kept = _touching(
         [s for s in spans if s.entity_type in ("ADDRESS", "ORG") and not replaced(s)]
     )
+    acting = _touching([s for s in spans if replaced(s)])
+    starts = {s.end + 1 for s in cut}
+
+    def stands(s: Span) -> bool:
+        """Whether no better reading takes the place of the address *s* ("Lund 500 kr")."""
+        return s.entity_type == "PERSON" or not any(
+            default_priority(o) < default_priority(s) for o in acting(s.start, s.end)
+        )
+
     begins = {
         s.start
         for s in spans
-        if s.entity_type in ("PERSON", "ADDRESS")
+        if s.start in starts
+        and s.entity_type in ("PERSON", "ADDRESS")
         and replaced(s)
+        and stands(s)
         and not any(o.contains(s) and o.length > s.length for o in kept(s.start, s.end))
     }
     whole = {
@@ -1868,18 +1879,18 @@ def _number_goes_on(m: re.Match) -> bool:
     )
 
 
-def _is_postcode_of_name(m: re.Match, before: re.Match, words: list[str]) -> bool:
-    """Whether the word *before* the address *m* is four digits that are read with its *words*
-    as a postcode and a town ("4711 Lund 500 kr"): only then are the words still covered when
-    they are no street. Not the year of a date, nor digits in a column of their own, nor words
-    that open with one that starts no name, nor two words before an account's number."""
+def _is_postcode_of_name(m: re.Match, before: re.Match) -> bool:
+    """Whether the word *before* the address *m* is four digits that are read with what follows
+    as a postcode and a town ("4711 Jensen Lund 500 kr"): only then are the words still covered
+    when they are no street. Not the year of a date or a house number ("Lund 4712"), and not
+    before the number of an account."""
+    if not before[1].isdigit() or before.end() - before.end(1) != 1:
+        return False
+    above = before.string[: before.start(1)]
     return (
-        before[1].isdigit()
-        and before.end() - before.end(1) == 1
-        and not before[0].endswith("\t")
-        and not _DATE_BEFORE_YEAR.search(before.string[: before.start(1)])
-        and not any(w.casefold() in NAME_STOPWORDS for w in words[:-1])
-        and (len(words) == 1 or not _LONG_NUMBER.match(m.string, m.start("number")))
+        not _DATE_BEFORE_YEAR.search(above)
+        and not _STREET_OR_SURNAME.search(above.rstrip(" \t"))
+        and not _LONG_NUMBER.match(m.string, m.start("number"))
     )
 
 
@@ -1898,7 +1909,7 @@ def _is_name_and_value(m: re.Match, words: list[str]) -> bool:
 
     before = _WORD_BEFORE_STREET.search(m.string[max(0, m.start() - 40) : m.start()])
     after = before is not None and (
-        is_first_name(before[1]) or _is_postcode_of_name(m, before, words)
+        is_first_name(before[1]) or _is_postcode_of_name(m, before)
     )
     if "\n" in m["street"]:  # the line below may open with a street
         return False
