@@ -114,8 +114,7 @@ def score_message(msg: dict, spans: list[tuple[int, int, str, str]]) -> dict:
         g
         for g in gold
         if not any(
-            o[0] <= g[0] and g[1] <= o[1] and (o[0], o[1]) != (g[0], g[1])
-            for o in gold
+            o[0] <= g[0] and g[1] <= o[1] and (o[0], o[1]) != (g[0], g[1]) for o in gold
         )
     ]
     rows = []
