@@ -148,6 +148,14 @@ def _check_as_type(as_type: str | None, texts: Sequence[str]) -> None:
             )
 
 
+def _tokens_in(p, value: str) -> list:
+    """The tokens in *value*: those the project issued, whatever their form (the words of
+    ``keyed-words`` have no shape), and what has the shape of one."""
+    from nyms.taxonomy import SURROGATE_TYPE
+
+    return [s for d in p._known() if d.entity_type == SURROGATE_TYPE for s in d(value)]
+
+
 def _run_typed(texts: Sequence[str], project: str, *, learn: bool, as_type: str):
     """Each text as one declared entity: its surrogate, no detection (surrounding spaces dropped).
 
@@ -164,9 +172,10 @@ def _run_typed(texts: Sequence[str], project: str, *, learn: bool, as_type: str)
             out = []
             for t in texts:
                 value = normalise_text(t).strip()
-                if not value or q.token_re.fullmatch(value):
+                tokens = _tokens_in(q, value)
+                if not value or any(s.text == value for s in tokens):
                     out.append(t)
-                elif q.token_re.search(value):
+                elif tokens:
                     raise DeidentificationError(
                         f"project {project!r}: a typed value holds a token of the project among other text"
                     )

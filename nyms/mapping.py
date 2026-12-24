@@ -513,7 +513,7 @@ class MappingStore:
             self._reload()
             for surrogate, d in records.items():
                 rec = Record.from_dict(d)
-                held = self._by_value.get((rec.entity_type, rec.normalised))
+                held = self._held(rec.entity_type, rec.original)
                 if held is not None and held != surrogate:
                     return False
                 if surrogate in self._damaged or (

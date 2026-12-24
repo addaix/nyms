@@ -82,8 +82,8 @@ def _pseudonymiser(
     """A pseudonymiser from the project's settings (:mod:`nyms.settings`), arguments winning."""
     from nyms.settings import pseudonymiser
 
-    if policy is not None and policy not in POLICIES:
-        raise ValueError(f"unknown policy {policy!r}; one of {sorted(POLICIES)}")
+    if policy is not None:
+        _policy(policy)
     if strategy is not None and strategy not in STRATEGIES:
         raise ValueError(f"unknown strategy {strategy!r}; one of {STRATEGIES}")
     name_list = _split(names)
@@ -99,6 +99,13 @@ def _pseudonymiser(
     if alias_pairs:
         p.mapping.strategy = Aliases(alias_pairs, fallback=p.mapping.strategy)
     return p
+
+
+def _policy(name: str) -> Policy:
+    """The policy preset *name*; ``ValueError`` naming the presets when there is none."""
+    if name not in POLICIES:
+        raise ValueError(f"unknown policy {name!r}; one of {sorted(POLICIES)}")
+    return POLICIES[name]()
 
 
 def _emit(text: str, out: str | None) -> dict:
@@ -206,7 +213,7 @@ def detect(
     text: str = "", *, path: str = "", names: str = "", policy: str = "default"
 ) -> list[dict]:
     """The spans the deterministic pass finds, with the policy's decision for each. Nothing is stored."""
-    pol = POLICIES[policy]()
+    pol = _policy(policy)
     p = Pseudonymiser("detect-only", store={}, policy=pol, names=_split(names))
     return [
         {**s.to_dict(), "action": _action(pol, s)} for s in p.detect(_read(text, path))

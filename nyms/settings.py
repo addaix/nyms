@@ -114,6 +114,7 @@ def pseudonymiser(project: str = "default", **overrides):
     """
     from nyms.core import Pseudonymiser
     from nyms.detection import detection_detectors
+    from nyms.keys import resolve_key
     from nyms.tools import POLICIES
 
     store = overrides.pop("store", None)
@@ -137,15 +138,15 @@ def pseudonymiser(project: str = "default", **overrides):
         gliner_model=s["gliner_model"],
         ollama_url=s["ollama_url"],
     )
-    p = Pseudonymiser(
+    return Pseudonymiser(
         project,
         detectors=detectors,
         post_detectors=post,
         policy=policy,
+        # from the start: a model detector is told the shape of this strategy's tokens
+        strategy=make_strategy(s["strategy"], lambda: resolve_key(project)),
         names=names,
         store=store,
         rootdir=rootdir,
         encrypt=bool(s["encrypt"]),
     )
-    p.mapping.strategy = make_strategy(s["strategy"], lambda: p.key)
-    return p

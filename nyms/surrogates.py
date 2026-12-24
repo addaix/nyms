@@ -225,7 +225,10 @@ def _render(template: str, entity_type: str, words: Sequence[str]) -> str:
 
 @dataclass
 class KeyedWords:
-    """Keyed hash (HMAC-SHA-256) rendered as readable words. Deterministic under one key."""
+    """Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.
+    Deterministic under one key: every spelling of a value ("HANS JENSEN" and "Hans Jensen",
+    "010190 1234" and "010190-1234") gives the same words on any machine that has it, whichever
+    it meets first."""
 
     key: bytes
     n_words: int = 2
@@ -236,7 +239,9 @@ class KeyedWords:
     default_template: str = DEFAULT_WORD_TEMPLATE
 
     def __call__(self, entity_type: str, value: str, *, vault: Vault) -> str:
-        digest = keyed_digest(self.key, entity_type, value)
+        from nyms.mapping import normalise  # mapping imports this module
+
+        digest = keyed_digest(self.key, entity_type, normalise(entity_type, value))
         template = self.templates.get(entity_type, self.default_template)
         n = self.n_words
         while True:
@@ -340,6 +345,11 @@ class Aliases:
         self._lookup = {
             " ".join(k.casefold().split()): v for k, v in self.aliases.items()
         }
+
+    @property
+    def token_re(self) -> re.Pattern:
+        """The shape of the tokens *fallback* issues (its ``AttributeError`` if it has none)."""
+        return self.fallback.token_re
 
     def __call__(self, entity_type: str, value: str, *, vault: Vault) -> str:
         return self._lookup.get(" ".join(value.casefold().split())) or self.fallback(
