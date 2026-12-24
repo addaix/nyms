@@ -500,19 +500,43 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
     return rest + ended
 
 
+def without_cut_names(spans: list[Span]) -> list[Span]:
+    """*spans* without a surname and the initials after it ("Holm, M.") that another span
+    runs into: in "Bo Holm, M. ringede" the surname is Bo's. The surname alone, read as
+    well, is still among them."""
+    widened = [
+        s
+        for s in spans
+        if s.entity_type == "PERSON" and s.value and _TURNED.match(s.text)
+    ]
+    if not widened:
+        return spans
+    near = _touching(spans)
+    cut = {
+        id(w)
+        for w in widened
+        if any(o.start < w.start for o in near(w.start, w.start + 1))
+    }
+    return [s for s in spans if id(s) not in cut]
+
+
 def _with_initials(span: Span, text: str) -> Span | None:
-    """The surname of the one person who has it, with the initials before it when they are
-    that person's: "M. Holm" is Mette Holm where "M." alone would stay in clear."""
+    """The surname of the one person who has it, with the initials beside it when they are
+    that person's: "M. Holm" and "Holm, M." are Mette Holm, where "M." alone would stay in
+    clear."""
     if not span.value or " " in span.text or " " not in span.value:
         return None
     before = _INITIALS_BEFORE.search(text, max(0, span.start - 9), span.start)
-    if not before or not fold_apostrophes(span.value).casefold().endswith(
+    after = None if before else _INITIALS_AFTER.match(text, span.end)
+    if not (before or after) or not fold_apostrophes(span.value).casefold().endswith(
         fold_apostrophes(span.text).casefold()
     ):
         return None
     given = [w for w in re.split(r"[\s\-]+", span.value.casefold())[:-1] if w]
-    if not _initials_of(re.findall(r"\w", before[0].casefold()), given):
+    if not _initials_of(re.findall(r"\w", (before or after)[0].casefold()), given):
         return None
+    if after:
+        return replace(span, end=after.end(), text=text[span.start : after.end()])
     if _LETTERED.search(text, max(0, before.start() - 12), before.start()):
         return None  # "bilag A. Holm ringede"
     return replace(span, start=before.start(), text=text[before.start() : span.end])
@@ -2016,6 +2040,14 @@ _LETTERED = re.compile(
 #: The initials that end where a surname starts.
 _INITIALS_BEFORE = re.compile(rf"(?<![\w.\-'\u2019])(?:[{_UC}]\.{_HSPACE}?){{1,3}}\Z")
 
+
+#: The initials after a surname that a comma turned round ("Holm, M. K."), not those of the
+#: next name of a list ("Holm, M. Jensen").
+_INITIALS_AFTER = re.compile(
+    rf",{_HSPACE}[{_UC}]\.(?:{_HSPACE}?[{_UC}]\.){{0,2}}(?!{_HSPACE}?-?(?:{_PARTICLE}{_HSPACE})?[{_UC}])(?!\w)"
+)
+
+_TURNED = re.compile(rf"[^\s,]+,{_HSPACE}[{_UC}]\.")
 
 #: Initials that stand apart from the word after them: a line break, a wide gap or a
 #: zero-width space between.
