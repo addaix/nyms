@@ -57,6 +57,52 @@ def test_a_token_among_other_text_is_refused(env, strategy):
     assert table(p) == before
 
 
+@pytest.mark.parametrize("ending", ["s", "'s", "\u2019s", "'"])
+def test_a_token_in_the_genitive_is_that_token(env, ending):
+    from nyms.text import pseudonymise_text, table
+
+    p = _project("genitive", strategy="keyed-words")
+    token = pseudonymise_text("Marta Quorndahl", project=p, as_type="PERSON")
+    given = token + ending
+    assert pseudonymise_text(given, project=p, as_type="PERSON") == given
+    assert set(table(p).values()) == {"Marta Quorndahl"}
+
+
+@pytest.mark.parametrize("strategy", STRATEGIES)
+@pytest.mark.parametrize("around", ["x{}", "{}x", "mail:{}", "Zorb {} Vexholt"])
+def test_a_token_joined_to_other_text_is_refused(env, strategy, around):
+    from nyms.text import pseudonymise_text
+
+    p = _project("joined", strategy=strategy)
+    token = pseudonymise_text("zorb@example.org", project=p, as_type="EMAIL")
+    with pytest.raises(DeidentificationError, match="token"):
+        pseudonymise_text(around.format(token), project=p, as_type="EMAIL")
+
+
+def test_a_token_of_an_earlier_value_of_the_same_dry_run_is_known(env):
+    from nyms.text import pseudonymise_texts, table
+
+    p = _project("dry-run", strategy="keyed-words")
+    given = {"project": p, "as_type": "PERSON", "learn": False}
+    (token,) = pseudonymise_texts(["Marta Quorndahl"], **given)
+    assert pseudonymise_texts(["Marta Quorndahl", token], **given) == [token, token]
+    assert not table(p)
+
+
+def test_a_column_of_names_does_not_compile_the_detectors_for_each(env, monkeypatch):
+    from nyms.core import Pseudonymiser
+    from nyms.text import pseudonymise_texts
+
+    calls = []
+    known = Pseudonymiser._known
+    monkeypatch.setattr(
+        Pseudonymiser, "_known", lambda self: calls.append(1) or known(self)
+    )
+    names = [f"Zorb Quorndahl{'abcdefghij'[i]}" for i in range(10)]
+    out = pseudonymise_texts(names, project=_project("column"), as_type="PERSON")
+    assert len(set(out)) == 10 and len(calls) <= 1
+
+
 def test_a_token_issued_without_learning_is_no_token_of_the_project(env):
     from nyms.text import pseudonymise_text, table
 
@@ -143,6 +189,15 @@ def test_a_record_in_the_curly_spelling_merges_where_both_are_held():
     # a third token for a name that has one is still refused
     assert not held.merge(record("[PERSON_3]", "Rose O\u2019Quorn"))
     assert not held.merge(record("[PERSON_3]", "Rose O'Quorn"))
+
+
+def test_a_token_that_stands_for_another_value_is_never_overwritten():
+    held = MappingStore({}, strategy=Counter())
+    held.add("PERSON", "Hans Jensen", surrogate="[PERSON_1]")
+    other = MappingStore({}, strategy=Counter())
+    other.add("PERSON", "Marta Quorndahl", surrogate="[PERSON_1]")
+    assert not held.merge(dict(other._store))
+    assert held.original("[PERSON_1]") == "Hans Jensen"
 
 
 def test_an_unknown_policy_is_named_with_the_ones_there_are():

@@ -126,6 +126,9 @@ def _guard(project: str, call):
     raise DeidentificationError(failure)
 
 
+#: What a genitive adds to a name or a token.
+_GENITIVE_END = re.compile(r"['\u2019]?s$|['\u2019]$", re.IGNORECASE)
+
 #: The longest value a typed hint accepts: a name, a handle, an address, not a paragraph.
 MAX_TYPED_VALUE_CHARS = 200
 
@@ -148,12 +151,14 @@ def _check_as_type(as_type: str | None, texts: Sequence[str]) -> None:
             )
 
 
-def _tokens_in(p, value: str) -> list:
+def _tokens_in(p, value: str) -> list[str]:
     """The tokens in *value*: those the project issued, whatever their form (the words of
-    ``keyed-words`` have no shape), and what has the shape of one."""
-    from nyms.taxonomy import SURROGATE_TYPE
+    ``keyed-words`` have no shape), and what has the shape of one. Looked up, not searched
+    for with the project's detectors: those are compiled anew after every new record."""
+    from nyms.detect import HASH_TOKEN_RE
 
-    return [s for d in p._known() if d.entity_type == SURROGATE_TYPE for s in d(value)]
+    shaped = [m[0] for rx in (p.token_re, HASH_TOKEN_RE) for m in rx.finditer(value)]
+    return shaped + p.mapping.issued_in(value)
 
 
 def _run_typed(texts: Sequence[str], project: str, *, learn: bool, as_type: str):
@@ -173,7 +178,12 @@ def _run_typed(texts: Sequence[str], project: str, *, learn: bool, as_type: str)
             for t in texts:
                 value = normalise_text(t).strip()
                 tokens = _tokens_in(q, value)
-                if not value or any(s.text == value for s in tokens):
+                # a genitive written after a token is the token's own ("Alder Brooks")
+                if (
+                    not value
+                    or _GENITIVE_END.sub("", value) in tokens
+                    or value in tokens
+                ):
                     out.append(t)
                 elif tokens:
                     raise DeidentificationError(
