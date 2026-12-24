@@ -1,0 +1,1822 @@
+[
+ {
+  "id": "da001",
+  "channel": "email",
+  "lang": "da",
+  "text": "Kære Solvej Kvistholm\n\nTak for din henvendelse af 12. marts. Vi har registreret dit nye nummer, 28 44 91 07, og sender kontrakten til solvej.kvistholm@example.org i løbet af ugen.\n\nMed venlig hilsen\nAsger Lyngdrup\nNordlysets Boligforening",
+  "sensitive": [
+   {
+    "text": "Solvej Kvistholm",
+    "type": "PERSON"
+   },
+   {
+    "text": "28 44 91 07",
+    "type": "PHONE"
+   },
+   {
+    "text": "solvej.kvistholm@example.org",
+    "type": "EMAIL"
+   },
+   {
+    "text": "Asger Lyngdrup",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "12. marts",
+   "Nordlysets Boligforening"
+  ]
+ },
+ {
+  "id": "da002",
+  "channel": "email",
+  "lang": "da",
+  "text": "Hej Åse,\n\nJeg har talt med Pernilles bror, og han kan hente nøglerne på torsdag. Han hedder Bjørn Ravnsgård og kører en grå varevogn.\n\nHilsen\nRegitze",
+  "sensitive": [
+   {
+    "text": "Åse",
+    "type": "PERSON"
+   },
+   {
+    "text": "Pernille",
+    "type": "PERSON"
+   },
+   {
+    "text": "Bjørn Ravnsgård",
+    "type": "PERSON"
+   },
+   {
+    "text": "Regitze",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "torsdag"
+  ]
+ },
+ {
+  "id": "da003",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Hej mor, jeg er forsinket. Kan du hente Storm i børnehaven? Kh Liva",
+  "sensitive": [
+   {
+    "text": "Storm",
+    "type": "PERSON"
+   },
+   {
+    "text": "Liva",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da004",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Gorm siger at vi mødes kl 18 ved hallen, husk shorts",
+  "sensitive": [
+   {
+    "text": "Gorm",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da005",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Er der nogen der har jeppes nummer? han svarer ikke på messenger",
+  "sensitive": [
+   {
+    "text": "jeppe",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da006",
+  "channel": "slack",
+  "lang": "da",
+  "text": "@channel Rikke Sønderskov overtager vagten fra kl. 14, så skriv til hende hvis Grafana bliver rød igen",
+  "sensitive": [
+   {
+    "text": "Rikke Sønderskov",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Grafana"
+  ]
+ },
+ {
+  "id": "da007",
+  "channel": "slack",
+  "lang": "da",
+  "text": "kan mikkel lige kigge på PR 412? testen fejler kun på Windows",
+  "sensitive": [
+   {
+    "text": "mikkel",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Windows"
+  ]
+ },
+ {
+  "id": "da008",
+  "channel": "email",
+  "lang": "da",
+  "text": "Til rette vedkommende\n\nUndertegnede, Ebbe Tranekær, cpr-nr. 140358-0000, opsiger hermed lejemålet på Tranebærstien 14, 2. tv., 8270 Højbjerg med udgangen af juni.\n\nVenlig hilsen\nEbbe Tranekær",
+  "sensitive": [
+   {
+    "text": "Ebbe Tranekær",
+    "type": "PERSON"
+   },
+   {
+    "text": "140358-0000",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "Tranebærstien 14, 2. tv., 8270 Højbjerg",
+    "type": "ADDRESS"
+   }
+  ],
+  "optional": [
+   "juni"
+  ]
+ },
+ {
+  "id": "da009",
+  "channel": "email",
+  "lang": "da",
+  "text": "Vedr. sag om vandskade\n\nSkadelidte: Hjørdis Mølbak\nCPR: 230771-0000\nAdresse: Lærkesporet 3, 5700 Svendborg\nTelefon: 62 90 14 33\n\nTaksator besigtiger boligen onsdag.",
+  "sensitive": [
+   {
+    "text": "Hjørdis Mølbak",
+    "type": "PERSON"
+   },
+   {
+    "text": "230771-0000",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "Lærkesporet 3, 5700 Svendborg",
+    "type": "ADDRESS"
+   },
+   {
+    "text": "62 90 14 33",
+    "type": "PHONE"
+   }
+  ],
+  "optional": [
+   "onsdag"
+  ]
+ },
+ {
+  "id": "da010",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Din pakke er klar til afhentning. Kode 4471. Mvh Pakkeshoppen",
+  "sensitive": [
+   {
+    "text": "4471",
+    "type": "CREDENTIAL"
+   }
+  ],
+  "optional": [
+   "Pakkeshoppen"
+  ]
+ },
+ {
+  "id": "da011",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Hej Frederikke, det er Søren fra autoværkstedet. Bilen er klar, det blev 2.350 kr. Ring på 86190452 hvis du vil have den leveret.",
+  "sensitive": [
+   {
+    "text": "Frederikke",
+    "type": "PERSON"
+   },
+   {
+    "text": "Søren",
+    "type": "PERSON"
+   },
+   {
+    "text": "86190452",
+    "type": "PHONE"
+   }
+  ],
+  "optional": [
+   "2.350 kr."
+  ]
+ },
+ {
+  "id": "da012",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Tillykke med fødselsdagen Øjvind!! 🎉 60 år er da ingen alder",
+  "sensitive": [
+   {
+    "text": "Øjvind",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "60 år"
+  ]
+ },
+ {
+  "id": "da013",
+  "channel": "email",
+  "lang": "da",
+  "text": "Hej alle\n\nReferat fra bestyrelsesmødet er vedhæftet. Afbud fra Kirsten Vibe Lauenborg og Poul-Erik Skaarup. Næste møde er den 4. september hos Skaarup.\n\n/Birthe",
+  "sensitive": [
+   {
+    "text": "Kirsten Vibe Lauenborg",
+    "type": "PERSON"
+   },
+   {
+    "text": "Poul-Erik Skaarup",
+    "type": "PERSON"
+   },
+   {
+    "text": "Skaarup",
+    "type": "PERSON"
+   },
+   {
+    "text": "Birthe",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "den 4. september"
+  ]
+ },
+ {
+  "id": "da014",
+  "channel": "slack",
+  "lang": "da",
+  "text": "Deploy til staging er færdig. Redis blev genstartet undervejs, ellers ingen fejl.",
+  "sensitive": [],
+  "optional": [
+   "Redis"
+  ]
+ },
+ {
+  "id": "da015",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Skal vi ikke bare tage bussen? Det regner jo hele dagen",
+  "sensitive": [],
+  "optional": []
+ },
+ {
+  "id": "da016",
+  "channel": "email",
+  "lang": "da",
+  "text": "Hermed faktura 2024-118 fra Tømrerfirmaet Højgaard & Lind ApS, CVR 31488207. Beløbet bedes indsat på reg. 9999 konto 0004417723 senest 15. maj.\n\nSpørgsmål kan rettes til Verner Højgaard på verner@hojgaard-lind.example.",
+  "sensitive": [
+   {
+    "text": "0004417723",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "Verner Højgaard",
+    "type": "PERSON"
+   },
+   {
+    "text": "verner@hojgaard-lind.example",
+    "type": "EMAIL"
+   }
+  ],
+  "optional": [
+   "2024-118",
+   "Tømrerfirmaet Højgaard & Lind ApS",
+   "31488207",
+   "9999",
+   "15. maj"
+  ]
+ },
+ {
+  "id": "da017",
+  "channel": "email",
+  "lang": "da",
+  "text": "Kære kunde\n\nVi kan desværre ikke genkende betalingen fra IBAN DK5899990004417723. Send venligst en kvittering.\n\nKundeservice",
+  "sensitive": [
+   {
+    "text": "DK5899990004417723",
+    "type": "IBAN"
+   }
+  ],
+  "optional": [
+   "Kundeservice"
+  ]
+ },
+ {
+  "id": "da018",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Tove og Kaj kommer kl 13, Kajs knæ driller så vi tager elevatoren",
+  "sensitive": [
+   {
+    "text": "Tove",
+    "type": "PERSON"
+   },
+   {
+    "text": "Kaj",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da019",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Hej Bodil. Friis Tandklinik minder om din tid i morgen kl. 9.40. Afbud på +45 75 02 88 16.",
+  "sensitive": [
+   {
+    "text": "Bodil",
+    "type": "PERSON"
+   },
+   {
+    "text": "+45 75 02 88 16",
+    "type": "PHONE"
+   }
+  ],
+  "optional": [
+   "Friis Tandklinik"
+  ]
+ },
+ {
+  "id": "da020",
+  "channel": "slack",
+  "lang": "da",
+  "text": "hvem har skiftet password på databasen? det gamle var Rugbroed-8821!x og det virker ikke mere",
+  "sensitive": [
+   {
+    "text": "Rugbroed-8821!x",
+    "type": "CREDENTIAL"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da021",
+  "channel": "slack",
+  "lang": "da",
+  "text": "nøglen til test-miljøet: api_key=tk_test_opdigtet_ikke_aegte_1234 – slet beskeden når I har den",
+  "sensitive": [
+   {
+    "text": "tk_test_opdigtet_ikke_aegte_1234",
+    "type": "CREDENTIAL"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da022",
+  "channel": "email",
+  "lang": "da",
+  "text": "Kære Fru Hallingby\n\nDeres søn Valdemar Hallingby har været fraværende siden mandag. Ring venligst til skolen.\n\nDorthe Ahlmark, klasselærer",
+  "sensitive": [
+   {
+    "text": "Hallingby",
+    "type": "PERSON"
+   },
+   {
+    "text": "Valdemar Hallingby",
+    "type": "PERSON"
+   },
+   {
+    "text": "Dorthe Ahlmark",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "mandag"
+  ]
+ },
+ {
+  "id": "da023",
+  "channel": "email",
+  "lang": "da",
+  "text": "Advokat Inger Bjerregrav repræsenterer sagsøger, Halfdan Osterlund, i sagen mod Vestkystens Entreprenører A/S. Bjerregrav har bedt om udsættelse.",
+  "sensitive": [
+   {
+    "text": "Inger Bjerregrav",
+    "type": "PERSON"
+   },
+   {
+    "text": "Halfdan Osterlund",
+    "type": "PERSON"
+   },
+   {
+    "text": "Bjerregrav",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Vestkystens Entreprenører A/S"
+  ]
+ },
+ {
+  "id": "da024",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "mødes vi hos Naja? adressen er Skovmærkevænget 27, 4000 Roskilde",
+  "sensitive": [
+   {
+    "text": "Naja",
+    "type": "PERSON"
+   },
+   {
+    "text": "Skovmærkevænget 27, 4000 Roskilde",
+    "type": "ADDRESS"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da025",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "ny adresse: Blåklokkevej 8 st. th, 9000 Aalborg 😊 kom forbi når I har tid",
+  "sensitive": [
+   {
+    "text": "Blåklokkevej 8 st. th, 9000 Aalborg",
+    "type": "ADDRESS"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da026",
+  "channel": "email",
+  "lang": "da",
+  "text": "Hej Mads-Emil\n\nSom aftalt sender jeg Mette Karise Windings cv. Hun har arbejdet sammen med Ulrik Winding i ti år, men de er ikke i familie.\n\nBh.\nSif Aagesen",
+  "sensitive": [
+   {
+    "text": "Mads-Emil",
+    "type": "PERSON"
+   },
+   {
+    "text": "Mette Karise Winding",
+    "type": "PERSON"
+   },
+   {
+    "text": "Ulrik Winding",
+    "type": "PERSON"
+   },
+   {
+    "text": "Sif Aagesen",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da027",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Husk at fodre katten. Den hedder Pusling og bider lidt",
+  "sensitive": [],
+  "optional": [
+   "Pusling"
+  ]
+ },
+ {
+  "id": "da028",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "hvad er det nu Lærkes nye kæreste hedder? Magnus et eller andet?",
+  "sensitive": [
+   {
+    "text": "Lærke",
+    "type": "PERSON"
+   },
+   {
+    "text": "Magnus",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da029",
+  "channel": "slack",
+  "lang": "da",
+  "text": "@tbondegaard kan du reviewe? jeg har fri fra fredag",
+  "sensitive": [
+   {
+    "text": "@tbondegaard",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "fredag"
+  ]
+ },
+ {
+  "id": "da030",
+  "channel": "slack",
+  "lang": "da",
+  "text": "ping @SofieLyng og @kvist_anders: mødet er flyttet til tirsdag kl 10",
+  "sensitive": [
+   {
+    "text": "@SofieLyng",
+    "type": "PERSON"
+   },
+   {
+    "text": "@kvist_anders",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "tirsdag"
+  ]
+ },
+ {
+  "id": "da031",
+  "channel": "email",
+  "lang": "da",
+  "text": "Emne: Ændring af lønkonto\n\nHej HR\n\nFra næste måned skal min løn ind på reg.nr. 9998, kontonr. 0010445632. Mit medarbejdernummer er MA-20714.\n\nMvh\nTorben Egeskjold",
+  "sensitive": [
+   {
+    "text": "0010445632",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "MA-20714",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "Torben Egeskjold",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "HR",
+   "9998"
+  ]
+ },
+ {
+  "id": "da032",
+  "channel": "email",
+  "lang": "da",
+  "text": "Kære Asta Rosenvinge og Aksel Rosenvinge\n\nJeres byggesag er oprettet under sagsnr. BYG-2024-00817. Byggeriet på ejendommen Hybenhaven 41, 3400 Hillerød kræver nabohøring.\n\nMed venlig hilsen\nTeknik og Miljø",
+  "sensitive": [
+   {
+    "text": "Asta Rosenvinge",
+    "type": "PERSON"
+   },
+   {
+    "text": "Aksel Rosenvinge",
+    "type": "PERSON"
+   },
+   {
+    "text": "BYG-2024-00817",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "Hybenhaven 41, 3400 Hillerød",
+    "type": "ADDRESS"
+   }
+  ],
+  "optional": [
+   "Teknik og Miljø"
+  ]
+ },
+ {
+  "id": "da033",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Hej Jens, kan du tage min vagt lørdag? /Yrsa",
+  "sensitive": [
+   {
+    "text": "Jens",
+    "type": "PERSON"
+   },
+   {
+    "text": "Yrsa",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "lørdag"
+  ]
+ },
+ {
+  "id": "da034",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Jeg bor her og Bo ved det godt... nej altså min bror Bo. han har nøglen",
+  "sensitive": [
+   {
+    "text": "Bo",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da035",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Maj har fødselsdag i maj, det er da nemt at huske",
+  "sensitive": [
+   {
+    "text": "Maj",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "maj"
+  ]
+ },
+ {
+  "id": "da036",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "August starter i skole til august!",
+  "sensitive": [
+   {
+    "text": "August",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "august"
+  ]
+ },
+ {
+  "id": "da037",
+  "channel": "email",
+  "lang": "da",
+  "text": "Hej Hr. Jensen\n\nDeres tid hos øjenlægen er flyttet til den 3. april kl. 11.15.\n\nVenlig hilsen\nSekretær Lis Overballe",
+  "sensitive": [
+   {
+    "text": "Jensen",
+    "type": "PERSON"
+   },
+   {
+    "text": "Lis Overballe",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "den 3. april kl. 11.15"
+  ]
+ },
+ {
+  "id": "da038",
+  "channel": "email",
+  "lang": "da",
+  "text": "Den nye bager på hjørnet er god, men den gamle bager var bedre. Vi ses på Torvet.",
+  "sensitive": [],
+  "optional": [
+   "Torvet"
+  ]
+ },
+ {
+  "id": "da039",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Smeden kommer mellem 8 og 12. Ring til ham på 40127783 hvis porten er låst",
+  "sensitive": [
+   {
+    "text": "40127783",
+    "type": "PHONE"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da040",
+  "channel": "email",
+  "lang": "da",
+  "text": "Smeden Preben Smed har sendt et tilbud på gelænderet. Preben kan begynde i uge 32.",
+  "sensitive": [
+   {
+    "text": "Preben Smed",
+    "type": "PERSON"
+   },
+   {
+    "text": "Preben",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "uge 32"
+  ]
+ },
+ {
+  "id": "da041",
+  "channel": "email",
+  "lang": "da",
+  "text": "Til Skattestyrelsen\n\nJeg skriver på vegne af min far, Knud Åge Dalsgård (cpr 050539 0000). Han har ikke modtaget sin årsopgørelse.\n\nMvh Annelise Dalsgård Holt\ntlf. 51 33 07 92",
+  "sensitive": [
+   {
+    "text": "Knud Åge Dalsgård",
+    "type": "PERSON"
+   },
+   {
+    "text": "050539 0000",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "Annelise Dalsgård Holt",
+    "type": "PERSON"
+   },
+   {
+    "text": "51 33 07 92",
+    "type": "PHONE"
+   }
+  ],
+  "optional": [
+   "Skattestyrelsen"
+  ]
+ },
+ {
+  "id": "da042",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "sender lige oldemor Gudruns opskrift på brunsviger når jeg er hjemme",
+  "sensitive": [
+   {
+    "text": "Gudrun",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da043",
+  "channel": "slack",
+  "lang": "da",
+  "text": "Jeg har merget Signes branch. CI er grøn 🎉",
+  "sensitive": [
+   {
+    "text": "Signe",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "CI"
+  ]
+ },
+ {
+  "id": "da044",
+  "channel": "slack",
+  "lang": "da",
+  "text": "Kunden (Harald Munkebo, Fjordens Rederi) vil have demoen på dansk. Kan Cæcilie tage den?",
+  "sensitive": [
+   {
+    "text": "Harald Munkebo",
+    "type": "PERSON"
+   },
+   {
+    "text": "Cæcilie",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Fjordens Rederi"
+  ]
+ },
+ {
+  "id": "da045",
+  "channel": "email",
+  "lang": "da",
+  "text": "Kære doktor Winther\n\nPatienten Agnethe Lillelund, f. 17.08.1946, klager over svimmelhed. Journalnr. J-558102.\n\nHilsen\nsygeplejerske Tenna Brink",
+  "sensitive": [
+   {
+    "text": "Winther",
+    "type": "PERSON"
+   },
+   {
+    "text": "Agnethe Lillelund",
+    "type": "PERSON"
+   },
+   {
+    "text": "J-558102",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "Tenna Brink",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "17.08.1946"
+  ]
+ },
+ {
+  "id": "da046",
+  "channel": "email",
+  "lang": "da",
+  "text": "AGNETHE LILLELUND HAR FÅET NY TID. RING TIL TENNA BRINK PÅ 97 20 55 18. AGNETHE LILLELUND ER INFORMERET.",
+  "sensitive": [
+   {
+    "text": "TENNA BRINK",
+    "type": "PERSON"
+   },
+   {
+    "text": "97 20 55 18",
+    "type": "PHONE"
+   },
+   {
+    "text": "AGNETHE LILLELUND",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da047",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Bekræft venligst tid til klip d. 22/5 kl 15.30 hos Zenia. Svar JA",
+  "sensitive": [
+   {
+    "text": "Zenia",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "22/5"
+  ]
+ },
+ {
+  "id": "da048",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Rasmus R skrev at rasmus k også kommer??",
+  "sensitive": [
+   {
+    "text": "Rasmus R",
+    "type": "PERSON"
+   },
+   {
+    "text": "rasmus k",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da049",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "nogen der vil købe to billetter til Smukfest? skriv pb",
+  "sensitive": [],
+  "optional": [
+   "Smukfest"
+  ]
+ },
+ {
+  "id": "da050",
+  "channel": "email",
+  "lang": "da",
+  "text": "Hej Villads\n\nHer er login til NAS'en:\nbruger: villads.krogh\nadgangskode: Kaffekande!2291\n\nOluf",
+  "sensitive": [
+   {
+    "text": "Villads",
+    "type": "PERSON"
+   },
+   {
+    "text": "villads.krogh",
+    "type": "PERSON"
+   },
+   {
+    "text": "Kaffekande!2291",
+    "type": "CREDENTIAL"
+   },
+   {
+    "text": "Oluf",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "NAS'en"
+  ]
+ },
+ {
+  "id": "da051",
+  "channel": "email",
+  "lang": "da",
+  "text": "Jeg bekræfter at Johanne Fuglsang, født 2. februar 1988, har været ansat hos os. Referencer kan indhentes hos Henning Rask på hr@fuglevang.example eller 0045 33 90 71 24.",
+  "sensitive": [
+   {
+    "text": "Johanne Fuglsang",
+    "type": "PERSON"
+   },
+   {
+    "text": "Henning Rask",
+    "type": "PERSON"
+   },
+   {
+    "text": "hr@fuglevang.example",
+    "type": "EMAIL"
+   },
+   {
+    "text": "0045 33 90 71 24",
+    "type": "PHONE"
+   }
+  ],
+  "optional": [
+   "2. februar 1988"
+  ]
+ },
+ {
+  "id": "da052",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "kan man parkere ved Nørre Havnegade 112 eller skal man ned på Kajen?",
+  "sensitive": [
+   {
+    "text": "Nørre Havnegade 112",
+    "type": "ADDRESS"
+   }
+  ],
+  "optional": [
+   "Kajen"
+  ]
+ },
+ {
+  "id": "da053",
+  "channel": "slack",
+  "lang": "da",
+  "text": "standup: jeg fortsætter på Kafka-opgaven, Esther hjælper med skemaet, Vagn er syg",
+  "sensitive": [
+   {
+    "text": "Esther",
+    "type": "PERSON"
+   },
+   {
+    "text": "Vagn",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Kafka"
+  ]
+ },
+ {
+  "id": "da054",
+  "channel": "slack",
+  "lang": "da",
+  "text": "ingen blokkere herfra",
+  "sensitive": [],
+  "optional": []
+ },
+ {
+  "id": "da055",
+  "channel": "email",
+  "lang": "da",
+  "text": "Hej Karla og Otto,\n\nVi glæder os til at se jer i sommerhuset, Strandhjælmevej 19, 6857 Blåvand. Nøglen ligger under krukken. Naboen hedder Regnar Thygesen.\n\nKærlig hilsen\nMoster Ellen",
+  "sensitive": [
+   {
+    "text": "Karla",
+    "type": "PERSON"
+   },
+   {
+    "text": "Otto",
+    "type": "PERSON"
+   },
+   {
+    "text": "Strandhjælmevej 19, 6857 Blåvand",
+    "type": "ADDRESS"
+   },
+   {
+    "text": "Regnar Thygesen",
+    "type": "PERSON"
+   },
+   {
+    "text": "Ellen",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da056",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Nabohjælp: der står en fremmed bil med nummerplade DV 40 118 foran jeres hus",
+  "sensitive": [
+   {
+    "text": "DV 40 118",
+    "type": "ID_NUMBER"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da057",
+  "channel": "email",
+  "lang": "da",
+  "text": "Fuldmagt\n\nJeg, Ruth Kjærsgaard-Bay, giver hermed Philip Kjærsgaard-Bay fuldmagt til at handle på mine vegne over for Sydfyns Bank. Mit kontonummer er 9997 0002219048.\n\nUnderskrift: Ruth Kjærsgaard-Bay",
+  "sensitive": [
+   {
+    "text": "Ruth Kjærsgaard-Bay",
+    "type": "PERSON"
+   },
+   {
+    "text": "Philip Kjærsgaard-Bay",
+    "type": "PERSON"
+   },
+   {
+    "text": "0002219048",
+    "type": "ID_NUMBER"
+   }
+  ],
+  "optional": [
+   "Sydfyns Bank",
+   "9997"
+  ]
+ },
+ {
+  "id": "da058",
+  "channel": "email",
+  "lang": "da",
+  "text": "Høringssvar fra Mogens Vestervang, Engdraget 5, 7700 Thisted:\n\nJeg er imod den nye vej. Vestervang",
+  "sensitive": [
+   {
+    "text": "Mogens Vestervang",
+    "type": "PERSON"
+   },
+   {
+    "text": "Engdraget 5, 7700 Thisted",
+    "type": "ADDRESS"
+   },
+   {
+    "text": "Vestervang",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da059",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Esben Nanna Tor – hvem af jer har stegepanden",
+  "sensitive": [
+   {
+    "text": "Esben",
+    "type": "PERSON"
+   },
+   {
+    "text": "Nanna",
+    "type": "PERSON"
+   },
+   {
+    "text": "Tor",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da060",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Så så vi Ida på stranden, hun hilste fra Per",
+  "sensitive": [
+   {
+    "text": "Ida",
+    "type": "PERSON"
+   },
+   {
+    "text": "Per",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da061",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Gaven bliver 50 kr. per person, og din cykel står ved stationen",
+  "sensitive": [],
+  "optional": [
+   "50 kr."
+  ]
+ },
+ {
+  "id": "da062",
+  "channel": "email",
+  "lang": "da",
+  "text": "Hej Karsten, se lige mailen fra Fatima El-Khatib (fatima.elkhatib@example.net). Hun mangler svar siden i tirsdags.",
+  "sensitive": [
+   {
+    "text": "Karsten",
+    "type": "PERSON"
+   },
+   {
+    "text": "Fatima El-Khatib",
+    "type": "PERSON"
+   },
+   {
+    "text": "fatima.elkhatib@example.net",
+    "type": "EMAIL"
+   }
+  ],
+  "optional": [
+   "i tirsdags"
+  ]
+ },
+ {
+  "id": "da063",
+  "channel": "email",
+  "lang": "da",
+  "text": "Kære Nguyen Thi Lan\n\nDin opholdstilladelse er forlænget. Udlændingenummer: 77 104 385.\n\nVenlig hilsen\nMargrethe Ågård",
+  "sensitive": [
+   {
+    "text": "Nguyen Thi Lan",
+    "type": "PERSON"
+   },
+   {
+    "text": "77 104 385",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "Margrethe Ågård",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da064",
+  "channel": "slack",
+  "lang": "da",
+  "text": "jeg tager den med Mohammed når han er tilbage fra Aarhus",
+  "sensitive": [
+   {
+    "text": "Mohammed",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Aarhus"
+  ]
+ },
+ {
+  "id": "da065",
+  "channel": "slack",
+  "lang": "da",
+  "text": "fejlen kommer fra `parse_dato()`: den læser 03.04 som 3. april og ikke 4. marts",
+  "sensitive": [],
+  "optional": [
+   "03.04",
+   "3. april",
+   "4. marts"
+  ]
+ },
+ {
+  "id": "da066",
+  "channel": "email",
+  "lang": "da",
+  "text": "Hej\n\nJeg har fundet en pung på Østerport Station. Der ligger et sygesikringsbevis i navnet Bertil Søgaard Ibsen med nummer 191294-0000. Kan I kontakte ham?\n\nLone W.",
+  "sensitive": [
+   {
+    "text": "Bertil Søgaard Ibsen",
+    "type": "PERSON"
+   },
+   {
+    "text": "191294-0000",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "Lone W",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Østerport Station"
+  ]
+ },
+ {
+  "id": "da067",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Lone er alene nok, hun behøver ikke mere selskab 😂",
+  "sensitive": [
+   {
+    "text": "Lone",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da068",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Vi mødes hos familien Lindegaard kl. 17. Tag en salat med",
+  "sensitive": [
+   {
+    "text": "Lindegaard",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da069",
+  "channel": "email",
+  "lang": "da",
+  "text": "Kære Søster Benedikte\n\nSognepræst Niels Aagaard Thorsen holder gudstjeneste søndag kl. 10 i Vor Frelsers Kirke.",
+  "sensitive": [
+   {
+    "text": "Benedikte",
+    "type": "PERSON"
+   },
+   {
+    "text": "Niels Aagaard Thorsen",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "søndag",
+   "Vor Frelsers Kirke"
+  ]
+ },
+ {
+  "id": "da070",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Lejer i nr. 14 klager over larm igen. Tager du den eller skal jeg? Finn",
+  "sensitive": [
+   {
+    "text": "Finn",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "nr. 14"
+  ]
+ },
+ {
+  "id": "da071",
+  "channel": "email",
+  "lang": "da",
+  "text": "Udlejer Conrad Stampe har opsagt lejer Oline Fabricius pr. 1. oktober. Fabricius' advokat gør indsigelse.",
+  "sensitive": [
+   {
+    "text": "Conrad Stampe",
+    "type": "PERSON"
+   },
+   {
+    "text": "Oline Fabricius",
+    "type": "PERSON"
+   },
+   {
+    "text": "Fabricius",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "1. oktober"
+  ]
+ },
+ {
+  "id": "da072",
+  "channel": "email",
+  "lang": "da",
+  "text": "Afgørelse\n\nKlager: Leif Drachmann\nIndklagede: Gnist & Gnaver ApS (CVR-nr. 29761133)\n\nKlageren får medhold.",
+  "sensitive": [
+   {
+    "text": "Leif Drachmann",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Gnist & Gnaver ApS",
+   "29761133"
+  ]
+ },
+ {
+  "id": "da073",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "har du Gittes mands mail? tror den er gitte_b82@example.com",
+  "sensitive": [
+   {
+    "text": "Gitte",
+    "type": "PERSON"
+   },
+   {
+    "text": "gitte_b82@example.com",
+    "type": "EMAIL"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da074",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "sig til Viggo at han skal ringe til sin far på det nye nummer, det gamle er skiftet ud med 23 71 60 09",
+  "sensitive": [
+   {
+    "text": "Viggo",
+    "type": "PERSON"
+   },
+   {
+    "text": "23 71 60 09",
+    "type": "PHONE"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da075",
+  "channel": "slack",
+  "lang": "da",
+  "text": "Ny kollega på mandag: Ditte-Marie Bruun Hauge 🎉 Hun kommer fra Klitnettet",
+  "sensitive": [
+   {
+    "text": "Ditte-Marie Bruun Hauge",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "mandag",
+   "Klitnettet"
+  ]
+ },
+ {
+  "id": "da076",
+  "channel": "slack",
+  "lang": "da",
+  "text": "husk at rotere glemsel_opdigtet_ikke_aegte_5678 den ligger i loggen fra i går",
+  "sensitive": [
+   {
+    "text": "glemsel_opdigtet_ikke_aegte_5678",
+    "type": "CREDENTIAL"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da077",
+  "channel": "email",
+  "lang": "da",
+  "text": "Hej Palle,\n\nPrisen for 3 stk. er 4.500 kr. ekskl. moms. Levering til Industrivænget 60, 8900 Randers C.\n\nVh Jytte Kragelund, Kragelund Stål",
+  "sensitive": [
+   {
+    "text": "Palle",
+    "type": "PERSON"
+   },
+   {
+    "text": "Industrivænget 60, 8900 Randers C",
+    "type": "ADDRESS"
+   },
+   {
+    "text": "Jytte Kragelund",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "3 stk.",
+   "4.500 kr.",
+   "Kragelund Stål"
+  ]
+ },
+ {
+  "id": "da078",
+  "channel": "email",
+  "lang": "da",
+  "text": "Der er kommet en klage fra beboeren på Pilealléen 7, 1. mf., 2000 Frederiksberg. Navnet på døren er Szymański.",
+  "sensitive": [
+   {
+    "text": "Pilealléen 7, 1. mf., 2000 Frederiksberg",
+    "type": "ADDRESS"
+   },
+   {
+    "text": "Szymański",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da079",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Hej Alma det er farfar. Jeg har fået ny telefon, gem nummeret: 61 18 40 55",
+  "sensitive": [
+   {
+    "text": "Alma",
+    "type": "PERSON"
+   },
+   {
+    "text": "61 18 40 55",
+    "type": "PHONE"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da080",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Tak for i aften ❤️ hils William og drengene",
+  "sensitive": [
+   {
+    "text": "William",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da081",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Sommer, sol og fregner på næsen. Vi savner jer",
+  "sensitive": [],
+  "optional": []
+ },
+ {
+  "id": "da082",
+  "channel": "email",
+  "lang": "da",
+  "text": "Kære Hr. Sommer\n\nTak for ansøgningen. Vi indkalder dig til samtale den 9. juni. Medbring billedlegitimation.\n\nJacob Vinter, rekruttering",
+  "sensitive": [
+   {
+    "text": "Sommer",
+    "type": "PERSON"
+   },
+   {
+    "text": "Jacob Vinter",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "den 9. juni"
+  ]
+ },
+ {
+  "id": "da083",
+  "channel": "email",
+  "lang": "da",
+  "text": "Jeg ringer til Berg i morgen. Hun plejer at være på kontoret efter kl. 9, siger Trine.",
+  "sensitive": [
+   {
+    "text": "Berg",
+    "type": "PERSON"
+   },
+   {
+    "text": "Trine",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da084",
+  "channel": "email",
+  "lang": "da",
+  "text": "Bilag 3: Vidneforklaring. Vidnet Egon Sandager forklarede, at han så Osvald forlade Café Månen kl. 23.45. Sandager kendte ikke de andre.",
+  "sensitive": [
+   {
+    "text": "Egon Sandager",
+    "type": "PERSON"
+   },
+   {
+    "text": "Osvald",
+    "type": "PERSON"
+   },
+   {
+    "text": "Sandager",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Café Månen"
+  ]
+ },
+ {
+  "id": "da085",
+  "channel": "slack",
+  "lang": "da",
+  "text": "Kim eller Robin, kan en af jer åbne porten? koden er 7719#",
+  "sensitive": [
+   {
+    "text": "Kim",
+    "type": "PERSON"
+   },
+   {
+    "text": "Robin",
+    "type": "PERSON"
+   },
+   {
+    "text": "7719#",
+    "type": "CREDENTIAL"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da086",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "svend åge har lagt billeder op fra turen, find ham på insta: @svendaage_torskefisker7",
+  "sensitive": [
+   {
+    "text": "svend åge",
+    "type": "PERSON"
+   },
+   {
+    "text": "@svendaage_torskefisker7",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da087",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Kage på Karens Køkken i dag? altså caféen, ikke hjemme hos Karen",
+  "sensitive": [
+   {
+    "text": "Karen",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Karens Køkken"
+  ]
+ },
+ {
+  "id": "da088",
+  "channel": "email",
+  "lang": "da",
+  "text": "Ny patient: Elna Tofte Krabbe\nPersonnummer 2811630000\nPårørende: Sigurd Krabbe, mobil 42 86 13 70\nEgen læge: Holger Buus",
+  "sensitive": [
+   {
+    "text": "Elna Tofte Krabbe",
+    "type": "PERSON"
+   },
+   {
+    "text": "2811630000",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "Sigurd Krabbe",
+    "type": "PERSON"
+   },
+   {
+    "text": "42 86 13 70",
+    "type": "PHONE"
+   },
+   {
+    "text": "Holger Buus",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da089",
+  "channel": "email",
+  "lang": "da",
+  "text": "Hej Nikolaj\n\nRegion Syddanmark har svaret. Nikolaj, kan du videresende til Beate Schou-Nielsen og sætte Schou-Nielsens sekretær på cc?",
+  "sensitive": [
+   {
+    "text": "Nikolaj",
+    "type": "PERSON"
+   },
+   {
+    "text": "Beate Schou-Nielsen",
+    "type": "PERSON"
+   },
+   {
+    "text": "Schou-Nielsen",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Region Syddanmark"
+  ]
+ },
+ {
+  "id": "da090",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Vagtplan uge 41: man Tina, tir Carsten B, ons Tina, tor lukket",
+  "sensitive": [
+   {
+    "text": "Tina",
+    "type": "PERSON"
+   },
+   {
+    "text": "Carsten B",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da091",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Holdet i aften: Lasse, Emil, Noah, Ali og mig. mangler én på mål",
+  "sensitive": [
+   {
+    "text": "Lasse",
+    "type": "PERSON"
+   },
+   {
+    "text": "Emil",
+    "type": "PERSON"
+   },
+   {
+    "text": "Noah",
+    "type": "PERSON"
+   },
+   {
+    "text": "Ali",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da092",
+  "channel": "slack",
+  "lang": "da",
+  "text": "Opgaven \"Klitbyens Industriforening – rapport\" ligger hos Louise Hjortshøj indtil videre.",
+  "sensitive": [
+   {
+    "text": "Louise Hjortshøj",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "Klitbyens Industriforening"
+  ]
+ },
+ {
+  "id": "da093",
+  "channel": "slack",
+  "lang": "da",
+  "text": "god weekend alle sammen",
+  "sensitive": [],
+  "optional": []
+ },
+ {
+  "id": "da094",
+  "channel": "email",
+  "lang": "da",
+  "text": "Vi har modtaget Ellen Margrethe Dyrlunds anmeldelse af tyveri af en cykel, stelnummer WBK 204771 K. Sagen behandles af politiassistent Rune Falk.",
+  "sensitive": [
+   {
+    "text": "Ellen Margrethe Dyrlund",
+    "type": "PERSON"
+   },
+   {
+    "text": "WBK 204771 K",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "Rune Falk",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da095",
+  "channel": "email",
+  "lang": "da",
+  "text": "Hej Preben Ø\n\nKontingentet for 2024 er 350 kr. Overfør til MobilePay 58214 eller konto 9996-0007731204.\n\nKassereren, Willy Aabenhus",
+  "sensitive": [
+   {
+    "text": "Preben Ø",
+    "type": "PERSON"
+   },
+   {
+    "text": "58214",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "0007731204",
+    "type": "ID_NUMBER"
+   },
+   {
+    "text": "Willy Aabenhus",
+    "type": "PERSON"
+   }
+  ],
+  "optional": [
+   "2024",
+   "350 kr.",
+   "MobilePay",
+   "9996"
+  ]
+ },
+ {
+  "id": "da096",
+  "channel": "sms",
+  "lang": "da",
+  "text": "Din kode er 884210. Del den ikke med nogen.",
+  "sensitive": [
+   {
+    "text": "884210",
+    "type": "CREDENTIAL"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da097",
+  "channel": "email",
+  "lang": "da",
+  "text": "Til orientering: Camilla von Bülow-Rand og Anders af Klitgård er udpeget som kontaktpersoner. von Bülow-Rand træffes på +4538740265.",
+  "sensitive": [
+   {
+    "text": "Camilla von Bülow-Rand",
+    "type": "PERSON"
+   },
+   {
+    "text": "Anders af Klitgård",
+    "type": "PERSON"
+   },
+   {
+    "text": "von Bülow-Rand",
+    "type": "PERSON"
+   },
+   {
+    "text": "+4538740265",
+    "type": "PHONE"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da098",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "er det Line der står i køen eller er det bare en lang række folk lol",
+  "sensitive": [
+   {
+    "text": "Line",
+    "type": "PERSON"
+   }
+  ],
+  "optional": []
+ },
+ {
+  "id": "da099",
+  "channel": "email",
+  "lang": "da",
+  "text": "Kære beboere\n\nDer lukkes for vandet torsdag den 7. november kl. 8-14 på Vibevej. Spørgsmål til vicevært Hugo Nygaard, 29 05 77 31.",
+  "sensitive": [
+   {
+    "text": "Hugo Nygaard",
+    "type": "PERSON"
+   },
+   {
+    "text": "29 05 77 31",
+    "type": "PHONE"
+   }
+  ],
+  "optional": [
+   "torsdag den 7. november",
+   "Vibevej"
+  ]
+ },
+ {
+  "id": "da100",
+  "channel": "whatsapp",
+  "lang": "da",
+  "text": "Tak, Signe Marie! Og hils din mor, Ragnhild. Glemte hun ikke sin taske på Vildrosevej 22?",
+  "sensitive": [
+   {
+    "text": "Signe Marie",
+    "type": "PERSON"
+   },
+   {
+    "text": "Ragnhild",
+    "type": "PERSON"
+   },
+   {
+    "text": "Vildrosevej 22",
+    "type": "ADDRESS"
+   }
+  ],
+  "optional": []
+ }
+]
