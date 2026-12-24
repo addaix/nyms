@@ -1726,7 +1726,11 @@ _ONE_PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
 _PARTICLE = rf"(?:{_TWO_PARTICLES}|{_ONE_PARTICLE})"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
-_NAME_STEP = rf"{_NSEP}(?:{_PARTICLE}{_NSEP})?(?:{_CAP_WORD}|[{_UC}]\.)"
+# Two particles are part of the surname in capitals too ("HANNE MARIE VAN DER ZEE").
+_NAME_STEP = (
+    rf"{_NSEP}(?:(?i:{_TWO_PARTICLES}){_NSEP}{_CAP_WORD}"
+    rf"|(?:{_PARTICLE}{_NSEP})?(?:{_CAP_WORD}|[{_UC}]\.))"
+)
 #: Capitalised words that start or end a sequence which is not a person's name.
 NAME_STOPWORDS = frozenset(
     w.casefold()
@@ -2095,7 +2099,7 @@ _CREDENTIAL_PATTERNS = [
 ]
 
 _TITLES = (
-    r"(?:\b(?:Hr|Fru|Frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
+    r"(?:\b(?:Hr|Fru|Frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir|hr|fru|frk|dr|prof|adv)\.?|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
     r"sagsøgte|Sagsøgte|klager|Klager|indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer))"
 )
 #: After a title: one blank (as on main; "Dommer Quorndal: ..." is a speaker line, so no
@@ -2300,8 +2304,16 @@ def _elided_name_validate(m: re.Match):
 
 
 def _title_name_validate(m: re.Match):
-    """No name when all that follows the title is another title ("Direktør Hr")."""
+    """No name when all that follows the title is another title ("Direktør Hr"), or when a
+    word in small letters is no title there ("kl. 3 hr. Det ...", "min fru. Hun ...")."""
     words = {w.strip(".").casefold() for w in m.group("name").split()}
+    first = m.group("name").split()[0]
+    if (
+        m.group()[0].islower()
+        and first[0].isupper()  # "advokat de la Cour" is one
+        and first.casefold() in NAME_STOPWORDS | PRONOUNS
+    ):
+        return False
     return False if words <= BESIDE_NAMES else None
 
 
@@ -2706,7 +2718,8 @@ def _listed_surname(*languages: str) -> Detector:
         re.compile(
             rf"(?<![\w\-'\u2019&@/.])(?P<name>{alt})"
             rf"(?=(?:['\u2019]?[sS](?!{_HSPACE}+[{_UC}])|['\u2019](?![{_UC}{_LC}]))?"
-            rf"(?![\w\-'\u2019@/]|\.\w|{_HSPACE}*&|{_HSPACE}+{_ORG_SUFFIX}(?!\w)))"
+            rf"(?![\w\-'\u2019@/]|\.\w|{_HSPACE}*&(?!{_HSPACE}*(?:{alt})(?!\w))"
+            rf"|{_HSPACE}+{_ORG_SUFFIX}(?!\w)))"
         ),
         0.5,
         None,
