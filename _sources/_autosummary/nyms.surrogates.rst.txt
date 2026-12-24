@@ -17,6 +17,7 @@ nyms.surrogates
    
       default_wordlist
       keyed_digest
+      made_of_words
       readable
       syllables_from_bytes
       token_shape

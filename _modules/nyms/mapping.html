@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=38a06c88"></script>
+    <script src="../../_static/documentation_options.js?v=9cd8e891"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.90" />
+  <meta name="docsearch:version" content="0.0.91" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1049,6 +1049,14 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">_counts</span><span class="p">[</span><span class="n">rec</span><span class="o">.</span><span class="n">entity_type</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_counts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_canons</span><span class="p">[</span><span class="n">canon</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">surrogate</span><span class="p">)]</span> <span class="o">=</span> <span class="n">rec</span><span class="o">.</span><span class="n">surrogate</span>
 
+<div class="viewcode-block" id="MappingStore.issued">
+<a class="viewcode-back" href="../../_autosummary/nyms.mapping.html#nyms.MappingStore.issued">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">issued</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The surrogates of this table as they were issued, those of other processes too."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_refresh_if_changed</span><span class="p">()</span>
+        <span class="k">return</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_canons</span><span class="o">.</span><span class="n">values</span><span class="p">())</span></div>
+
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_refresh_if_changed</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Another process may have written records since we loaded; pick them up on a miss."""</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">)</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n_loaded</span> <span class="ow">or</span> <span class="p">(</span>
@@ -1270,7 +1278,7 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">_reload</span><span class="p">()</span>
             <span class="k">for</span> <span class="n">surrogate</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">records</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="n">rec</span> <span class="o">=</span> <span class="n">Record</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
-                <span class="n">held</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_by_value</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">rec</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">rec</span><span class="o">.</span><span class="n">normalised</span><span class="p">))</span>
+                <span class="n">held</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_held</span><span class="p">(</span><span class="n">rec</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">rec</span><span class="o">.</span><span class="n">original</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">held</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">held</span> <span class="o">!=</span> <span class="n">surrogate</span><span class="p">:</span>
                     <span class="k">return</span> <span class="kc">False</span>
                 <span class="k">if</span> <span class="n">surrogate</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_damaged</span> <span class="ow">or</span> <span class="p">(</span>

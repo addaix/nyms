@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=38a06c88"></script>
+    <script src="../_static/documentation_options.js?v=9cd8e891"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.90" />
+  <meta name="docsearch:version" content="0.0.91" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -471,16 +471,19 @@ letters that is actually readable”). It also stands alone:</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.surrogates.keyed_digest" title="nyms.surrogates.keyed_digest"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keyed_digest</span></code></a>(key, entity_type, value)</p></td>
 <td><p>HMAC-SHA-256 of <code class="docutils literal notranslate"><span class="pre">entity_type</span> <span class="pre">||</span> <span class="pre">NUL</span> <span class="pre">||</span> <span class="pre">value</span></code> under <em>key</em>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.surrogates.readable" title="nyms.surrogates.readable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">readable</span></code></a>(value, *, key[, entity_type, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.surrogates.made_of_words" title="nyms.surrogates.made_of_words"><code class="xref py py-obj docutils literal notranslate"><span class="pre">made_of_words</span></code></a>(token, *[, wordlist])</p></td>
+<td><p>Whether <em>token</em> is two or more words of <em>wordlist</em> (default: the EFF short list), as the word strategies issue them, and not a name that someone chose.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.surrogates.readable" title="nyms.surrogates.readable"><code class="xref py py-obj docutils literal notranslate"><span class="pre">readable</span></code></a>(value, *, key[, entity_type, ...])</p></td>
 <td><p>The stand-alone tool: a keyed hash of <em>value</em>, as readable words.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.surrogates.syllables_from_bytes" title="nyms.surrogates.syllables_from_bytes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">syllables_from_bytes</span></code></a>(data, *[, n])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.surrogates.syllables_from_bytes" title="nyms.surrogates.syllables_from_bytes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">syllables_from_bytes</span></code></a>(data, *[, n])</p></td>
 <td><p>Render <em>data</em> as a pronounceable made-up word of <em>n</em> consonant-vowel syllables.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.surrogates.token_shape" title="nyms.surrogates.token_shape"><code class="xref py py-obj docutils literal notranslate"><span class="pre">token_shape</span></code></a>(template)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.surrogates.token_shape" title="nyms.surrogates.token_shape"><code class="xref py py-obj docutils literal notranslate"><span class="pre">token_shape</span></code></a>(template)</p></td>
 <td><p>The regex of the tokens a <code class="docutils literal notranslate"><span class="pre">str.format</span></code> <em>template</em> issues (<code class="docutils literal notranslate"><span class="pre">{type}</span></code>, <code class="docutils literal notranslate"><span class="pre">{n}</span></code>, <code class="docutils literal notranslate"><span class="pre">{digest}</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.surrogates.words_from_bytes" title="nyms.surrogates.words_from_bytes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">words_from_bytes</span></code></a>(data, *[, n, wordlist])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.surrogates.words_from_bytes" title="nyms.surrogates.words_from_bytes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">words_from_bytes</span></code></a>(data, *[, n, wordlist])</p></td>
 <td><p>Render <em>data</em> as <em>n</em> words from <em>wordlist</em> (default: the EFF short list).</p></td>
 </tr>
 </tbody>
@@ -499,7 +502,7 @@ letters that is actually readable”). It also stands alone:</p>
 <td><p>HMAC-SHA-256 of the normalised value under <em>key</em>, as a delimited hex token.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.surrogates.KeyedWords" title="nyms.surrogates.KeyedWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KeyedWords</span></code></a>(key[, n_words, wordlist, ...])</p></td>
-<td><p>Keyed hash (HMAC-SHA-256) rendered as readable words.</p></td>
+<td><p>Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.surrogates.RandomWords" title="nyms.surrogates.RandomWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RandomWords</span></code></a>([n_words, wordlist, templates, ...])</p></td>
 <td><p>Random readable words (a tokenisation vault): no key, no information about the value.</p></td>
@@ -523,6 +526,12 @@ letters that is actually readable”). It also stands alone:</p>
 </div>
 <dl class="field-list simple">
 </dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="nyms.surrogates.Aliases.token_re">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">token_re</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/re.html#re.Pattern" title="(in Python v3.15)"><span class="pre">Pattern</span></a></span><a class="headerlink" href="#nyms.surrogates.Aliases.token_re" title="Link to this definition">#</a></dt>
+<dd><p>The shape of the tokens <em>fallback</em> issues (its <code class="docutils literal notranslate"><span class="pre">AttributeError</span></code> if it has none).</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
@@ -592,7 +601,10 @@ collision with a token already issued. <code class="docutils literal notranslate
 <dt class="sig sig-object py" id="nyms.surrogates.KeyedWords">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.surrogates.</span></span><span class="sig-name descname"><span class="pre">KeyedWords</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_words</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">wordlist</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">templates</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_template</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'[{type}:{words}]'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/surrogates.html#KeyedWords"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.surrogates.KeyedWords" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
-<p>Keyed hash (HMAC-SHA-256) rendered as readable words. Deterministic under one key.</p>
+<p>Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.
+Deterministic under one key: every spelling of a value (“HANS JENSEN” and “Hans Jensen”,
+“010190 1234” and “010190-1234”) gives the same words on any machine that has it, whichever
+it meets first.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
@@ -638,6 +650,22 @@ and a low-entropy identifier (a CPR number, a phone number) is recovered by enum
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#bytes" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bytes</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="nyms.surrogates.made_of_words">
+<span class="sig-prename descclassname"><span class="pre">nyms.surrogates.</span></span><span class="sig-name descname"><span class="pre">made_of_words</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">token</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">wordlist</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/surrogates.html#made_of_words"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.surrogates.made_of_words" title="Link to this definition">#</a></dt>
+<dd><p>Whether <em>token</em> is two or more words of <em>wordlist</em> (default: the EFF short list), as
+the word strategies issue them, and not a name that someone chose.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">made_of_words</span><span class="p">(</span><span class="s2">"Aardvark Abandoned"</span><span class="p">),</span> <span class="n">made_of_words</span><span class="p">(</span><span class="s2">"Aardvark"</span><span class="p">),</span> <span class="n">made_of_words</span><span class="p">(</span><span class="s2">"Peter Han"</span><span class="p">)</span>
+<span class="go">(True, False, False)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -766,7 +794,10 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.Aliases"><code class="docutils literal notranslate"><span class="pre">Aliases</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.Aliases"><code class="docutils literal notranslate"><span class="pre">Aliases</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.Aliases.token_re"><code class="docutils literal notranslate"><span class="pre">Aliases.token_re</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.Counter"><code class="docutils literal notranslate"><span class="pre">Counter</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.Counter.token_re"><code class="docutils literal notranslate"><span class="pre">Counter.token_re</span></code></a></li>
 </ul>
@@ -782,6 +813,7 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.Vault"><code class="docutils literal notranslate"><span class="pre">Vault</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.default_wordlist"><code class="docutils literal notranslate"><span class="pre">default_wordlist()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.keyed_digest"><code class="docutils literal notranslate"><span class="pre">keyed_digest()</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.made_of_words"><code class="docutils literal notranslate"><span class="pre">made_of_words()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.readable"><code class="docutils literal notranslate"><span class="pre">readable()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.syllables_from_bytes"><code class="docutils literal notranslate"><span class="pre">syllables_from_bytes()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.surrogates.token_shape"><code class="docutils literal notranslate"><span class="pre">token_shape()</span></code></a></li>

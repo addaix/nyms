@@ -46,13 +46,14 @@ letters that is actually readable”). It also stands alone:
 
 ### Functions
 
-| [`default_wordlist`](#nyms.surrogates.default_wordlist)()                           | The bundled EFF short wordlist 2.0: 1,296 common words with unique 3-letter prefixes.   |
-|-----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`keyed_digest`](#nyms.surrogates.keyed_digest)(key, entity_type, value)        | HMAC-SHA-256 of `entity_type || NUL || value` under *key*.                              |
-| [`readable`](#nyms.surrogates.readable)(value, \*, key[, entity_type, ...]) | The stand-alone tool: a keyed hash of *value*, as readable words.                       |
-| [`syllables_from_bytes`](#nyms.surrogates.syllables_from_bytes)(data, \*[, n])          | Render *data* as a pronounceable made-up word of *n* consonant-vowel syllables.         |
-| [`token_shape`](#nyms.surrogates.token_shape)(template)                        | The regex of the tokens a `str.format` *template* issues (`{type}`, `{n}`, `{digest}`). |
-| [`words_from_bytes`](#nyms.surrogates.words_from_bytes)(data, \*[, n, wordlist])    | Render *data* as *n* words from *wordlist* (default: the EFF short list).               |
+| [`default_wordlist`](#nyms.surrogates.default_wordlist)()                           | The bundled EFF short wordlist 2.0: 1,296 common words with unique 3-letter prefixes.                                                                   |
+|-----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`keyed_digest`](#nyms.surrogates.keyed_digest)(key, entity_type, value)        | HMAC-SHA-256 of `entity_type || NUL || value` under *key*.                                                                                              |
+| [`made_of_words`](#nyms.surrogates.made_of_words)(token, \*[, wordlist])         | Whether *token* is two or more words of *wordlist* (default: the EFF short list), as the word strategies issue them, and not a name that someone chose. |
+| [`readable`](#nyms.surrogates.readable)(value, \*, key[, entity_type, ...]) | The stand-alone tool: a keyed hash of *value*, as readable words.                                                                                       |
+| [`syllables_from_bytes`](#nyms.surrogates.syllables_from_bytes)(data, \*[, n])          | Render *data* as a pronounceable made-up word of *n* consonant-vowel syllables.                                                                         |
+| [`token_shape`](#nyms.surrogates.token_shape)(template)                        | The regex of the tokens a `str.format` *template* issues (`{type}`, `{n}`, `{digest}`).                                                                 |
+| [`words_from_bytes`](#nyms.surrogates.words_from_bytes)(data, \*[, n, wordlist])    | Render *data* as *n* words from *wordlist* (default: the EFF short list).                                                                               |
 
 ### Classes
 
@@ -60,7 +61,7 @@ letters that is actually readable”). It also stands alone:
 |---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | [`Counter`](#nyms.surrogates.Counter)([template])                              | `[PERSON_1]`-style typed counters, numbered per entity type within the project.       |
 | [`KeyedHash`](#nyms.surrogates.KeyedHash)(key[, n_chars, template])              | HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.           |
-| [`KeyedWords`](#nyms.surrogates.KeyedWords)(key[, n_words, wordlist, ...])        | Keyed hash (HMAC-SHA-256) rendered as readable words.                                 |
+| [`KeyedWords`](#nyms.surrogates.KeyedWords)(key[, n_words, wordlist, ...])        | Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.        |
 | [`RandomWords`](#nyms.surrogates.RandomWords)([n_words, wordlist, templates, ...]) | Random readable words (a tokenisation vault): no key, no information about the value. |
 | [`Vault`](#nyms.surrogates.Vault)(\*args, \*\*kwargs)                        | What a strategy may ask of the mapping store.                                         |
 
@@ -77,6 +78,10 @@ Keys are compared casefolded and whitespace-collapsed.
 >>> a('PERSON', 'hans  jensen', vault=_EmptyVault()), a('PERSON', 'Else Berg', vault=_EmptyVault())
 ('Mr Green', '[PERSON_1]')
 ```
+
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+The shape of the tokens *fallback* issues (its `AttributeError` if it has none).
 
 ### *class* nyms.surrogates.Counter(template='[{type}_{n}]')
 
@@ -131,7 +136,10 @@ The shape of the tokens this strategy issues.
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Keyed hash (HMAC-SHA-256) rendered as readable words. Deterministic under one key.
+Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.
+Deterministic under one key: every spelling of a value (“HANS JENSEN” and “Hans Jensen”,
+“010190 1234” and “010190-1234”) gives the same words on any machine that has it, whichever
+it meets first.
 
 ### *class* nyms.surrogates.RandomWords(n_words=2, wordlist=None, templates=<factory>, default_template='[{type}:{words}]')
 
@@ -167,6 +175,19 @@ and a low-entropy identifier (a CPR number, a phone number) is recovered by enum
 
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
+
+### nyms.surrogates.made_of_words(token, `*`, wordlist=None)
+
+Whether *token* is two or more words of *wordlist* (default: the EFF short list), as
+the word strategies issue them, and not a name that someone chose.
+
+```pycon
+>>> made_of_words("Aardvark Abandoned"), made_of_words("Aardvark"), made_of_words("Peter Han")
+(True, False, False)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### nyms.surrogates.readable(value, `*`, key, entity_type='VALUE', n_words=2, wordlist=None)
 

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=38a06c88"></script>
+    <script src="../../_static/documentation_options.js?v=9cd8e891"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.90" />
+  <meta name="docsearch:version" content="0.0.91" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -809,6 +809,26 @@ window.runMermaid = runMermaid;</script>
 
 
 
+<div class="viewcode-block" id="made_of_words">
+<a class="viewcode-back" href="../../_autosummary/nyms.surrogates.html#nyms.made_of_words">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">made_of_words</span><span class="p">(</span><span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">wordlist</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *token* is two or more words of *wordlist* (default: the EFF short list), as</span>
+<span class="sd">    the word strategies issue them, and not a name that someone chose.</span>
+
+<span class="sd">    &gt;&gt;&gt; made_of_words("Aardvark Abandoned"), made_of_words("Aardvark"), made_of_words("Peter Han")</span>
+<span class="sd">    (True, False, False)</span>
+<span class="sd">    """</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="n">_word_set</span><span class="p">()</span> <span class="k">if</span> <span class="n">wordlist</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">set</span><span class="p">(</span><span class="n">wordlist</span><span class="p">)</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="n">token</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">w</span> <span class="ow">in</span> <span class="n">words</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">)</span></div>
+
+
+
+<span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_word_set</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">default_wordlist</span><span class="p">())</span>
+
+
 <div class="viewcode-block" id="words_from_bytes">
 <a class="viewcode-back" href="../../_autosummary/nyms.surrogates.html#nyms.words_from_bytes">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">words_from_bytes</span><span class="p">(</span>
@@ -962,7 +982,10 @@ window.runMermaid = runMermaid;</script>
 <a class="viewcode-back" href="../../_autosummary/nyms.surrogates.html#nyms.KeyedWords">[docs]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">KeyedWords</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Keyed hash (HMAC-SHA-256) rendered as readable words. Deterministic under one key."""</span>
+<span class="w">    </span><span class="sd">"""Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.</span>
+<span class="sd">    Deterministic under one key: every spelling of a value ("HANS JENSEN" and "Hans Jensen",</span>
+<span class="sd">    "010190 1234" and "010190-1234") gives the same words on any machine that has it, whichever</span>
+<span class="sd">    it meets first."""</span>
 
     <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span>
     <span class="n">n_words</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span>
@@ -973,7 +996,9 @@ window.runMermaid = runMermaid;</script>
     <span class="n">default_template</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_WORD_TEMPLATE</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">vault</span><span class="p">:</span> <span class="n">Vault</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="n">digest</span> <span class="o">=</span> <span class="n">keyed_digest</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.mapping</span><span class="w"> </span><span class="kn">import</span> <span class="n">normalise</span>  <span class="c1"># mapping imports this module</span>
+
+        <span class="n">digest</span> <span class="o">=</span> <span class="n">keyed_digest</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">,</span> <span class="n">normalise</span><span class="p">(</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">value</span><span class="p">))</span>
         <span class="n">template</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">templates</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">entity_type</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">default_template</span><span class="p">)</span>
         <span class="n">n</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_words</span>
         <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
@@ -1086,6 +1111,11 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="o">.</span><span class="n">_lookup</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">k</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">()):</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">aliases</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
         <span class="p">}</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">token_re</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The shape of the tokens *fallback* issues (its ``AttributeError`` if it has none)."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">fallback</span><span class="o">.</span><span class="n">token_re</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entity_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">vault</span><span class="p">:</span> <span class="n">Vault</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lookup</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">()))</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">fallback</span><span class="p">(</span>

@@ -93,6 +93,13 @@ when none came after), to put back a text written then; nothing is written throu
 * **Return type:**
   [`MappingStore`](#nyms.mapping.MappingStore)
 
+#### issued()
+
+The surrogates of this table as they were issued, those of other processes too.
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 #### memo(key, factory)
 
 `factory()` computed once per table state: the value derived from the records

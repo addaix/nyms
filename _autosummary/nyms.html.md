@@ -45,7 +45,7 @@ back into whatever the AI answers.
 | [`Aliases`](#nyms.Aliases)(aliases[, fallback])                      | The user's own surrogates for some values; *fallback* for the rest.                       |
 | [`Counter`](#nyms.Counter)([template])                               | `[PERSON_1]`-style typed counters, numbered per entity type within the project.           |
 | [`KeyedHash`](#nyms.KeyedHash)(key[, n_chars, template])               | HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.               |
-| [`KeyedWords`](#nyms.KeyedWords)(key[, n_words, wordlist, ...])         | Keyed hash (HMAC-SHA-256) rendered as readable words.                                     |
+| [`KeyedWords`](#nyms.KeyedWords)(key[, n_words, wordlist, ...])         | Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.            |
 | [`RandomWords`](#nyms.RandomWords)([n_words, wordlist, templates, ...])  | Random readable words (a tokenisation vault): no key, no information about the value.     |
 | [`EntityType`](#nyms.EntityType)(name, identifier_class, tier[, ...])   | One entity type and its place in the taxonomy.                                            |
 
@@ -67,6 +67,10 @@ Keys are compared casefolded and whitespace-collapsed.
 >>> a('PERSON', 'hans  jensen', vault=_EmptyVault()), a('PERSON', 'Else Berg', vault=_EmptyVault())
 ('Mr Green', '[PERSON_1]')
 ```
+
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+The shape of the tokens *fallback* issues (its `AttributeError` if it has none).
 
 ### *class* nyms.Counter(template='[{type}_{n}]')
 
@@ -144,7 +148,10 @@ The shape of the tokens this strategy issues.
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Keyed hash (HMAC-SHA-256) rendered as readable words. Deterministic under one key.
+Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.
+Deterministic under one key: every spelling of a value (“HANS JENSEN” and “Hans Jensen”,
+“010190 1234” and “010190-1234”) gives the same words on any machine that has it, whichever
+it meets first.
 
 ### *class* nyms.MappingStore(store=None, `*`, strategy=None, lock=None, generation=None)
 
@@ -180,6 +187,13 @@ when none came after), to put back a text written then; nothing is written throu
 
 * **Return type:**
   [`MappingStore`](nyms.mapping.html.md#nyms.mapping.MappingStore)
+
+#### issued()
+
+The surrogates of this table as they were issued, those of other processes too.
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 #### memo(key, factory)
 

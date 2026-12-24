@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=38a06c88"></script>
+    <script src="../_static/documentation_options.js?v=9cd8e891"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.90" />
+  <meta name="docsearch:version" content="0.0.91" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -506,7 +506,7 @@ back into whatever the AI answers.</p>
 <td><p>HMAC-SHA-256 of the normalised value under <em>key</em>, as a delimited hex token.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.KeyedWords" title="nyms.KeyedWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KeyedWords</span></code></a>(key[, n_words, wordlist, ...])</p></td>
-<td><p>Keyed hash (HMAC-SHA-256) rendered as readable words.</p></td>
+<td><p>Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.RandomWords" title="nyms.RandomWords"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RandomWords</span></code></a>([n_words, wordlist, templates, ...])</p></td>
 <td><p>Random readable words (a tokenisation vault): no key, no information about the value.</p></td>
@@ -539,6 +539,12 @@ back into whatever the AI answers.</p>
 </div>
 <dl class="field-list simple">
 </dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="nyms.Aliases.token_re">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">token_re</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/re.html#re.Pattern" title="(in Python v3.15)"><span class="pre">Pattern</span></a></span><a class="headerlink" href="#nyms.Aliases.token_re" title="Link to this definition">#</a></dt>
+<dd><p>The shape of the tokens <em>fallback</em> issues (its <code class="docutils literal notranslate"><span class="pre">AttributeError</span></code> if it has none).</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class">
@@ -634,7 +640,10 @@ collision with a token already issued. <code class="docutils literal notranslate
 <dt class="sig sig-object py" id="nyms.KeyedWords">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.</span></span><span class="sig-name descname"><span class="pre">KeyedWords</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_words</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">wordlist</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">templates</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default_template</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'[{type}:{words}]'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/surrogates.html#KeyedWords"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.KeyedWords" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
-<p>Keyed hash (HMAC-SHA-256) rendered as readable words. Deterministic under one key.</p>
+<p>Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.
+Deterministic under one key: every spelling of a value (“HANS JENSEN” and “Hans Jensen”,
+“010190 1234” and “010190-1234”) gives the same words on any machine that has it, whichever
+it meets first.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
@@ -687,6 +696,17 @@ when none came after), to put back a text written then; nothing is written throu
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="nyms.mapping.html#nyms.mapping.MappingStore" title="nyms.mapping.MappingStore"><code class="xref py py-class docutils literal notranslate"><span class="pre">MappingStore</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="nyms.MappingStore.issued">
+<span class="sig-name descname"><span class="pre">issued</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/mapping.html#MappingStore.issued"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.MappingStore.issued" title="Link to this definition">#</a></dt>
+<dd><p>The surrogates of this table as they were issued, those of other processes too.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#set" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">set</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1527,7 +1547,10 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Aliases"><code class="docutils literal notranslate"><span class="pre">Aliases</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Aliases"><code class="docutils literal notranslate"><span class="pre">Aliases</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Aliases.token_re"><code class="docutils literal notranslate"><span class="pre">Aliases.token_re</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Counter"><code class="docutils literal notranslate"><span class="pre">Counter</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.Counter.token_re"><code class="docutils literal notranslate"><span class="pre">Counter.token_re</span></code></a></li>
 </ul>
@@ -1549,6 +1572,7 @@ two words identify about 1.7 million values and three about 2.2 billion.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.add_alias_form"><code class="docutils literal notranslate"><span class="pre">MappingStore.add_alias_form()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.alias"><code class="docutils literal notranslate"><span class="pre">MappingStore.alias()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.as_of"><code class="docutils literal notranslate"><span class="pre">MappingStore.as_of()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.issued"><code class="docutils literal notranslate"><span class="pre">MappingStore.issued()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.memo"><code class="docutils literal notranslate"><span class="pre">MappingStore.memo()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.merge"><code class="docutils literal notranslate"><span class="pre">MappingStore.merge()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.MappingStore.overlay_of"><code class="docutils literal notranslate"><span class="pre">MappingStore.overlay_of()</span></code></a></li>

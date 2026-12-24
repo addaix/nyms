@@ -1,4 +1,4 @@
-> built 2026-12-24 13:38 UTC from 3dadafd (main) · nyms 0.0.90. Details: build_info.json
+> built 2026-12-24 14:02 UTC from de7bd94 (main) · nyms 0.0.91. Details: build_info.json
 
 # index.html.md
 
@@ -257,7 +257,7 @@ back into whatever the AI answers.
 | [`Aliases`](_autosummary/nyms.html.md#nyms.Aliases)(aliases[, fallback])                      | The user's own surrogates for some values; *fallback* for the rest.                       |
 | [`Counter`](_autosummary/nyms.html.md#nyms.Counter)([template])                               | `[PERSON_1]`-style typed counters, numbered per entity type within the project.           |
 | [`KeyedHash`](_autosummary/nyms.html.md#nyms.KeyedHash)(key[, n_chars, template])               | HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.               |
-| [`KeyedWords`](_autosummary/nyms.html.md#nyms.KeyedWords)(key[, n_words, wordlist, ...])         | Keyed hash (HMAC-SHA-256) rendered as readable words.                                     |
+| [`KeyedWords`](_autosummary/nyms.html.md#nyms.KeyedWords)(key[, n_words, wordlist, ...])         | Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.            |
 | [`RandomWords`](_autosummary/nyms.html.md#nyms.RandomWords)([n_words, wordlist, templates, ...])  | Random readable words (a tokenisation vault): no key, no information about the value.     |
 | [`EntityType`](_autosummary/nyms.html.md#nyms.EntityType)(name, identifier_class, tier[, ...])   | One entity type and its place in the taxonomy.                                            |
 
@@ -279,6 +279,10 @@ Keys are compared casefolded and whitespace-collapsed.
 >>> a('PERSON', 'hans  jensen', vault=_EmptyVault()), a('PERSON', 'Else Berg', vault=_EmptyVault())
 ('Mr Green', '[PERSON_1]')
 ```
+
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+The shape of the tokens *fallback* issues (its `AttributeError` if it has none).
 
 ### *class* nyms.Counter(template='[{type}_{n}]')
 
@@ -356,7 +360,10 @@ The shape of the tokens this strategy issues.
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Keyed hash (HMAC-SHA-256) rendered as readable words. Deterministic under one key.
+Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.
+Deterministic under one key: every spelling of a value (“HANS JENSEN” and “Hans Jensen”,
+“010190 1234” and “010190-1234”) gives the same words on any machine that has it, whichever
+it meets first.
 
 ### *class* nyms.MappingStore(store=None, `*`, strategy=None, lock=None, generation=None)
 
@@ -392,6 +399,13 @@ when none came after), to put back a text written then; nothing is written throu
 
 * **Return type:**
   [`MappingStore`](_autosummary/nyms.mapping.html.md#nyms.mapping.MappingStore)
+
+#### issued()
+
+The surrogates of this table as they were issued, those of other processes too.
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 #### memo(key, factory)
 
@@ -2215,6 +2229,13 @@ when none came after), to put back a text written then; nothing is written throu
 * **Return type:**
   [`MappingStore`](_autosummary/nyms.mapping.html.md#nyms.mapping.MappingStore)
 
+#### issued()
+
+The surrogates of this table as they were issued, those of other processes too.
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 #### memo(key, factory)
 
 `factory()` computed once per table state: the value derived from the records
@@ -3753,7 +3774,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'he', 'hun', 'sin', 'sit', 'her', 'du', 'ham', 'she', 'de', 'you', 'din'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'din', 'hun', 'her', 'he', 'sit', 'sin', 'de', 'du', 'she', 'ham', 'you'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3767,7 +3788,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'theirs', 'whom', 'employee', 'visitors', 'anyone', 'and', 'me', 'customers', 'herself', 'modtager', 'they', 'ingen', 'sir', 'ours', 'colleagues', 'jeres', 'support', 'who', 'patients', 'navn', 'og', 'dit', 'admin', 'nobody', 'afsenderen', 'him', 'somebody', 'kollegaen', 'ansat', 'madam', 'its', 'himself', 'your', 'jer', 'kære', 'staff', 'administrator', 'os', 'deres', 'brugerne', 'managers', 'vores', 'et', 'mig', 'it', 'the', 'team', 'kunderne', 'everybody', 'medarbejder', 'them', 'or', 'nogen', 'user', 'en', 'myself', 'his', 'recipient', 'jeg', 'a', 'i', 'member', 'landlord', 'hende', 'we', 'customer', 'colleague', 'applicants', 'modtageren', 'department', 'medarbejderne', 'enhver', 'their', 'manager', 'lederen', 'anybody', 'users', 'everyone', 'kollega', 'people', 'det', 'themselves', 'dig', 'kunden', 'ansatte', 'medarbejderen', 'bruger', 'members', 'navnet', 'medarbejdere', 'our', 'client', 'yours', 'yourselves', 'ourselves', 'clients', 'name', 'hendes', 'chefen', 'employees', 'patient', 'afsender', 'eller', 'someone', 'visitor', 'kolleger', 'hers', 'mit', 'alle', 'kollegaer', 'applicant', 'us', 'dem', 'tenant', 'brugeren', 'yourself', 'brugere', 'kunder'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'kolleger', 'anyone', 'your', 'theirs', 'sir', 'ourselves', 'someone', 'kunderne', 'medarbejderen', 'brugerne', 'and', 'customers', 'applicant', 'customer', 'visitors', 'bruger', 'tenant', 'alle', 'employees', 'anybody', 'dig', 'i', 'managers', 'client', 'manager', 'kollegaen', 'whom', 'kære', 'who', 'navnet', 'ansatte', 'employee', 'kunden', 'kunder', 'navn', 'his', 'administrator', 'lederen', 'os', 'patients', 'himself', 'medarbejdere', 'its', 'modtageren', 'et', 'vores', 'their', 'users', 'support', 'colleagues', 'og', 'hers', 'jeg', 'me', 'applicants', 'hende', 'enhver', 'patient', 'modtager', 'hendes', 'colleague', 'chefen', 'jeres', 'the', 'ingen', 'dit', 'they', 'kollega', 'myself', 'we', 'madam', 'landlord', 'themselves', 'afsender', 'det', 'deres', 'somebody', 'nobody', 'ours', 'everyone', 'yourself', 'admin', 'kollegaer', 'him', 'ansat', 'team', 'people', 'yourselves', 'staff', 'name', 'medarbejder', 'medarbejderne', 'herself', 'member', 'yours', 'everybody', 'afsenderen', 'clients', 'brugere', 'them', 'it', 'eller', 'members', 'mig', 'visitor', 'a', 'us', 'department', 'user', 'mit', 'dem', 'nogen', 'our', 'jer', 'brugeren', 'or', 'recipient', 'en'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4041,13 +4062,14 @@ letters that is actually readable”). It also stands alone:
 
 ### Functions
 
-| [`default_wordlist`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.default_wordlist)()                           | The bundled EFF short wordlist 2.0: 1,296 common words with unique 3-letter prefixes.   |
-|-----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`keyed_digest`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.keyed_digest)(key, entity_type, value)        | HMAC-SHA-256 of `entity_type || NUL || value` under *key*.                              |
-| [`readable`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.readable)(value, \*, key[, entity_type, ...]) | The stand-alone tool: a keyed hash of *value*, as readable words.                       |
-| [`syllables_from_bytes`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.syllables_from_bytes)(data, \*[, n])          | Render *data* as a pronounceable made-up word of *n* consonant-vowel syllables.         |
-| [`token_shape`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.token_shape)(template)                        | The regex of the tokens a `str.format` *template* issues (`{type}`, `{n}`, `{digest}`). |
-| [`words_from_bytes`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.words_from_bytes)(data, \*[, n, wordlist])    | Render *data* as *n* words from *wordlist* (default: the EFF short list).               |
+| [`default_wordlist`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.default_wordlist)()                           | The bundled EFF short wordlist 2.0: 1,296 common words with unique 3-letter prefixes.                                                                   |
+|-----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`keyed_digest`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.keyed_digest)(key, entity_type, value)        | HMAC-SHA-256 of `entity_type || NUL || value` under *key*.                                                                                              |
+| [`made_of_words`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.made_of_words)(token, \*[, wordlist])         | Whether *token* is two or more words of *wordlist* (default: the EFF short list), as the word strategies issue them, and not a name that someone chose. |
+| [`readable`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.readable)(value, \*, key[, entity_type, ...]) | The stand-alone tool: a keyed hash of *value*, as readable words.                                                                                       |
+| [`syllables_from_bytes`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.syllables_from_bytes)(data, \*[, n])          | Render *data* as a pronounceable made-up word of *n* consonant-vowel syllables.                                                                         |
+| [`token_shape`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.token_shape)(template)                        | The regex of the tokens a `str.format` *template* issues (`{type}`, `{n}`, `{digest}`).                                                                 |
+| [`words_from_bytes`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.words_from_bytes)(data, \*[, n, wordlist])    | Render *data* as *n* words from *wordlist* (default: the EFF short list).                                                                               |
 
 ### Classes
 
@@ -4055,7 +4077,7 @@ letters that is actually readable”). It also stands alone:
 |---------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | [`Counter`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.Counter)([template])                              | `[PERSON_1]`-style typed counters, numbered per entity type within the project.       |
 | [`KeyedHash`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.KeyedHash)(key[, n_chars, template])              | HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.           |
-| [`KeyedWords`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.KeyedWords)(key[, n_words, wordlist, ...])        | Keyed hash (HMAC-SHA-256) rendered as readable words.                                 |
+| [`KeyedWords`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.KeyedWords)(key[, n_words, wordlist, ...])        | Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.        |
 | [`RandomWords`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.RandomWords)([n_words, wordlist, templates, ...]) | Random readable words (a tokenisation vault): no key, no information about the value. |
 | [`Vault`](_autosummary/nyms.surrogates.html.md#nyms.surrogates.Vault)(\*args, \*\*kwargs)                        | What a strategy may ask of the mapping store.                                         |
 
@@ -4072,6 +4094,10 @@ Keys are compared casefolded and whitespace-collapsed.
 >>> a('PERSON', 'hans  jensen', vault=_EmptyVault()), a('PERSON', 'Else Berg', vault=_EmptyVault())
 ('Mr Green', '[PERSON_1]')
 ```
+
+#### *property* token_re *: [Pattern](https://docs.python.org/3/library/re.html#re.Pattern)*
+
+The shape of the tokens *fallback* issues (its `AttributeError` if it has none).
 
 ### *class* nyms.surrogates.Counter(template='[{type}_{n}]')
 
@@ -4126,7 +4152,10 @@ The shape of the tokens this strategy issues.
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Keyed hash (HMAC-SHA-256) rendered as readable words. Deterministic under one key.
+Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.
+Deterministic under one key: every spelling of a value (“HANS JENSEN” and “Hans Jensen”,
+“010190 1234” and “010190-1234”) gives the same words on any machine that has it, whichever
+it meets first.
 
 ### *class* nyms.surrogates.RandomWords(n_words=2, wordlist=None, templates=<factory>, default_template='[{type}:{words}]')
 
@@ -4162,6 +4191,19 @@ and a low-entropy identifier (a CPR number, a phone number) is recovered by enum
 
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)
+
+### nyms.surrogates.made_of_words(token, `*`, wordlist=None)
+
+Whether *token* is two or more words of *wordlist* (default: the EFF short list), as
+the word strategies issue them, and not a name that someone chose.
+
+```pycon
+>>> made_of_words("Aardvark Abandoned"), made_of_words("Aardvark"), made_of_words("Peter Han")
+(True, False, False)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### nyms.surrogates.readable(value, `*`, key, entity_type='VALUE', n_words=2, wordlist=None)
 
@@ -4820,7 +4862,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 13:38 UTC** from commit 3dadafd on branch main, for **nyms 0.0.90** (from pyproject.toml).
+This documentation was built on **2026-12-24 14:02 UTC** from commit de7bd94 on branch main, for **nyms 0.0.91** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4829,7 +4871,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 3dadafd4f315248c4ee451c04255a7703f7e44f9 |
+| Commit              | de7bd94bf2e14c99407bc2f1782406c8630f0b9c |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4840,9 +4882,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51595774476                                                                   |
+| Run          | 51599453564                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 3dadafd4f315248c4ee451c04255a7703f7e44f9 (in the history of the built commit) |
+| Event commit | de7bd94bf2e14c99407bc2f1782406c8630f0b9c (in the history of the built commit) |
 
 ## Tools
 
@@ -4867,13 +4909,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.90, the same as the documented version.
+Latest release: 0.0.91, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 3dadafd4f315248c4ee451c04255a7703f7e44f9
+git checkout de7bd94bf2e14c99407bc2f1782406c8630f0b9c
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=38a06c88"></script>
+    <script src="../../_static/documentation_options.js?v=9cd8e891"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.90" />
+  <meta name="docsearch:version" content="0.0.91" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -840,6 +840,10 @@ window.runMermaid = runMermaid;</script>
     <span class="k">raise</span> <span class="n">DeidentificationError</span><span class="p">(</span><span class="n">failure</span><span class="p">)</span>
 
 
+<span class="c1">#: What a genitive adds to a token, and what it adds to one that reads as a name.</span>
+<span class="n">_GENITIVE_END</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"['\u2019]?s$|['\u2019]$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+<span class="n">_MARKED_GENITIVE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"['\u2019]s?$"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+
 <span class="c1">#: The longest value a typed hint accepts: a name, a handle, an address, not a paragraph.</span>
 <span class="n">MAX_TYPED_VALUE_CHARS</span> <span class="o">=</span> <span class="mi">200</span>
 
@@ -862,6 +866,42 @@ window.runMermaid = runMermaid;</script>
             <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_takes_bare_s</span><span class="p">(</span><span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *token* with an ``s`` after it is that token still: a delimited one, or the</span>
+<span class="sd">    words of a strategy. "Hans" is a name, not the genitive of the code name "Han"."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.surrogates</span><span class="w"> </span><span class="kn">import</span> <span class="n">made_of_words</span>
+
+    <span class="n">delimited</span> <span class="o">=</span> <span class="ow">not</span> <span class="p">(</span><span class="n">token</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">isalnum</span><span class="p">()</span> <span class="ow">or</span> <span class="n">token</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">isalnum</span><span class="p">())</span>
+    <span class="k">return</span> <span class="n">delimited</span> <span class="ow">or</span> <span class="n">made_of_words</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tokens_in</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">issued</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">longest</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The tokens in *value*, and whether it is one of them, in the genitive or not: those</span>
+<span class="sd">    *issued* (the words of ``keyed-words`` have no shape), and what has the shape of one.</span>
+<span class="sd">    Looked up, not searched for with the project's detectors: those are compiled anew after</span>
+<span class="sd">    every new record."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.detect</span><span class="w"> </span><span class="kn">import</span> <span class="n">HASH_TOKEN_RE</span>
+
+    <span class="n">tokens</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">rx</span> <span class="ow">in</span> <span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">token_re</span><span class="p">,</span> <span class="n">HASH_TOKEN_RE</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">rx</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">value</span><span class="p">)]</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">span</span><span class="p">()</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\w+|[^\w\s]"</span><span class="p">,</span> <span class="n">value</span><span class="p">)]</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">_</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">parts</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">[</span><span class="n">i</span><span class="p">:]:</span>
+            <span class="k">if</span> <span class="n">end</span> <span class="o">-</span> <span class="n">start</span> <span class="o">&gt;</span> <span class="n">longest</span> <span class="o">+</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="n">run</span> <span class="o">=</span> <span class="n">value</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">run</span> <span class="ow">in</span> <span class="n">issued</span><span class="p">:</span>
+                <span class="n">tokens</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">run</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">run</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="s2">"sS"</span> <span class="ow">and</span> <span class="n">run</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="n">issued</span> <span class="ow">and</span> <span class="n">_takes_bare_s</span><span class="p">(</span><span class="n">run</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]):</span>
+                <span class="n">tokens</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">run</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+    <span class="n">bare</span> <span class="o">=</span> <span class="n">_GENITIVE_END</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+    <span class="n">whole</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">value</span> <span class="ow">in</span> <span class="n">tokens</span>
+        <span class="ow">or</span> <span class="n">_MARKED_GENITIVE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span> <span class="ow">in</span> <span class="n">tokens</span>
+        <span class="ow">or</span> <span class="p">(</span><span class="n">bare</span> <span class="ow">in</span> <span class="n">tokens</span> <span class="ow">and</span> <span class="n">_takes_bare_s</span><span class="p">(</span><span class="n">bare</span><span class="p">))</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">tokens</span><span class="p">,</span> <span class="n">whole</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_run_typed</span><span class="p">(</span><span class="n">texts</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">project</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">learn</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">as_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Each text as one declared entity: its surrogate, no detection (surrounding spaces dropped).</span>
 
@@ -876,16 +916,23 @@ window.runMermaid = runMermaid;</script>
         <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
             <span class="n">q</span> <span class="o">=</span> <span class="n">p</span> <span class="k">if</span> <span class="n">learn</span> <span class="k">else</span> <span class="n">_dry</span><span class="p">(</span><span class="n">p</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
             <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">issued</span> <span class="o">=</span> <span class="n">q</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">issued</span><span class="p">()</span>  <span class="c1"># once: a column may hold thousands of values</span>
+            <span class="n">longest</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">len</span><span class="p">,</span> <span class="n">issued</span><span class="p">),</span> <span class="n">default</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">texts</span><span class="p">:</span>
                 <span class="n">value</span> <span class="o">=</span> <span class="n">normalise_text</span><span class="p">(</span><span class="n">t</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-                <span class="k">if</span> <span class="ow">not</span> <span class="n">value</span> <span class="ow">or</span> <span class="n">q</span><span class="o">.</span><span class="n">token_re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+                <span class="n">tokens</span><span class="p">,</span> <span class="n">whole</span> <span class="o">=</span> <span class="n">_tokens_in</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">issued</span><span class="p">,</span> <span class="n">longest</span><span class="p">)</span>
+                <span class="c1"># a genitive written after a token is the token's own ("Alder Brooks")</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="n">value</span> <span class="ow">or</span> <span class="n">whole</span><span class="p">:</span>
                     <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">t</span><span class="p">)</span>
-                <span class="k">elif</span> <span class="n">q</span><span class="o">.</span><span class="n">token_re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+                <span class="c1"># a code name may be a part of a real one ("Eva Green")</span>
+                <span class="k">elif</span> <span class="nb">any</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">_takes_bare_s</span><span class="p">,</span> <span class="n">tokens</span><span class="p">)):</span>
                     <span class="k">raise</span> <span class="n">DeidentificationError</span><span class="p">(</span>
                         <span class="sa">f</span><span class="s2">"project </span><span class="si">{</span><span class="n">project</span><span class="si">!r}</span><span class="s2">: a typed value holds a token of the project among other text"</span>
                     <span class="p">)</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="n">surrogate</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">q</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="n">as_type</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
+                    <span class="n">issued</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">surrogate</span><span class="p">)</span>
+                    <span class="n">longest</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">longest</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">surrogate</span><span class="p">))</span>
                     <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">surrogate</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">out</span>
 
