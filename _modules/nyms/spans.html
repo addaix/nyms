@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=9cd8e891"></script>
+    <script src="../../_static/documentation_options.js?v=ab2062fb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.91" />
+  <meta name="docsearch:version" content="0.0.92" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -737,7 +737,13 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">replace</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.lexicon</span><span class="w"> </span><span class="kn">import</span> <span class="n">BESIDE_NAMES</span><span class="p">,</span> <span class="n">NAME_TITLES</span><span class="p">,</span> <span class="n">NOBODYS_COMPONENTS</span><span class="p">,</span> <span class="n">NOT_NAMES</span>  <span class="c1"># noqa: F401  (BESIDE_NAMES, NAME_TITLES: re-exported)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">nyms.lexicon</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BESIDE_NAMES</span><span class="p">,</span>
+    <span class="n">NAME_TITLES</span><span class="p">,</span>
+    <span class="n">NOBODYS_COMPONENTS</span><span class="p">,</span>
+    <span class="n">NOT_NAMES</span><span class="p">,</span>
+    <span class="n">PARTICLES</span><span class="p">,</span>
+<span class="p">)</span>  <span class="c1"># noqa: F401  (BESIDE_NAMES, NAME_TITLES: re-exported)</span>
 
 
 <div class="viewcode-block" id="Span">
@@ -807,8 +813,11 @@ window.runMermaid = runMermaid;</script>
 
 <span class="sd">    Two letters, not three: Ib, Bo and Ek are names. A lone initial ("A.") beside a label is not.</span>
 <span class="sd">    With ``capitalised``, the word must also start with a capital: beside a name of the same</span>
-<span class="sd">    type, "chef" is a job title and "Hansen" a surname.</span>
+<span class="sd">    type, "chef" is a job title and "Hansen" a surname. Particles alone ("von", when an</span>
+<span class="sd">    address took "Lund 12") are no name.</span>
 <span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">w</span> <span class="ow">in</span> <span class="n">PARTICLES</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">()):</span>
+        <span class="k">return</span> <span class="kc">False</span>
     <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
         <span class="n">w</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">not_names</span> <span class="ow">and</span> <span class="p">(</span><span class="n">w</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">isupper</span><span class="p">()</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">capitalised</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">_WORD</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>

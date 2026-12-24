@@ -1,4 +1,4 @@
-> built 2026-12-24 14:02 UTC from de7bd94 (main) · nyms 0.0.91. Details: build_info.json
+> built 2026-12-24 14:12 UTC from 377d3df (main) · nyms 0.0.92. Details: build_info.json
 
 # index.html.md
 
@@ -1891,6 +1891,7 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 | [`NOT_GIVEN_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NOT_GIVEN_NAMES)              | a trade, a place, a family, a relative, a profession ("Bager Jensen", "Hotel Christiansen", "Familien Jensen", "Overlæge Nielsen").                                                                                                                                                               |
 | [`LABEL_HEADS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.LABEL_HEADS)                  | ", "Mobile phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as before "Subject:" (nyms#87).                                                                                                                                                                      |
 | [`NEVER_SURNAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NEVER_SURNAMES)               | letter labels that are never a surname, though some are given names elsewhere (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed piece wherever they stand                                                                                        |
+| [`PARTICLES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.PARTICLES)                    | What stands before a surname in small letters ("Mette von Lund"), never a name alone.                                                                                                                                                                                                             |
 | [`NOT_NAMES`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.NOT_NAMES)                    | what a trimmed piece loses at its ends                                                                                                                                                                                                                                                            |
 | [`PRONOUNS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.PRONOUNS)                     | Pronouns and indefinites, English and Danish ("I" is also the Danish plural you).                                                                                                                                                                                                                 |
 | [`ROLE_NOUNS`](_autosummary/nyms.lexicon.html.md#nyms.lexicon.ROLE_NOUNS)                   | Generic role nouns of forms and letters ("Customer", "IT manager", "Kunden").                                                                                                                                                                                                                     |
@@ -2033,6 +2034,10 @@ what a trimmed piece loses at its ends
 ### nyms.lexicon.ORGANISATION_ENDINGS *= ('team', 'teamet', 'teams', 'afdeling', 'afdelingen', 'department', 'dept', 'service', 'services', 'office', 'kontor', 'kontoret', 'sekretariat', 'sekretariatet', 'gruppe', 'gruppen', 'group', 'board', 'bestyrelse', 'bestyrelsen', 'udvalg', 'udvalget', 'committee', 'forening', 'foreningen', 'selskab', 'selskabet', 'holding', 'holdings', 'meeting', 'møde', 'mødet', 'solutions', 'ledelse', 'ledelsen', 'bogholderi', 'praksis', 'ordfører', 'vejleder', 'leder', 'chef')*
 
 Word endings of a team, a body or a firm (“Kundeservice Teamet”, “Acme Holdings”).
+
+### nyms.lexicon.PARTICLES *= frozenset({'af', 'da', 'de', 'den', 'der', 'di', 'du', 'la', 'le', 'ter', 'van', 'von'})*
+
+What stands before a surname in small letters (“Mette von Lund”), never a name alone.
 
 ### nyms.lexicon.PEOPLE_LABELS *= frozenset({'afbud', 'apologies', 'attendees', 'deltager', 'deltagere', 'fraværende', 'participants', 'present', 'signatories', 'til stede', 'tilstede', 'underskrivere', 'vidner', 'witnesses'})*
 
@@ -3774,7 +3779,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'din', 'hun', 'her', 'he', 'sit', 'sin', 'de', 'du', 'she', 'ham', 'you'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'she', 'he', 'sit', 'sin', 'du', 'hun', 'you', 'de', 'din', 'her', 'ham'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3788,7 +3793,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'kolleger', 'anyone', 'your', 'theirs', 'sir', 'ourselves', 'someone', 'kunderne', 'medarbejderen', 'brugerne', 'and', 'customers', 'applicant', 'customer', 'visitors', 'bruger', 'tenant', 'alle', 'employees', 'anybody', 'dig', 'i', 'managers', 'client', 'manager', 'kollegaen', 'whom', 'kære', 'who', 'navnet', 'ansatte', 'employee', 'kunden', 'kunder', 'navn', 'his', 'administrator', 'lederen', 'os', 'patients', 'himself', 'medarbejdere', 'its', 'modtageren', 'et', 'vores', 'their', 'users', 'support', 'colleagues', 'og', 'hers', 'jeg', 'me', 'applicants', 'hende', 'enhver', 'patient', 'modtager', 'hendes', 'colleague', 'chefen', 'jeres', 'the', 'ingen', 'dit', 'they', 'kollega', 'myself', 'we', 'madam', 'landlord', 'themselves', 'afsender', 'det', 'deres', 'somebody', 'nobody', 'ours', 'everyone', 'yourself', 'admin', 'kollegaer', 'him', 'ansat', 'team', 'people', 'yourselves', 'staff', 'name', 'medarbejder', 'medarbejderne', 'herself', 'member', 'yours', 'everybody', 'afsenderen', 'clients', 'brugere', 'them', 'it', 'eller', 'members', 'mig', 'visitor', 'a', 'us', 'department', 'user', 'mit', 'dem', 'nogen', 'our', 'jer', 'brugeren', 'or', 'recipient', 'en'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'us', 'kære', 'whom', 'kollega', 'nogen', 'it', 'members', 'ansat', 'we', 'themselves', 'dem', 'dig', 'hendes', 'tenant', 'somebody', 'customer', 'user', 'kunder', 'patients', 'afsenderen', 'administrator', 'vores', 'medarbejderen', 'bruger', 'their', 'madam', 'him', 'member', 'modtager', 'dit', 'people', 'medarbejderne', 'a', 'yourselves', 'ourselves', 'client', 'yourself', 'our', 'me', 'employees', 'theirs', 'yours', 'mit', 'users', 'afsender', 'anyone', 'support', 'them', 'kolleger', 'eller', 'myself', 'its', 'herself', 'anybody', 'landlord', 'everybody', 'visitors', 'and', 'hers', 'navnet', 'patient', 'brugere', 'mig', 'brugerne', 'kollegaer', 'ours', 'manager', 'visitor', 'sir', 'medarbejdere', 'lederen', 'nobody', 'kunden', 'who', 'jeg', 'his', 'employee', 'managers', 'applicant', 'chefen', 'kunderne', 'og', 'colleagues', 'kollegaen', 'jeres', 'recipient', 'ingen', 'applicants', 'team', 'staff', 'hende', 'name', 'et', 'your', 'they', 'himself', 'clients', 'the', 'alle', 'en', 'colleague', 'i', 'customers', 'os', 'ansatte', 'someone', 'everyone', 'jer', 'enhver', 'admin', 'modtageren', 'brugeren', 'navn', 'or', 'det', 'department', 'medarbejder', 'deres'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4862,16 +4867,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 14:02 UTC** from commit de7bd94 on branch main, for **nyms 0.0.91** (from pyproject.toml).
+This documentation was built on **2026-12-24 14:12 UTC** from commit 377d3df on branch main, for **nyms 0.0.92** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.92) is behind the latest release on PyPI (0.0.93): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | de7bd94bf2e14c99407bc2f1782406c8630f0b9c |
+| Commit              | 377d3df370ccad8af46c6c0c1a2f6448f2a70fc6 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4882,9 +4889,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51599453564                                                                   |
+| Run          | 51600676945                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | de7bd94bf2e14c99407bc2f1782406c8630f0b9c (in the history of the built commit) |
+| Event commit | 377d3df370ccad8af46c6c0c1a2f6448f2a70fc6 (in the history of the built commit) |
 
 ## Tools
 
@@ -4909,13 +4916,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.91, the same as the documented version.
+Latest release: 0.0.93, newer than the documented version (0.0.92).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout de7bd94bf2e14c99407bc2f1782406c8630f0b9c
+git checkout 377d3df370ccad8af46c6c0c1a2f6448f2a70fc6
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

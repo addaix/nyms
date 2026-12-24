@@ -23,6 +23,7 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 | [`NOT_GIVEN_NAMES`](#nyms.lexicon.NOT_GIVEN_NAMES)              | a trade, a place, a family, a relative, a profession ("Bager Jensen", "Hotel Christiansen", "Familien Jensen", "Overlæge Nielsen").                                                                                                                                                               |
 | [`LABEL_HEADS`](#nyms.lexicon.LABEL_HEADS)                  | ", "Mobile phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as before "Subject:" (nyms#87).                                                                                                                                                                      |
 | [`NEVER_SURNAMES`](#nyms.lexicon.NEVER_SURNAMES)               | letter labels that are never a surname, though some are given names elsewhere (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed piece wherever they stand                                                                                        |
+| [`PARTICLES`](#nyms.lexicon.PARTICLES)                    | What stands before a surname in small letters ("Mette von Lund"), never a name alone.                                                                                                                                                                                                             |
 | [`NOT_NAMES`](#nyms.lexicon.NOT_NAMES)                    | what a trimmed piece loses at its ends                                                                                                                                                                                                                                                            |
 | [`PRONOUNS`](#nyms.lexicon.PRONOUNS)                     | Pronouns and indefinites, English and Danish ("I" is also the Danish plural you).                                                                                                                                                                                                                 |
 | [`ROLE_NOUNS`](#nyms.lexicon.ROLE_NOUNS)                   | Generic role nouns of forms and letters ("Customer", "IT manager", "Kunden").                                                                                                                                                                                                                     |
@@ -165,6 +166,10 @@ what a trimmed piece loses at its ends
 ### nyms.lexicon.ORGANISATION_ENDINGS *= ('team', 'teamet', 'teams', 'afdeling', 'afdelingen', 'department', 'dept', 'service', 'services', 'office', 'kontor', 'kontoret', 'sekretariat', 'sekretariatet', 'gruppe', 'gruppen', 'group', 'board', 'bestyrelse', 'bestyrelsen', 'udvalg', 'udvalget', 'committee', 'forening', 'foreningen', 'selskab', 'selskabet', 'holding', 'holdings', 'meeting', 'møde', 'mødet', 'solutions', 'ledelse', 'ledelsen', 'bogholderi', 'praksis', 'ordfører', 'vejleder', 'leder', 'chef')*
 
 Word endings of a team, a body or a firm (“Kundeservice Teamet”, “Acme Holdings”).
+
+### nyms.lexicon.PARTICLES *= frozenset({'af', 'da', 'de', 'den', 'der', 'di', 'du', 'la', 'le', 'ter', 'van', 'von'})*
+
+What stands before a surname in small letters (“Mette von Lund”), never a name alone.
 
 ### nyms.lexicon.PEOPLE_LABELS *= frozenset({'afbud', 'apologies', 'attendees', 'deltager', 'deltagere', 'fraværende', 'participants', 'present', 'signatories', 'til stede', 'tilstede', 'underskrivere', 'vidner', 'witnesses'})*
 

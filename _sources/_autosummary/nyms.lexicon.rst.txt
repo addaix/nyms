@@ -15,6 +15,7 @@ nyms.lexicon
       NOT_GIVEN_NAMES
       LABEL_HEADS
       NEVER_SURNAMES
+      PARTICLES
       NOT_NAMES
       PRONOUNS
       ROLE_NOUNS

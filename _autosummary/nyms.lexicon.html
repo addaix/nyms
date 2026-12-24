@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=9cd8e891"></script>
+    <script src="../_static/documentation_options.js?v=ab2062fb"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.91" />
+  <meta name="docsearch:version" content="0.0.92" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -450,61 +450,64 @@ on purpose: rejecting them would leave a real name in clear, which is worse.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.NEVER_SURNAMES" title="nyms.lexicon.NEVER_SURNAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NEVER_SURNAMES</span></code></a></p></td>
 <td><p>letter labels that are never a surname, though some are given names elsewhere (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed piece wherever they stand</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.NOT_NAMES" title="nyms.lexicon.NOT_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOT_NAMES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.PARTICLES" title="nyms.lexicon.PARTICLES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PARTICLES</span></code></a></p></td>
+<td><p>What stands before a surname in small letters (&quot;Mette von Lund&quot;), never a name alone.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.NOT_NAMES" title="nyms.lexicon.NOT_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOT_NAMES</span></code></a></p></td>
 <td><p>what a trimmed piece loses at its ends</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.PRONOUNS" title="nyms.lexicon.PRONOUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PRONOUNS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.PRONOUNS" title="nyms.lexicon.PRONOUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PRONOUNS</span></code></a></p></td>
 <td><p>Pronouns and indefinites, English and Danish (&quot;I&quot; is also the Danish plural you).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.ROLE_NOUNS" title="nyms.lexicon.ROLE_NOUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ROLE_NOUNS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.ROLE_NOUNS" title="nyms.lexicon.ROLE_NOUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ROLE_NOUNS</span></code></a></p></td>
 <td><p>Generic role nouns of forms and letters (&quot;Customer&quot;, &quot;IT manager&quot;, &quot;Kunden&quot;).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.JOB_WORDS" title="nyms.lexicon.JOB_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JOB_WORDS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.JOB_WORDS" title="nyms.lexicon.JOB_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JOB_WORDS</span></code></a></p></td>
 <td><p>A line made only of these words, under a name, says what the person does (&quot;Advokat&quot;, &quot;Senior Project Manager&quot;): never part of the name (nyms#114).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.SURNAME_JOB_WORDS" title="nyms.lexicon.SURNAME_JOB_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SURNAME_JOB_WORDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.SURNAME_JOB_WORDS" title="nyms.lexicon.SURNAME_JOB_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SURNAME_JOB_WORDS</span></code></a></p></td>
 <td><p>Job words that end a real name now and then (&quot;Maria Garcia Sales&quot;, &quot;Neymar Santos Junior&quot;): after a name on its line they stay with it.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.ROLE_SURNAMES" title="nyms.lexicon.ROLE_SURNAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ROLE_SURNAMES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.ROLE_SURNAMES" title="nyms.lexicon.ROLE_SURNAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ROLE_SURNAMES</span></code></a></p></td>
 <td><p>a job only after a name that already ends in a common surname (&quot;Ole Holm Jensen Partner&quot;).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.NOBODYS_COMPONENTS" title="nyms.lexicon.NOBODYS_COMPONENTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOBODYS_COMPONENTS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.NOBODYS_COMPONENTS" title="nyms.lexicon.NOBODYS_COMPONENTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOBODYS_COMPONENTS</span></code></a></p></td>
 <td><p>&quot;Advokat&quot; is not &quot;Hans Jensen Advokat&quot; (nyms#114).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.STATUS_WORDS" title="nyms.lexicon.STATUS_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STATUS_WORDS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.STATUS_WORDS" title="nyms.lexicon.STATUS_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STATUS_WORDS</span></code></a></p></td>
 <td><p>never the surname a wide gap is read over for.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.JOINING_WORDS" title="nyms.lexicon.JOINING_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JOINING_WORDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.JOINING_WORDS" title="nyms.lexicon.JOINING_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">JOINING_WORDS</span></code></a></p></td>
 <td><p>What a model takes for a person though it names no one (nyms#77, measured in docs/research/gliner-measured-2026-12-10.md): a PERSON span made only of these words is dropped by <a class="reference internal" href="nyms.span_detect.html#nyms.span_detect.GlinerDetector" title="nyms.span_detect.GlinerDetector"><code class="xref py py-class docutils literal notranslate"><span class="pre">nyms.span_detect.GlinerDetector</span></code></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS" title="nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS" title="nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></code></a></p></td>
 <td><p>a model's PERSON span made only of these, written in lower case, is noise (nyms#98).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.LABELLED_NAME_DETECTOR" title="nyms.lexicon.LABELLED_NAME_DETECTOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LABELLED_NAME_DETECTOR</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.LABELLED_NAME_DETECTOR" title="nyms.lexicon.LABELLED_NAME_DETECTOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LABELLED_NAME_DETECTOR</span></code></a></p></td>
 <td><p>The name of the detector in <a class="reference internal" href="nyms.labelled.html#module-nyms.labelled" title="nyms.labelled"><code class="xref py py-mod docutils literal notranslate"><span class="pre">nyms.labelled</span></code></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.LISTED_SURNAME_DETECTOR" title="nyms.lexicon.LISTED_SURNAME_DETECTOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LISTED_SURNAME_DETECTOR</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.LISTED_SURNAME_DETECTOR" title="nyms.lexicon.LISTED_SURNAME_DETECTOR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LISTED_SURNAME_DETECTOR</span></code></a></p></td>
 <td><p>The detector of a common surname alone (<code class="xref py py-func docutils literal notranslate"><span class="pre">nyms.detect._listed_surname()</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.PEOPLE_LABELS" title="nyms.lexicon.PEOPLE_LABELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PEOPLE_LABELS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.PEOPLE_LABELS" title="nyms.lexicon.PEOPLE_LABELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PEOPLE_LABELS</span></code></a></p></td>
 <td><p>Labels a list of people follows.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.PERSON_LABELS" title="nyms.lexicon.PERSON_LABELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PERSON_LABELS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.PERSON_LABELS" title="nyms.lexicon.PERSON_LABELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PERSON_LABELS</span></code></a></p></td>
 <td><p>Labels only a person follows (nyms#106).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.SIGN_OFFS" title="nyms.lexicon.SIGN_OFFS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SIGN_OFFS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.SIGN_OFFS" title="nyms.lexicon.SIGN_OFFS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SIGN_OFFS</span></code></a></p></td>
 <td><p>Closing lines a sender's name follows, on the next line or after them.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.WORDY_SIGN_OFFS" title="nyms.lexicon.WORDY_SIGN_OFFS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WORDY_SIGN_OFFS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.WORDY_SIGN_OFFS" title="nyms.lexicon.WORDY_SIGN_OFFS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WORDY_SIGN_OFFS</span></code></a></p></td>
 <td><p>with the name on the same line, only before a comma or &quot;!&quot;.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.ORGANISATION_ENDINGS" title="nyms.lexicon.ORGANISATION_ENDINGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ORGANISATION_ENDINGS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.ORGANISATION_ENDINGS" title="nyms.lexicon.ORGANISATION_ENDINGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ORGANISATION_ENDINGS</span></code></a></p></td>
 <td><p>Word endings of a team, a body or a firm (&quot;Kundeservice Teamet&quot;, &quot;Acme Holdings&quot;).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.ASSOCIATION_ENDINGS" title="nyms.lexicon.ASSOCIATION_ENDINGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ASSOCIATION_ENDINGS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.ASSOCIATION_ENDINGS" title="nyms.lexicon.ASSOCIATION_ENDINGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ASSOCIATION_ENDINGS</span></code></a></p></td>
 <td><p>Word endings of an association's name in the definite form (&quot;Boligforeningen Fremtiden&quot;, &quot;Grundejerlauget Solbakken&quot;), beside those: a name on a line that opens with one is no person.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.lexicon.FORM_WORDS" title="nyms.lexicon.FORM_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FORM_WORDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.lexicon.FORM_WORDS" title="nyms.lexicon.FORM_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FORM_WORDS</span></code></a></p></td>
 <td><p>Ikke oplyst&quot;, &quot;Signed by: Both Parties&quot;), or a line under a sign-off (&quot;See Attached&quot;), written by hand for nyms.</p></td>
 </tr>
 </tbody>
@@ -685,6 +688,12 @@ outside the name: the trade-off nyms#108 chose. Lower case, compared casefolded.
 <dt class="sig sig-object py" id="nyms.lexicon.ORGANISATION_ENDINGS">
 <span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">ORGANISATION_ENDINGS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('team',</span> <span class="pre">'teamet',</span> <span class="pre">'teams',</span> <span class="pre">'afdeling',</span> <span class="pre">'afdelingen',</span> <span class="pre">'department',</span> <span class="pre">'dept',</span> <span class="pre">'service',</span> <span class="pre">'services',</span> <span class="pre">'office',</span> <span class="pre">'kontor',</span> <span class="pre">'kontoret',</span> <span class="pre">'sekretariat',</span> <span class="pre">'sekretariatet',</span> <span class="pre">'gruppe',</span> <span class="pre">'gruppen',</span> <span class="pre">'group',</span> <span class="pre">'board',</span> <span class="pre">'bestyrelse',</span> <span class="pre">'bestyrelsen',</span> <span class="pre">'udvalg',</span> <span class="pre">'udvalget',</span> <span class="pre">'committee',</span> <span class="pre">'forening',</span> <span class="pre">'foreningen',</span> <span class="pre">'selskab',</span> <span class="pre">'selskabet',</span> <span class="pre">'holding',</span> <span class="pre">'holdings',</span> <span class="pre">'meeting',</span> <span class="pre">'møde',</span> <span class="pre">'mødet',</span> <span class="pre">'solutions',</span> <span class="pre">'ledelse',</span> <span class="pre">'ledelsen',</span> <span class="pre">'bogholderi',</span> <span class="pre">'praksis',</span> <span class="pre">'ordfører',</span> <span class="pre">'vejleder',</span> <span class="pre">'leder',</span> <span class="pre">'chef')</span></span><a class="headerlink" href="#nyms.lexicon.ORGANISATION_ENDINGS" title="Link to this definition">#</a></dt>
 <dd><p>Word endings of a team, a body or a firm (“Kundeservice Teamet”, “Acme Holdings”).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.lexicon.PARTICLES">
+<span class="sig-prename descclassname"><span class="pre">nyms.lexicon.</span></span><span class="sig-name descname"><span class="pre">PARTICLES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'af',</span> <span class="pre">'da',</span> <span class="pre">'de',</span> <span class="pre">'den',</span> <span class="pre">'der',</span> <span class="pre">'di',</span> <span class="pre">'du',</span> <span class="pre">'la',</span> <span class="pre">'le',</span> <span class="pre">'ter',</span> <span class="pre">'van',</span> <span class="pre">'von'})</span></span><a class="headerlink" href="#nyms.lexicon.PARTICLES" title="Link to this definition">#</a></dt>
+<dd><p>What stands before a surname in small letters (“Mette von Lund”), never a name alone.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -883,6 +892,7 @@ are taken out of them.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOT_GIVEN_NAMES"><code class="docutils literal notranslate"><span class="pre">NOT_GIVEN_NAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.NOT_NAMES"><code class="docutils literal notranslate"><span class="pre">NOT_NAMES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.ORGANISATION_ENDINGS"><code class="docutils literal notranslate"><span class="pre">ORGANISATION_ENDINGS</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.PARTICLES"><code class="docutils literal notranslate"><span class="pre">PARTICLES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.PEOPLE_LABELS"><code class="docutils literal notranslate"><span class="pre">PEOPLE_LABELS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.PERSON_LABELS"><code class="docutils literal notranslate"><span class="pre">PERSON_LABELS</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.lexicon.PERSON_LOWER_CASE_STOP_WORDS"><code class="docutils literal notranslate"><span class="pre">PERSON_LOWER_CASE_STOP_WORDS</span></code></a></li>
