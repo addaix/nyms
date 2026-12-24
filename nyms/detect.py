@@ -403,7 +403,9 @@ def _ends_a_name(amount: Span, text: str, names_at, others: Iterable[Span]) -> b
         return False
     if amount.text[:3] not in ("NOK", "SEK"):
         return True
-    if sum(c.isdigit() for c in amount.text) < 3:  # "Mette Holm Nok 12 \u00e5r"
+    if sum(c.isdigit() for c in amount.text) < 3:  # "Mette Holm Nok 12 år"
+        return False
+    if re.match(r"\D*0\d", amount.text):  # "Mette Holm Nok 010190"
         return False
     return all(
         len(text[n.start : amount.start].split()) > 1
@@ -676,6 +678,11 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
             if o.start >= at and not _DK_ADDRESS.match(text, o.start)
         ]
         if not names:
+            return s
+        # "4300 Holbæk Zorb Mette Holm": Zorb is her first name, not the town's second word
+        if text[at : min(names)].strip() and not _TOWN_OF_TWO_WORDS.search(
+            s.text[: at - s.start]
+        ):
             return s
         kept = s.text[: min(names) - s.start].rstrip()
         return replace(s, end=s.start + len(kept), text=kept, value=None)
@@ -1542,6 +1549,9 @@ _LARGE_TOWN = (
 )
 #: Up to the line break inside a town ("8800 Viborg\\n").
 _TOWN_BELOW = re.compile(rf"\d{{4}}\s{_CAP_WORD}(?:{_HSPACE}{_CAP_WORD})?{_HSPACE}?\n")
+_TOWN_OF_TWO_WORDS = re.compile(
+    r"\s(?:Kongens|Nykøbing|Kirke|Store|Lille|Nørre|Sønder|Øster|Vester|Gammel|Ny|Høje)\s$"
+)
 #: A town's first word and the blank after it, on its line.
 _TOWN_WORD = re.compile(rf"\d{{4}}\s{_CAP_WORD}{_HSPACE}")
 _EN_STREET_SUFFIX = (
@@ -2818,7 +2828,7 @@ def _particle_names(value_of: Mapping[str, str]) -> Detector:
         "known_components",
         "PERSON",
         re.compile(
-            rf"(?<![\w])(?P<name>(?i:{alt}))(?=(?:'s|\u2019s|s)?(?![{_UC}{_LC}]))"
+            rf"(?<![\w])(?P<name>(?i:{alt}))(?!-[{_UC}])(?=(?:'s|\u2019s|s)?(?![{_UC}{_LC}]))"
             rf"(?!{_NSEP}{_ORG_SUFFIX}(?![{_UC}{_LC}]))"  # "von Lund ApS" is a company
         ),
         0.95,

@@ -283,3 +283,26 @@ def test_a_company_with_particles_after_a_title_is_no_person(company):
 def test_a_company_on_two_lines_with_a_known_surname_is_a_company():
     p = Pseudonymiser("t", store={}, key=b"k" * 32, names=["Mette von Quorndahl"])
     assert "[PERSON_1]" not in p.pseudonymise("von Quorndahl\nApS").text
+
+
+def test_a_first_name_between_a_town_and_a_listed_name_is_no_town(policy):
+    out = _run("4300 Holbæk Zorb Mette Kim O'Brien-Berg", policy)
+    assert "Mette" not in out and ("Zorb" not in out or policy == "strict"), out
+
+
+@pytest.mark.parametrize("number", ["010190", "0101", "01.01"])
+def test_a_number_that_opens_with_a_zero_is_no_amount(number):
+    for _, out in _all_policies(f"METTE HOLM NOK {number}"):
+        assert "NOK" not in out, out
+
+
+def test_a_double_surname_is_not_the_known_one(policy):
+    p = Pseudonymiser(
+        "t",
+        store={},
+        key=b"k" * 32,
+        policy=POLICIES[policy](),
+        names=["Mette van der Holm"],
+    )
+    text = "van der Holm-Berg"
+    assert p.reidentify(p.pseudonymise(text).text).text == text
