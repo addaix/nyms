@@ -21,6 +21,11 @@ class MappingChangedWarning(UserWarning):
     or set aside since) or another key: check what came back."""
 
 
+class DateSettingWarning(UserWarning):
+    """Dates are moved back with another setting than the one on file, in a project where an
+    earlier version moved dates and kept no setting: check the dates that came back."""
+
+
 class KeyTextError(ValueError):
     """The text of a key is neither hex nor base64."""
 

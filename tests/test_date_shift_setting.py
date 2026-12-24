@@ -1,12 +1,15 @@
-"""Dates come back right or not at all: the setting that moved them is kept beside the key's
-fingerprint, and another one raises. Synthetic text only."""
+"""The setting that moved the dates of a project is kept beside the key's fingerprint, and
+another one raises instead of moving them back wrong. Synthetic text only."""
 
 import json
+import threading
+import warnings
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
 from nyms import Pseudonymiser
-from nyms.errors import DeidentificationError
+from nyms.errors import DateSettingWarning, DeidentificationError
 from nyms.policy import Policy
 
 TEXT = "Mødet var den 3. marts 2023, svaret kom 20. marts 2023."
@@ -51,9 +54,10 @@ def test_the_message_names_both_settings(project):
     project(WEEKS, max_shift_days=400).pseudonymise(TEXT)
     with pytest.raises(DeidentificationError) as e:
         project(DAYS, max_shift_days=200).pseudonymise(TEXT)
-    said = str(e.value)
-    assert "'shift_weeks'" in said and "400" in said
-    assert "'shift'" in said and "200" in said
+    assert (
+        "moved with the action 'shift_weeks' and max_shift_days=400, "
+        "not with 'shift' and max_shift_days=200" in str(e.value)
+    )
 
 
 def test_one_object_whose_setting_changes_raises_too(project):
@@ -64,14 +68,71 @@ def test_one_object_whose_setting_changes_raises_too(project):
         p.pseudonymise(TEXT)
 
 
-def test_a_project_written_before_the_setting_was_kept_still_reads(project):
-    out = project().pseudonymise(TEXT).text
-    project.setting().unlink()  # as the versions before left it: the fingerprint alone
-    assert project().reidentify(out).text == TEXT
+@pytest.fixture
+def old_project(project):
+    """``(project, a text of it)`` as a version that kept no setting left them."""
+    out = project(WEEKS).pseudonymise(TEXT).text
+    project.setting().unlink()
+    return project, out
+
+
+def test_a_project_written_before_the_setting_was_kept_still_reads(old_project):
+    project, out = old_project
+    assert project(WEEKS).reidentify(out).text == TEXT
     assert project.setting() is None  # reading proves nothing about what moved them
-    project().pseudonymise(TEXT)  # the next move writes it down
+
+
+def test_its_next_move_writes_the_setting_and_the_old_texts_still_read(old_project):
+    project, out = old_project
+    new = project(DAYS).pseudonymise(TEXT).text
     with pytest.raises(DeidentificationError, match="max_shift_days"):
-        project(WEEKS).reidentify(out)
+        project(WEEKS).pseudonymise(TEXT)
+    with pytest.warns(DateSettingWarning, match="max_shift_days"):
+        assert project(WEEKS).reidentify(out).text == TEXT
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert project(DAYS).reidentify(new).text == TEXT
+
+
+def test_an_object_that_read_an_old_project_writes_the_setting_when_it_moves(
+    old_project,
+):
+    project, out = old_project
+    p = project(WEEKS)
+    p.reidentify(out)
+    p.pseudonymise(TEXT)
+    assert project.setting() is not None
+
+
+def test_a_text_without_dates_is_read_under_any_setting(project):
+    project().pseudonymise(f"Rasmus Jensen ringede. {TEXT}")
+    back = project(WEEKS).reidentify("[PERSON_1] ringede.")
+    assert back.text == "Rasmus Jensen ringede."
+
+
+def test_two_first_moves_at_the_same_time_keep_one_setting(project, monkeypatch):
+    from nyms import core
+
+    both, offset = threading.Barrier(2, timeout=10), core.date_offset
+    waited = threading.local()
+
+    def at_once(*args, **kwargs):  # neither goes on before both are about to look
+        if not getattr(waited, "done", False):
+            waited.done = True
+            both.wait()
+        return offset(*args, **kwargs)
+
+    monkeypatch.setattr(core, "date_offset", at_once)
+
+    def move(p):
+        try:
+            return p.pseudonymise(TEXT).text
+        except DeidentificationError:
+            return None
+
+    with ThreadPoolExecutor(2) as pool:
+        outs = list(pool.map(move, [project(DAYS), project(WEEKS)]))
+    assert sorted(out is None for out in outs) == [False, True]
 
 
 def test_the_fingerprint_file_is_as_earlier_versions_read_it(project):
@@ -96,7 +157,16 @@ def test_a_setting_that_allows_no_move_is_not_kept(project):
     assert project().reidentify(out).text == TEXT
 
 
-@pytest.mark.parametrize("damaged", ["", "{", "[]", '{"action": "shift"}'])
+def test_a_whole_number_written_with_a_point_is_another_setting(project):
+    project(max_shift_days=400).pseudonymise(TEXT)
+    with pytest.raises(DeidentificationError, match="max_shift_days=400.0"):
+        project(max_shift_days=400.0).pseudonymise(TEXT)
+
+
+@pytest.mark.parametrize(
+    "damaged",
+    ["", "{", "[]", "{}", '{"moved_before": false, "scopes": {"a": ["shift"]}}'],
+)
 def test_a_damaged_setting_file_raises(project, damaged):
     project().pseudonymise(TEXT)
     project.setting().write_text(damaged, "utf-8")
@@ -104,12 +174,19 @@ def test_a_damaged_setting_file_raises(project, damaged):
         project().pseudonymise(TEXT)
 
 
-def test_scopes_of_one_project_share_the_setting(project):
-    a = project(quasi_scope="a").pseudonymise(TEXT).text
-    b = project(quasi_scope="b").pseudonymise(TEXT).text
-    assert project(quasi_scope="a").reidentify(a).text == TEXT
-    assert project(quasi_scope="b").reidentify(b).text == TEXT
-    assert json.loads(project.setting().read_text("utf-8")) == {
-        "action": "shift",
-        "max_shift_days": 400,
+def test_each_scope_has_its_own_setting(project):
+    opened = {
+        scope: lambda scope=scope, policy=policy: project(policy, quasi_scope=scope)
+        for scope, policy in {"matter-a": DAYS, "matter-b": WEEKS}.items()
     }
+    outs = {scope: open_().pseudonymise(TEXT).text for scope, open_ in opened.items()}
+    for scope, open_ in opened.items():
+        assert open_().reidentify(outs[scope]).text == TEXT
+    with pytest.raises(DeidentificationError, match="max_shift_days"):
+        project(DAYS, quasi_scope="matter-b").pseudonymise(TEXT)
+    kept = project.setting().read_text("utf-8")
+    assert "matter" not in kept  # the name of a scope may say whose case it is
+    assert sorted(json.loads(kept)["scopes"].values()) == [
+        ["shift", 400],
+        ["shift_weeks", 400],
+    ]

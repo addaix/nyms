@@ -51,9 +51,11 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import hmac
 import json
 import re
 import unicodedata
+import warnings
 from collections import Counter as _Counter
 from bisect import bisect_left, bisect_right, insort
 from collections.abc import (
@@ -64,6 +66,7 @@ from collections.abc import (
     MutableMapping,
     Sequence,
 )
+from contextlib import nullcontext
 from dataclasses import dataclass, field, is_dataclass, replace
 from functools import cached_property
 from itertools import takewhile
@@ -110,7 +113,7 @@ from nyms.mapping import (
     project_dir,
 )
 from nyms.policy import ACTIONS, IRREVERSIBLE_ACTIONS, Policy
-from nyms.errors import DeidentificationError
+from nyms.errors import DateSettingWarning, DeidentificationError
 from nyms.quasi import (
     DEFAULT_AMOUNT_SCALE_RANGE,
     DEFAULT_MAX_SHIFT_DAYS,
@@ -308,15 +311,13 @@ class Pseudonymiser:
                     d for d in default_detectors() if detector_name(d) == name
                 ]
         self._date_check = self._amount_check = self._state_secret = None
-        self._date_setting = None
-        self._key_ok: set[str | tuple[str, int]] = set()
+        self._key_ok: set[str | tuple[str, str, str]] = set()
         lock = None
         generation = None
         if store is None:
             self._date_check = (
                 project_dir(project, rootdir=rootdir) / "date-shift.check"
             )
-            self._date_setting = self._date_check.with_name("date-shift.setting.json")
             self._amount_check = (
                 project_dir(project, rootdir=rootdir) / "amount-scale.check"
             )
@@ -739,8 +740,14 @@ class Pseudonymiser:
             max_days=self.max_shift_days,
             whole_weeks=action == "shift_weeks",
         )
-        self._check_date_key()
-        self._check_date_setting(action, back=back)
+        now = (self.quasi_scope, action, repr(self.max_shift_days))
+        if self._date_check is not None and now not in self._key_ok:
+            self._date_check.parent.mkdir(parents=True, exist_ok=True)
+            with nullcontext() if back else self.mapping._lock:
+                is_new = not self._date_check.exists()
+                self._check_key(self._date_check, "nyms date shift check")
+                if self._is_date_setting(action, back=back, is_new=is_new):
+                    self._key_ok.add(now)
         return days
 
     def _amount_factor(self):
@@ -751,41 +758,54 @@ class Pseudonymiser:
             self.key, self.quasi_scope, scale_range=self.amount_scale_range
         )
 
-    def _check_date_key(self) -> None:
-        self._check_key(self._date_check, "nyms date shift check")
-
-    def _check_date_setting(self, action: str, *, back: bool) -> None:
-        """The offset depends on the action and on ``max_shift_days`` too: the first move
-        writes both next to the key's fingerprint, and others raise. A project whose dates an
-        earlier version moved has no such file: it is read as it is, and its next move (not
-        a move *back*) writes the file."""
-        path, now = self._date_setting, (action, self.max_shift_days)
-        if path is None or now in self._key_ok:
-            return
-        from dol.atomic import atomic_write
-
+    def _is_date_setting(self, action: str, *, back: bool, is_new: bool) -> bool:
+        """Whether *action* and ``max_shift_days``, which the offset depends on too, are on
+        file as what moves the dates of this scope; others raise. A scope's first move
+        writes them, a move *back* never does. Where an earlier version, which kept no
+        setting, moved dates (the project not *is_new* when the file is first written),
+        moving back with others only warns: the text may be from before."""
+        path = self._date_check.with_name("date-shift.setting.json")
+        moved_before, scopes = not is_new, {}
         if path.exists():
             try:
                 kept = json.loads(path.read_text("utf-8"))
-                was = kept["action"], kept["max_shift_days"]
+                moved_before, scopes = kept["moved_before"], dict(kept["scopes"])
+                scopes = {k: (a, days) for k, (a, days) in scopes.items()}
             except (ValueError, TypeError, KeyError) as e:
                 raise DeidentificationError(
-                    f"project {self.project!r}: {path.name}, the setting its dates were moved "
-                    "with, cannot be read; put it back from a backup"
+                    f"project {self.project!r}: {path.name}, the settings its dates were "
+                    "moved with, cannot be read; put it back from a backup"
                 ) from e
-            if was != now:
-                raise DeidentificationError(
-                    f"project {self.project!r}: its dates were moved with the action "
-                    f"{was[0]!r} and max_shift_days={was[1]!r}; with {action!r} and "
-                    f"max_shift_days={self.max_shift_days!r} they would come back wrong. "
-                    "Use the first two again, or another project"
-                )
-        elif back:
-            return
-        else:
-            kept = {"action": action, "max_shift_days": self.max_shift_days}
+        what = f"nyms date shift setting {self.quasi_scope}"
+        scope = hmac.new(self.key, what.encode(), hashlib.sha256).hexdigest()[:16]
+        if scope not in scopes:
+            if back:
+                return False
+            from dol.atomic import atomic_write
+
+            scopes[scope] = (action, self.max_shift_days)
+            kept = {"moved_before": moved_before, "scopes": scopes}
             atomic_write(path, json.dumps(kept).encode())
-        self._key_ok.add(now)
+        was, days = scopes[scope]
+        if (was, repr(days)) == (action, repr(self.max_shift_days)):
+            return True
+        said = (
+            f"project {self.project!r}: its dates are moved with the action {was!r} and "
+            f"max_shift_days={days!r}, not with {action!r} and "
+            f"max_shift_days={self.max_shift_days!r}"
+        )
+        if not (back and moved_before):
+            raise DeidentificationError(
+                f"{said}, which would bring them back wrong. Use the first two, or another "
+                "project"
+            )
+        warnings.warn(
+            f"{said}. A text older than that setting may come back right this way: check its "
+            "dates",
+            DateSettingWarning,
+            stacklevel=5,
+        )
+        return False
 
     def _check_key(self, path, what: str) -> None:
         """Dates move by an offset and amounts by a factor derived from the key, so what was
@@ -794,11 +814,6 @@ class Pseudonymiser:
         one raises instead of moving values silently wrong."""
         if path is None or what in self._key_ok:
             return
-        import hashlib
-        import hmac
-
-        from dol.atomic import atomic_write
-
         mark = hmac.new(self.key, what.encode(), hashlib.sha256).hexdigest()[:16]
         if path.exists():
             if path.read_text("utf-8").strip() != mark:
@@ -807,6 +822,8 @@ class Pseudonymiser:
                     "key or setting; with this one they would come back wrong"
                 )
         else:
+            from dol.atomic import atomic_write
+
             path.parent.mkdir(parents=True, exist_ok=True)
             atomic_write(path, mark.encode())
         self._key_ok.add(what)
@@ -1506,6 +1523,8 @@ class Pseudonymiser:
             for s in date_spans(text, phones=self._phones)
             if s.text.casefold().strip() not in self.policy.allow
         ]
+        if not spans:  # nothing to move, whatever the setting
+            return text, 0
         return shift_dates(text, -self._date_offset(action, back=True), spans=spans)
 
     def check(self, text: str) -> list[str]:
