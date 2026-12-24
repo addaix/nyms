@@ -157,7 +157,8 @@ def _takes_bare_s(token: str) -> bool:
     words of a strategy. "Hans" is a name, not the genitive of the code name "Han"."""
     from nyms.surrogates import made_of_words
 
-    return not token[-1].isalnum() or made_of_words(token)
+    delimited = not (token[0].isalnum() or token[-1].isalnum())
+    return delimited or made_of_words(token)
 
 
 def _tokens_in(p, value: str, issued: set[str], longest: int) -> tuple[list[str], bool]:
@@ -209,7 +210,8 @@ def _run_typed(texts: Sequence[str], project: str, *, learn: bool, as_type: str)
                 # a genitive written after a token is the token's own ("Alder Brooks")
                 if not value or whole:
                     out.append(t)
-                elif tokens:
+                # a code name may be a part of a real one ("Eva Green")
+                elif any(map(_takes_bare_s, tokens)):
                     raise DeidentificationError(
                         f"project {project!r}: a typed value holds a token of the project among other text"
                     )

@@ -125,6 +125,27 @@ def test_a_name_that_is_a_code_name_and_an_s_is_a_name(env, strategy, code, name
         assert pseudonymise_text(given, project=p, as_type="PERSON") == given
 
 
+@pytest.mark.parametrize("strategy", STRATEGIES)
+@pytest.mark.parametrize(
+    "code, name",
+    [
+        ("J.", "J.S"),
+        ("Mr. X.", "Mr. X.S"),
+        ("Green", "Eva Green"),
+        ("Han", "Kim Han"),
+        ("Han", "Han-Peter"),
+    ],
+)
+def test_a_name_that_holds_a_code_name_gets_a_token(env, strategy, code, name):
+    from nyms.settings import pseudonymiser
+    from nyms.text import pseudonymise_text, table
+
+    p = _project("holds", strategy=strategy)
+    pseudonymiser(p).mapping.add("PERSON", "Marta Quorndahl", surrogate=code)
+    out = pseudonymise_text(name, project=p, as_type="PERSON")
+    assert out != name and name in table(p).values()
+
+
 def test_a_column_looks_at_the_store_once(env, monkeypatch):
     from nyms.text import pseudonymise_texts
 
