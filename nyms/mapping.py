@@ -309,6 +309,11 @@ class MappingStore:
         self._counts[rec.entity_type] = self._counts.get(rec.entity_type, 0) + 1
         self._canons[canon(rec.surrogate)] = rec.surrogate
 
+    def issued(self) -> set[str]:
+        """The surrogates of this table as they were issued, those of other processes too."""
+        self._refresh_if_changed()
+        return set(self._canons.values())
+
     def _refresh_if_changed(self) -> None:
         """Another process may have written records since we loaded; pick them up on a miss."""
         if len(self._store) != self._n_loaded or (
@@ -513,7 +518,7 @@ class MappingStore:
             self._reload()
             for surrogate, d in records.items():
                 rec = Record.from_dict(d)
-                held = self._by_value.get((rec.entity_type, rec.normalised))
+                held = self._held(rec.entity_type, rec.original)
                 if held is not None and held != surrogate:
                     return False
                 if surrogate in self._damaged or (
