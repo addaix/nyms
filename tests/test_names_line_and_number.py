@@ -480,3 +480,71 @@ def test_a_detector_of_four_digits_finds_four_digits():
     four = Detector("four", "POSTCODE_CITY", re.compile(r"(?<!\d)\d{4}(?!\d)"), 0.9)
     p = _p(Policy.strict(), detectors=[four])
     assert p.pseudonymise("0150\nOslo").text == "[POSTCODE_CITY_1]\nOslo"
+
+
+@each_policy
+@pytest.mark.parametrize(
+    "text",
+    [
+        "København, maj 2024\nKære Mette Holm",
+        "Faktura 4711\nMvh Mette Holm",
+        "Vi har kendt hinanden siden 2019\r\nMvh Mette Holm",
+        "Mødet er på Vestergade 5. maj 2024\nHilsen Mette Holm",
+    ],
+)
+def test_a_name_below_a_line_that_ends_in_four_digits(policy, text):
+    p = _p(policy)
+    out = p.pseudonymise(text).text
+    assert "Mette" not in out and "Holm" not in out, out
+    assert (
+        out.count("\n") == 1
+        and out.split("\n")[1].split()[0] == (text.split("\n")[1].split()[0])
+    )
+
+
+@pytest.mark.parametrize("policy", POLICIES[:2], ids=lambda p: p.name)
+@pytest.mark.parametrize("sep", [" ", "\t"])
+@pytest.mark.parametrize("before", ["", "Kundenr. 4711 ", "8000 Aarhus "])
+@pytest.mark.parametrize("name", ["Mette Holm", "Bo Lund", "Hanne Vang"])
+@pytest.mark.parametrize(
+    "value, kind",
+    [("1.250,00 kr", "AMOUNT"), ("500 kr", "AMOUNT"), ("3 mio. kr", "AMOUNT")]
+    + [("1234 0001234567", "BANK_ACCOUNT")],
+)
+def test_a_value_beside_a_name_stays_a_value(policy, sep, before, name, value, kind):
+    p = _p(policy)
+    text = f"{before}{name}{sep}{value}"
+    out = p.pseudonymise(text).text
+    assert out.endswith(f"[PERSON_1]{sep}[{kind}_1]"), out
+    assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("name", ["Lund", "Holm", "Lindholm", "Jensen Lund"])
+@pytest.mark.parametrize(
+    "value", ["1.250,00 kr", "1234 0001234567", "0045 23456789", "12. maj 2024"]
+)
+def test_a_surname_between_four_digits_and_a_value_is_replaced_under_strict(
+    name, value
+):
+    text = f"Kundenr. 4711 {name} {value}"
+    p = _p(Policy.strict())
+    out = p.pseudonymise(text).text
+    assert out.startswith("Kundenr. [POSTCODE_CITY_1] ") and "[ADDRESS" not in out
+    assert not [w for w in name.split() if w in out], out
+    assert p.reidentify(out).text == text
+
+
+@pytest.mark.parametrize("policy", POLICIES[:2], ids=lambda p: p.name)
+def test_streets_that_open_the_rows_stay_addresses(policy):
+    text = "Skovlund 1. maj Karen Holm\nSkovlund 2. maj Bo Skov"
+    out = _p(policy).pseudonymise(text).text
+    assert out == ("[ADDRESS_1]. maj [PERSON_1]\n[ADDRESS_2]. maj [PERSON_2]")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Mette Holm 12, 4300 Holbæk", "Mette Holm 12 Marie", "Mette Holm 45. maj"]
+    + ["Vestergade 5, 500 kr", "Karen Holms Vej 12. maj"],
+)
+def test_a_street_with_a_house_number_is_an_address(text):
+    assert _p().pseudonymise(text).text.startswith("[ADDRESS_1]")

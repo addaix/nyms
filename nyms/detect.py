@@ -688,7 +688,10 @@ def towns_beside_no_name(
     whole = {
         id(s): replace(s, end=m.end(), text=m.group())
         for s in cut
-        if s.end + 1 not in begins and (m := _TOWN.match(text, s.start))
+        # not one below a line break: "Sag 4711\nKære Jens Holm" was never a town
+        if _DIGITS_ON_LINE.match(text, s.start)
+        and s.end + 1 not in begins
+        and (m := _TOWN.match(text, s.start))
     }
     return [whole.get(id(s), s) for s in spans]
 
@@ -865,7 +868,7 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
             m is not None
             and "\n" not in m["street"]
             and not _TOWN.match(text, m.start("number"))
-            and not _number_is_a_day(m)
+            and not _number_goes_on(m)
             and _dk_address_validate(m) is not False
         )
 
@@ -1792,7 +1795,8 @@ _DK_DISTRICT = (
 )
 #: The last word of a street that is a surname as well ("Holm", "Lindholm", "Skov").
 _STREET_OR_SURNAME = re.compile(
-    r"(?:holm|lund|skov|dal|bakke|høj|krog|strand|bro|gård|mark|kær|eng|toft|ager|hegn|led)$",
+    r"(?:holm|lund|skov|dal|bakke|høj|krog|strand|bro|gård|mark|kær|eng|toft|ager|hegn|led"
+    r"|vang|have|park)$",
     re.IGNORECASE,
 )
 _DK_POSTCODE_CITY = (
@@ -1853,12 +1857,45 @@ def _number_is_a_day(m: re.Match) -> bool:
     )
 
 
+def _number_goes_on(m: re.Match) -> bool:
+    """Whether the number of the address *m* is the start of an amount, a date, or a longer
+    number (an account's, a phone's): no house number."""
+    at = m.start("number")
+    return (
+        _number_is_a_day(m)
+        or _AMOUNT.match(m.string, at) is not None
+        or _LONG_NUMBER.match(m.string, at) is not None
+    )
+
+
+def _is_name_and_value(m: re.Match, words: list[str]) -> bool:
+    """Whether what reads as the address *m* is a name and what a list or a letter says beside
+    it: "Mette Holm 12. maj 2024", "4711 Jensen Lund 1.250,00 kr". Its last word is a surname
+    as well, its number goes on, and a listed first name or four digits come before."""
+    if not _STREET_OR_SURNAME.search(words[-1]) or not _number_goes_on(m):
+        return False
+    first_names = bundled_first_names()
+
+    def is_first_name(word: str) -> bool:
+        return word.casefold() in first_names and not (
+            len(word) <= SHORT_NAME_LETTERS and word.isupper()
+        )
+
+    before = _WORD_BEFORE_STREET.search(m.string[max(0, m.start() - 40) : m.start()])
+    after = before is not None and (before[1].isdigit() or is_first_name(before[1]))
+    if "\n" in m["street"]:  # the line below may open with a street
+        return False
+    if "\n" in m.string[m.end("street") : m.start("number")]:
+        return after
+    return after or any(map(is_first_name, words[:-1]))
+
+
 def _dk_address_validate(m: re.Match):
     """A street then a number: Danish ("Nørregade 4"), or two words or more ending in an
     English street word ("Baker Street 221"; a lone "Close 3" is not a street).
 
-    A listed first name, a word that is a surname as well and the day of a date are no
-    address ("Mette Holm 12. maj").
+    A name and the date, amount or long number beside it are no address
+    (:func:`_is_name_and_value`).
 
     Without a postcode, a number that is the first group of an eight-digit phone number
     is no house number ("Ring til Mette Holm 23 45 67 89", "Holm 2345 6789"), and the
@@ -1874,23 +1911,8 @@ def _dk_address_validate(m: re.Match):
         return 0.95
     rest = m.string[m.end() :]
     digits = re.match(r"\d+", m.group("number")).group()
-    if (
-        _number_is_a_day(m)
-        and len(words) > 1
-        and len(words[0]) > SHORT_NAME_LETTERS
-        and words[0].casefold() in bundled_first_names()
-        and _STREET_OR_SURNAME.search(words[-1])
-    ):
-        return False  # "Mette Holm 12. maj 2024": a person and a date
-    if "\n" in m.string[m.end("street") : m.start("number")] and _number_is_a_day(m):
-        # "4711 Jensen Skov\n1. maj 2024": the end of a line, and the date below it
-        before = _WORD_BEFORE_STREET.search(
-            m.string[max(0, m.start() - 40) : m.start()]
-        )
-        if before and (
-            before[1].isdigit() or before[1].casefold() in bundled_first_names()
-        ):
-            return False
+    if _is_name_and_value(m, words):
+        return False
     if (
         len(digits) == 2
         and re.match(r"[ \t]\d{2}[ \t]\d{2}[ \t]\d{2}(?![ \t]?\d)", rest)
@@ -1926,8 +1948,10 @@ _MONTHS_EN = (
 )
 #: What follows the day of a date: "12. maj", "12 May".
 _MONTH_AFTER_DAY = re.compile(
-    rf"\.?{_HSPACE}?(?:{_MONTHS_DA}|{_MONTHS_EN})(?![{_UC}{_LC}])", re.IGNORECASE
+    rf"\.?{_HSPACE}?(?:{_MONTHS_DA}|{_MONTHS_EN})(?![{_UC}{_LC}])"
 )
+#: Four digits that more digits follow: an account, or a phone with its country.
+_LONG_NUMBER = re.compile(r"\d{4}[ \t-]\d{4,}")
 _YEAR = r"(?!00)\d{4}"  # "0045" opens a phone
 _DATE = re.compile(
     r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2}))(?!\d)"
