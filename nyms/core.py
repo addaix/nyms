@@ -99,6 +99,7 @@ from nyms.detect import (
     _HSPACE,
     _MONTHS_EN,
     uses_crlf,
+    without_cut_names,
 )
 from nyms.addresses import make_has_postcode
 from nyms.keys import private_secret, resolve_key
@@ -431,7 +432,7 @@ class Pseudonymiser:
         # as pseudonymise() resolves them: a declared name outranks the word lists
         text = normalise_text(text)
         found = resolve_overlaps(
-            detect_raw(text, self.detectors, phones=self._phones),
+            without_cut_names(detect_raw(text, self.detectors, phones=self._phones)),
             **self._no_names,
         )
         return [part for span in found for part in split_name_above(span, text)]
@@ -1312,7 +1313,7 @@ class Pseudonymiser:
             ]
         winners = [
             part
-            for w in resolve_overlaps(raw, **self._no_names)
+            for w in resolve_overlaps(without_cut_names(raw), **self._no_names)
             for part in split_name_above(w, text)
         ]
         accepted, rejected = self.policy.split(

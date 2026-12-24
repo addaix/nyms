@@ -39,6 +39,24 @@ def test_the_initial_of_the_next_name_of_a_list_is_that_ones(text):
     assert _run(text) == ["[PERSON_1], [PERSON_2] og Lund"]
 
 
+@pytest.mark.parametrize("policy", [Policy.default, Policy.strict])
+@pytest.mark.parametrize("name", ["Bo Holm", "Ea Holm", "Hr. Bo Holm", "Peter Holm"])
+@pytest.mark.parametrize("initials", ["M.", "M. K."])
+def test_the_surname_of_somebody_else_is_not_cut_off(policy, name, initials):
+    text = f"Mødet: {name}, {initials} ringede."
+    p = Pseudonymiser(
+        "t", store={}, key=b"k" * 32, names=["Mette Karen Holm"], policy=policy()
+    )
+    out = p.pseudonymise(text).text
+    assert out.endswith(f"[PERSON_1], {initials} ringede."), out
+    assert p.reidentify(out).text == text
+
+
+def test_a_postcode_before_the_surname_stays_hidden():
+    (out,) = _run("2100 Holm, M. K. ringede.", policy=Policy.strict)
+    assert "2100" not in out and "Holm" not in out
+
+
 @pytest.mark.parametrize("text", ["Holm, M. ringede.", "M. Holm ringede."])
 def test_the_initials_of_a_person_of_an_earlier_text(text):
     _, out = _run("Mette Holm kom.", text, names=())
@@ -60,7 +78,11 @@ def test_a_declared_surname_that_is_a_label_word_is_never_stripped(second_stage)
     given = {"detectors": [sure, model]}
     if second_stage:
         given = {"detectors": [], "post_detectors": [sure, model]}
-    for names, hidden in ((["Lone Ceo"], True), (["Lone Ceo", "Bo Ceo"], True), ([], False)):
+    for names, hidden in (
+        (["Lone Ceo"], True),
+        (["Lone Ceo", "Bo Ceo"], True),
+        ([], False),
+    ):
         p = Pseudonymiser("t", store={}, key=b"k" * 32, names=names, **given)
         out = p.pseudonymise(text).text
         assert ("Ceo" not in out) == hidden, (names, out)

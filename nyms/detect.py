@@ -500,6 +500,26 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
     return rest + ended
 
 
+def without_cut_names(spans: list[Span]) -> list[Span]:
+    """*spans* without a surname and the initials after it ("Holm, M.") that another span
+    runs into: in "Bo Holm, M. ringede" the surname is Bo's. The surname alone, read as
+    well, is still among them."""
+    widened = [
+        s
+        for s in spans
+        if s.entity_type == "PERSON" and s.value and _TURNED.match(s.text)
+    ]
+    if not widened:
+        return spans
+    near = _touching(spans)
+    cut = {
+        id(w)
+        for w in widened
+        if any(o.start < w.start for o in near(w.start, w.start + 1))
+    }
+    return [s for s in spans if id(s) not in cut]
+
+
 def _with_initials(span: Span, text: str) -> Span | None:
     """The surname of the one person who has it, with the initials beside it when they are
     that person's: "M. Holm" and "Holm, M." are Mette Holm, where "M." alone would stay in
@@ -2026,6 +2046,8 @@ _INITIALS_BEFORE = re.compile(rf"(?<![\w.\-'\u2019])(?:[{_UC}]\.{_HSPACE}?){{1,3
 _INITIALS_AFTER = re.compile(
     rf",{_HSPACE}[{_UC}]\.(?:{_HSPACE}?[{_UC}]\.){{0,2}}(?!{_HSPACE}?-?(?:{_PARTICLE}{_HSPACE})?[{_UC}])(?!\w)"
 )
+
+_TURNED = re.compile(rf"[^\s,]+,{_HSPACE}[{_UC}]\.")
 
 #: Initials that stand apart from the word after them: a line break, a wide gap or a
 #: zero-width space between.
