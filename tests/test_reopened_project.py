@@ -603,3 +603,47 @@ def test_a_surname_alone_twice_is_still_one_that_stood_alone(tmp_path):
     assert p.reidentify(out).text == "Holm ringede."
     entry.rename(tmp_path / "gone.json")
     assert p.reidentify(out).text == "Mette Holm ringede."
+
+
+@pytest.mark.filterwarnings("ignore:how this text")
+def test_a_failed_write_forgets_no_clash(tmp_path, monkeypatch):
+    from nyms.mapping import LocalFormsStore
+
+    out = _open(tmp_path).pseudonymise("Mette Holm kom.").text
+
+    def full_disk(self, key, value):
+        raise OSError("no space")
+
+    with monkeypatch.context() as m:
+        m.setattr(LocalFormsStore, "__setitem__", full_disk)
+        _open(tmp_path).pseudonymise("Mette Holm kom.")
+    _open(tmp_path).pseudonymise("Holm kom.")
+    assert _open(tmp_path).reidentify(out).text == "Mette Holm kom."
+
+
+@pytest.mark.filterwarnings("ignore:how this text")
+@pytest.mark.parametrize("how", ["damaged", "unreadable once"])
+def test_a_lost_list_of_dropped_texts_is_still_lost_after_the_next(
+    tmp_path, monkeypatch, how
+):
+    monkeypatch.setattr("nyms.core.FORMS_ON_DISK", 4)
+    p = _open(tmp_path)
+    out = p.pseudonymise("Mette Holm kom.").text
+    for i in range(6):
+        p.pseudonymise(f"Jonas Bach nr. {i} kom.")
+    if how == "damaged":
+        _dropped_file(tmp_path).write_text("{", "utf-8")
+    else:
+        read = Pseudonymiser._dropped
+
+        def fails(self):
+            raise OSError("no")
+
+        monkeypatch.setattr(Pseudonymiser, "_dropped", fails)
+        p.pseudonymise("Jonas Bach gik.")
+        monkeypatch.setattr(Pseudonymiser, "_dropped", read)
+    for i in range(6):
+        p.pseudonymise(f"Jonas Bach gik {i} gange.")
+    assert len(_entries(tmp_path)) <= 4
+    _open(tmp_path).pseudonymise("Holm kom.")
+    assert _open(tmp_path).reidentify(out).text == "Mette Holm kom."

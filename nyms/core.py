@@ -168,6 +168,9 @@ FORMS_ON_DISK = 2000
 #: How many it has dropped since that it still knows gave their output.
 FORMS_DROPPED = 20_000
 
+#: Stands among them for those that a damaged list held.
+_LOST = "lost"
+
 
 def _digest(text: str, *, key: bytes = b"") -> str:
     """The key of a pseudonymised text's written forms: the line ends after it do not count,
@@ -208,6 +211,13 @@ def _is_entry(found: object) -> bool:
     )
 
 
+def _without_those_alone(entry: dict) -> dict:
+    """*entry* without the forms that are a part of a name standing alone."""
+    alone = entry.get("alone", ())
+    forms = {sur: fs for sur, fs in entry["forms"].items() if sur not in alone}
+    return {"forms": forms, "alone": []}
+
+
 def _agreed(one: dict, other: dict) -> dict:
     """The forms on which two entries for one output agree, as ``{"forms": ..., "alone":
     ...}``: two texts gave it, and it may be either. All of them; else those of the names
@@ -215,7 +225,9 @@ def _agreed(one: dict, other: dict) -> dict:
     the other; else none, the stored originals. Where only line ends differ, plain ones."""
     alone = sorted({*one.get("alone", ()), *other.get("alone", ())})
     a, b = one["forms"], other["forms"]
-    in_full = [{k: v for k, v in x.items() if k not in alone} for x in (a, b)]
+    in_full = [
+        _without_those_alone({"forms": x, "alone": alone})["forms"] for x in (a, b)
+    ]
     for (x, y), left in (((a, b), alone), (in_full, [])):
         if x == y:
             return {"forms": x, "alone": left}
@@ -1137,7 +1149,7 @@ class Pseudonymiser:
         if in_project and _says_more(out, of):
             forms = self._surface_forms(spelled, line_end=line_end, alone=True)
             alone = sorted(forms.keys() - found["forms"].keys())
-            if alone and not self._may_clash(key):
+            if alone:
                 found = {"forms": forms, "alone": alone}
 
         def entry() -> dict:
@@ -1155,13 +1167,17 @@ class Pseudonymiser:
                     prev = self._entry_kept(key)
                     if prev is not None:
                         found = _agreed(found, prev)
-                        # so it is the newest now, in a dict too
-                        with suppress(KeyError):
-                            del self._kept_forms[key]
+                    elif found["alone"] and self._may_clash(key):
+                        found = _without_those_alone(found)
+                    if isinstance(self._kept_forms, dict):
+                        # so it is the newest now; a store of files goes by their age, and
+                        # one whose write may fail keeps what it has
+                        self._kept_forms.pop(key, None)
                     self._kept_forms[key] = entry()
                     if len(self._kept_forms) > FORMS_ON_DISK:
                         self._drop_oldest_forms()
             except Exception as e:  # whatever the store raises: the text itself is done
+                found = _without_those_alone(found)
                 warnings.warn(
                     f"how this text wrote its names could not be kept ({type(e).__name__}): "
                     "a project opened again gives it the stored originals",
@@ -1195,8 +1211,10 @@ class Pseudonymiser:
         old = kept[: too_many + FORMS_ON_DISK // 10]
         try:
             dropped = self._dropped()
-        except Exception:  # damaged: what it held is lost
-            dropped = []
+        except OSError:  # it may be read the next time: nothing is dropped now
+            return
+        except Exception:  # damaged: any text may clash, until this one is dropped too
+            dropped = [_LOST]
         dropped = [*dropped, *(k[:16] for k in old)][-FORMS_DROPPED:]
         self._kept_forms[self._dropped_key] = {"dropped": dropped}
         for key in old:
@@ -1209,7 +1227,7 @@ class Pseudonymiser:
         try:
             if key in self._kept_forms:
                 return self._forms_in(self._kept_forms[key]) is None
-            return key[:16] in self._dropped()
+            return not {key[:16], _LOST}.isdisjoint(self._dropped())
         except Exception:
             return True
 
@@ -1248,8 +1266,7 @@ class Pseudonymiser:
             found = kept or self._forms[key]
         if alone and kept is not None:
             return found["forms"]
-        apart = found.get("alone", ())
-        return {sur: fs for sur, fs in found["forms"].items() if sur not in apart}
+        return _without_those_alone(found)["forms"]
 
     def keep_forms_of_parts(
         self, result: Result, given: Sequence[str], parts: Sequence[str]
