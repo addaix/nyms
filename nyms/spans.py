@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import heapq
 import re
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, asdict, replace
 
@@ -367,6 +367,51 @@ def resolve_overlaps(
             heapq.heappush(queue, (priority(rest), count, rest, True))
             count += 1
     return list(chosen)
+
+
+class Offsets:
+    """Where things stand before and after *replacements* (disjoint spans of a text, each
+    with what is written there) are made: the one place that adds up what each one shifts.
+
+    >>> bo, holm = Span(0, 2, 'PERSON', 'Bo'), Span(6, 10, 'PERSON', 'Holm')
+    >>> made = Offsets([(holm, '[PERSON_2]'), (bo, '[PERSON_1]')])  # of "Bo og Holm kom"
+    >>> [(span.text, start, end) for span, _, start, end in made.written]
+    [('Bo', 0, 10), ('Holm', 14, 24)]
+    >>> made.after(11, 14), made.before(25, 28)  # "kom", in the new text and back
+    ((25, 28), (11, 14))
+    >>> made.before(12, 16) is None  # it touches what was written
+    True
+    """
+
+    def __init__(self, replacements: Iterable[tuple[Span, str]]):
+        #: ``(span, new, start, end)`` of each, in the order of the text: *new* stands at
+        #: ``[start, end)`` of the text once all are made.
+        self.written: list[tuple[Span, str, int, int]] = []
+        self._shifts = [0]  # after so many of them
+        for span, new in sorted(replacements, key=lambda r: (r[0].start, r[0].end)):
+            start = span.start + self._shifts[-1]
+            self.written.append((span, new, start, start + len(new)))
+            self._shifts.append(self._shifts[-1] + len(new) - span.length)
+        self._old_ends = [span.end for span, *_ in self.written]
+        self._new_starts = [start for *_, start, _ in self.written]
+
+    def after(self, start: int, end: int) -> tuple[int, int]:
+        """Where ``[start, end)`` of the text before stands in the text after, with what an
+        empty span at *end* inserts there."""
+        return (
+            start + self._shifts[bisect_right(self._old_ends, start)],
+            end + self._shifts[bisect_right(self._old_ends, end)],
+        )
+
+    def before(self, start: int, end: int) -> tuple[int, int] | None:
+        """Where ``[start, end)`` of the text after stood in the text before; ``None`` when
+        it touches something that was written, or a place where a text was removed."""
+        i = bisect_left(self._new_starts, start)
+        if i and start < self.written[i - 1][3]:
+            return None
+        if i < len(self.written) and self._new_starts[i] < end:
+            return None
+        return start - self._shifts[i], end - self._shifts[i]
 
 
 def apply_replacements(text: str, replacements: Iterable[tuple[Span, str]]) -> str:
