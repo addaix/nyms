@@ -585,7 +585,9 @@ class Pseudonymiser:
                 for k in post_kept
                 if k.detector not in ("known_values", "surrogates", *container_names)
             ]
-        on_moved = _meeting([Span(a, b, "DATE", "") for a, b, _ in moved_at], Span.overlaps)
+        on_moved = _meeting(
+            [Span(a, b, "DATE", "") for a, b, _ in moved_at], Span.overlaps
+        )
         forms = self._surface_forms(
             [*_placed(replacements, transformed), *post_replacements],
             moved=[s for s, _ in post_replacements if on_moved(s)],
@@ -988,9 +990,7 @@ class Pseudonymiser:
         surrogates where that is not simply the stored original (:meth:`_surface_forms`), a
         surname alone as itself; a line end is ``\\n``."""
         placed = _placed(result.replacements, result.transformed)
-        return self._surface_forms(
-            [*placed, *result.post_replacements], as_found=True
-        )
+        return self._surface_forms([*placed, *result.post_replacements], as_found=True)
 
     def as_of(self, relinks: int) -> Pseudonymiser:
         """This pseudonymiser with the originals its mapping had when it had seen *relinks*

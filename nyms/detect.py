@@ -1855,7 +1855,9 @@ _STREET_OR_SURNAME = re.compile(
 _DK_POSTCODE_CITY = (
     rf"\d{{4}}\s{_CAP_WORD}(?:\s{_CAP_WORD}){{0,2}}(?:{_HSPACE}{_DK_DISTRICT})?"
 )
-_BARE_POST = rf"(?:(?:,{_HSPACE}?|\r?\n)\d{{4}}|(?<!\d{{4}}){_HSPACE}(?!20[1-4]\d)[1-9]\d{{3}})"
+_BARE_POST = (
+    rf"(?:(?:,{_HSPACE}?|\r?\n)\d{{4}}|(?<!\d{{4}}){_HSPACE}(?!20[1-4]\d)[1-9]\d{{3}})"
+)
 _DK_ADDRESS = re.compile(
     # the number never runs on into more digits, a date or a CPR number ("Holm 010190-1234",
     # "Holm 12.03.2024", "Holm 12-03-2024"); "Nørregade 12.3" and "4/6" stay addresses
@@ -1877,9 +1879,7 @@ _LARGE_TOWN = (
 #: Up to the line break inside a town ("8800 Viborg\\n").
 _TOWN_BELOW = re.compile(rf"\d{{4}}\s{_CAP_WORD}(?:{_HSPACE}{_CAP_WORD})?{_HSPACE}?\n")
 #: The same, or a postcode alone at the end of its line ("Vestergade 5, 4300\\n") or on its own.
-_POST_BELOW = re.compile(
-    rf"{_TOWN_BELOW.pattern}|{_BARE_POST}{_HSPACE}?\r?\n"
-)
+_POST_BELOW = re.compile(rf"{_TOWN_BELOW.pattern}|{_BARE_POST}{_HSPACE}?\r?\n")
 _TOWN_OF_TWO_WORDS = re.compile(
     r"\s(?:Kongens|Nykøbing|Kirke|Store|Lille|Nørre|Sønder|Øster|Vester|Gammel|Ny|Høje)\s$"
 )
