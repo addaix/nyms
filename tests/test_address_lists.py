@@ -52,3 +52,42 @@ def test_a_line_below_that_is_no_address_stays(policy):
 
 def test_a_district_letter_goes_with_its_town():
     assert _hidden("Bor i 4800 Nykøbing F.", "strict") == "Bor i [POSTCODE_CITY_1]."
+
+
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+@pytest.mark.parametrize("eol", ["\n", "\r\n"])
+@pytest.mark.parametrize("between", ["Mette Holm", "Lars Vexholt", "Navn", "Kontor", "Kære Mette"])
+@pytest.mark.parametrize("post", [", 4300", "\n4300", ", 4300 Holbæk", "\n4300 Holbæk", " 4300"])
+def test_a_line_between_two_addresses(policy, eol, between, post):
+    text = f"Vestergade 5{post}\n{between}\nSkovvej 8{post}\n".replace("\n", eol)
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=getattr(Policy, policy)())
+    hidden = p.pseudonymise(text).text
+    assert p.reidentify(hidden).text == text
+    assert not any(w in hidden for w in ("Vestergade", "Skovvej", " 5", " 8", "4300")), hidden
+
+
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+@pytest.mark.parametrize("name", ["Jens Skov", "Fru Vexholt", "Lars Holm"])
+def test_a_name_below_a_town_of_two_words(policy, name):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=getattr(Policy, policy)())
+    text = f"Lindholm 184b, 7824 Kongens Lyngby\n{name}\nSkovvej 8, 5571 Aarhus C"
+    hidden = p.pseudonymise(text).text
+    assert hidden.endswith("[PERSON_1]\n[ADDRESS_2]"), hidden
+    assert p.reidentify(hidden).text == text
+
+
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+@pytest.mark.parametrize("post", [", 4300", "\n4300", ", 4300 Kongens Lyngby"])
+def test_a_table_of_names_and_addresses(policy, post):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=getattr(Policy, policy)())
+    names = ("Peter", "Fru Vexholt", "Lars Vexholt", "Åse Lund")
+    text = "\n".join(f"{n}\t{s}{post}" for n, s in zip(names, STREETS[1:]))
+    hidden = p.pseudonymise(text).text
+    assert not re.search(r"\d", re.sub(r"\[[A-Z_]+_\d+\]", "", hidden)), hidden
+    assert p.reidentify(hidden).text == text
+
+
+@pytest.mark.parametrize("number", ["2024", "5000 kr."])
+def test_a_year_or_an_amount_after_a_street_is_no_postcode(number):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=Policy.narrative())
+    assert p.pseudonymise(f"Vestergade 5 {number}").text == f"[ADDRESS_1] {number}"

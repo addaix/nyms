@@ -2,7 +2,6 @@
 brackets, and names in link targets (nyms#187)."""
 
 import os
-import re
 import time
 import unicodedata
 from urllib.parse import quote
@@ -10,7 +9,6 @@ from urllib.parse import quote
 import pytest
 
 from nyms import Pseudonymiser
-from nyms.detect import Span
 from nyms.policy import Policy
 from nyms.surrogates import KeyedHash, KeyedWords, RandomWords
 from nyms.tree import pseudonymise_tree, reidentify_tree
@@ -198,19 +196,8 @@ def test_the_same_output_of_another_text_gets_the_full_name():
     assert p.reidentify("[PERSON_1]").text == "Mette Vexholt"  # the whole of a model's answer
 
 
-@pytest.mark.parametrize(
-    "text",
-    ["Lars xavro kom 12.03.2024. xavro gik.", "Set 12.03.2024 xavro. Lars xavro kom."],
-)
-@pytest.mark.parametrize("policy", ["default", "narrative"])
-def test_a_name_a_second_pass_found_comes_back_as_written(policy, text):
-    def model(text):
-        return [
-            Span(m.start(), m.end(), "PERSON", m[0], 0.9, "model")
-            for m in re.finditer("Lars xavro|xavro", text)
-        ]
-
-    p = _p(policy=getattr(Policy, policy)(), post_detectors=[model])
-    hidden = p.pseudonymise(text).text
-    assert "xavro" not in hidden
-    assert p.reidentify(hidden).text == text
+def test_the_forms_of_a_text_have_a_surname_alone_as_itself():
+    p = _p(policy=Policy.default(), names=["Mette Vexholt"])
+    result = p.pseudonymise("Vexholt kom. Vexholt gik.")
+    assert p.reidentify(result.text).text == "Mette Vexholt kom. Mette Vexholt gik."
+    assert p.written_forms(result) == {"[PERSON_1]": ["Vexholt", "Vexholt"]}

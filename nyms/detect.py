@@ -958,12 +958,25 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
             return None
         return replace(first, end=at + len(town), text=town, value=None)
 
+    def address_below(s: Span, stop: int) -> tuple[int, Span] | None:
+        """The address on the first line, or column, of *s* that a street opens, from *stop*
+        on, and where that starts in *s* ("5, 4300 Holbæk\\nKontor\\nSkovvej 8" reads
+        "Holbæk\\nKontor\\nSkovvej" as the town)."""
+        while stop:
+            at = s.start + stop
+            if below := next_street(replace(s, end=at), at):
+                return stop, below
+            gap = re.compile(r"[\n\t]").search(s.text, stop)
+            stop = gap.end() if gap else 0
+        return None
+
     def ended(s: Span) -> list[Span]:
         parts: list[Span] = []
         while (post := _POST_BELOW.search(s.text)) and (
-            below := next_street(s, s.start + post.end())
+            found_below := address_below(s, post.end())
         ):
-            head = s.text[: post.end()].rstrip()
+            stop, below = found_below
+            head = s.text[:stop].rstrip()
             parts.append(replace(s, end=s.start + len(head), text=head))
             if below.start in read_again:
                 return parts
@@ -1004,21 +1017,27 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
         return replace(s, end=s.start + len(kept), text=kept, value=None)
 
     out: list[Span] = []
+    ran_to = 0  # where the last address ended as it was read
     for s in found:
         if s.entity_type == "POSTCODE_CITY":
             out += ended(s) if is_one(s) else []
         elif s.detector != "dk_address":
             out.append(s)
         elif s.start not in read_again:
-            # "Holbæk\nNørregade 9" opens with the town of the address read just above
+            # "Holbæk\nNørregade 9" opens with the town of the address read just above, and "Skov"
+            # of "Kongens Lyngby\nJens Skov\nSkovvej 8" stands where that address stopped reading
             above = out[-1] if out and out[-1].detector == s.detector else None
-            if above and s.start < above.end and "\n" in s.text:
-                at = s.start + s.text.index("\n") + 1
-                below = next_street(replace(s, end=at), at)
-                if at in read_again or not below:
+            inside = above and s.start < above.end
+            gap = text[ran_to : s.start] if ran_to else ""
+            after = gap.isspace() and "\n" not in gap
+            ran_to = s.end
+            if "\n" in s.text and (inside or after):
+                below = address_below(s, s.text.index("\n") + 1)
+                if below and below[1].start not in read_again:
+                    s = below[1]
+                    read_again.add(s.start)
+                elif inside:
                     continue
-                read_again.add(at)
-                s = below
             out += ended(s)
     return out
 
@@ -1831,14 +1850,16 @@ _STREET_OR_SURNAME = re.compile(
 _DK_POSTCODE_CITY = (
     rf"\d{{4}}\s{_CAP_WORD}(?:\s{_CAP_WORD}){{0,2}}(?:{_HSPACE}{_DK_DISTRICT})?"
 )
+_BARE_POST = rf"(?:(?:,{_HSPACE}?|\r?\n)\d{{4}}|{_HSPACE}(?!20[1-4]\d)[1-9]\d{{3}})"
 _DK_ADDRESS = re.compile(
     # the number never runs on into more digits, a date or a CPR number ("Holm 010190-1234",
     # "Holm 12.03.2024", "Holm 12-03-2024"); "Nørregade 12.3" and "4/6" stay addresses
     rf"(?<![{_UC}{_LC}])(?P<street>{_DK_STREET})\s(?P<number>\d{{1,4}}[A-Za-z]?)"
     rf"(?!\d|[./-]\d{{1,2}}[./-]\d{{2}}){_DK_FLOOR}"
     rf"(?:(?P<post>,?\s{_DK_POSTCODE_CITY})"
-    # a postcode without its town ends its line ("Vestergade 5, 4300", "Vestergade 5\\n4300")
-    rf"|(?:,{_HSPACE}?|\r?\n)\d{{4}}(?={_HSPACE}*(?:\r?\n|\Z)))?(?![{_LC}])"
+    # a postcode without its town ends its line ("Vestergade 5, 4300", "Vestergade 5\\n4300");
+    # after a blank alone a year is none ("Vestergade 5 4300", "Vestergade 5 2024")
+    rf"|{_BARE_POST}(?={_HSPACE}*(?:\r?\n|\Z)))?(?![{_LC}])"
 )
 #: Towns that may stand between a postcode and a name of two particles. A short list: after
 #: a word that is not on it the name keeps that word ("Zorb" in "4412 Zorb Dahl van der Holm").
@@ -1851,7 +1872,7 @@ _LARGE_TOWN = (
 _TOWN_BELOW = re.compile(rf"\d{{4}}\s{_CAP_WORD}(?:{_HSPACE}{_CAP_WORD})?{_HSPACE}?\n")
 #: The same, or a postcode alone at the end of its line ("Vestergade 5, 4300\\n") or on its own.
 _POST_BELOW = re.compile(
-    rf"{_TOWN_BELOW.pattern}|(?:,{_HSPACE}?|\n)\d{{4}}{_HSPACE}?\r?\n"
+    rf"{_TOWN_BELOW.pattern}|{_BARE_POST}{_HSPACE}?\r?\n"
 )
 _TOWN_OF_TWO_WORDS = re.compile(
     r"\s(?:Kongens|Nykøbing|Kirke|Store|Lille|Nørre|Sønder|Øster|Vester|Gammel|Ny|Høje)\s$"
