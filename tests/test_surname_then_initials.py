@@ -1,6 +1,9 @@
 """A surname before its initials ("Holm, M."), and a declared name that is also a label word
 at every place overlaps are resolved (nyms#91). Synthetic text, invented names."""
 
+import inspect
+import re
+
 import pytest
 
 from nyms import Policy, Pseudonymiser
@@ -33,7 +36,13 @@ def test_the_initials_after_a_known_surname_go_with_it(policy, text, out):
 
 
 @pytest.mark.parametrize(
-    "text", ["Holm, M. Quorndahl og Lund", "Holm, M. von Quorndahl og Lund"]
+    "text",
+    [
+        "Holm, M. Quorndahl og Lund",
+        "Holm, M. von Quorndahl og Lund",
+        "Holm, M. d'Angelo og Lund",
+        "Holm, M. d\u2019Angelo og Lund",
+    ],
 )
 def test_the_initial_of_the_next_name_of_a_list_is_that_ones(text):
     assert _run(text) == ["[PERSON_1], [PERSON_2] og Lund"]
@@ -88,3 +97,42 @@ def test_a_declared_surname_that_is_a_label_word_is_never_stripped(second_stage)
         assert ("Ceo" not in out) == hidden, (names, out)
         if not second_stage:
             assert ("Ceo" in {s.text for s in p.detect(text)}) == hidden
+
+
+def test_every_overlap_is_resolved_with_the_declared_words(monkeypatch):
+    """A declared name is no label word wherever spans are resolved: in ``detect``, in both
+    passes, for what a rejected span held, and for what the second stage found."""
+    import sys
+
+    from nyms import core
+
+    resolve, called_from = core.resolve_overlaps, {}
+
+    def spy(spans, **words):
+        line = sys._getframe(1).f_lineno
+        called_from[line] = words
+        return resolve(spans, **words)
+
+    def model(text):
+        return [
+            Span(m.start(), m.end(), "DATE", m[0], 0.9, "model")
+            for m in re.finditer("foråret", text)
+        ]
+
+    monkeypatch.setattr(core, "resolve_overlaps", spy)
+    p = Pseudonymiser(
+        "t",
+        store={},
+        key=b"k" * 32,
+        names=["Lone Ceo"],
+        policy=Policy.narrative(),
+        post_detectors=[model],
+    )
+    text = "Mette Holm, 2100 Lone Ceo kom i foråret. Firmaet Anne Bager ApS."
+    p.detect(text)
+    p.pseudonymise(text)
+    source = inspect.getsource(core).splitlines()
+    calls = [n for n, line in enumerate(source, 1) if "resolve_overlaps(" in line]
+    assert len(called_from) == len(calls), (sorted(called_from), calls)
+    for line, words in called_from.items():
+        assert words and "ceo" not in words["not_names"] | words["nobodys"], line
