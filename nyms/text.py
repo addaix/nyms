@@ -110,6 +110,7 @@ def _dry(p):
     q = copy.copy(p)
     overlay = _Overlay(p.mapping._store)
     q.mapping = MappingStore.overlay_of(p.mapping, overlay)
+    q._kept_forms = None  # nor does it note how the text wrote its names
     return q, overlay
 
 

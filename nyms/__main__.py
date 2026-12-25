@@ -7,9 +7,30 @@ nyms check --path draft.md --project case-2026  # would this leak?
 nyms readable 010190-1234                       # a keyed hash as words
 """
 
+import sys
+
 import cw
 
 from nyms.tools import _dispatch_funcs
+
+#: The verbs whose output is a text: written as it is, for a pipe or a file.
+TEXT_VERBS = ("pseudonymise-text", "reidentify-text")
+
+
+def _write_text(text: str, *, out=None, err=None) -> int:
+    """*text* on stdout with its own line ends and none added, except on a terminal, whose
+    prompt would follow it on the line."""
+    out = sys.stdout if out is None else out
+    if out.isatty() and not text.endswith("\n"):
+        text += "\n"
+    raw = getattr(out, "buffer", None)  # Windows would write "\r\n" for each "\n"
+    if raw is None:  # a test's StringIO has none
+        out.write(text)
+    else:
+        out.flush()
+        raw.write(text.encode("utf-8"))
+        raw.flush()
+    return 0
 
 
 def main() -> int:
@@ -19,6 +40,7 @@ def main() -> int:
         _dispatch_funcs,
         prog="nyms",
         convention=cw.Convention(naming=cw.BY_NAME_IF_KWONLY),
+        egress=_write_text if sys.argv[1:2] and sys.argv[1] in TEXT_VERBS else None,
     )
 
 
