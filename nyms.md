@@ -1,4 +1,4 @@
-> built 2026-12-25 06:41 UTC from d33c871 (main) · nyms 0.0.98. Details: build_info.json
+> built 2026-12-25 07:41 UTC from 8ac30c8 (main) · nyms 0.0.99. Details: build_info.json
 
 # index.html.md
 
@@ -173,7 +173,9 @@ Both write the text and nothing else: no line break is added, except on a termin
 
 The mapping store (surrogate, original, type) is the key to the text. By default it is a set of JSON files under `~/.local/share/nyms/<project>/mapping/`, and the project key is 32 random bytes in `~/.config/nyms/keys/<project>.key` (mode 0600), created on first use; `NYMS_KEY` in the environment overrides it (one key for every project, so keyed tokens can be linked across projects), or `NYMS_ROOT_KEY` does with a separate key derived for each project, and `Pseudonymiser(..., key=...)` accepts any bytes. With `pip install "nyms[crypto]"` and `encrypt=True` the records are Fernet-encrypted under the key before they hit disk; without it they are plaintext in your user directory, which is the trade-off of needing no dependency. Lose the store and `[PERSON_1]` cannot be reversed; lose the key and an encrypted store cannot be read. Back both up, apart from each other.
 
-Beside `mapping/`, the folder `written/` holds how each of the latest texts (up to 2,000) wrote its values (`Mette Holm`, then `Holm`), so that `reidentify` gives that text back as it was, also after the project is opened again (the files of a folder count as texts). Any other text, a model’s answer say, gets the stored originals, and so does, in a project opened again, a text that is one token alone, and a surname alone in a text that never has the name in full. It is as private as the mapping: the same permissions, encrypted when the mapping is. When you remove or correct a person’s record in `mapping/`, delete `written/` too: it may be deleted at any time, and is made again; every text then gets the stored originals.
+Beside `mapping/`, the folder `written/` holds how each of the latest texts (up to 2,000) wrote its values (`Mette Holm`, then `Holm`), so that `reidentify` gives that text back as it was, also after the project is opened again (the files of a folder count as texts). Any other text, a model’s answer say, gets the stored originals, and so does a text whose output another one gave too (`Holm kom` after `Mette Holm kom`). It is as private as the mapping: the same permissions, encrypted when the mapping is. When you remove or correct a person’s record in `mapping/`, delete `written/` too: it may be deleted at any time, and is made again; every text then gets the stored originals.
+
+A surname alone, in a text that never has the name in full (`Holm ringede`), comes back alone too, as long as the project knows of no other text with the same output. It gets the full name when the text is only a token and marks (`Holm.`), when the project has dropped a text with that output (it remembers the last 20,000 it dropped), and when nothing is kept in `written/` (a `store=` of your own and no `forms_store=`). The project cannot know of a text whose entry you deleted, one that version 0.0.99 or earlier dropped or never noted, or one pseudonymised with `learn=False`: if such a text had the full name and a later one with the surname alone gives the same output, both come back with the surname alone.
 
 Moving a project from `NYMS_KEY` to `NYMS_ROOT_KEY` changes its key. An encrypted store, and dates or amounts moved under the old key, are then no longer readable. With the default store nyms refuses rather than returning wrong values; with your own `store=` there is no such check, and shifted dates and scaled amounts come back silently wrong. So finish re-identifying with `NYMS_KEY`, or keep it for that project, and use the root key for new projects.
 
@@ -618,7 +620,7 @@ the texts it was joined from, when it is several
 * **Return type:**
   [`Result`](_autosummary/nyms.core.html.md#nyms.core.Result)
 
-#### reidentify(text, `*`, written=mappingproxy({}))
+#### reidentify(text, `*`, written=mappingproxy({}), alone=True)
 
 Put the originals back in *text* (a model’s answer, or the pseudonymised text
 : itself). When *text* is exactly what this project recently returned (the
@@ -635,7 +637,8 @@ Holm\`\`) comes back as each occurrence was written; any other text
 : gets the stored original. *written* says it for single places, by the number of the
   surrogate among those in *text* that stand exactly as they were issued, from 0:
   `{number: (surrogate, how it was written)}`; one that names another surrogate
-  than stands there is ignored.
+  than stands there is ignored. Without *alone*, a surname that a text has only alone
+  gets the stored original unless *written* says otherwise.
 
 * **Return type:**
   [`Reidentified`](_autosummary/nyms.core.html.md#nyms.core.Reidentified)
@@ -1226,6 +1229,7 @@ True
 | [`FORMS_KEPT`](_autosummary/nyms.core.html.md#nyms.core.FORMS_KEPT)           | How many recently pseudonymised texts keep their per-occurrence forms (see [`Pseudonymiser.reidentify()`](_autosummary/nyms.core.html.md#nyms.core.Pseudonymiser.reidentify)).   |
 |-----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`FORMS_ON_DISK`](_autosummary/nyms.core.html.md#nyms.core.FORMS_ON_DISK)        | How many of them the project keeps on disk, for a process that opens it again.                                                                             |
+| [`FORMS_DROPPED`](_autosummary/nyms.core.html.md#nyms.core.FORMS_DROPPED)        | How many it has dropped since that it still knows gave their output.                                                                                       |
 | [`KNOWN_NAME_DETECTORS`](_autosummary/nyms.core.html.md#nyms.core.KNOWN_NAME_DETECTORS) | exact, so a known name inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.                                              |
 | [`DATE_YIELDING_TYPES`](_autosummary/nyms.core.html.md#nyms.core.DATE_YIELDING_TYPES)  | Types a date beats outright when they overlap it (the date detector is the more specific).                                                                 |
 | [`SHIELD_TYPES`](_autosummary/nyms.core.html.md#nyms.core.SHIELD_TYPES)         | Kept types whose spans shield their inside from the stage-2 (model) pass.                                                                                  |
@@ -1241,6 +1245,10 @@ True
 ### nyms.core.DATE_YIELDING_TYPES *= frozenset({'PHONE', 'POSTCODE_CITY'})*
 
 Types a date beats outright when they overlap it (the date detector is the more specific).
+
+### nyms.core.FORMS_DROPPED *= 20000*
+
+How many it has dropped since that it still knows gave their output.
 
 ### nyms.core.FORMS_KEPT *= 64*
 
@@ -1315,7 +1323,7 @@ the texts it was joined from, when it is several
 * **Return type:**
   [`Result`](_autosummary/nyms.core.html.md#nyms.core.Result)
 
-#### reidentify(text, `*`, written=mappingproxy({}))
+#### reidentify(text, `*`, written=mappingproxy({}), alone=True)
 
 Put the originals back in *text* (a model’s answer, or the pseudonymised text
 : itself). When *text* is exactly what this project recently returned (the
@@ -1332,7 +1340,8 @@ Holm\`\`) comes back as each occurrence was written; any other text
 : gets the stored original. *written* says it for single places, by the number of the
   surrogate among those in *text* that stand exactly as they were issued, from 0:
   `{number: (surrogate, how it was written)}`; one that names another surrogate
-  than stands there is ignored.
+  than stands there is ignored. Without *alone*, a surname that a text has only alone
+  gets the stored original unless *written* says otherwise.
 
 * **Return type:**
   [`Reidentified`](_autosummary/nyms.core.html.md#nyms.core.Reidentified)
@@ -3880,7 +3889,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'ham', 'she', 'din', 'hun', 'de', 'her', 'sit', 'you', 'du', 'sin', 'he'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'sit', 'he', 'sin', 'de', 'din', 'ham', 'hun', 'her', 'du', 'she', 'you'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3894,7 +3903,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'enhver', 'client', 'us', 'kollegaer', 'a', 'tenant', 'employee', 'nogen', 'ansatte', 'et', 'eller', 'staff', 'user', 'managers', 'medarbejderen', 'en', 'anyone', 'employees', 'their', 'jeg', 'dit', 'dem', 'os', 'landlord', 'brugerne', 'someone', 'lederen', 'dig', 'yours', 'or', 'him', 'them', 'jer', 'patients', 'brugeren', 'det', 'sir', 'visitor', 'member', 'chefen', 'his', 'hers', 'themselves', 'whom', 'hende', 'herself', 'administrator', 'afsenderen', 'colleague', 'the', 'clients', 'medarbejdere', 'and', 'support', 'we', 'himself', 'theirs', 'og', 'anybody', 'medarbejderne', 'manager', 'navn', 'people', 'nobody', 'afsender', 'navnet', 'mit', 'your', 'ourselves', 'customers', 'kunder', 'they', 'applicant', 'colleagues', 'kunden', 'customer', 'alle', 'department', 'madam', 'patient', 'applicants', 'somebody', 'myself', 'medarbejder', 'bruger', 'our', 'vores', 'recipient', 'team', 'kollegaen', 'brugere', 'modtager', 'name', 'ansat', 'yourselves', 'who', 'everybody', 'its', 'kunderne', 'jeres', 'i', 'admin', 'ours', 'everyone', 'me', 'modtageren', 'users', 'kollega', 'kolleger', 'kære', 'ingen', 'visitors', 'deres', 'mig', 'members', 'it', 'hendes', 'yourself'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'herself', 'mit', 'modtageren', 'employee', 'ourselves', 'og', 'everyone', 'modtager', 'them', 'everybody', 'me', 'deres', 'their', 'jeg', 'colleagues', 'department', 'kære', 'afsender', 'dit', 'chefen', 'mig', 'madam', 'ansat', 'name', 'et', 'employees', 'patients', 'dem', 'whom', 'enhver', 'themselves', 'navn', 'its', 'colleague', 'medarbejderen', 'yourselves', 'we', 'alle', 'people', 'somebody', 'administrator', 'recipient', 'kollegaen', 'manager', 'bruger', 'himself', 'it', 'jer', 'kunderne', 'members', 'en', 'staff', 'and', 'ansatte', 'jeres', 'applicant', 'user', 'visitors', 'kunder', 'medarbejder', 'managers', 'ingen', 'they', 'your', 'dig', 'hendes', 'medarbejderne', 'support', 'theirs', 'us', 'hers', 'users', 'anybody', 'sir', 'admin', 'kunden', 'applicants', 'nobody', 'kollega', 'or', 'brugere', 'who', 'nogen', 'eller', 'him', 'ours', 'anyone', 'lederen', 'tenant', 'kollegaer', 'myself', 'vores', 'customer', 'brugeren', 'afsenderen', 'customers', 'his', 'team', 'navnet', 'det', 'member', 'client', 'patient', 'hende', 'landlord', 'medarbejdere', 'clients', 'brugerne', 'a', 'i', 'os', 'visitor', 'our', 'the', 'yours', 'kolleger', 'someone', 'yourself'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4969,16 +4978,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 06:41 UTC** from commit d33c871 on branch main, for **nyms 0.0.98** (from pyproject.toml).
+This documentation was built on **2026-12-25 07:41 UTC** from commit 8ac30c8 on branch main, for **nyms 0.0.99** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.99) is behind the latest release on PyPI (0.0.100): `pip install nyms` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | d33c8719e61cddd437f23ef3f512569cd0019928 |
+| Commit              | 8ac30c8820c5ef06dbaf8c1681ff56b339da30f6 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4989,9 +5000,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51740213149                                                                   |
+| Run          | 51747938631                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | d33c8719e61cddd437f23ef3f512569cd0019928 (in the history of the built commit) |
+| Event commit | 8ac30c8820c5ef06dbaf8c1681ff56b339da30f6 (in the history of the built commit) |
 
 ## Tools
 
@@ -5016,13 +5027,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.98, the same as the documented version.
+Latest release: 0.0.100, newer than the documented version (0.0.99).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout d33c8719e61cddd437f23ef3f512569cd0019928
+git checkout 8ac30c8820c5ef06dbaf8c1681ff56b339da30f6
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

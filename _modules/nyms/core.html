@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=1b335f87"></script>
+    <script src="../../_static/documentation_options.js?v=bf4bdb9e"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.98" />
+  <meta name="docsearch:version" content="0.0.99" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -879,6 +879,12 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: How many of them the project keeps on disk, for a process that opens it again.</span>
 <span class="n">FORMS_ON_DISK</span> <span class="o">=</span> <span class="mi">2000</span>
 
+<span class="c1">#: How many it has dropped since that it still knows gave their output.</span>
+<span class="n">FORMS_DROPPED</span> <span class="o">=</span> <span class="mi">20_000</span>
+
+<span class="c1">#: Stands among them for those that a damaged list held.</span>
+<span class="n">_LOST</span> <span class="o">=</span> <span class="s2">"lost"</span>
+
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_digest</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The key of a pseudonymised text's written forms: the line ends after it do not count,</span>
@@ -890,23 +896,58 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_says_more</span><span class="p">(</span><span class="n">out</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">surrogates</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether *out* has a word beside its *surrogates* and their genitives."""</span>
+    <span class="k">for</span> <span class="n">surrogate</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">surrogates</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">surrogate</span><span class="p">)</span><span class="si">}</span><span class="s2">(?:['\u2019]?[sS]\b)?"</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">out</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">isalnum</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">out</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_is_entry</span><span class="p">(</span><span class="n">found</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Whether *found* is an entry :meth:`Pseudonymiser._keep_forms` wrote: ``{"forms":</span>
 <span class="sd">    {surrogate: [form, ...]}, "of": {surrogate: mark of its record}}``, with a mark for each</span>
-<span class="sd">    surrogate of the text."""</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="n">found</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">!=</span> <span class="p">{</span><span class="s2">"forms"</span><span class="p">,</span> <span class="s2">"of"</span><span class="p">}:</span>
+<span class="sd">    surrogate of the text, and maybe ``"alone"``, the surrogates whose forms are parts of a</span>
+<span class="sd">    name the text never has in full."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="n">found</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">-</span> <span class="p">{</span><span class="s2">"alone"</span><span class="p">}</span> <span class="o">!=</span> <span class="p">{</span><span class="s2">"forms"</span><span class="p">,</span> <span class="s2">"of"</span><span class="p">}:</span>
         <span class="k">return</span> <span class="kc">False</span>
-    <span class="n">forms</span><span class="p">,</span> <span class="n">of</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="s2">"forms"</span><span class="p">],</span> <span class="n">found</span><span class="p">[</span><span class="s2">"of"</span><span class="p">]</span>
+    <span class="n">forms</span><span class="p">,</span> <span class="n">of</span><span class="p">,</span> <span class="n">alone</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="s2">"forms"</span><span class="p">],</span> <span class="n">found</span><span class="p">[</span><span class="s2">"of"</span><span class="p">],</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alone"</span><span class="p">,</span> <span class="p">[])</span>
     <span class="k">return</span> <span class="p">(</span>
         <span class="nb">isinstance</span><span class="p">(</span><span class="n">forms</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
         <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">of</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
         <span class="ow">and</span> <span class="n">forms</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">&lt;=</span> <span class="n">of</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span>
+        <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">alone</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">sur</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">sur</span> <span class="ow">in</span> <span class="n">alone</span><span class="p">)</span>
         <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">mark</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">mark</span> <span class="ow">in</span> <span class="n">of</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
         <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span>
             <span class="nb">isinstance</span><span class="p">(</span><span class="n">fs</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">fs</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">fs</span> <span class="ow">in</span> <span class="n">forms</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
         <span class="p">)</span>
     <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_without_those_alone</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*entry* without the forms that are a part of a name standing alone."""</span>
+    <span class="n">alone</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alone"</span><span class="p">,</span> <span class="p">())</span>
+    <span class="n">forms</span> <span class="o">=</span> <span class="p">{</span><span class="n">sur</span><span class="p">:</span> <span class="n">fs</span> <span class="k">for</span> <span class="n">sur</span><span class="p">,</span> <span class="n">fs</span> <span class="ow">in</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"forms"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">sur</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">alone</span><span class="p">}</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"forms"</span><span class="p">:</span> <span class="n">forms</span><span class="p">,</span> <span class="s2">"alone"</span><span class="p">:</span> <span class="p">[]}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_agreed</span><span class="p">(</span><span class="n">one</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">other</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The forms on which two entries for one output agree, as ``{"forms": ..., "alone":</span>
+<span class="sd">    ...}``: two texts gave it, and it may be either. All of them; else those of the names</span>
+<span class="sd">    that are in full somewhere, since a name standing alone in one of them may be in full in</span>
+<span class="sd">    the other; else none, the stored originals. Where only line ends differ, plain ones."""</span>
+    <span class="n">alone</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="o">*</span><span class="n">one</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alone"</span><span class="p">,</span> <span class="p">()),</span> <span class="o">*</span><span class="n">other</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alone"</span><span class="p">,</span> <span class="p">())})</span>
+    <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">one</span><span class="p">[</span><span class="s2">"forms"</span><span class="p">],</span> <span class="n">other</span><span class="p">[</span><span class="s2">"forms"</span><span class="p">]</span>
+    <span class="n">in_full</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">_without_those_alone</span><span class="p">({</span><span class="s2">"forms"</span><span class="p">:</span> <span class="n">x</span><span class="p">,</span> <span class="s2">"alone"</span><span class="p">:</span> <span class="n">alone</span><span class="p">})[</span><span class="s2">"forms"</span><span class="p">]</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="k">for</span> <span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">),</span> <span class="n">left</span> <span class="ow">in</span> <span class="p">(((</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">),</span> <span class="n">alone</span><span class="p">),</span> <span class="p">(</span><span class="n">in_full</span><span class="p">,</span> <span class="p">[])):</span>
+        <span class="k">if</span> <span class="n">x</span> <span class="o">==</span> <span class="n">y</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">{</span><span class="s2">"forms"</span><span class="p">:</span> <span class="n">x</span><span class="p">,</span> <span class="s2">"alone"</span><span class="p">:</span> <span class="n">left</span><span class="p">}</span>
+        <span class="k">if</span> <span class="n">_lf</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">==</span> <span class="n">_lf</span><span class="p">(</span><span class="n">y</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">{</span><span class="s2">"forms"</span><span class="p">:</span> <span class="n">_lf</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="s2">"alone"</span><span class="p">:</span> <span class="n">left</span><span class="p">}</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"forms"</span><span class="p">:</span> <span class="p">{},</span> <span class="s2">"alone"</span><span class="p">:</span> <span class="p">[]}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_marks</span><span class="p">(</span><span class="n">rec</span><span class="p">:</span> <span class="n">Record</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
@@ -1779,6 +1820,7 @@ window.runMermaid = runMermaid;</script>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">line_end</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span>
         <span class="n">as_found</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">alone</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
 <span class="w">        </span><span class="sd">"""``{surrogate: [form, ...]}``: how each occurrence of a value was written</span>
 <span class="sd">        (:meth:`_spelled`), for a surrogate whose occurrences were not all written as its</span>
@@ -1787,7 +1829,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        alone) gets that name if the text has the value itself too: else the same output may</span>
 <span class="sd">        be another text's, with the name in full, and it gets the original. (Of two texts</span>
 <span class="sd">        that differ only in that, the later one's forms are used once the first is no longer</span>
-<span class="sd">        kept.) With *as_found* each gets its own text. :meth:`reidentify` uses them only when</span>
+<span class="sd">        kept.) With *alone* it gets that name there too: for a project that keeps the forms</span>
+<span class="sd">        of its texts, and so sees when another gave the same output (nyms#194). With *as_found* each gets its own text. :meth:`reidentify` uses them only when</span>
 <span class="sd">        the surrogate occurs as many times as it has forms, so each lines up with its own.</span>
 <span class="sd">        A form is written with *line_end* where the value had a line break."""</span>
         <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
@@ -1796,7 +1839,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">forms</span> <span class="o">=</span> <span class="p">{</span>
             <span class="n">sur</span><span class="p">:</span> <span class="p">[</span><span class="n">form</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">line_end</span><span class="p">)</span> <span class="k">for</span> <span class="n">form</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">fs</span><span class="p">]</span>
             <span class="k">for</span> <span class="n">sur</span><span class="p">,</span> <span class="n">fs</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-            <span class="k">if</span> <span class="n">as_found</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">in_full</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">in_full</span> <span class="ow">in</span> <span class="n">fs</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">as_found</span> <span class="ow">or</span> <span class="n">alone</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">in_full</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">in_full</span> <span class="ow">in</span> <span class="n">fs</span><span class="p">)</span>
         <span class="p">}</span>
 
         <span class="k">def</span><span class="w"> </span><span class="nf">may_change</span><span class="p">(</span><span class="n">sur</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -1826,48 +1869,98 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span>
         <span class="c1"># the output shows its line ends itself, unless every one was inside a value</span>
         <span class="n">line_end</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span> <span class="k">if</span> <span class="n">crlf</span> <span class="ow">and</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">out</span> <span class="k">else</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
-        <span class="n">forms</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_surface_forms</span><span class="p">(</span><span class="n">spelled</span><span class="p">,</span> <span class="n">line_end</span><span class="o">=</span><span class="n">line_end</span><span class="p">)</span>
         <span class="n">records</span> <span class="o">=</span> <span class="p">{</span><span class="n">sur</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">sur</span><span class="p">)</span> <span class="k">for</span> <span class="n">sur</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">spelled</span><span class="p">}</span>
         <span class="k">if</span> <span class="kc">None</span> <span class="ow">in</span> <span class="n">records</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>  <span class="c1"># another process removed it since</span>
             <span class="k">return</span>
         <span class="n">of</span> <span class="o">=</span> <span class="p">{</span><span class="n">sur</span><span class="p">:</span> <span class="n">_marks</span><span class="p">(</span><span class="n">rec</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">sur</span><span class="p">,</span> <span class="n">rec</span> <span class="ow">in</span> <span class="n">records</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
         <span class="n">key</span> <span class="o">=</span> <span class="n">_digest</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_forms_key</span><span class="p">)</span>
-
-        <span class="k">def</span><span class="w"> </span><span class="nf">with_those_of</span><span class="p">(</span><span class="n">prev</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
-            <span class="k">if</span> <span class="n">prev</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">prev</span> <span class="o">==</span> <span class="n">forms</span><span class="p">:</span>
-                <span class="k">return</span> <span class="n">forms</span>
-            <span class="c1"># two texts gave this output: neither's forms, the stored original; when only</span>
-            <span class="c1"># their line ends differ, the text's words with plain ones</span>
-            <span class="k">return</span> <span class="n">_lf</span><span class="p">(</span><span class="n">forms</span><span class="p">)</span> <span class="k">if</span> <span class="n">_lf</span><span class="p">(</span><span class="n">prev</span><span class="p">)</span> <span class="o">==</span> <span class="n">_lf</span><span class="p">(</span><span class="n">forms</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
-
-        <span class="n">forms</span> <span class="o">=</span> <span class="n">with_those_of</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_forms_in</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_forms</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)))</span>
         <span class="c1"># a token alone is any text's, a model's answer or a cell of a column: not the project's</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">of</span><span class="p">:</span>
+        <span class="n">in_project</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">of</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"forms"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_surface_forms</span><span class="p">(</span><span class="n">spelled</span><span class="p">,</span> <span class="n">line_end</span><span class="o">=</span><span class="n">line_end</span><span class="p">),</span> <span class="s2">"alone"</span><span class="p">:</span> <span class="p">[]}</span>
+        <span class="k">if</span> <span class="n">in_project</span> <span class="ow">and</span> <span class="n">_says_more</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">of</span><span class="p">):</span>
+            <span class="n">forms</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_surface_forms</span><span class="p">(</span><span class="n">spelled</span><span class="p">,</span> <span class="n">line_end</span><span class="o">=</span><span class="n">line_end</span><span class="p">,</span> <span class="n">alone</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">alone</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">forms</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">-</span> <span class="n">found</span><span class="p">[</span><span class="s2">"forms"</span><span class="p">]</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
+            <span class="k">if</span> <span class="n">alone</span><span class="p">:</span>
+                <span class="n">found</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"forms"</span><span class="p">:</span> <span class="n">forms</span><span class="p">,</span> <span class="s2">"alone"</span><span class="p">:</span> <span class="n">alone</span><span class="p">}</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">entry</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+            <span class="c1"># without a name alone it is as the releases before wrote it, for them to read</span>
+            <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">{</span><span class="o">**</span><span class="n">found</span><span class="p">,</span> <span class="s2">"of"</span><span class="p">:</span> <span class="n">of</span><span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"alone"</span> <span class="ow">or</span> <span class="n">v</span><span class="p">}</span>
+
+        <span class="n">seen</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forms</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forms_in</span><span class="p">(</span><span class="n">seen</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="n">_agreed</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">seen</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">in_project</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
                 <span class="k">with</span> <span class="p">(</span>
                     <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">_lock</span>
                 <span class="p">):</span>  <span class="c1"># no other process between the look and the write</span>
-                    <span class="n">prev</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forms_kept</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-                    <span class="n">forms</span> <span class="o">=</span> <span class="n">with_those_of</span><span class="p">(</span><span class="n">prev</span><span class="p">)</span>
-                    <span class="k">if</span> <span class="n">prev</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># so it is the newest now, in a dict too</span>
-                        <span class="k">with</span> <span class="n">suppress</span><span class="p">(</span><span class="ne">KeyError</span><span class="p">):</span>
-                            <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"forms"</span><span class="p">:</span> <span class="n">forms</span><span class="p">,</span> <span class="s2">"of"</span><span class="p">:</span> <span class="n">of</span><span class="p">}</span>
+                    <span class="n">prev</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entry_kept</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="n">prev</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                        <span class="n">found</span> <span class="o">=</span> <span class="n">_agreed</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">prev</span><span class="p">)</span>
+                    <span class="k">elif</span> <span class="n">found</span><span class="p">[</span><span class="s2">"alone"</span><span class="p">]</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_may_clash</span><span class="p">(</span><span class="n">key</span><span class="p">):</span>
+                        <span class="n">found</span> <span class="o">=</span> <span class="n">_without_those_alone</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
+                    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+                        <span class="c1"># so it is the newest now; a store of files goes by their age, and</span>
+                        <span class="c1"># one whose write may fail keeps what it has</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">entry</span><span class="p">()</span>
                     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">FORMS_ON_DISK</span><span class="p">:</span>
-                        <span class="c1"># some at once, since it reads the age of all</span>
-                        <span class="k">for</span> <span class="n">old</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="p">)[:</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">FORMS_ON_DISK</span> <span class="o">//</span> <span class="mi">10</span><span class="p">]:</span>
-                            <span class="k">with</span> <span class="n">suppress</span><span class="p">(</span><span class="ne">KeyError</span><span class="p">):</span>  <span class="c1"># another process dropped it</span>
-                                <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="p">[</span><span class="n">old</span><span class="p">]</span>  <span class="c1"># not pop: it would read it</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_drop_oldest_forms</span><span class="p">()</span>
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># whatever the store raises: the text itself is done</span>
+                <span class="n">found</span> <span class="o">=</span> <span class="n">_without_those_alone</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
                 <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
                     <span class="sa">f</span><span class="s2">"how this text wrote its names could not be kept (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">): "</span>
                     <span class="s2">"a project opened again gives it the stored originals"</span><span class="p">,</span>
                     <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
                 <span class="p">)</span>
         <span class="c1"># (re)inserted last, so eviction drops the oldest</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_forms</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"forms"</span><span class="p">:</span> <span class="n">forms</span><span class="p">,</span> <span class="s2">"of"</span><span class="p">:</span> <span class="n">of</span><span class="p">}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_forms</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">entry</span><span class="p">()</span>
         <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_forms</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">FORMS_KEPT</span><span class="p">:</span>
             <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forms</span><span class="p">[</span><span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_forms</span><span class="p">))]</span>
+
+    <span class="nd">@cached_property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_dropped_key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Where the project keeps which outputs it dropped: no text with a value is empty."""</span>
+        <span class="k">return</span> <span class="n">_digest</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_forms_key</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_dropped</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""The start of the digest of each output the project dropped, the oldest first."""</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">kept</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_dropped_key</span><span class="p">]</span>
+        <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">kept</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">kept</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dropped"</span><span class="p">),</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"the list of dropped texts is damaged"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"dropped"</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_drop_oldest_forms</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Make room in the project, some at once, since that reads the age of all."""</span>
+        <span class="n">kept</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dropped_key</span><span class="p">]</span>
+        <span class="c1"># what it dropped takes a place too</span>
+        <span class="n">too_many</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">FORMS_ON_DISK</span><span class="p">)</span>
+        <span class="n">old</span> <span class="o">=</span> <span class="n">kept</span><span class="p">[:</span> <span class="n">too_many</span> <span class="o">+</span> <span class="n">FORMS_ON_DISK</span> <span class="o">//</span> <span class="mi">10</span><span class="p">]</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">dropped</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dropped</span><span class="p">()</span>
+        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>  <span class="c1"># it may be read the next time: nothing is dropped now</span>
+            <span class="k">return</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># damaged: any text may clash, until this one is dropped too</span>
+            <span class="n">dropped</span> <span class="o">=</span> <span class="p">[</span><span class="n">_LOST</span><span class="p">]</span>
+        <span class="n">dropped</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">dropped</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">k</span><span class="p">[:</span><span class="mi">16</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">old</span><span class="p">)][</span><span class="o">-</span><span class="n">FORMS_DROPPED</span><span class="p">:]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_dropped_key</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"dropped"</span><span class="p">:</span> <span class="n">dropped</span><span class="p">}</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">old</span><span class="p">:</span>
+            <span class="k">with</span> <span class="n">suppress</span><span class="p">(</span><span class="ne">KeyError</span><span class="p">):</span>  <span class="c1"># another process dropped it</span>
+                <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>  <span class="c1"># not pop: it would read it</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_may_clash</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether a text the project no longer knows gave the output *key* too: it dropped</span>
+<span class="sd">        one, or cannot read what it has."""</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="p">:</span>
+                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forms_in</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="p">[</span><span class="n">key</span><span class="p">])</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="k">return</span> <span class="ow">not</span> <span class="p">{</span><span class="n">key</span><span class="p">[:</span><span class="mi">16</span><span class="p">],</span> <span class="n">_LOST</span><span class="p">}</span><span class="o">.</span><span class="n">isdisjoint</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_dropped</span><span class="p">())</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_forms_in</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entry</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The forms *entry* holds; ``None`` for no entry, a damaged one, or one written when</span>
@@ -1880,24 +1973,31 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">return</span> <span class="kc">None</span>
         <span class="k">return</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"forms"</span><span class="p">]</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_forms_kept</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""The project's forms for *key* (:meth:`_forms_in`)."""</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_entry_kept</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The project's entry for *key*, when it has one that holds (:meth:`_forms_in`)."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forms_in</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="p">[</span><span class="n">key</span><span class="p">])</span>
+            <span class="n">entry</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kept_forms</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+            <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forms_in</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">entry</span>
         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># none there, or none that can be read: the originals serve</span>
             <span class="k">return</span> <span class="kc">None</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_forms_of</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">out</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_forms_of</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">out</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">alone</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
 <span class="w">        </span><span class="sd">"""How the text that became *out* wrote its values, when that is known: what this</span>
 <span class="sd">        object saw and what the project keeps, and nothing where the two differ (one of them</span>
-<span class="sd">        has seen another text with the same output)."""</span>
+<span class="sd">        has seen another text with the same output). A part of a name that stood alone</span>
+<span class="sd">        (*alone*) only when the project still has the entry, and so has seen no such text."""</span>
         <span class="n">key</span> <span class="o">=</span> <span class="n">_digest</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_forms_key</span><span class="p">)</span>
-        <span class="n">seen</span><span class="p">,</span> <span class="n">kept</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forms_in</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_forms</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forms_kept</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">seen</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">kept</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">seen</span> <span class="ow">or</span> <span class="n">kept</span> <span class="ow">or</span> <span class="p">{}</span>
-        <span class="k">return</span> <span class="n">seen</span> <span class="k">if</span> <span class="n">seen</span> <span class="o">==</span> <span class="n">kept</span> <span class="k">else</span> <span class="p">{}</span>
+        <span class="n">seen</span><span class="p">,</span> <span class="n">kept</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forms_in</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_forms</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)),</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entry_kept</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"forms"</span><span class="p">:</span> <span class="p">{}}</span>
+        <span class="k">if</span> <span class="n">seen</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">kept</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="n">_agreed</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_forms</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="n">kept</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">seen</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">kept</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="n">kept</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forms</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">alone</span> <span class="ow">and</span> <span class="n">kept</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">found</span><span class="p">[</span><span class="s2">"forms"</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">_without_those_alone</span><span class="p">(</span><span class="n">found</span><span class="p">)[</span><span class="s2">"forms"</span><span class="p">]</span>
 
 <div class="viewcode-block" id="Pseudonymiser.keep_forms_of_parts">
 <a class="viewcode-back" href="../../_autosummary/nyms.core.html#nyms.Pseudonymiser.keep_forms_of_parts">[docs]</a>
@@ -2373,6 +2473,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">written</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">MappingProxyType</span><span class="p">({}),</span>
+        <span class="n">alone</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Reidentified</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Put the originals back in *text* (a model's answer, or the pseudonymised text</span>
 <span class="sd">        itself). When *text* is exactly what this project recently returned (the</span>
@@ -2381,7 +2482,8 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        gets the stored original. *written* says it for single places, by the number of the</span>
 <span class="sd">        surrogate among those in *text* that stand exactly as they were issued, from 0:</span>
 <span class="sd">        ``{number: (surrogate, how it was written)}``; one that names another surrogate</span>
-<span class="sd">        than stands there is ignored."""</span>
+<span class="sd">        than stands there is ignored. Without *alone*, a surname that a text has only alone</span>
+<span class="sd">        gets the stored original unless *written* says otherwise."""</span>
         <span class="c1"># read with the line ends it was pseudonymised with, given back with its own: a date</span>
         <span class="c1"># or a value over two lines is the same one in both</span>
         <span class="n">crlf</span> <span class="o">=</span> <span class="n">uses_crlf</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
@@ -2391,7 +2493,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">def</span><span class="w"> </span><span class="nf">with_its_line_ends</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">crlf</span> <span class="k">else</span> <span class="n">text</span>
 
-        <span class="n">own</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forms_of</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="n">own</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forms_of</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">alone</span><span class="o">=</span><span class="n">alone</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">crlf</span><span class="p">:</span>  <span class="c1"># each "\n" becomes "\r\n" below</span>
             <span class="n">own</span> <span class="o">=</span> <span class="n">_lf</span><span class="p">(</span><span class="n">own</span><span class="p">)</span>
         <span class="c1"># dates first: the ones in the model's text are all moved ones (or computed from</span>

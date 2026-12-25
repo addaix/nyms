@@ -10,6 +10,7 @@ nyms.core
    
       FORMS_KEPT
       FORMS_ON_DISK
+      FORMS_DROPPED
       KNOWN_NAME_DETECTORS
       DATE_YIELDING_TYPES
       SHIELD_TYPES

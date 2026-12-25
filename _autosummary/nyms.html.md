@@ -402,7 +402,7 @@ the texts it was joined from, when it is several
 * **Return type:**
   [`Result`](nyms.core.html.md#nyms.core.Result)
 
-#### reidentify(text, `*`, written=mappingproxy({}))
+#### reidentify(text, `*`, written=mappingproxy({}), alone=True)
 
 Put the originals back in *text* (a model’s answer, or the pseudonymised text
 : itself). When *text* is exactly what this project recently returned (the
@@ -419,7 +419,8 @@ Holm\`\`) comes back as each occurrence was written; any other text
 : gets the stored original. *written* says it for single places, by the number of the
   surrogate among those in *text* that stand exactly as they were issued, from 0:
   `{number: (surrogate, how it was written)}`; one that names another surrogate
-  than stands there is ignored.
+  than stands there is ignored. Without *alone*, a surname that a text has only alone
+  gets the stored original unless *written* says otherwise.
 
 * **Return type:**
   [`Reidentified`](nyms.core.html.md#nyms.core.Reidentified)

@@ -44,6 +44,7 @@ True
 | [`FORMS_KEPT`](#nyms.core.FORMS_KEPT)           | How many recently pseudonymised texts keep their per-occurrence forms (see [`Pseudonymiser.reidentify()`](#nyms.core.Pseudonymiser.reidentify)).   |
 |-----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`FORMS_ON_DISK`](#nyms.core.FORMS_ON_DISK)        | How many of them the project keeps on disk, for a process that opens it again.                                                                             |
+| [`FORMS_DROPPED`](#nyms.core.FORMS_DROPPED)        | How many it has dropped since that it still knows gave their output.                                                                                       |
 | [`KNOWN_NAME_DETECTORS`](#nyms.core.KNOWN_NAME_DETECTORS) | exact, so a known name inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.                                              |
 | [`DATE_YIELDING_TYPES`](#nyms.core.DATE_YIELDING_TYPES)  | Types a date beats outright when they overlap it (the date detector is the more specific).                                                                 |
 | [`SHIELD_TYPES`](#nyms.core.SHIELD_TYPES)         | Kept types whose spans shield their inside from the stage-2 (model) pass.                                                                                  |
@@ -59,6 +60,10 @@ True
 ### nyms.core.DATE_YIELDING_TYPES *= frozenset({'PHONE', 'POSTCODE_CITY'})*
 
 Types a date beats outright when they overlap it (the date detector is the more specific).
+
+### nyms.core.FORMS_DROPPED *= 20000*
+
+How many it has dropped since that it still knows gave their output.
 
 ### nyms.core.FORMS_KEPT *= 64*
 
@@ -133,7 +138,7 @@ the texts it was joined from, when it is several
 * **Return type:**
   [`Result`](#nyms.core.Result)
 
-#### reidentify(text, `*`, written=mappingproxy({}))
+#### reidentify(text, `*`, written=mappingproxy({}), alone=True)
 
 Put the originals back in *text* (a model’s answer, or the pseudonymised text
 : itself). When *text* is exactly what this project recently returned (the
@@ -150,7 +155,8 @@ Holm\`\`) comes back as each occurrence was written; any other text
 : gets the stored original. *written* says it for single places, by the number of the
   surrogate among those in *text* that stand exactly as they were issued, from 0:
   `{number: (surrogate, how it was written)}`; one that names another surrogate
-  than stands there is ignored.
+  than stands there is ignored. Without *alone*, a surname that a text has only alone
+  gets the stored original unless *written* says otherwise.
 
 * **Return type:**
   [`Reidentified`](#nyms.core.Reidentified)
