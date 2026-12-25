@@ -960,7 +960,7 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
 
     def ended(s: Span) -> list[Span]:
         parts: list[Span] = []
-        while (post := _TOWN_BELOW.search(s.text)) and (
+        while (post := _POST_BELOW.search(s.text)) and (
             below := next_street(s, s.start + post.end())
         ):
             head = s.text[: post.end()].rstrip()
@@ -1007,6 +1007,15 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
         elif s.detector != "dk_address":
             out.append(s)
         elif s.start not in read_again:
+            # "Holbæk\nNørregade 9" opens with the town of the address read just above
+            above = out[-1] if out and out[-1].detector == s.detector else None
+            if above and s.start < above.end and "\n" in s.text:
+                at = s.start + s.text.index("\n") + 1
+                below = next_street(replace(s, end=at), at)
+                if at in read_again or not below:
+                    continue
+                read_again.add(at)
+                s = below
             out += ended(s)
     return out
 
@@ -1808,7 +1817,7 @@ _DK_FLOOR = (
 # keeps it; the letters main knew stay in the address, where they never leak.
 _DK_DISTRICT = (
     rf"(?:(?:[NS][ØV]?|[ØVK])(?![{_UC}{_LC}])"
-    rf"|[CMJ](?![{_UC}{_LC}]|\.{_HSPACE}*[{_UC}]))"
+    rf"|[CMJF](?![{_UC}{_LC}]|\.{_HSPACE}*[{_UC}]))"
 )
 #: The last word of a street that is a surname as well ("Holm", "Lindholm", "Skov").
 _STREET_OR_SURNAME = re.compile(
@@ -1824,7 +1833,9 @@ _DK_ADDRESS = re.compile(
     # "Holm 12.03.2024", "Holm 12-03-2024"); "Nørregade 12.3" and "4/6" stay addresses
     rf"(?<![{_UC}{_LC}])(?P<street>{_DK_STREET})\s(?P<number>\d{{1,4}}[A-Za-z]?)"
     rf"(?!\d|[./-]\d{{1,2}}[./-]\d{{2}}){_DK_FLOOR}"
-    rf"(?P<post>,?\s{_DK_POSTCODE_CITY})?(?![{_LC}])"
+    rf"(?:(?P<post>,?\s{_DK_POSTCODE_CITY})"
+    # a postcode without its town ends the line ("Vestergade 5, 4300")
+    rf"|,{_HSPACE}?\d{{4}}(?={_HSPACE}*(?:\r?\n|\Z)))?(?![{_LC}])"
 )
 #: Towns that may stand between a postcode and a name of two particles. A short list: after
 #: a word that is not on it the name keeps that word ("Zorb" in "4412 Zorb Dahl van der Holm").
@@ -1835,6 +1846,8 @@ _LARGE_TOWN = (
 )
 #: Up to the line break inside a town ("8800 Viborg\\n").
 _TOWN_BELOW = re.compile(rf"\d{{4}}\s{_CAP_WORD}(?:{_HSPACE}{_CAP_WORD})?{_HSPACE}?\n")
+#: The same, or a postcode alone at the end of its line ("Vestergade 5, 4300\\n").
+_POST_BELOW = re.compile(rf"{_TOWN_BELOW.pattern}|,{_HSPACE}?\d{{4}}{_HSPACE}?\r?\n")
 _TOWN_OF_TWO_WORDS = re.compile(
     r"\s(?:Kongens|Nykøbing|Kirke|Store|Lille|Nørre|Sønder|Øster|Vester|Gammel|Ny|Høje)\s$"
 )
