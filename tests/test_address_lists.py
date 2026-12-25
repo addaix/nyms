@@ -94,6 +94,17 @@ def test_two_addresses_on_one_line(policy):
     assert p.pseudonymise(text).text == "[ADDRESS_1] [ADDRESS_2]\n[ADDRESS_3]"
 
 
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+@pytest.mark.parametrize("name", ["Mette Holm", "Bo Lund", "Lars Vexholt"])
+def test_a_phone_in_two_halves_below_a_name_is_no_address(policy, name):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=getattr(Policy, policy)())
+    surname = name.split()[-1]
+    text = f"Kontakt: {name}\n4684 9946\n\n{surname} har ringet. {surname} betaler."
+    result = p.pseudonymise(text)
+    assert surname not in result.text and "9946" not in result.text, result.text
+    assert p.reidentify(result.text).text == text
+
+
 @pytest.mark.parametrize("number", ["2024", "5000 kr."])
 def test_a_year_or_an_amount_after_a_street_is_no_postcode(number):
     p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=Policy.narrative())

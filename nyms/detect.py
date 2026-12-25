@@ -1851,7 +1851,7 @@ _STREET_OR_SURNAME = re.compile(
 _DK_POSTCODE_CITY = (
     rf"\d{{4}}\s{_CAP_WORD}(?:\s{_CAP_WORD}){{0,2}}(?:{_HSPACE}{_DK_DISTRICT})?"
 )
-_BARE_POST = rf"(?:(?:,{_HSPACE}?|\r?\n)\d{{4}}|{_HSPACE}(?!20[1-4]\d)[1-9]\d{{3}})"
+_BARE_POST = rf"(?:(?:,{_HSPACE}?|\r?\n)\d{{4}}|(?<!\d{{4}}){_HSPACE}(?!20[1-4]\d)[1-9]\d{{3}})"
 _DK_ADDRESS = re.compile(
     # the number never runs on into more digits, a date or a CPR number ("Holm 010190-1234",
     # "Holm 12.03.2024", "Holm 12-03-2024"); "Nørregade 12.3" and "4/6" stay addresses
@@ -1859,7 +1859,8 @@ _DK_ADDRESS = re.compile(
     rf"(?!\d|[./-]\d{{1,2}}[./-]\d{{2}}){_DK_FLOOR}"
     rf"(?:(?P<post>,?\s{_DK_POSTCODE_CITY})"
     # a postcode without its town ends its line ("Vestergade 5, 4300", "Vestergade 5\\n4300");
-    # after a blank alone a year is none ("Vestergade 5 4300", "Vestergade 5 2024")
+    # after a blank alone ("Vestergade 5 4300") a year is none ("Vestergade 5 2024"), nor is
+    # the end of a phone number ("Mette Holm\\n4684 9946")
     rf"|{_BARE_POST}(?={_HSPACE}*(?:\r?\n|\Z)))?(?![{_LC}])"
 )
 #: Towns that may stand between a postcode and a name of two particles. A short list: after

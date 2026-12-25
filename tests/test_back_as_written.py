@@ -2,6 +2,7 @@
 brackets, and names in link targets (nyms#187)."""
 
 import os
+import re
 import time
 import unicodedata
 from urllib.parse import quote
@@ -9,6 +10,7 @@ from urllib.parse import quote
 import pytest
 
 from nyms import Pseudonymiser
+from nyms.detect import Span
 from nyms.policy import Policy
 from nyms.surrogates import KeyedHash, KeyedWords, RandomWords
 from nyms.tree import pseudonymise_tree, reidentify_tree
@@ -201,3 +203,20 @@ def test_the_forms_of_a_text_have_a_surname_alone_as_itself():
     result = p.pseudonymise("Vexholt kom. Vexholt gik.")
     assert p.reidentify(result.text).text == "Mette Vexholt kom. Mette Vexholt gik."
     assert p.written_forms(result) == {"[PERSON_1]": ["Vexholt", "Vexholt"]}
+
+
+@pytest.mark.parametrize(
+    "policy, pattern, text",
+    [
+        (SCALED, r"(?i)quorn [\d.]+ kr\.", "Quorn 5.000 kr. og QUORN 5.000 KR."),
+        (Policy.narrative(), r"A?\d\d\.?\d\d\.?\d{4}", "Se A12.03.2024 og A12032024."),
+        (Policy.narrative(), r"(?i)quorn [\d.]+\d", "Quorn 12.03.2024 og QUORN 12.03.2024."),
+    ],
+)
+def test_a_value_around_a_moved_date_or_amount_comes_back_unmoved(policy, pattern, text):
+    def model(text):
+        return [Span(m.start(), m.end(), "ORG", m[0], 0.95, "model") for m in re.finditer(pattern, text)]
+
+    p = _p(policy=policy, post_detectors=[model])
+    back = p.reidentify(p.pseudonymise(text).text).text
+    assert back.casefold() == text.casefold()
