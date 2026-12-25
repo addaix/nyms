@@ -153,7 +153,7 @@ from nyms.lexicon import (
     NOT_NAMES,
     name_words,
 )
-from nyms.spans import WEAK_SCORE, Span, apply_replacements, resolve_overlaps
+from nyms.spans import WEAK_SCORE, Offsets, Span, apply_replacements, resolve_overlaps
 from nyms.surrogates import Counter, Strategy
 from nyms.taxonomy import SURROGATE_TYPE, is_special_category, tier_of
 
@@ -586,11 +586,12 @@ class Pseudonymiser:
             # only tokens nyms issued: a bracketed label the author wrote may hold a name
             # a value stage 1 moved (a shifted date) is never stored as moved: it would come
             # back moved, not as it was (#135); see _over_moved
-            issued_at = _new_positions(
-                replacements, transformed
-            ) + self._issued_positions(out)
+            applied = replacements + transformed
+            made = Offsets(applied)
+            issued_at = _places(s for s, _ in _placed(replacements, transformed))
+            issued_at += self._issued_positions(out)
             moved_at = _moved_positions(
-                replacements,
+                made,
                 transformed,
                 undone=lambda span: (
                     self.policy.action_for(span.entity_type) in _UNDONE_ON_REIDENTIFY
@@ -607,7 +608,6 @@ class Pseudonymiser:
                     [s for s in [*raw, *replaced] if s.entity_type != "PERSON"],
                     Span.overlaps,
                 )
-                applied = replacements + transformed
                 cut = _meeting([s for s, _ in applied], Span.overlaps)
                 # what stage 1 left of each: "Holm" of "Anne  Holm"; never of "Advokat-Holm",
                 # where Holm is known: a trade alone would stand for a person
@@ -624,7 +624,8 @@ class Pseudonymiser:
                 )
                 left = [
                     replace(s, start=a, end=b)
-                    for s, (a, b) in zip(left, _positions_after(left, applied))
+                    for s in left
+                    for a, b in [made.after(s.start, s.end)]
                 ]
                 post_found = post_found + [s for s in left if not past(s)]
             post_raw = _over_moved(post_found, out, moved_at)
@@ -635,13 +636,13 @@ class Pseudonymiser:
             widened = {(s.start, s.end) for s in post_raw if id(s) not in as_found}
             container_names = {detector_name(d) for d in self._containers}
             # what stage 1 kept whole or moved, where no shared word is a name
-            applied = replacements + transformed
-            days = _positions_after(
-                [k for k in [*kept, *(k for k, _ in transformed)] if _is_day(k)],
-                applied,
-            )
-            dated = _positions_after([k for k in kept if _is_dated(k)], applied)
-            closed = _positions_after([k for k in kept if self._is_allowed(k)], applied)
+            days = [
+                made.after(k.start, k.end)
+                for k in [*kept, *(k for k, _ in transformed)]
+                if _is_day(k)
+            ]
+            dated = [made.after(k.start, k.end) for k in kept if _is_dated(k)]
+            closed = [made.after(k.start, k.end) for k in kept if self._is_allowed(k)]
             closed += {(a, b) for a, b, _ in moved_at} - set(days)
 
             moved = transformed or unread
@@ -748,16 +749,19 @@ class Pseudonymiser:
             _, _, transformed, _, replacements, out = found
             if not reads_dates:
                 return found
-            applied = replacements + transformed
+            made = Offsets(replacements + transformed)
             read = date_spans(out, phones=self._phones)
-            new = _outside_of(read, applied, text)
-            new = [s for s in new if (s.start, s.end) not in seen]
+            new = [
+                replace(s, start=at[0], end=at[1], text=text[slice(*at)])
+                for s in sorted(read, key=lambda s: s.start)
+                if (at := made.before(s.start, s.end)) and at not in seen
+            ]
             again = {(s.start, s.end) for s in read}
             moved = [s for s, _ in transformed if undone and s.entity_type == "DATE"]
             missed = {
                 (s.start, s.end)
-                for s, at in zip(moved, _positions_after(moved, applied))
-                if at not in again
+                for s in moved
+                if made.after(s.start, s.end) not in again
             }
             if not new and not missed:
                 return found
@@ -2108,26 +2112,6 @@ def _masked(text: str, spans: Iterable[Span]) -> str:
     return apply_replacements(text, [(s, "]" * s.length) for s in spans])
 
 
-def _outside_of(
-    read: list[Span], applied: list[tuple[Span, str]], text: str
-) -> list[Span]:
-    """Those of *read*, spans of *text* once *applied* is, that touch nothing *applied* wrote,
-    where they stand in *text* itself."""
-    out, shift, last = [], 0, 0  # what is written ends at *last*, *shift* further on
-    rest = iter(sorted(applied, key=lambda r: r[0].start))
-    nxt = next(rest, None)
-    for s in sorted(read, key=lambda s: s.start):
-        while nxt is not None and nxt[0].start + shift < s.start:
-            last = nxt[0].start + shift + len(nxt[1])
-            shift += len(nxt[1]) - nxt[0].length
-            nxt = next(rest, None)
-        if s.start < last or (nxt is not None and nxt[0].start + shift < s.end):
-            continue
-        a, b = s.start - shift, s.end - shift
-        out.append(replace(s, start=a, end=b, text=text[a:b]))
-    return out
-
-
 def _cut_dates(raw: list[Span], accepted: list[Span], rejected: list[Span]) -> set[int]:
     """The ids of the dates of *raw* that a span of *accepted* cut and no date stands on: one
     inside a span of either list (a link, an address) is part of that, not cut."""
@@ -2377,24 +2361,6 @@ def _piece(s: Span, start: int, end: int) -> list[Span]:
     ]
 
 
-def _positions_after(
-    spans: list[Span], applied: list[tuple[Span, str]]
-) -> list[tuple[int, int]]:
-    """Where *spans* sit once the replacements *applied* (disjoint) are made."""
-    ends, shifts, shift = [], [0], 0
-    for span, new in sorted(applied, key=lambda r: r[0].end):
-        shift += len(new) - span.length
-        ends.append(span.end)
-        shifts.append(shift)
-    return [
-        (
-            s.start + shifts[bisect_right(ends, s.start)],
-            s.end + shifts[bisect_right(ends, s.end)],
-        )
-        for s in spans
-    ]
-
-
 def _contained_by(spans: list[Span]) -> Callable[[Span], bool]:
     """A test of whether some span of *spans* contains a span: one bisection over *spans*
     sorted by start, with the furthest end reached so far (nyms#91: not a scan per span).
@@ -2558,26 +2524,12 @@ def _placed(
 ) -> list[tuple[Span, str]]:
     """*replacements* with their spans where the surrogates stand in the output of the first
     stage, which is where the spans of a second stage count."""
-    in_order = sorted(replacements, key=lambda r: r[0].start)
+    surrogates = {id(span) for span, _ in replacements}
     return [
         (replace(span, start=start, end=end), new)
-        for (span, new), (start, end) in zip(
-            in_order, _new_positions(replacements, transformed)
-        )
+        for span, new, start, end in Offsets(replacements + transformed).written
+        if id(span) in surrogates
     ]
-
-
-def _new_positions(
-    replacements: list[tuple[Span, str]], transformed: list[tuple[Span, str]]
-) -> list[tuple[int, int]]:
-    """Where the surrogates of *replacements* sit once both lists have been applied."""
-    surrogates = {id(span) for span, _ in replacements}
-    out, shift = [], 0
-    for span, new in sorted(replacements + transformed, key=lambda r: r[0].start):
-        if id(span) in surrogates:
-            out.append((span.start + shift, span.start + shift + len(new)))
-        shift += len(new) - span.length
-    return out
 
 
 _APOSTROPHES = frozenset("'\u2019")
@@ -2603,23 +2555,21 @@ back); the others (``mask``, ``generalise``, ``month``, ``year``) cannot be undo
 
 
 def _moved_positions(
-    replacements: list[tuple[Span, str]],
+    made: Offsets,
     transformed: list[tuple[Span, str]],
     *,
     undone: Callable[[Span], bool] = lambda span: True,
 ) -> list[tuple[int, int, str]]:
-    """``(start, end, stands_for)`` of each value of *transformed* once both lists have
-    been applied: where its moved text sits, and what a token over it may stand for: the
+    """``(start, end, stands_for)`` of each value of *transformed* once all replacements
+    are *made*: where its moved text sits, and what a token over it may stand for: the
     text as written when re-identification would undo the move (``undone``), else the moved
     text itself (a masked or generalised value never comes back whole)."""
     moved = {id(span) for span, _ in transformed}
-    out, shift = [], 0
-    for span, new in sorted(replacements + transformed, key=lambda r: r[0].start):
-        if id(span) in moved:
-            stands_for = span.text if undone(span) else new
-            out.append((span.start + shift, span.start + shift + len(new), stands_for))
-        shift += len(new) - span.length
-    return out
+    return [
+        (start, end, span.text if undone(span) else new)
+        for span, new, start, end in made.written
+        if id(span) in moved
+    ]
 
 
 def _around_tokens(
