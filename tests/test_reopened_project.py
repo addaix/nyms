@@ -1,6 +1,7 @@
 """A text comes back as it was written from a project opened again (nyms#190): the ``nyms``
 command opens the project at every call. Synthetic text, invented names."""
 
+import json
 import os
 import stat
 import subprocess
@@ -374,3 +375,30 @@ def test_parts_that_do_not_line_up_are_not_noted():
     first, second = result.text.split("|")
     p.keep_forms_of_parts(result, [SHORT + " Tak."], [second])
     assert p.reidentify(second).text == FULL + " Tak."
+
+
+def test_a_record_corrected_after_it_lost_its_genitive(tmp_path):
+    out = _open(tmp_path).pseudonymise("Hr. Lars Vexholts bil. LARS VEXHOLTS hus.").text
+    _open(tmp_path).pseudonymise("Lars Vexholt kom.")
+    (record,) = [
+        f for f in (tmp_path / "p" / "mapping").iterdir() if "Lars Vexholt" in f.read_text("utf-8")
+    ]
+    kept = json.loads(record.read_text("utf-8"))
+    assert kept["original"] == "Lars Vexholt" and kept["formerly"]
+    kept.update(original="Zed Quorndahl", normalised="zed quorndahl")
+    record.write_text(json.dumps(kept), "utf-8")
+    assert "exholt" not in _open(tmp_path).reidentify(out).text.casefold()
+
+
+def test_a_text_that_comes_again_is_the_newest_in_a_dict_too():
+    forms = {}
+    p = Pseudonymiser(store={}, forms_store=forms, key=b"k" * 32)
+    for text in (SHORT, FULL + " Tak.", SHORT):
+        p.pseudonymise(text)
+    assert len(forms) == 2 and list(forms.values())[-1]["forms"]
+
+
+def test_a_forms_store_of_your_own_is_not_silently_plain(tmp_path):
+    pytest.importorskip("cryptography")
+    with pytest.raises(ValueError, match="forms_store"):
+        Pseudonymiser("p", rootdir=tmp_path, encrypt=True, forms_store={}, key=b"k" * 32)

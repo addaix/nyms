@@ -197,9 +197,14 @@ def _is_entry(found: object) -> bool:
 
 def _marks(rec: Record) -> list[str]:
     """What says that *rec* is the record a text was written with, the newest first: when it
-    was made, and an original it has or had (one met in the genitive loses that later). A
+    was made, and its original, or the genitive of it that the record was first made with. A
     token issued again for someone else has another, and so has a corrected record."""
-    had = (was for _, was in sorted(rec.formerly, reverse=True))
+    now = normalise(rec.entity_type, rec.original)
+    had = (
+        was
+        for _, was in sorted(rec.formerly, reverse=True)
+        if normalise(rec.entity_type, was) in {now + ending for ending in _GENITIVES}
+    )
     return [
         hashlib.sha256(repr((rec.created, rec.entity_type, o)).encode()).hexdigest()[:16]
         for o in (rec.original, *had)
@@ -378,6 +383,11 @@ class Pseudonymiser:
             )
             codec = encrypted(self.key) if encrypt else None
             store = local_mapping_store(project, rootdir=rootdir, codec=codec)
+            if encrypt and forms_store is not None:
+                raise ValueError(
+                    "encrypt=True covers the default stores only: leave out forms_store=, "
+                    "or encrypt that one yourself and pass a store= of your own too"
+                )
             if forms_store is None:
                 self._forms_key = self.key if encrypt else b""
                 self._kept_forms = LocalFormsStore(
@@ -1073,7 +1083,10 @@ class Pseudonymiser:
         # the output shows its line ends itself, unless every one was inside a value
         line_end = "\r\n" if crlf and "\n" not in out else "\n"
         forms = self._surface_forms(spelled, line_end=line_end)
-        of = {sur: _marks(self.mapping.record(sur))[0] for sur, _, _ in spelled}
+        records = {sur: self.mapping.record(sur) for sur, _, _ in spelled}
+        if None in records.values():  # another process removed it since
+            return
+        of = {sur: _marks(rec)[0] for sur, rec in records.items()}
         key = _digest(out, key=self._forms_key)
 
         def with_those_of(prev: dict[str, list[str]] | None) -> dict[str, list[str]]:
@@ -1088,8 +1101,11 @@ class Pseudonymiser:
         if self._kept_forms is not None and out.strip() not in of:
             try:
                 with self.mapping._lock:  # no other process between the look and the write
-                    forms = with_those_of(self._forms_kept(key))
-                    # written again when it was there: it is the newest now
+                    prev = self._forms_kept(key)
+                    forms = with_those_of(prev)
+                    if prev is not None:  # so it is the newest now, in a dict too
+                        with suppress(KeyError):
+                            del self._kept_forms[key]
                     self._kept_forms[key] = {"forms": forms, "of": of}
                     if len(self._kept_forms) > FORMS_ON_DISK:
                         # some at once, since it reads the age of all
