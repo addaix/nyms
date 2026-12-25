@@ -90,6 +90,9 @@ NEVER_SURNAMES = NOBODYS_NAMES | frozenset(
 #: What stands before a surname in small letters ("Mette von Lund"), never a name alone.
 PARTICLES = frozenset("von van de der den ter af la le du di da".split())
 
+#: Months that are first names too: a name only with a surname after them.
+MONTHS_AS_NAMES = ("April", "June", "Maj")
+
 #: never a name, wherever it stands: what a trimmed piece loses at its ends
 NOT_NAMES = BESIDE_NAMES | NEVER_SURNAMES
 

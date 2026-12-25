@@ -175,7 +175,7 @@ def test_a_surname_with_two_particles_is_replaced_whole(policy, text, out):
             "Peter de la Cour\nVan der Goes Vej 3\n2100 København Ø",
             "[PERSON_1]\nVan der [ADDRESS_1]",
         ),
-        ("Mette van der Holm Lund Strandvejen 5", "[PERSON_1] van der [ADDRESS_1]"),
+        ("Mette van der Holm Lund Strandvejen 5", "[PERSON_1] [ADDRESS_1]"),
         ("Mette Holm\nde la Cours Vej 7", "[PERSON_1]\nde la [ADDRESS_1]"),
         ("Mette van der Holm DKK 500", "[PERSON_1] [AMOUNT_1]"),
         ("Med Zorb Dahl van der Holm DKK 500", "Med [PERSON_1] [AMOUNT_1]"),

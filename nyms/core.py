@@ -1018,9 +1018,12 @@ class Pseudonymiser:
     ) -> list[tuple[str, str, bool]]:
         """``(surrogate, form, whether that is the value in full)`` for each occurrence of a
         value, in order. A genitive gets its form without the suffix. A span whose ``id`` is
-        in *moved* holds a moved date or amount, not what the text had: it gets the original."""
+        in *moved* holds a moved date or amount, not what the text had: it gets the original.
+        The rest of a name whose start was replaced just before it counts as in full."""
         out = []
+        before: Span | None = None
         for s, _ in sorted(replacements, key=lambda r: r[0].start):
+            last, before = before, s
             sur, suffix = self._surrogate_for(s)
             rec = self.mapping.record(sur)
             if rec is None:
@@ -1031,8 +1034,12 @@ class Pseudonymiser:
                 else s.text
             )
             in_full = normalise(s.entity_type, surface) == rec.normalised
+            # "Holm" | "van der Vexholt": the original would write the word before it twice
+            words = last.text.split() if last and last.end + 1 == s.start else []
+            joined = normalise(s.entity_type, f"{words[-1]} {surface}") if words else ""
+            rest = bool(joined) and f" {joined} " in f" {rec.normalised} "
             form = rec.original if id(s) in moved and not in_full else surface
-            out.append((sur, form.strip(), in_full))
+            out.append((sur, form.strip(), in_full or rest))
         return out
 
     def _surface_forms(
