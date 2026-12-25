@@ -246,7 +246,7 @@ def test_many_replaced_lists_are_read_in_linear_time():
             ["Mette Vexholt"],
             "Then Zorb Vexholt came",
             "Then Zorb [PERSON_1] came",
-            None,
+            "Then Zorb Mette Vexholt came",
         ),
         (
             "default",
@@ -267,7 +267,7 @@ def test_many_replaced_lists_are_read_in_linear_time():
             ["Hans May"],
             "On 12 May he came",
             "On 12 [PERSON_1] he came",
-            None,
+            "On 12 Hans May he came",
         ),
     ],
 )

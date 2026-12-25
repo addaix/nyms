@@ -2,6 +2,7 @@
 brackets, and names in link targets (nyms#187)."""
 
 import os
+import re
 import time
 import unicodedata
 from urllib.parse import quote
@@ -9,6 +10,7 @@ from urllib.parse import quote
 import pytest
 
 from nyms import Pseudonymiser
+from nyms.detect import Span
 from nyms.policy import Policy
 from nyms.surrogates import KeyedHash, KeyedWords, RandomWords
 from nyms.tree import pseudonymise_tree, reidentify_tree
@@ -175,3 +177,40 @@ def test_an_answer_gets_the_full_name():
     hidden = p.pseudonymise("Mette Vexholt kom. Vexholt ringede.").text
     answer = "Svar til " + hidden.split(". ")[1]
     assert p.reidentify(answer).text == "Svar til Mette Vexholt ringede."
+
+
+FULL, ALONE = "Mette Vexholt ringede.", "Vexholt ringede."
+
+
+def test_the_same_output_of_another_text_gets_the_full_name():
+    store = {}
+    first = Pseudonymiser("t", store=store, key=KEY).pseudonymise(FULL).text
+    again = Pseudonymiser("t", store=store, key=KEY)  # the project, opened again
+    assert again.pseudonymise(ALONE).text == first
+    assert again.reidentify(first).text == FULL
+    p = _p()
+    first = p.pseudonymise(FULL).text
+    for i in range(80):  # more texts than it keeps the forms of
+        p.pseudonymise(f"Sag {i} er lukket.")
+    p.pseudonymise(ALONE)
+    assert p.reidentify(first).text == FULL
+    p.pseudonymise("Vexholt")
+    assert p.reidentify("[PERSON_1]").text == "Mette Vexholt"  # the whole of a model's answer
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Lars xavro kom 12.03.2024. xavro gik.", "Set 12.03.2024 xavro. Lars xavro kom."],
+)
+@pytest.mark.parametrize("policy", ["default", "narrative"])
+def test_a_name_a_second_pass_found_comes_back_as_written(policy, text):
+    def model(text):
+        return [
+            Span(m.start(), m.end(), "PERSON", m[0], 0.9, "model")
+            for m in re.finditer("Lars xavro|xavro", text)
+        ]
+
+    p = _p(policy=getattr(Policy, policy)(), post_detectors=[model])
+    hidden = p.pseudonymise(text).text
+    assert "xavro" not in hidden
+    assert p.reidentify(hidden).text == text

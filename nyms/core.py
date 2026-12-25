@@ -463,6 +463,7 @@ class Pseudonymiser:
         # Stage 2: detectors that run on the pseudonymised text (the model pass seam), in two
         # passes like stage 1, so a value the model reported once is replaced everywhere.
         post_replacements: list[tuple[Span, str]] = []
+        moved_at: list[tuple[int, int, str]] = []
         if self.post_detectors:
             # a span that runs over a token of stage 1 keeps only what is outside it, so no
             # token is ever stored as part of a value (it would not come back)
@@ -584,9 +585,11 @@ class Pseudonymiser:
                 for k in post_kept
                 if k.detector not in ("known_values", "surrogates", *container_names)
             ]
+        on_moved = _meeting([Span(a, b, "DATE", "") for a, b, _ in moved_at], Span.overlaps)
         forms = self._surface_forms(
-            _placed(replacements, transformed),
-            post_replacements,
+            _placed(replacements, transformed)
+            + [r for r in post_replacements if not on_moved(r[0])],
+            [r for r in post_replacements if on_moved(r[0])],
             # the output shows its line ends itself, unless every one was inside a value
             line_end="\r\n" if crlf and "\n" not in out else "\n",
         )
@@ -948,12 +951,13 @@ class Pseudonymiser:
         """``{surrogate: [form, ...]}``: how each occurrence of a value was written, in
         order, for a surrogate whose occurrences were not all written as its stored original
         (``Mette Holm`` once, ``Mette\nHolm`` later: one value, one surrogate). An occurrence
-        that stands for the value under another name (a surname alone) gets that name, a
-        genitive its form without the suffix. One of *after*, read when dates and amounts had
-        been moved, may hold a moved one: it gets the original, or with *as_found* its text. :meth:`reidentify` uses them only when the
-        surrogate occurs as many times as it has forms, so each lines up with its own.
+        that stands for the value under another name (a surname alone) gets that name if the
+        text has the value itself too: else the same output may be another text's, with the
+        name in full, and it gets the original. A genitive gets its form without the suffix.
+        One of *after* holds a moved date or amount: it gets the original. With *as_found*
+        each gets its own text. :meth:`reidentify` uses them only when the surrogate occurs as many times as it has forms, so each lines up with its own.
         A form is written with *line_end* where the value had a line break."""
-        forms: dict[str, list[str]] = {}
+        found: dict[str, list[tuple[str, bool]]] = {}
         moved = {id(s) for s, _ in after}
         for s, _ in sorted([*replacements, *after], key=lambda r: r[0].start):
             sur, suffix = self._surrogate_for(s)
@@ -966,9 +970,18 @@ class Pseudonymiser:
                 else s.text
             )
             same = normalise(s.entity_type, surface) == rec.normalised
-            as_it_is = same or as_found or id(s) not in moved
-            form = surface.strip() if as_it_is else rec.original
-            forms.setdefault(sur, []).append(form.replace("\n", line_end))
+            form = rec.original if id(s) in moved and not (same or as_found) else surface
+            found.setdefault(sur, []).append((form.strip(), same))
+        forms = {
+            sur: [
+                (form if in_full or same else self.mapping.record(sur).original).replace(
+                    "\n", line_end
+                )
+                for form, same in fs
+            ]
+            for sur, fs in found.items()
+            for in_full in [as_found or any(same for _, same in fs)]
+        }
         return {
             sur: fs
             for sur, fs in forms.items()

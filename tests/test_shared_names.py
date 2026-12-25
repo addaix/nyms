@@ -539,5 +539,4 @@ def test_the_genitive_of_one_persons_double_surname_is_kept():
     )
     p.pseudonymise("Mette Jensen-Holm kom.")
     out = p.pseudonymise("Jensen-Holms bil holder her.").text
-    assert p.reidentify(out).text == "Jensen-Holms bil holder her."
-    assert p.reidentify("Svar: " + out).text == "Svar: Mette Jensen-Holms bil holder her."
+    assert p.reidentify(out).text == "Mette Jensen-Holms bil holder her."

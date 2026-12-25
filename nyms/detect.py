@@ -988,6 +988,9 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
         if not post:
             return s
         at = s.start + post.end()
+        if s.entity_type == "POSTCODE_CITY" and street_at(at):  # the next address
+            kept = s.text[: post.end()].rstrip()
+            return replace(s, end=s.start + len(kept), text=kept, value=None)
         below = [
             o.start
             for o in better(at, s.end)
@@ -1834,8 +1837,8 @@ _DK_ADDRESS = re.compile(
     rf"(?<![{_UC}{_LC}])(?P<street>{_DK_STREET})\s(?P<number>\d{{1,4}}[A-Za-z]?)"
     rf"(?!\d|[./-]\d{{1,2}}[./-]\d{{2}}){_DK_FLOOR}"
     rf"(?:(?P<post>,?\s{_DK_POSTCODE_CITY})"
-    # a postcode without its town ends the line ("Vestergade 5, 4300")
-    rf"|,{_HSPACE}?\d{{4}}(?={_HSPACE}*(?:\r?\n|\Z)))?(?![{_LC}])"
+    # a postcode without its town ends its line ("Vestergade 5, 4300", "Vestergade 5\\n4300")
+    rf"|(?:,{_HSPACE}?|\r?\n)\d{{4}}(?={_HSPACE}*(?:\r?\n|\Z)))?(?![{_LC}])"
 )
 #: Towns that may stand between a postcode and a name of two particles. A short list: after
 #: a word that is not on it the name keeps that word ("Zorb" in "4412 Zorb Dahl van der Holm").
@@ -1846,8 +1849,10 @@ _LARGE_TOWN = (
 )
 #: Up to the line break inside a town ("8800 Viborg\\n").
 _TOWN_BELOW = re.compile(rf"\d{{4}}\s{_CAP_WORD}(?:{_HSPACE}{_CAP_WORD})?{_HSPACE}?\n")
-#: The same, or a postcode alone at the end of its line ("Vestergade 5, 4300\\n").
-_POST_BELOW = re.compile(rf"{_TOWN_BELOW.pattern}|,{_HSPACE}?\d{{4}}{_HSPACE}?\r?\n")
+#: The same, or a postcode alone at the end of its line ("Vestergade 5, 4300\\n") or on its own.
+_POST_BELOW = re.compile(
+    rf"{_TOWN_BELOW.pattern}|(?:,{_HSPACE}?|\n)\d{{4}}{_HSPACE}?\r?\n"
+)
 _TOWN_OF_TWO_WORDS = re.compile(
     r"\s(?:Kongens|Nykøbing|Kirke|Store|Lille|Nørre|Sønder|Øster|Vester|Gammel|Ny|Høje)\s$"
 )
