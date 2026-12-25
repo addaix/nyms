@@ -878,12 +878,14 @@ class Pseudonymiser:
             self.key, self.quasi_scope, scale_range=self.amount_scale_range
         )
 
-    def _kept_date_settings(self) -> tuple[dict, str]:
+    def _kept_date_settings(self, key: bytes | None = None) -> tuple[dict, str]:
         """What is on file of how this project moved dates: ``{"moved_before": whether an
         earlier version, which kept no setting, did, "scopes": {scope: [action,
-        max_shift_days]}}``; and the scope of this object, as the file names it."""
+        max_shift_days]}}``; and the scope of this object, as the file names it. *key*: the
+        project's, where one must not be made."""
         what = f"nyms date shift setting {self.quasi_scope}"
-        scope = hmac.new(self.key, what.encode(), hashlib.sha256).hexdigest()[:16]
+        scope = hmac.new(key or self.key, what.encode(), hashlib.sha256)
+        scope = scope.hexdigest()[:16]
         path = self._date_check.with_name(_DATE_SETTING)
         if not path.exists():
             return {"moved_before": self._date_check.exists(), "scopes": {}}, scope
@@ -946,7 +948,7 @@ class Pseudonymiser:
                 max_days=max_days,
                 whole_weeks=was == "shift_weeks",
             )
-        except (ValueError, TypeError, KeyError) as e:
+        except (OSError, ValueError, TypeError, KeyError) as e:
             raise DeidentificationError(
                 f"project {self.project!r}: {_DATE_SETTING}, the settings its dates were moved "
                 "with, cannot be read; put it back from a backup"
@@ -1929,12 +1931,17 @@ class Pseudonymiser:
         if self._date_check is None or not self._date_check.exists():
             return None, ""
         try:
-            kept, scope = self._kept_date_settings()
+            key = self.existing_key()  # a text that is only read makes none
+            if key is None:
+                return "", ""
+            kept, scope = self._kept_date_settings(key)
             if scope in kept["scopes"]:
                 action, max_days = kept["scopes"][scope]
                 command = (
                     f" (nyms configure --project {self.project} --policy narrative)"
                     if (action, max_days) == ("shift", DEFAULT_MAX_SHIFT_DAYS)
+                    and self.quasi_scope == self.project  # as the command line has them
+                    and self._key is None
                     else ""
                 )
                 said = f" with the action {action!r} and max_shift_days={max_days!r}"

@@ -1,6 +1,7 @@
 """The setting that moved the dates of a project is kept beside the key's fingerprint, and
 another one raises instead of moving them back wrong. Synthetic text only."""
 
+import hashlib
 import json
 import os
 import threading
@@ -16,6 +17,7 @@ from nyms.policy import Policy
 TEXT = "Mødet var den 3. marts 2023, svaret kom 20. marts 2023."
 DAYS = Policy.default(actions={"DATE": "shift"})
 WEEKS = Policy.default(actions={"DATE": "shift_weeks"})
+ROOT_KEY = hashlib.sha256(b"an invented root key").hexdigest()
 
 
 @pytest.fixture
@@ -194,7 +196,6 @@ def test_two_first_moves_at_the_same_time_keep_one_setting(project, monkeypatch)
 
 
 def test_the_fingerprint_file_is_as_earlier_versions_read_it(project):
-    import hashlib
     import hmac
 
     project().pseudonymise(TEXT)
@@ -482,23 +483,63 @@ def test_both_files_are_written_under_the_lock(project, monkeypatch):
     assert held == [True, True]
 
 
+@pytest.fixture
+def root_key(monkeypatch, tmp_path):
+    """The keys of the command line: from the environment, or files under a scratch folder."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("NYMS_ROOT_KEY", ROOT_KEY)
+    monkeypatch.delenv("NYMS_KEY", raising=False)
+    return monkeypatch
+
+
 @pytest.mark.parametrize(
     "setting, command",
     [
         ({"policy": DAYS}, True),
         ({"policy": WEEKS}, False),
         ({"policy": DAYS, "max_shift_days": 200}, False),
+        ({"policy": DAYS, "quasi_scope": "b"}, False),
+        ({"policy": DAYS, "key": b"k" * 32}, False),
     ],
 )
 def test_the_command_that_brings_them_back_is_named_where_there_is_one(
-    project, setting, command
+    project, root_key, setting, command
 ):
-    out = project(project="my-case", **setting).pseudonymise(TEXT).text
+    out = project(**{"key": None, "project": "case", **setting}).pseudonymise(TEXT).text
+    same = {k: v for k, v in setting.items() if k in ("quasi_scope", "key")}
+    opened = {"key": None, "project": "case", **same}
     with pytest.warns(DateSettingWarning) as said:
-        project(Policy.default(), project="my-case").reidentify(out)
-    told = "nyms configure --project my-case --policy narrative" in str(said[0].message)
+        project(Policy.default(), **opened).reidentify(out)
+    told = "nyms configure --project case --policy narrative" in str(said[0].message)
     assert told == command
     if command:
-        assert (
-            project(Policy.narrative(), project="my-case").reidentify(out).text == TEXT
-        )
+        assert project(Policy.narrative(), **opened).reidentify(out).text == TEXT
+
+
+def test_reading_with_a_policy_that_moves_no_date_makes_no_key(project, root_key):
+    out = project(key=None).pseudonymise(TEXT).text
+    root_key.delenv("NYMS_ROOT_KEY")
+    root_key.setenv("XDG_CONFIG_HOME", str(project.root / "another-machine"))
+    before = {p for p in project.root.rglob("*") if p.is_file()}
+    with pytest.warns(DateSettingWarning):
+        project(Policy.default(), key=None).reidentify(out)
+    project(Policy.default(), key=None).reidentify("Svaret kom.")
+    assert {p for p in project.root.rglob("*") if p.is_file()} == before
+    root_key.setenv("NYMS_ROOT_KEY", ROOT_KEY)
+    assert project(key=None).reidentify(out).text == TEXT
+
+
+def test_a_setting_that_cannot_be_opened_is_told_as_itself(project, monkeypatch):
+    from pathlib import Path
+
+    out = project().pseudonymise(TEXT).text
+    read = Path.read_text
+
+    def refuses(path, *args, **kwargs):
+        if path.name == "date-shift.setting.json":
+            raise PermissionError(13, "Permission denied")
+        return read(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", refuses)
+    with pytest.raises(DeidentificationError, match="date-shift.setting.json"):
+        project().reidentify(out)
