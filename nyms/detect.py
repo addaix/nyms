@@ -561,6 +561,8 @@ def _with_initials(span: Span, text: str) -> Span | None:
     given = [w for w in re.split(r"[\s\-]+", span.value.casefold())[:-1] if w]
     if not _initials_of(re.findall(r"\w", (before or after)[0].casefold()), given):
         return None
+    if before and before[0][-1:] == "." and _FILE_SUFFIX.match(text, span.end):
+        return None  # "M.Holm.txt" is a file's name, read as file names are
     if after:
         return replace(span, end=after.end(), text=text[span.start : after.end()])
     if _LETTERED.search(text, max(0, before.start() - 12), before.start()):
@@ -956,12 +958,25 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
             return None
         return replace(first, end=at + len(town), text=town, value=None)
 
+    def address_below(s: Span, stop: int) -> tuple[int, Span] | None:
+        """The address on the first line, or column, of *s* that a street opens, from *stop*
+        on, and where that starts in *s* ("5, 4300 Holbæk\\nKontor\\nSkovvej 8" reads
+        "Holbæk\\nKontor\\nSkovvej" as the town)."""
+        while stop:
+            at = s.start + stop
+            if below := next_street(replace(s, end=at), at):
+                return stop, below
+            gap = re.compile(r"[\n\t]").search(s.text, stop)
+            stop = gap.end() if gap else 0
+        return None
+
     def ended(s: Span) -> list[Span]:
         parts: list[Span] = []
-        while (post := _TOWN_BELOW.search(s.text)) and (
-            below := next_street(s, s.start + post.end())
+        while (post := _POST_BELOW.search(s.text)) and (
+            found_below := address_below(s, post.end())
         ):
-            head = s.text[: post.end()].rstrip()
+            stop, below = found_below
+            head = s.text[:stop].rstrip()
             parts.append(replace(s, end=s.start + len(head), text=head))
             if below.start in read_again:
                 return parts
@@ -986,6 +1001,13 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
         if not post:
             return s
         at = s.start + post.end()
+        if s.entity_type == "POSTCODE_CITY":  # up to the line the next address opens
+            stop = post.end()
+            while stop:
+                if street_at(s.start + stop):
+                    kept = s.text[:stop].rstrip()
+                    return replace(s, end=s.start + len(kept), text=kept, value=None)
+                stop = s.text.find("\n", stop) + 1
         below = [
             o.start
             for o in better(at, s.end)
@@ -999,12 +1021,28 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
         return replace(s, end=s.start + len(kept), text=kept, value=None)
 
     out: list[Span] = []
+    ran_to = 0  # where the last address ended as it was read
     for s in found:
         if s.entity_type == "POSTCODE_CITY":
             out += ended(s) if is_one(s) else []
         elif s.detector != "dk_address":
             out.append(s)
         elif s.start not in read_again:
+            # "Holbæk\nNørregade 9" opens with the town of the address read just above, and "Skov"
+            # of "Kongens Lyngby\nJens Skov\nSkovvej 8" stands where that address stopped reading
+            above = out[-1] if out and out[-1].detector == s.detector else None
+            inside = above and s.start < above.end
+            gap = text[ran_to : s.start] if ran_to else ""
+            wraps = "\n" in _DK_ADDRESS.match(s.text)["street"]
+            after = wraps and gap.isspace() and "\n" not in gap
+            ran_to = s.end
+            if "\n" in s.text and (inside or after):
+                below = address_below(s, s.text.index("\n") + 1)
+                if below and below[1].start not in read_again:
+                    s = below[1]
+                    read_again.add(s.start)
+                elif inside:
+                    continue
             out += ended(s)
     return out
 
@@ -1724,7 +1762,11 @@ _ONE_PARTICLE = r"(?:von|van|de|der|den|af|la|le|du|di|da)"
 _PARTICLE = rf"(?:{_TWO_PARTICLES}|{_ONE_PARTICLE})"
 # Each step of a name's tail is a capitalised word or an initial, optionally preceded by a
 # particle ("von", "af"); a particle never ends a name ("Mette Holm af 2. september").
-_NAME_STEP = rf"{_NSEP}(?:{_PARTICLE}{_NSEP})?(?:{_CAP_WORD}|[{_UC}]\.)"
+# Two particles are part of the surname in capitals too ("HANNE MARIE VAN DER ZEE").
+_NAME_STEP = (
+    rf"{_NSEP}(?:(?i:{_TWO_PARTICLES}){_NSEP}{_CAP_WORD}"
+    rf"|(?:{_PARTICLE}{_NSEP})?(?:{_CAP_WORD}|[{_UC}]\.))"
+)
 #: Capitalised words that start or end a sequence which is not a person's name.
 NAME_STOPWORDS = frozenset(
     w.casefold()
@@ -1802,7 +1844,7 @@ _DK_FLOOR = (
 # keeps it; the letters main knew stay in the address, where they never leak.
 _DK_DISTRICT = (
     rf"(?:(?:[NS][ØV]?|[ØVK])(?![{_UC}{_LC}])"
-    rf"|[CMJ](?![{_UC}{_LC}]|\.{_HSPACE}*[{_UC}]))"
+    rf"|[CMJF](?![{_UC}{_LC}]|\.{_HSPACE}*[{_UC}]))"
 )
 #: The last word of a street that is a surname as well ("Holm", "Lindholm", "Skov").
 _STREET_OR_SURNAME = re.compile(
@@ -1813,12 +1855,17 @@ _STREET_OR_SURNAME = re.compile(
 _DK_POSTCODE_CITY = (
     rf"\d{{4}}\s{_CAP_WORD}(?:\s{_CAP_WORD}){{0,2}}(?:{_HSPACE}{_DK_DISTRICT})?"
 )
+_BARE_POST = rf"(?:(?:,{_HSPACE}?|\r?\n)\d{{4}}|(?<!\d{{4}}){_HSPACE}(?!20[1-4]\d)[1-9]\d{{3}})"
 _DK_ADDRESS = re.compile(
     # the number never runs on into more digits, a date or a CPR number ("Holm 010190-1234",
     # "Holm 12.03.2024", "Holm 12-03-2024"); "Nørregade 12.3" and "4/6" stay addresses
     rf"(?<![{_UC}{_LC}])(?P<street>{_DK_STREET})\s(?P<number>\d{{1,4}}[A-Za-z]?)"
     rf"(?!\d|[./-]\d{{1,2}}[./-]\d{{2}}){_DK_FLOOR}"
-    rf"(?P<post>,?\s{_DK_POSTCODE_CITY})?(?![{_LC}])"
+    rf"(?:(?P<post>,?\s{_DK_POSTCODE_CITY})"
+    # a postcode without its town ends its line ("Vestergade 5, 4300", "Vestergade 5\\n4300");
+    # after a blank alone ("Vestergade 5 4300") a year is none ("Vestergade 5 2024"), nor is
+    # the end of a phone number ("Mette Holm\\n4684 9946")
+    rf"|{_BARE_POST}(?={_HSPACE}*(?:\r?\n|\Z)))?(?![{_LC}])"
 )
 #: Towns that may stand between a postcode and a name of two particles. A short list: after
 #: a word that is not on it the name keeps that word ("Zorb" in "4412 Zorb Dahl van der Holm").
@@ -1829,6 +1876,10 @@ _LARGE_TOWN = (
 )
 #: Up to the line break inside a town ("8800 Viborg\\n").
 _TOWN_BELOW = re.compile(rf"\d{{4}}\s{_CAP_WORD}(?:{_HSPACE}{_CAP_WORD})?{_HSPACE}?\n")
+#: The same, or a postcode alone at the end of its line ("Vestergade 5, 4300\\n") or on its own.
+_POST_BELOW = re.compile(
+    rf"{_TOWN_BELOW.pattern}|{_BARE_POST}{_HSPACE}?\r?\n"
+)
 _TOWN_OF_TWO_WORDS = re.compile(
     r"\s(?:Kongens|Nykøbing|Kirke|Store|Lille|Nørre|Sønder|Øster|Vester|Gammel|Ny|Høje)\s$"
 )
@@ -2093,7 +2144,7 @@ _CREDENTIAL_PATTERNS = [
 ]
 
 _TITLES = (
-    r"(?:\b(?:Hr|Fru|Frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir)\.?|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
+    r"(?:\b(?:Hr|Fru|Frk|Mr|Mrs|Ms|Mx|Dr|Prof|Adv|Sir|hr|fru|frk|dr|prof|adv)\.?|\b(?:advokat|Advokat|direktør|Direktør|sagsøger|Sagsøger|"
     r"sagsøgte|Sagsøgte|klager|Klager|indklagede|Indklagede|lejer|Lejer|udlejer|Udlejer|vidne|Vidne|dommer|Dommer))"
 )
 #: After a title: one blank (as on main; "Dommer Quorndal: ..." is a speaker line, so no
@@ -2298,8 +2349,16 @@ def _elided_name_validate(m: re.Match):
 
 
 def _title_name_validate(m: re.Match):
-    """No name when all that follows the title is another title ("Direktør Hr")."""
+    """No name when all that follows the title is another title ("Direktør Hr"), or when a
+    word in small letters is no title there ("kl. 3 hr. Det ...", "min fru. Hun ...")."""
     words = {w.strip(".").casefold() for w in m.group("name").split()}
+    first = m.group("name").split()[0]
+    if (
+        m.group()[0].islower()
+        and first[0].isupper()  # "advokat de la Cour" is one
+        and first.casefold() in NAME_STOPWORDS | PRONOUNS
+    ):
+        return False
     return False if words <= BESIDE_NAMES else None
 
 
@@ -2386,6 +2445,7 @@ _INITIALS_AFTER = re.compile(
     rf",{_HSPACE}[{_UC}]\.(?:{_HSPACE}?[{_UC}]\.){{0,2}}(?!{_HSPACE}?-?(?:{_PARTICLE}{_HSPACE})?[{_UC}])(?!\w)"
 )
 
+_FILE_SUFFIX = re.compile(r"\.\w")
 _TURNED = re.compile(rf"[^\s,]+,{_HSPACE}[{_UC}]\.")
 
 #: Initials that stand apart from the word after them: a line break, a wide gap or a
@@ -2703,7 +2763,8 @@ def _listed_surname(*languages: str) -> Detector:
         re.compile(
             rf"(?<![\w\-'\u2019&@/.])(?P<name>{alt})"
             rf"(?=(?:['\u2019]?[sS](?!{_HSPACE}+[{_UC}])|['\u2019](?![{_UC}{_LC}]))?"
-            rf"(?![\w\-'\u2019@/]|\.\w|{_HSPACE}*&|{_HSPACE}+{_ORG_SUFFIX}(?!\w)))"
+            rf"(?![\w\-'\u2019@/]|\.\w|{_HSPACE}*&(?!{_HSPACE}*(?:{alt})(?!\w))"
+            rf"|{_HSPACE}+{_ORG_SUFFIX}(?!\w)))"
         ),
         0.5,
         None,

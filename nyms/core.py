@@ -463,6 +463,7 @@ class Pseudonymiser:
         # Stage 2: detectors that run on the pseudonymised text (the model pass seam), in two
         # passes like stage 1, so a value the model reported once is replaced everywhere.
         post_replacements: list[tuple[Span, str]] = []
+        moved_at: list[tuple[int, int, str]] = []
         if self.post_detectors:
             # a span that runs over a token of stage 1 keeps only what is outside it, so no
             # token is ever stored as part of a value (it would not come back)
@@ -584,8 +585,10 @@ class Pseudonymiser:
                 for k in post_kept
                 if k.detector not in ("known_values", "surrogates", *container_names)
             ]
+        on_moved = _meeting([Span(a, b, "DATE", "") for a, b, _ in moved_at], Span.overlaps)
         forms = self._surface_forms(
             [*_placed(replacements, transformed), *post_replacements],
+            moved=[s for s, _ in post_replacements if on_moved(s)],
             # the output shows its line ends itself, unless every one was inside a value
             line_end="\r\n" if crlf and "\n" not in out else "\n",
         )
@@ -940,18 +943,22 @@ class Pseudonymiser:
         self,
         replacements: list[tuple[Span, str]],
         *,
+        moved: Iterable[Span] = (),
         line_end: str = "\n",
         as_found: bool = False,
     ) -> dict[str, list[str]]:
         """``{surrogate: [form, ...]}``: how each occurrence of a value was written, in
         order, for a surrogate whose occurrences were not all written as its stored original
         (``Mette Holm`` once, ``Mette\nHolm`` later: one value, one surrogate). An occurrence
-        that stands for the value under another name (a surname alone) gets the original,
-        or with *as_found* that name,
-        a genitive its form without the suffix. :meth:`reidentify` uses them only when the
-        surrogate occurs as many times as it has forms, so each lines up with its own.
+        that stands for the value under another name (a surname alone) gets that name if the
+        text has the value itself too: else the same output may be another text's, with the
+        name in full, and it gets the original. (Of two texts that differ only in that, the
+        later one's forms are used once the first is out of memory.) A genitive gets its form without the suffix.
+        One of *moved* holds a moved date or amount, not what the text had: it gets the
+        original. With *as_found* each gets its own text. :meth:`reidentify` uses them only when the surrogate occurs as many times as it has forms, so each lines up with its own.
         A form is written with *line_end* where the value had a line break."""
-        forms: dict[str, list[str]] = {}
+        found: dict[str, list[tuple[str, bool]]] = {}
+        changed = {id(s) for s in moved}
         for s, _ in sorted(replacements, key=lambda r: r[0].start):
             sur, suffix = self._surrogate_for(s)
             rec = self.mapping.record(sur)
@@ -962,9 +969,14 @@ class Pseudonymiser:
                 if suffix and not s.value
                 else s.text
             )
-            same = normalise(s.entity_type, surface) == rec.normalised
-            form = surface.strip() if same or as_found else rec.original
-            forms.setdefault(sur, []).append(form.replace("\n", line_end))
+            in_full = normalise(s.entity_type, surface) == rec.normalised
+            form = rec.original if id(s) in changed and not in_full else surface
+            found.setdefault(sur, []).append((form.strip(), in_full))
+        forms = {
+            sur: [form.replace("\n", line_end) for form, _ in fs]
+            for sur, fs in found.items()
+            if as_found or any(in_full for _, in_full in fs)
+        }
         return {
             sur: fs
             for sur, fs in forms.items()
@@ -976,7 +988,9 @@ class Pseudonymiser:
         surrogates where that is not simply the stored original (:meth:`_surface_forms`), a
         surname alone as itself; a line end is ``\\n``."""
         placed = _placed(result.replacements, result.transformed)
-        return self._surface_forms([*placed, *result.post_replacements], as_found=True)
+        return self._surface_forms(
+            [*placed, *result.post_replacements], as_found=True
+        )
 
     def as_of(self, relinks: int) -> Pseudonymiser:
         """This pseudonymiser with the originals its mapping had when it had seen *relinks*
@@ -1426,8 +1440,15 @@ class Pseudonymiser:
         surrogate among those in *text* that stand exactly as they were issued, from 0:
         ``{number: (surrogate, how it was written)}``; one that names another surrogate
         than stands there is ignored."""
-        # a value written over two lines comes back with the line ends of the text it goes into
+        # read with the line ends it was pseudonymised with, given back with its own: a date
+        # or a value over two lines is the same one in both
         crlf = uses_crlf(text)
+        if crlf:
+            text = text.replace("\r\n", "\n")
+
+        def with_its_line_ends(text: str) -> str:
+            return text.replace("\n", "\r\n") if crlf else text
+
         own = self._forms.get(_digest(text.replace("\r\n", "\n")), {})
         # dates first: the ones in the model's text are all moved ones (or computed from
         # them); a date a surrogate stands for comes back below, as it was, and stays put
@@ -1436,7 +1457,7 @@ class Pseudonymiser:
         records = list(self.mapping.records())
         if not records:
             return Reidentified(
-                text,
+                with_its_line_ends(text),
                 0,
                 _leftover_tokens(text, self.token_re),
                 [],
@@ -1491,8 +1512,6 @@ class Pseudonymiser:
                     ambiguous.add(hit)
                     return hit
                 count += 1
-                if crlf:
-                    original = original.replace("\n", "\r\n")
                 return (m.group("title") if titled else "") + original
             loose = hit.startswith(("[", "#"))
             original = exact.get(hit) if not loose else by_canon.get(canon(hit))
@@ -1507,9 +1526,9 @@ class Pseudonymiser:
             original = as_written(surrogate_of(m), original)
             if hit in exact and written.get(number, ("",))[0] == hit:
                 original = written[number][1]
-            return original.replace("\n", "\r\n") if crlf else original
+            return original
 
-        restored = pattern.sub(sub, text)
+        restored = with_its_line_ends(pattern.sub(sub, text))
         return Reidentified(
             restored,
             count,
@@ -2163,6 +2182,9 @@ def _resolve_part(candidates: dict[str, set[str]], *, titled: bool) -> str | Non
     return None
 
 
+_WORD_END_OR_GENITIVE = r"(?=[sS]?(?![\w]))"
+
+
 def _tolerant_pattern(
     surrogates: list[str], *, parts: dict | None = None
 ) -> re.Pattern:
@@ -2172,7 +2194,9 @@ def _tolerant_pattern(
     any case, a genitive allowed after the closing bracket, and a word boundary required when
     the bracket is missing so ``PERSON_1`` never matches inside ``PERSON_11``. Unbracketed
     surrogates (``Alder Brook``, a user alias) match exactly, case included, at word
-    boundaries, so ordinary prose that happens to contain the words is left alone.
+    boundaries, so ordinary prose that happens to contain the words is left alone. A
+    genitive "s" may follow a token without its bracket (``PERSON_1s``) and a surrogate of
+    several words (``Alder Brooks`` from "Mette Holms"); it stays in the text.
 
     With ``parts`` (see :func:`_name_part_index`), a single word of a person surrogate also
     matches, after a title (``Mr Zodiac``, group ``titled``) or alone (group ``alone``),
@@ -2190,14 +2214,16 @@ def _tolerant_pattern(
             pieces = [re.escape(p) for p in canon(s).split("_")]
             loose = r"[\s_\-]*".join(pieces)
             glued.append(rf"(?!#+{re.escape(s)})#{{1,3}}\s*(?i:{loose})#{{0,2}}")
-            worded.append(rf"(?i:{loose})(?![\w])")
+            worded.append(rf"(?i:{loose}){_WORD_END_OR_GENITIVE}")
         elif s.startswith("[") and s.endswith("]"):
             pieces = [re.escape(p) for p in canon(s).split("_")]
             loose = r"[\s_\-]*".join(pieces)
             glued.append(rf"\[\s*(?i:{loose})\s*\]")
-            worded.append(rf"(?i:{loose})(?![\w])")
+            worded.append(rf"(?i:{loose}){_WORD_END_OR_GENITIVE}")
         else:
-            exact = r"\s+".join(re.escape(p) for p in s.split()) + r"(?![\w])"
+            words = s.split()
+            end = _WORD_END_OR_GENITIVE if len(words) > 1 else r"(?![\w])"
+            exact = r"\s+".join(map(re.escape, words)) + end
             if re.match(
                 r"\w", s.lstrip()
             ):  # the form drops leading space, so must its group
