@@ -206,7 +206,9 @@ def _marks(rec: Record) -> list[str]:
         if normalise(rec.entity_type, was) in {now + ending for ending in _GENITIVES}
     )
     return [
-        hashlib.sha256(repr((rec.created, rec.entity_type, o)).encode()).hexdigest()[:16]
+        hashlib.sha256(repr((rec.created, rec.entity_type, o)).encode()).hexdigest()[
+            :16
+        ]
         for o in (rec.original, *had)
     ]
 
@@ -662,7 +664,11 @@ class Pseudonymiser:
             [Span(a, b, "DATE", "") for a, b, _ in moved_at], Span.overlaps
         )
         # where a part ends, in the text the places of all of these refer to
-        ends = [m.start() for m in re.finditer(re.escape(parts_at), first)] if parts_at else []
+        ends = (
+            [m.start() for m in re.finditer(re.escape(parts_at), first)]
+            if parts_at
+            else []
+        )
         by_part: list[list[tuple[Span, str]]] = [[] for _ in range(len(ends) + 1)]
         for r in [*_placed(replacements, transformed), *post_replacements]:
             by_part[bisect_right(ends, r[0].start)].append(r)
@@ -1100,7 +1106,9 @@ class Pseudonymiser:
         # a token alone is any text's, a model's answer or a cell of a column: not the project's
         if self._kept_forms is not None and out.strip() not in of:
             try:
-                with self.mapping._lock:  # no other process between the look and the write
+                with (
+                    self.mapping._lock
+                ):  # no other process between the look and the write
                     prev = self._forms_kept(key)
                     forms = with_those_of(prev)
                     if prev is not None:  # so it is the newest now, in a dict too
