@@ -148,3 +148,30 @@ def test_a_lock_file_that_no_run_came_to_hold_is_removed(tmp_path):
     os.utime(old, (time.time() - 3600,) * 2)
     _round_trip(tmp_path, {"a.txt": "Mette Vexholt"})
     assert not old.exists() and new.exists()
+
+
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+@pytest.mark.parametrize("end", ["\n", "\r\n"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mette Holm Jensen kom. Holm ringede. Jensen skrev. Holms brev.",
+        "Mette Vexholt ringede.\nHr. Vexholt og fru Vexholt kom.",
+        "Skrevet af Vexholt.\nMette Vexholt, formand",
+        "Mette Vexholt kom.\nVEXHOLT SKREV",
+        "Mette Vexholt kom 12. marts 2024 kl. 10.\nVexholt gik 13. marts 2024.",
+    ],
+)
+def test_a_surname_alone_comes_back_alone(policy, end, text):
+    text = text.replace("\n", end)
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=getattr(Policy, policy)())
+    hidden = p.pseudonymise(text).text
+    assert "exholt" not in hidden
+    assert p.reidentify(hidden).text == text
+
+
+def test_an_answer_gets_the_full_name():
+    p = Pseudonymiser("t", store={}, key=b"k" * 32)
+    hidden = p.pseudonymise("Mette Vexholt kom. Vexholt ringede.").text
+    answer = "Svar til " + hidden.split(". ")[1]
+    assert p.reidentify(answer).text == "Svar til Mette Vexholt ringede."

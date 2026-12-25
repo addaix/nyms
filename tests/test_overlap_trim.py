@@ -181,12 +181,7 @@ def test_a_label_word_left_by_the_trim_is_not_stored_as_a_person(text, word):
     "text",
     [
         "Anne Holm, CEO\nDommer Lars Jensen. CEO",
-        pytest.param(
-            "Anne Holm, Partner\nAdvokat Lars Jensen. Partner",
-            marks=pytest.mark.xfail(
-                strict=True, reason="role words: #91 (also on main)"
-            ),
-        ),
+        "Anne Holm, Partner\nAdvokat Lars Jensen. Partner",
     ],
 )
 def test_the_round_trip_stays_exact_with_label_words_beside_names(text):

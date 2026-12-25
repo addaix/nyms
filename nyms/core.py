@@ -585,7 +585,8 @@ class Pseudonymiser:
                 if k.detector not in ("known_values", "surrogates", *container_names)
             ]
         forms = self._surface_forms(
-            [*_placed(replacements, transformed), *post_replacements],
+            _placed(replacements, transformed),
+            post_replacements,
             # the output shows its line ends itself, unless every one was inside a value
             line_end="\r\n" if crlf and "\n" not in out else "\n",
         )
@@ -939,6 +940,7 @@ class Pseudonymiser:
     def _surface_forms(
         self,
         replacements: list[tuple[Span, str]],
+        after: list[tuple[Span, str]],
         *,
         line_end: str = "\n",
         as_found: bool = False,
@@ -946,13 +948,14 @@ class Pseudonymiser:
         """``{surrogate: [form, ...]}``: how each occurrence of a value was written, in
         order, for a surrogate whose occurrences were not all written as its stored original
         (``Mette Holm`` once, ``Mette\nHolm`` later: one value, one surrogate). An occurrence
-        that stands for the value under another name (a surname alone) gets the original,
-        or with *as_found* that name,
-        a genitive its form without the suffix. :meth:`reidentify` uses them only when the
+        that stands for the value under another name (a surname alone) gets that name, a
+        genitive its form without the suffix. One of *after*, read when dates and amounts had
+        been moved, may hold a moved one: it gets the original, or with *as_found* its text. :meth:`reidentify` uses them only when the
         surrogate occurs as many times as it has forms, so each lines up with its own.
         A form is written with *line_end* where the value had a line break."""
         forms: dict[str, list[str]] = {}
-        for s, _ in sorted(replacements, key=lambda r: r[0].start):
+        moved = {id(s) for s, _ in after}
+        for s, _ in sorted([*replacements, *after], key=lambda r: r[0].start):
             sur, suffix = self._surrogate_for(s)
             rec = self.mapping.record(sur)
             if rec is None:
@@ -963,7 +966,8 @@ class Pseudonymiser:
                 else s.text
             )
             same = normalise(s.entity_type, surface) == rec.normalised
-            form = surface.strip() if same or as_found else rec.original
+            as_it_is = same or as_found or id(s) not in moved
+            form = surface.strip() if as_it_is else rec.original
             forms.setdefault(sur, []).append(form.replace("\n", line_end))
         return {
             sur: fs
@@ -976,7 +980,7 @@ class Pseudonymiser:
         surrogates where that is not simply the stored original (:meth:`_surface_forms`), a
         surname alone as itself; a line end is ``\\n``."""
         placed = _placed(result.replacements, result.transformed)
-        return self._surface_forms([*placed, *result.post_replacements], as_found=True)
+        return self._surface_forms(placed, result.post_replacements, as_found=True)
 
     def as_of(self, relinks: int) -> Pseudonymiser:
         """This pseudonymiser with the originals its mapping had when it had seen *relinks*
