@@ -239,3 +239,12 @@ def test_a_surname_before_a_street_without_a_house_number(policy, name, street, 
     assert hidden.startswith("[PERSON_1]\t[ADDRESS_1] "), hidden
     assert stored[:2] == [name, street], stored
     assert surname not in hidden, hidden
+
+
+@pytest.mark.parametrize("policy", POLICIES)
+@pytest.mark.parametrize("street", ["Ny Vestergade", "Nørre Allé", "Strandvejen"])
+@pytest.mark.parametrize("after", ["500 kr.", "2100 København", "12. maj 2024"])
+def test_a_street_without_a_number_after_a_name_that_comes_again(policy, street, after):
+    name = "Zorb de la Wrixum Berg"
+    hidden, _ = _run(f"Kontakt: {name}\t{street} {after} og {name} kom.", policy)
+    assert not any(w in hidden for w in [*street.split(), "Wrixum", "Berg"]), hidden

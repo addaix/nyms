@@ -162,12 +162,16 @@ def _beside_names(span: Span, winners: list[Span]) -> list[Span]:
     names = [w for w in winners if w.entity_type == "PERSON"]
     if not names:
         return []
+    # "Ny Vestergade" of "Berg Ny Vestergade": an address that never had a number
+    no_number = not any(c.isdigit() for c in span.text)
     out, start = [], span.start
     for end, after in [(n.start, n.end) for n in names] + [(span.end, span.end)]:
         text = span.text[start - span.start : max(end, start) - span.start]
         a = start + len(text) - len(text := text.lstrip(" \t\r\n\xa0\u2009\u202f,.-"))
         text = text.rstrip(" \t\r\n\xa0\u2009\u202f,-")
-        if _WORD.search(text.split(",")[0]) and any(c.isdigit() for c in text):
+        if _WORD.search(text.split(",")[0]) and (
+            no_number or any(c.isdigit() for c in text)
+        ):
             out.append(replace(span, start=a, end=a + len(text), text=text, value=None))
         start = max(start, after)
     return out
