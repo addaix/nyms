@@ -443,3 +443,82 @@ def test_a_batch_of_texts_with_surnames_alone(project):
     outs = pseudonymise_texts(texts, project="b")
     project()
     assert [reidentify_text(o, project="b") for o in outs] == texts
+
+
+def test_a_text_dropped_from_the_project_still_counts_as_a_clash(tmp_path, monkeypatch):
+    monkeypatch.setattr("nyms.core.FORMS_ON_DISK", 5)
+    out = _open(tmp_path).pseudonymise("Mette Holm kom.").text
+    p = _open(tmp_path)
+    for i in range(30):
+        p.pseudonymise(f"Jonas Bach nr. {i} kom.")
+    assert len(_entries(tmp_path)) <= 6
+    assert _open(tmp_path).pseudonymise("Holm kom.").text == out
+    assert _open(tmp_path).reidentify(out).text == "Mette Holm kom."
+    text = "Holm gik."  # one that no other text gave
+    assert _open(tmp_path).reidentify(_open(tmp_path).pseudonymise(text).text).text == text
+
+
+@pytest.mark.parametrize("damage", ["{", "stale"])
+def test_an_entry_that_cannot_be_read_counts_as_a_clash(tmp_path, damage):
+    out = _open(tmp_path).pseudonymise("Mette Holm kom.").text
+    (entry,) = _entries(tmp_path)
+    if damage == "stale":
+        kept = json.loads(entry.read_text("utf-8"))
+        kept["of"] = {sur: "0" * 16 for sur in kept["of"]}
+        damage = json.dumps(kept)
+    entry.write_text(damage, "utf-8")
+    _open(tmp_path).pseudonymise("Holm kom.")
+    assert _open(tmp_path).reidentify(out).text == "Mette Holm kom."
+
+
+class _Failing(dict):
+    """A forms store that fails to read or to write."""
+
+    def __init__(self, fails):
+        super().__init__()
+        self.fails = fails
+
+    def __getitem__(self, key):
+        if self.fails == "read":
+            raise OSError("no")
+        return super().__getitem__(key)
+
+    def __setitem__(self, key, value):
+        if self.fails == "write":
+            raise OSError("no")
+        super().__setitem__(key, value)
+
+
+@pytest.mark.filterwarnings("ignore:how this text")
+@pytest.mark.parametrize("fails", ["read", "write"])
+def test_with_a_store_that_fails_a_surname_alone_gets_the_full_name(fails):
+    p = Pseudonymiser(store={}, forms_store=_Failing(fails), key=b"k" * 32)
+    p.pseudonymise(KNOWN)
+    out = p.pseudonymise("Holm ringede.").text
+    assert p.reidentify(out).text == "Mette Holm ringede."
+
+
+@pytest.mark.parametrize("text", ["Holm.", "Holm", "- Holm!"])
+def test_an_answer_of_a_token_and_marks_gets_the_full_name(tmp_path, text):
+    p = _open(tmp_path)
+    p.pseudonymise(KNOWN)
+    out = p.pseudonymise(text).text
+    assert p.reidentify(out).text == text.replace("Holm", "Mette Holm")
+    assert _open(tmp_path).reidentify(out).text == text.replace("Holm", "Mette Holm")
+
+
+def test_a_folder_comes_back_by_its_manifest(tmp_path):
+    from shutil import move
+
+    from nyms.tree import pseudonymise_tree, reidentify_tree
+
+    source, out, back = tmp_path / "in", tmp_path / "out", tmp_path / "back"
+    source.mkdir()
+    (source / "a.txt").write_text("Mette Holm kom.\n", "utf-8")
+    (source / "b.txt").write_text("Holm gik.\n", "utf-8")
+    pseudonymise_tree(source, out, pseudonymiser=_open(tmp_path))
+    move(tmp_path / "p" / "written", tmp_path / "gone")
+    _open(tmp_path).pseudonymise("Holm kom.\n")
+    reidentify_tree(out, back, pseudonymiser=_open(tmp_path))
+    assert (back / "a.txt").read_text("utf-8") == "Mette Holm kom.\n"
+    assert (back / "b.txt").read_text("utf-8") == "Holm gik.\n"
