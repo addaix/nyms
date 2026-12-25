@@ -63,3 +63,9 @@ def test_what_touches_a_written_text_stood_nowhere(seed):
 def test_nothing_replaced():
     made = Offsets([])
     assert (made.written, made.after(2, 5), made.before(2, 5)) == ([], (2, 5), (2, 5))
+
+
+def test_an_empty_span_comes_before_the_one_that_starts_there():
+    longer, empty = (Span(1, 3, "X", "bc"), "ZZ"), (Span(1, 1, "X", ""), "1")
+    for given in ([longer, empty], [empty, longer]):
+        assert Offsets(given).written == [(*empty, 1, 2), (*longer, 2, 4)]
