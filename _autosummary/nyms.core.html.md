@@ -43,6 +43,7 @@ True
 
 | [`FORMS_KEPT`](#nyms.core.FORMS_KEPT)           | How many recently pseudonymised texts keep their per-occurrence forms (see [`Pseudonymiser.reidentify()`](#nyms.core.Pseudonymiser.reidentify)).   |
 |-----------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`FORMS_ON_DISK`](#nyms.core.FORMS_ON_DISK)        | How many of them the project keeps on disk, for a process that opens it again.                                                                             |
 | [`KNOWN_NAME_DETECTORS`](#nyms.core.KNOWN_NAME_DETECTORS) | exact, so a known name inside a kept span ("2023 Hans Jensen" read as a postcode and town) is still replaced.                                              |
 | [`DATE_YIELDING_TYPES`](#nyms.core.DATE_YIELDING_TYPES)  | Types a date beats outright when they overlap it (the date detector is the more specific).                                                                 |
 | [`SHIELD_TYPES`](#nyms.core.SHIELD_TYPES)         | Kept types whose spans shield their inside from the stage-2 (model) pass.                                                                                  |
@@ -50,10 +51,10 @@ True
 
 ### Classes
 
-| [`Pseudonymiser`](#nyms.core.Pseudonymiser)([project, detectors, ...])          | The facade.                                                                               |
-|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`Reidentified`](#nyms.core.Reidentified)(text, restored, unmatched[, ...])    | What [`Pseudonymiser.reidentify()`](#nyms.core.Pseudonymiser.reidentify) returns. |
-| [`Result`](#nyms.core.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns.                                              |
+| [`Pseudonymiser`](#nyms.core.Pseudonymiser)([project, detectors, ...])          | The facade.                                                                                 |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| [`Reidentified`](#nyms.core.Reidentified)(text, restored, unmatched[, ...])    | What [`Pseudonymiser.reidentify()`](#nyms.core.Pseudonymiser.reidentify) returns.   |
+| [`Result`](#nyms.core.Result)(text, replaced, kept, replacements[, ...]) | What [`Pseudonymiser.pseudonymise()`](#nyms.core.Pseudonymiser.pseudonymise) returns. |
 
 ### nyms.core.DATE_YIELDING_TYPES *= frozenset({'PHONE', 'POSTCODE_CITY'})*
 
@@ -63,6 +64,10 @@ Types a date beats outright when they overlap it (the date detector is the more 
 
 How many recently pseudonymised texts keep their per-occurrence forms (see
 [`Pseudonymiser.reidentify()`](#nyms.core.Pseudonymiser.reidentify)).
+
+### nyms.core.FORMS_ON_DISK *= 2000*
+
+How many of them the project keeps on disk, for a process that opens it again.
 
 ### nyms.core.KNOWN_NAME_DETECTORS *= frozenset({'known_components', 'known_names', 'known_values', 'shared_components'})*
 
@@ -80,7 +85,7 @@ unambiguous. Names are not (a first name inside a kept date: “1. Maj 2024”).
 * **Type:**
   Entity types promoted out of a kept container span
 
-### *class* nyms.core.Pseudonymiser(project='default', `*`, detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1, address_locales=None, amount_scale_range=(1.25, 2.5), mask_keep=None)
+### *class* nyms.core.Pseudonymiser(project='default', `*`, detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1, address_locales=None, amount_scale_range=(1.25, 2.5), mask_keep=None, forms_store=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -110,10 +115,28 @@ environment variable set but empty, say).
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+#### keep_forms_of_parts(result, given, parts)
+
+Note how each text of *given* wrote its values, when they were pseudonymised as
+one (*result*, with `parts_at`) and became *parts*
+([`nyms.text.pseudonymise_texts()`](nyms.text.html.md#nyms.text.pseudonymise_texts)).
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### pseudonymise(text, `*`, parts_at='')
+
+Replace what the policy wants replaced in *text*. *parts_at*: what stands between
+the texts it was joined from, when it is several
+([`keep_forms_of_parts()`](#nyms.core.Pseudonymiser.keep_forms_of_parts) takes them from there).
+
+* **Return type:**
+  [`Result`](#nyms.core.Result)
+
 #### reidentify(text, `*`, written=mappingproxy({}))
 
 Put the originals back in *text* (a model’s answer, or the pseudonymised text
-: itself). When *text* is exactly what this pseudonymiser recently returned (the
+: itself). When *text* is exactly what this project recently returned (the
   document’s own round trip), a value it wrote in more than one way (`Mette Holm`,
   then 
   <br/>
@@ -189,11 +212,11 @@ amounts divided by the project’s factor (policies that scale amounts)
 
 dates moved back by the project’s offset (policies that shift dates)
 
-### *class* nyms.core.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list(), transformed=list())
+### *class* nyms.core.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list(), transformed=list(), spelled=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-What `Pseudonymiser.pseudonymise()` returns. Spans refer to the normalised input
+What [`Pseudonymiser.pseudonymise()`](#nyms.core.Pseudonymiser.pseudonymise) returns. Spans refer to the normalised input
 (NFC, line ends `\n`); `text` has `\r\n` again when the input used them
 throughout, so slice the normalised input (`nyms.detect.normalise_text()`), not it.
 
@@ -204,6 +227,14 @@ throughout, so slice the normalised input (`nyms.detect.normalise_text()`), not 
 #### post_replacements *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](nyms.spans.html.md#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
 Stage-2 replacements (`post_detectors`), with offsets in the stage-1 output.
+
+#### spelled *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str), [bool](https://docs.python.org/3/builtins/functions.html#bool)]]]*
+
+one part,
+unless it was given as several. Sensitive.
+
+* **Type:**
+  How each part of the text wrote its values (`Pseudonymiser._spelled()`)
 
 #### transformed *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](nyms.spans.html.md#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 

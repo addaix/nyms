@@ -18,6 +18,7 @@ nyms.mapping
 
    .. autosummary::
    
+      LocalFormsStore
       MappingStore
       Record
       file_lock

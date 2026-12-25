@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=60a9f236"></script>
+    <script src="../_static/documentation_options.js?v=5751785c"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.95" />
+  <meta name="docsearch:version" content="0.0.96" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -472,13 +472,16 @@ the record is relinked to it.</p>
 <p class="rubric">Classes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.mapping.MappingStore" title="nyms.mapping.MappingStore"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MappingStore</span></code></a>([store, strategy, lock, generation])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.mapping.LocalFormsStore" title="nyms.mapping.LocalFormsStore"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LocalFormsStore</span></code></a>([project, rootdir, codec])</p></td>
+<td><p>How each text wrote its values (<a class="reference internal" href="nyms.core.html#nyms.core.Pseudonymiser.reidentify" title="nyms.core.Pseudonymiser.reidentify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">nyms.core.Pseudonymiser.reidentify()</span></code></a>), by the digest of what it became: a file each in <code class="docutils literal notranslate"><span class="pre">written</span></code> beside the project's <code class="docutils literal notranslate"><span class="pre">mapping</span></code>, with the same permissions and <em>codec</em>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.mapping.MappingStore" title="nyms.mapping.MappingStore"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MappingStore</span></code></a>([store, strategy, lock, generation])</p></td>
 <td><p>Records keyed by surrogate, with an in-memory index by <code class="docutils literal notranslate"><span class="pre">(entity_type,</span> <span class="pre">normalised)</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#nyms.mapping.Record" title="nyms.mapping.Record"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Record</span></code></a>(surrogate, original, entity_type, ...)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.mapping.Record" title="nyms.mapping.Record"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Record</span></code></a>(surrogate, original, entity_type, ...)</p></td>
 <td><p>One distinct value and its surrogate.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.mapping.file_lock" title="nyms.mapping.file_lock"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_lock</span></code></a>(path, *[, blocking])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.mapping.file_lock" title="nyms.mapping.file_lock"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_lock</span></code></a>(path, *[, blocking])</p></td>
 <td><p>A lock held across processes and threads: <code class="docutils literal notranslate"><span class="pre">flock</span></code> on <em>path</em> (POSIX), <code class="docutils literal notranslate"><span class="pre">msvcrt.locking</span></code> on its first byte (Windows), plus a re-entrant thread lock.</p></td>
 </tr>
 </tbody>
@@ -493,6 +496,19 @@ the record is relinked to it.</p>
 </tbody>
 </table>
 </div>
+<dl class="py class">
+<dt class="sig sig-object py" id="nyms.mapping.LocalFormsStore">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.mapping.</span></span><span class="sig-name descname"><span class="pre">LocalFormsStore</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'default'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">rootdir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">codec</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/mapping.html#LocalFormsStore"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.mapping.LocalFormsStore" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</p>
+<p>How each text wrote its values (<a class="reference internal" href="nyms.core.html#nyms.core.Pseudonymiser.reidentify" title="nyms.core.Pseudonymiser.reidentify"><code class="xref py py-meth docutils literal notranslate"><span class="pre">nyms.core.Pseudonymiser.reidentify()</span></code></a>), by the
+digest of what it became: a file each in <code class="docutils literal notranslate"><span class="pre">written</span></code> beside the project’s <code class="docutils literal notranslate"><span class="pre">mapping</span></code>,
+with the same permissions and <em>codec</em>. Iterates from the oldest to the newest; the folder
+is made by the first write. Not synced to the disk as a record is: a text whose forms are
+lost gets the stored originals.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
 <dl class="py class">
 <dt class="sig sig-object py" id="nyms.mapping.MappingStore">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.mapping.</span></span><span class="sig-name descname"><span class="pre">MappingStore</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lock</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">generation</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/mapping.html#MappingStore"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.mapping.MappingStore" title="Link to this definition">#</a></dt>
@@ -845,6 +861,7 @@ codec the store was created with; a mismatch raises <a class="reference internal
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.LocalFormsStore"><code class="docutils literal notranslate"><span class="pre">LocalFormsStore</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.MappingStore"><code class="docutils literal notranslate"><span class="pre">MappingStore</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.MappingStore.add"><code class="docutils literal notranslate"><span class="pre">MappingStore.add()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.mapping.MappingStore.add_alias_form"><code class="docutils literal notranslate"><span class="pre">MappingStore.add_alias_form()</span></code></a></li>

@@ -48,15 +48,26 @@ True
 
 ### Classes
 
-| [`MappingStore`](#nyms.mapping.MappingStore)([store, strategy, lock, generation])   | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.                                                               |
-|------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`Record`](#nyms.mapping.Record)(surrogate, original, entity_type, ...)       | One distinct value and its surrogate.                                                                                                             |
-| [`file_lock`](#nyms.mapping.file_lock)(path, \*[, blocking])                     | A lock held across processes and threads: `flock` on *path* (POSIX), `msvcrt.locking` on its first byte (Windows), plus a re-entrant thread lock. |
+| [`LocalFormsStore`](#nyms.mapping.LocalFormsStore)([project, rootdir, codec])        | How each text wrote its values ([`nyms.core.Pseudonymiser.reidentify()`](nyms.core.html.md#nyms.core.Pseudonymiser.reidentify)), by the digest of what it became: a file each in `written` beside the project's `mapping`, with the same permissions and *codec*.   |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`MappingStore`](#nyms.mapping.MappingStore)([store, strategy, lock, generation]) | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.                                                                                                                                                                                                           |
+| [`Record`](#nyms.mapping.Record)(surrogate, original, entity_type, ...)     | One distinct value and its surrogate.                                                                                                                                                                                                                                                         |
+| [`file_lock`](#nyms.mapping.file_lock)(path, \*[, blocking])                   | A lock held across processes and threads: `flock` on *path* (POSIX), `msvcrt.locking` on its first byte (Windows), plus a re-entrant thread lock.                                                                                                                                             |
 
 ### Exceptions
 
 | [`StoreError`](#nyms.mapping.StoreError)   | A mapping store could not be opened the way it was created (codec mismatch).   |
 |---------------------------------------------------------------|--------------------------------------------------------------------------------|
+
+### *class* nyms.mapping.LocalFormsStore(project='default', `*`, rootdir=None, codec=None)
+
+Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+How each text wrote its values ([`nyms.core.Pseudonymiser.reidentify()`](nyms.core.html.md#nyms.core.Pseudonymiser.reidentify)), by the
+digest of what it became: a file each in `written` beside the project’s `mapping`,
+with the same permissions and *codec*. Iterates from the oldest to the newest; the folder
+is made by the first write. Not synced to the disk as a record is: a text whose forms are
+lost gets the stored originals.
 
 ### *class* nyms.mapping.MappingStore(store=None, `*`, strategy=None, lock=None, generation=None)
 

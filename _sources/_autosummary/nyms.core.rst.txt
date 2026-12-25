@@ -9,6 +9,7 @@ nyms.core
    .. autosummary::
    
       FORMS_KEPT
+      FORMS_ON_DISK
       KNOWN_NAME_DETECTORS
       DATE_YIELDING_TYPES
       SHIELD_TYPES

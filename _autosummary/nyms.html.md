@@ -32,22 +32,22 @@ back into whatever the AI answers.
 
 ### Classes
 
-| [`Pseudonymiser`](#nyms.Pseudonymiser)([project, detectors, ...])          | The facade.                                                                               |
-|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`Reidentified`](#nyms.Reidentified)(text, restored, unmatched[, ...])    | What [`Pseudonymiser.reidentify()`](#nyms.Pseudonymiser.reidentify) returns. |
-| [`Result`](#nyms.Result)(text, replaced, kept, replacements[, ...]) | What `Pseudonymiser.pseudonymise()` returns.                                              |
-| [`Detector`](#nyms.Detector)(name, entity_type, pattern[, ...])       | A regex detector with an optional validator and context words.                            |
-| [`DetectorLike`](#nyms.DetectorLike)(\*args, \*\*kwargs)                  | Anything that turns text into spans.                                                      |
-| [`MappingStore`](#nyms.MappingStore)([store, strategy, lock, generation]) | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.       |
-| [`Policy`](#nyms.Policy)([name, include, exclude, min_score, ...])  | What to do with detected spans.                                                           |
-| [`QiReport`](#nyms.QiReport)([kept_by_type, per_person, ...])         | What [`qi_report()`](#nyms.qi_report) returns.                |
-| [`Span`](#nyms.Span)(start, end, entity_type, text[, score, ...]) | One detected occurrence of an entity in a text.                                           |
-| [`Aliases`](#nyms.Aliases)(aliases[, fallback])                      | The user's own surrogates for some values; *fallback* for the rest.                       |
-| [`Counter`](#nyms.Counter)([template])                               | `[PERSON_1]`-style typed counters, numbered per entity type within the project.           |
-| [`KeyedHash`](#nyms.KeyedHash)(key[, n_chars, template])               | HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.               |
-| [`KeyedWords`](#nyms.KeyedWords)(key[, n_words, wordlist, ...])         | Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.            |
-| [`RandomWords`](#nyms.RandomWords)([n_words, wordlist, templates, ...])  | Random readable words (a tokenisation vault): no key, no information about the value.     |
-| [`EntityType`](#nyms.EntityType)(name, identifier_class, tier[, ...])   | One entity type and its place in the taxonomy.                                            |
+| [`Pseudonymiser`](#nyms.Pseudonymiser)([project, detectors, ...])          | The facade.                                                                                 |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| [`Reidentified`](#nyms.Reidentified)(text, restored, unmatched[, ...])    | What [`Pseudonymiser.reidentify()`](#nyms.Pseudonymiser.reidentify) returns.   |
+| [`Result`](#nyms.Result)(text, replaced, kept, replacements[, ...]) | What [`Pseudonymiser.pseudonymise()`](#nyms.Pseudonymiser.pseudonymise) returns. |
+| [`Detector`](#nyms.Detector)(name, entity_type, pattern[, ...])       | A regex detector with an optional validator and context words.                              |
+| [`DetectorLike`](#nyms.DetectorLike)(\*args, \*\*kwargs)                  | Anything that turns text into spans.                                                        |
+| [`MappingStore`](#nyms.MappingStore)([store, strategy, lock, generation]) | Records keyed by surrogate, with an in-memory index by `(entity_type, normalised)`.         |
+| [`Policy`](#nyms.Policy)([name, include, exclude, min_score, ...])  | What to do with detected spans.                                                             |
+| [`QiReport`](#nyms.QiReport)([kept_by_type, per_person, ...])         | What [`qi_report()`](#nyms.qi_report) returns.                  |
+| [`Span`](#nyms.Span)(start, end, entity_type, text[, score, ...]) | One detected occurrence of an entity in a text.                                             |
+| [`Aliases`](#nyms.Aliases)(aliases[, fallback])                      | The user's own surrogates for some values; *fallback* for the rest.                         |
+| [`Counter`](#nyms.Counter)([template])                               | `[PERSON_1]`-style typed counters, numbered per entity type within the project.             |
+| [`KeyedHash`](#nyms.KeyedHash)(key[, n_chars, template])               | HMAC-SHA-256 of the normalised value under *key*, as a delimited hex token.                 |
+| [`KeyedWords`](#nyms.KeyedWords)(key[, n_words, wordlist, ...])         | Keyed hash (HMAC-SHA-256) of the normalised value, rendered as readable words.              |
+| [`RandomWords`](#nyms.RandomWords)([n_words, wordlist, templates, ...])  | Random readable words (a tokenisation vault): no key, no information about the value.       |
+| [`EntityType`](#nyms.EntityType)(name, identifier_class, tier[, ...])   | One entity type and its place in the taxonomy.                                              |
 
 ### Exceptions
 
@@ -354,7 +354,7 @@ True
 * **Return type:**
   [`Policy`](nyms.policy.html.md#nyms.policy.Policy)
 
-### *class* nyms.Pseudonymiser(project='default', `*`, detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1, address_locales=None, amount_scale_range=(1.25, 2.5), mask_keep=None)
+### *class* nyms.Pseudonymiser(project='default', `*`, detectors=None, post_detectors=(), policy=None, strategy=None, store=None, key=None, names=(), rootdir=None, encrypt=False, prefilter=False, quasi_scope=None, max_shift_days=400, places=None, place_level=1, address_locales=None, amount_scale_range=(1.25, 2.5), mask_keep=None, forms_store=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -384,10 +384,28 @@ environment variable set but empty, say).
 * **Return type:**
   [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+#### keep_forms_of_parts(result, given, parts)
+
+Note how each text of *given* wrote its values, when they were pseudonymised as
+one (*result*, with `parts_at`) and became *parts*
+([`nyms.text.pseudonymise_texts()`](nyms.text.html.md#nyms.text.pseudonymise_texts)).
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### pseudonymise(text, `*`, parts_at='')
+
+Replace what the policy wants replaced in *text*. *parts_at*: what stands between
+the texts it was joined from, when it is several
+([`keep_forms_of_parts()`](#nyms.Pseudonymiser.keep_forms_of_parts) takes them from there).
+
+* **Return type:**
+  [`Result`](nyms.core.html.md#nyms.core.Result)
+
 #### reidentify(text, `*`, written=mappingproxy({}))
 
 Put the originals back in *text* (a model’s answer, or the pseudonymised text
-: itself). When *text* is exactly what this pseudonymiser recently returned (the
+: itself). When *text* is exactly what this project recently returned (the
   document’s own round trip), a value it wrote in more than one way (`Mette Holm`,
   then 
   <br/>
@@ -506,11 +524,11 @@ amounts divided by the project’s factor (policies that scale amounts)
 
 dates moved back by the project’s offset (policies that shift dates)
 
-### *class* nyms.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list(), transformed=list())
+### *class* nyms.Result(text, replaced, kept, replacements, report=dict(), post_replacements=list(), transformed=list(), spelled=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-What `Pseudonymiser.pseudonymise()` returns. Spans refer to the normalised input
+What [`Pseudonymiser.pseudonymise()`](#nyms.Pseudonymiser.pseudonymise) returns. Spans refer to the normalised input
 (NFC, line ends `\n`); [`text`](nyms.text.html.md#module-nyms.text) has `\r\n` again when the input used them
 throughout, so slice the normalised input (`nyms.detect.normalise_text()`), not it.
 
@@ -521,6 +539,14 @@ throughout, so slice the normalised input (`nyms.detect.normalise_text()`), not 
 #### post_replacements *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](nyms.spans.html.md#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 
 Stage-2 replacements (`post_detectors`), with offsets in the stage-1 output.
+
+#### spelled *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str), [bool](https://docs.python.org/3/builtins/functions.html#bool)]]]*
+
+one part,
+unless it was given as several. Sensitive.
+
+* **Type:**
+  How each part of the text wrote its values (`Pseudonymiser._spelled()`)
 
 #### transformed *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](nyms.spans.html.md#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
 

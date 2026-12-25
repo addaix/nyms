@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=60a9f236"></script>
+    <script src="../../_static/documentation_options.js?v=5751785c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.95" />
+  <meta name="docsearch:version" content="0.0.96" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -2578,7 +2578,9 @@ window.runMermaid = runMermaid;</script>
 <span class="n">_DK_POSTCODE_CITY</span> <span class="o">=</span> <span class="p">(</span>
     <span class="sa">rf</span><span class="s2">"\d</span><span class="se">{{</span><span class="s2">4</span><span class="se">}}</span><span class="s2">\s</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">(?:\s</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">)</span><span class="se">{{</span><span class="s2">0,2</span><span class="se">}}</span><span class="s2">(?:</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}{</span><span class="n">_DK_DISTRICT</span><span class="si">}</span><span class="s2">)?"</span>
 <span class="p">)</span>
-<span class="n">_BARE_POST</span> <span class="o">=</span> <span class="sa">rf</span><span class="s2">"(?:(?:,</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">?|\r?\n)\d</span><span class="se">{{</span><span class="s2">4</span><span class="se">}}</span><span class="s2">|(?&lt;!\d</span><span class="se">{{</span><span class="s2">4</span><span class="se">}}</span><span class="s2">)</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">(?!20[1-4]\d)[1-9]\d</span><span class="se">{{</span><span class="s2">3</span><span class="se">}}</span><span class="s2">)"</span>
+<span class="n">_BARE_POST</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">rf</span><span class="s2">"(?:(?:,</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">?|\r?\n)\d</span><span class="se">{{</span><span class="s2">4</span><span class="se">}}</span><span class="s2">|(?&lt;!\d</span><span class="se">{{</span><span class="s2">4</span><span class="se">}}</span><span class="s2">)</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">(?!20[1-4]\d)[1-9]\d</span><span class="se">{{</span><span class="s2">3</span><span class="se">}}</span><span class="s2">)"</span>
+<span class="p">)</span>
 <span class="n">_DK_ADDRESS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="c1"># the number never runs on into more digits, a date or a CPR number ("Holm 010190-1234",</span>
     <span class="c1"># "Holm 12.03.2024", "Holm 12-03-2024"); "Nørregade 12.3" and "4/6" stay addresses</span>
@@ -2600,9 +2602,7 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: Up to the line break inside a town ("8800 Viborg\\n").</span>
 <span class="n">_TOWN_BELOW</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"\d</span><span class="se">{{</span><span class="s2">4</span><span class="se">}}</span><span class="s2">\s</span><span class="si">{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">(?:</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}{</span><span class="n">_CAP_WORD</span><span class="si">}</span><span class="s2">)?</span><span class="si">{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">?\n"</span><span class="p">)</span>
 <span class="c1">#: The same, or a postcode alone at the end of its line ("Vestergade 5, 4300\\n") or on its own.</span>
-<span class="n">_POST_BELOW</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-    <span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_TOWN_BELOW</span><span class="o">.</span><span class="n">pattern</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">_BARE_POST</span><span class="si">}{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">?\r?\n"</span>
-<span class="p">)</span>
+<span class="n">_POST_BELOW</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"</span><span class="si">{</span><span class="n">_TOWN_BELOW</span><span class="o">.</span><span class="n">pattern</span><span class="si">}</span><span class="s2">|</span><span class="si">{</span><span class="n">_BARE_POST</span><span class="si">}{</span><span class="n">_HSPACE</span><span class="si">}</span><span class="s2">?\r?\n"</span><span class="p">)</span>
 <span class="n">_TOWN_OF_TWO_WORDS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
     <span class="sa">r</span><span class="s2">"\s(?:Kongens|Nykøbing|Kirke|Store|Lille|Nørre|Sønder|Øster|Vester|Gammel|Ny|Høje)\s$"</span>
 <span class="p">)</span>
