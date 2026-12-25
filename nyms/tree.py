@@ -952,7 +952,7 @@ def _reidentify_recorded(
             lambda m: _any_surrogate(p).sub(without_blanks, m[0]), undone
         )
     result = p.reidentify(
-        undone.replace("\n", "\r\n") if crlf else undone, written=written
+        undone.replace("\n", "\r\n") if crlf else undone, written=written, alone=False
     )
     count = len(_any_surrogate(p).findall(text)) - len(
         _any_surrogate(p).findall(undone)

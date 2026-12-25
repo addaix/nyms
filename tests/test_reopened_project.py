@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from nyms import Pseudonymiser
+from nyms import Policy, Pseudonymiser
 
 TEXT = "Mette Holm kom. Holm ringede.\nMette\nHolm og Holms bil.\n"
 OUT = "[PERSON_1] kom. [PERSON_1] ringede.\n[PERSON_1] og [PERSON_1]s bil.\n"
@@ -402,3 +402,248 @@ def test_a_forms_store_of_your_own_is_not_silently_plain(tmp_path):
     pytest.importorskip("cryptography")
     with pytest.raises(ValueError, match="forms_store"):
         Pseudonymiser("p", rootdir=tmp_path, encrypt=True, forms_store={}, key=b"k" * 32)
+
+
+KNOWN = "Mette Holm skrev til Jonas Bach."
+
+
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+@pytest.mark.parametrize(
+    "text",
+    ["Holm ringede. Bach svarede.", "Hr. Holms brev.\nBACH svarede.", "Kære Mette, hils Jonas."],
+)
+def test_a_text_with_a_surname_alone_comes_back_as_it_was(tmp_path, policy, text):
+    policy = getattr(Policy, policy)()
+    _open(tmp_path, policy=policy).pseudonymise(KNOWN)
+    p = _open(tmp_path, policy=policy)
+    out = p.pseudonymise(text).text
+    assert p.reidentify(out).text == text
+    assert _open(tmp_path, policy=policy).reidentify(out).text == text
+
+
+@pytest.mark.parametrize("texts", [("Mette Holm kom.", "Holm kom."), ("Holm kom.", "Mette Holm kom.")])
+def test_two_texts_with_one_output_both_get_the_stored_original(tmp_path, texts):
+    _open(tmp_path).pseudonymise(KNOWN)
+    first, second = (_open(tmp_path).pseudonymise(t).text for t in texts)
+    assert first == second
+    assert _open(tmp_path).reidentify(first).text == "Mette Holm kom."
+
+
+def test_an_answer_with_a_surname_that_stood_alone_gets_the_full_name(tmp_path):
+    p = _open(tmp_path)
+    p.pseudonymise(KNOWN)
+    out = p.pseudonymise("Holm ringede.").text
+    assert p.reidentify("Svar: " + out).text == "Svar: Mette Holm ringede."
+
+
+def test_a_batch_of_texts_with_surnames_alone(project):
+    from nyms.text import pseudonymise_texts, reidentify_text
+
+    texts = [KNOWN, "Holm ringede.", "Bach svarede Holm."]
+    outs = pseudonymise_texts(texts, project="b")
+    project()
+    assert [reidentify_text(o, project="b") for o in outs] == texts
+
+
+def test_a_text_dropped_from_the_project_still_counts_as_a_clash(tmp_path, monkeypatch):
+    monkeypatch.setattr("nyms.core.FORMS_ON_DISK", 5)
+    out = _open(tmp_path).pseudonymise("Mette Holm kom.").text
+    p = _open(tmp_path)
+    for i in range(30):
+        p.pseudonymise(f"Jonas Bach nr. {i} kom.")
+    assert len(_entries(tmp_path)) <= 6
+    assert _open(tmp_path).pseudonymise("Holm kom.").text == out
+    assert _open(tmp_path).reidentify(out).text == "Mette Holm kom."
+    text = "Holm gik."  # one that no other text gave
+    assert _open(tmp_path).reidentify(_open(tmp_path).pseudonymise(text).text).text == text
+
+
+@pytest.mark.parametrize("damage", ["{", "stale"])
+def test_an_entry_that_cannot_be_read_counts_as_a_clash(tmp_path, damage):
+    out = _open(tmp_path).pseudonymise("Mette Holm kom.").text
+    (entry,) = _entries(tmp_path)
+    if damage == "stale":
+        kept = json.loads(entry.read_text("utf-8"))
+        kept["of"] = {sur: "0" * 16 for sur in kept["of"]}
+        damage = json.dumps(kept)
+    entry.write_text(damage, "utf-8")
+    _open(tmp_path).pseudonymise("Holm kom.")
+    assert _open(tmp_path).reidentify(out).text == "Mette Holm kom."
+
+
+class _Failing(dict):
+    """A forms store that fails to read or to write."""
+
+    def __init__(self, fails):
+        super().__init__()
+        self.fails = fails
+
+    def __getitem__(self, key):
+        if self.fails == "read":
+            raise OSError("no")
+        return super().__getitem__(key)
+
+    def __setitem__(self, key, value):
+        if self.fails == "write":
+            raise OSError("no")
+        super().__setitem__(key, value)
+
+
+@pytest.mark.filterwarnings("ignore:how this text")
+@pytest.mark.parametrize("fails", ["read", "write"])
+def test_with_a_store_that_fails_a_surname_alone_gets_the_full_name(fails):
+    p = Pseudonymiser(store={}, forms_store=_Failing(fails), key=b"k" * 32)
+    p.pseudonymise(KNOWN)
+    out = p.pseudonymise("Holm ringede.").text
+    assert p.reidentify(out).text == "Mette Holm ringede."
+
+
+@pytest.mark.parametrize("text", ["Holm.", "Holm", "- Holm!"])
+def test_an_answer_of_a_token_and_marks_gets_the_full_name(tmp_path, text):
+    p = _open(tmp_path)
+    p.pseudonymise(KNOWN)
+    out = p.pseudonymise(text).text
+    assert p.reidentify(out).text == text.replace("Holm", "Mette Holm")
+    assert _open(tmp_path).reidentify(out).text == text.replace("Holm", "Mette Holm")
+
+
+def test_a_folder_comes_back_by_its_manifest(tmp_path):
+    from shutil import move
+
+    from nyms.tree import pseudonymise_tree, reidentify_tree
+
+    source, out, back = tmp_path / "in", tmp_path / "out", tmp_path / "back"
+    source.mkdir()
+    (source / "a.txt").write_text("Mette Holm kom.\n", "utf-8")
+    (source / "b.txt").write_text("Holm gik.\n", "utf-8")
+    pseudonymise_tree(source, out, pseudonymiser=_open(tmp_path))
+    move(tmp_path / "p" / "written", tmp_path / "gone")
+    _open(tmp_path).pseudonymise("Holm kom.\n")
+    reidentify_tree(out, back, pseudonymiser=_open(tmp_path))
+    assert (back / "a.txt").read_text("utf-8") == "Mette Holm kom.\n"
+    assert (back / "b.txt").read_text("utf-8") == "Holm gik.\n"
+
+
+@pytest.mark.parametrize("live", [True, False])
+@pytest.mark.parametrize(
+    "texts",
+    [
+        ("Mette Holm kom. Holm ringede til Jonas Bach.", "Mette Holm kom. Holm ringede til Bach."),
+        ("METTE HOLM kom til Jonas Bach.", "METTE HOLM kom til Bach."),
+    ],
+)
+@pytest.mark.parametrize("turn", [1, -1])
+def test_a_clash_over_one_name_leaves_the_others_as_written(tmp_path, texts, turn, live):
+    p = _open(tmp_path)
+    p.pseudonymise(KNOWN)
+    outs = {(p if live else _open(tmp_path)).pseudonymise(t).text for t in texts[::turn]}
+    (out,) = outs
+    for each in (p, _open(tmp_path)):
+        assert each.reidentify(out).text == texts[0]
+
+
+def test_an_entry_without_a_name_alone_is_as_it_was(tmp_path):
+    """The release before can read it."""
+    _open(tmp_path).pseudonymise(SHORT)
+    (entry,) = _entries(tmp_path)
+    assert json.loads(entry.read_text("utf-8")).keys() == {"forms", "of"}
+
+
+@pytest.mark.parametrize("text", ["Holms", "Holms.", "HOLM'S"])
+def test_a_genitive_alone_is_a_token_and_marks_too(tmp_path, text):
+    p = _open(tmp_path)
+    p.pseudonymise(KNOWN)
+    assert p.reidentify(p.pseudonymise(text).text).text.startswith("Mette Holm")
+
+
+def _dropped_file(tmp_path):
+    (found,) = [f for f in _entries(tmp_path) if "dropped" in json.loads(f.read_text("utf-8"))]
+    return found
+
+
+def test_the_list_of_dropped_texts_stays_and_is_bounded(tmp_path, monkeypatch):
+    monkeypatch.setattr("nyms.core.FORMS_ON_DISK", 4)
+    monkeypatch.setattr("nyms.core.FORMS_DROPPED", 10)
+    p = _open(tmp_path)
+    for i in range(24):
+        p.pseudonymise(f"Jonas Bach nr. {i} kom.")
+        for f in _entries(tmp_path):
+            if "dropped" in json.loads(f.read_text("utf-8")):
+                os.utime(f, ns=(1, 1))  # as old as can be, and still not dropped itself
+    assert len(_entries(tmp_path)) <= 4
+    dropped = json.loads(_dropped_file(tmp_path).read_text("utf-8"))["dropped"]
+    assert len(dropped) == len(set(dropped)) == 10
+
+
+@pytest.mark.parametrize("damage", ["{", "{}", "null", '{"dropped": 7}'])
+@pytest.mark.parametrize("which", ["entry", "dropped"])
+def test_what_is_damaged_counts_as_a_clash(tmp_path, monkeypatch, damage, which):
+    monkeypatch.setattr("nyms.core.FORMS_ON_DISK", 4)
+    p = _open(tmp_path)
+    p.pseudonymise("Mette Holm kom.")
+    if which == "entry":
+        (found,) = _entries(tmp_path)
+    else:
+        for i in range(6):
+            p.pseudonymise(f"Jonas Bach nr. {i} kom.")
+        found = _dropped_file(tmp_path)
+    found.write_text(damage, "utf-8")
+    out = _open(tmp_path).pseudonymise("Holm kom.").text
+    assert _open(tmp_path).reidentify(out).text == "Mette Holm kom."
+
+
+def test_a_surname_alone_twice_is_still_one_that_stood_alone(tmp_path):
+    """So a text the project does not know of gets no short form, once the entry is gone."""
+    p = _open(tmp_path)
+    p.pseudonymise(KNOWN)
+    before = set(_entries(tmp_path))
+    out = [p.pseudonymise("Holm ringede.").text for _ in range(2)][0]
+    (entry,) = set(_entries(tmp_path)) - before
+    assert json.loads(entry.read_text("utf-8"))["alone"]
+    assert p.reidentify(out).text == "Holm ringede."
+    entry.rename(tmp_path / "gone.json")
+    assert p.reidentify(out).text == "Mette Holm ringede."
+
+
+@pytest.mark.filterwarnings("ignore:how this text")
+def test_a_failed_write_forgets_no_clash(tmp_path, monkeypatch):
+    from nyms.mapping import LocalFormsStore
+
+    out = _open(tmp_path).pseudonymise("Mette Holm kom.").text
+
+    def full_disk(self, key, value):
+        raise OSError("no space")
+
+    with monkeypatch.context() as m:
+        m.setattr(LocalFormsStore, "__setitem__", full_disk)
+        _open(tmp_path).pseudonymise("Mette Holm kom.")
+    _open(tmp_path).pseudonymise("Holm kom.")
+    assert _open(tmp_path).reidentify(out).text == "Mette Holm kom."
+
+
+@pytest.mark.filterwarnings("ignore:how this text")
+@pytest.mark.parametrize("how", ["damaged", "unreadable once"])
+def test_a_lost_list_of_dropped_texts_is_still_lost_after_the_next(
+    tmp_path, monkeypatch, how
+):
+    monkeypatch.setattr("nyms.core.FORMS_ON_DISK", 4)
+    p = _open(tmp_path)
+    out = p.pseudonymise("Mette Holm kom.").text
+    for i in range(6):
+        p.pseudonymise(f"Jonas Bach nr. {i} kom.")
+    if how == "damaged":
+        _dropped_file(tmp_path).write_text("{", "utf-8")
+    else:
+        read = Pseudonymiser._dropped
+
+        def fails(self):
+            raise OSError("no")
+
+        monkeypatch.setattr(Pseudonymiser, "_dropped", fails)
+        p.pseudonymise("Jonas Bach gik.")
+        monkeypatch.setattr(Pseudonymiser, "_dropped", read)
+    for i in range(6):
+        p.pseudonymise(f"Jonas Bach gik {i} gange.")
+    assert len(_entries(tmp_path)) <= 4
+    _open(tmp_path).pseudonymise("Holm kom.")
+    assert _open(tmp_path).reidentify(out).text == "Mette Holm kom."

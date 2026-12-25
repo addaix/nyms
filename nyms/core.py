@@ -165,6 +165,12 @@ FORMS_KEPT = 64
 #: How many of them the project keeps on disk, for a process that opens it again.
 FORMS_ON_DISK = 2000
 
+#: How many it has dropped since that it still knows gave their output.
+FORMS_DROPPED = 20_000
+
+#: Stands among them for those that a damaged list held.
+_LOST = "lost"
+
 
 def _digest(text: str, *, key: bytes = b"") -> str:
     """The key of a pseudonymised text's written forms: the line ends after it do not count,
@@ -176,23 +182,58 @@ def _digest(text: str, *, key: bytes = b"") -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _says_more(out: str, surrogates: Iterable[str]) -> bool:
+    """Whether *out* has a word beside its *surrogates* and their genitives."""
+    for surrogate in sorted(surrogates, key=len, reverse=True):
+        out = re.sub(rf"{re.escape(surrogate)}(?:['\u2019]?[sS]\b)?", " ", out)
+    return any(c.isalnum() for c in out)
+
+
 def _is_entry(found: object) -> bool:
     """Whether *found* is an entry :meth:`Pseudonymiser._keep_forms` wrote: ``{"forms":
     {surrogate: [form, ...]}, "of": {surrogate: mark of its record}}``, with a mark for each
-    surrogate of the text."""
-    if not isinstance(found, dict) or found.keys() != {"forms", "of"}:
+    surrogate of the text, and maybe ``"alone"``, the surrogates whose forms are parts of a
+    name the text never has in full."""
+    if not isinstance(found, dict) or found.keys() - {"alone"} != {"forms", "of"}:
         return False
-    forms, of = found["forms"], found["of"]
+    forms, of, alone = found["forms"], found["of"], found.get("alone", [])
     return (
         isinstance(forms, dict)
         and isinstance(of, dict)
         and forms.keys() <= of.keys()
+        and isinstance(alone, list)
+        and all(isinstance(sur, str) for sur in alone)
         and all(isinstance(mark, str) for mark in of.values())
         and all(
             isinstance(fs, list) and all(isinstance(f, str) for f in fs)
             for fs in forms.values()
         )
     )
+
+
+def _without_those_alone(entry: dict) -> dict:
+    """*entry* without the forms that are a part of a name standing alone."""
+    alone = entry.get("alone", ())
+    forms = {sur: fs for sur, fs in entry["forms"].items() if sur not in alone}
+    return {"forms": forms, "alone": []}
+
+
+def _agreed(one: dict, other: dict) -> dict:
+    """The forms on which two entries for one output agree, as ``{"forms": ..., "alone":
+    ...}``: two texts gave it, and it may be either. All of them; else those of the names
+    that are in full somewhere, since a name standing alone in one of them may be in full in
+    the other; else none, the stored originals. Where only line ends differ, plain ones."""
+    alone = sorted({*one.get("alone", ()), *other.get("alone", ())})
+    a, b = one["forms"], other["forms"]
+    in_full = [
+        _without_those_alone({"forms": x, "alone": alone})["forms"] for x in (a, b)
+    ]
+    for (x, y), left in (((a, b), alone), (in_full, [])):
+        if x == y:
+            return {"forms": x, "alone": left}
+        if _lf(x) == _lf(y):
+            return {"forms": _lf(x), "alone": left}
+    return {"forms": {}, "alone": []}
 
 
 def _marks(rec: Record) -> list[str]:
@@ -1048,6 +1089,7 @@ class Pseudonymiser:
         *,
         line_end: str = "\n",
         as_found: bool = False,
+        alone: bool = False,
     ) -> dict[str, list[str]]:
         """``{surrogate: [form, ...]}``: how each occurrence of a value was written
         (:meth:`_spelled`), for a surrogate whose occurrences were not all written as its
@@ -1056,7 +1098,8 @@ class Pseudonymiser:
         alone) gets that name if the text has the value itself too: else the same output may
         be another text's, with the name in full, and it gets the original. (Of two texts
         that differ only in that, the later one's forms are used once the first is no longer
-        kept.) With *as_found* each gets its own text. :meth:`reidentify` uses them only when
+        kept.) With *alone* it gets that name there too: for a project that keeps the forms
+        of its texts, and so sees when another gave the same output (nyms#194). With *as_found* each gets its own text. :meth:`reidentify` uses them only when
         the surrogate occurs as many times as it has forms, so each lines up with its own.
         A form is written with *line_end* where the value had a line break."""
         found: dict[str, list[tuple[str, bool]]] = {}
@@ -1065,7 +1108,7 @@ class Pseudonymiser:
         forms = {
             sur: [form.replace("\n", line_end) for form, _ in fs]
             for sur, fs in found.items()
-            if as_found or any(in_full for _, in_full in fs)
+            if as_found or alone or any(in_full for _, in_full in fs)
         }
 
         def may_change(sur: str) -> bool:
@@ -1095,48 +1138,98 @@ class Pseudonymiser:
             return
         # the output shows its line ends itself, unless every one was inside a value
         line_end = "\r\n" if crlf and "\n" not in out else "\n"
-        forms = self._surface_forms(spelled, line_end=line_end)
         records = {sur: self.mapping.record(sur) for sur, _, _ in spelled}
         if None in records.values():  # another process removed it since
             return
         of = {sur: _marks(rec)[0] for sur, rec in records.items()}
         key = _digest(out, key=self._forms_key)
-
-        def with_those_of(prev: dict[str, list[str]] | None) -> dict[str, list[str]]:
-            if prev is None or prev == forms:
-                return forms
-            # two texts gave this output: neither's forms, the stored original; when only
-            # their line ends differ, the text's words with plain ones
-            return _lf(forms) if _lf(prev) == _lf(forms) else {}
-
-        forms = with_those_of(self._forms_in(self._forms.pop(key, None)))
         # a token alone is any text's, a model's answer or a cell of a column: not the project's
-        if self._kept_forms is not None and out.strip() not in of:
+        in_project = self._kept_forms is not None and out.strip() not in of
+        found = {"forms": self._surface_forms(spelled, line_end=line_end), "alone": []}
+        if in_project and _says_more(out, of):
+            forms = self._surface_forms(spelled, line_end=line_end, alone=True)
+            alone = sorted(forms.keys() - found["forms"].keys())
+            if alone:
+                found = {"forms": forms, "alone": alone}
+
+        def entry() -> dict:
+            # without a name alone it is as the releases before wrote it, for them to read
+            return {k: v for k, v in {**found, "of": of}.items() if k != "alone" or v}
+
+        seen = self._forms.pop(key, None)
+        if self._forms_in(seen) is not None:
+            found = _agreed(found, seen)
+        if in_project:
             try:
                 with (
                     self.mapping._lock
                 ):  # no other process between the look and the write
-                    prev = self._forms_kept(key)
-                    forms = with_those_of(prev)
-                    if prev is not None:  # so it is the newest now, in a dict too
-                        with suppress(KeyError):
-                            del self._kept_forms[key]
-                    self._kept_forms[key] = {"forms": forms, "of": of}
+                    prev = self._entry_kept(key)
+                    if prev is not None:
+                        found = _agreed(found, prev)
+                    elif found["alone"] and self._may_clash(key):
+                        found = _without_those_alone(found)
+                    if isinstance(self._kept_forms, dict):
+                        # so it is the newest now; a store of files goes by their age, and
+                        # one whose write may fail keeps what it has
+                        self._kept_forms.pop(key, None)
+                    self._kept_forms[key] = entry()
                     if len(self._kept_forms) > FORMS_ON_DISK:
-                        # some at once, since it reads the age of all
-                        for old in list(self._kept_forms)[: 1 + FORMS_ON_DISK // 10]:
-                            with suppress(KeyError):  # another process dropped it
-                                del self._kept_forms[old]  # not pop: it would read it
+                        self._drop_oldest_forms()
             except Exception as e:  # whatever the store raises: the text itself is done
+                found = _without_those_alone(found)
                 warnings.warn(
                     f"how this text wrote its names could not be kept ({type(e).__name__}): "
                     "a project opened again gives it the stored originals",
                     stacklevel=3,
                 )
         # (re)inserted last, so eviction drops the oldest
-        self._forms[key] = {"forms": forms, "of": of}
+        self._forms[key] = entry()
         while len(self._forms) > FORMS_KEPT:
             del self._forms[next(iter(self._forms))]
+
+    @cached_property
+    def _dropped_key(self) -> str:
+        """Where the project keeps which outputs it dropped: no text with a value is empty."""
+        return _digest("", key=self._forms_key)
+
+    def _dropped(self) -> list[str]:
+        """The start of the digest of each output the project dropped, the oldest first."""
+        try:
+            kept = self._kept_forms[self._dropped_key]
+        except KeyError:
+            return []
+        if not isinstance(kept, dict) or not isinstance(kept.get("dropped"), list):
+            raise ValueError("the list of dropped texts is damaged")
+        return kept["dropped"]
+
+    def _drop_oldest_forms(self) -> None:
+        """Make room in the project, some at once, since that reads the age of all."""
+        kept = [k for k in self._kept_forms if k != self._dropped_key]
+        # what it dropped takes a place too
+        too_many = max(1, len(kept) + 1 - FORMS_ON_DISK)
+        old = kept[: too_many + FORMS_ON_DISK // 10]
+        try:
+            dropped = self._dropped()
+        except OSError:  # it may be read the next time: nothing is dropped now
+            return
+        except Exception:  # damaged: any text may clash, until this one is dropped too
+            dropped = [_LOST]
+        dropped = [*dropped, *(k[:16] for k in old)][-FORMS_DROPPED:]
+        self._kept_forms[self._dropped_key] = {"dropped": dropped}
+        for key in old:
+            with suppress(KeyError):  # another process dropped it
+                del self._kept_forms[key]  # not pop: it would read it
+
+    def _may_clash(self, key: str) -> bool:
+        """Whether a text the project no longer knows gave the output *key* too: it dropped
+        one, or cannot read what it has."""
+        try:
+            if key in self._kept_forms:
+                return self._forms_in(self._kept_forms[key]) is None
+            return not {key[:16], _LOST}.isdisjoint(self._dropped())
+        except Exception:
+            return True
 
     def _forms_in(self, entry: object) -> dict[str, list[str]] | None:
         """The forms *entry* holds; ``None`` for no entry, a damaged one, or one written when
@@ -1149,24 +1242,31 @@ class Pseudonymiser:
                 return None
         return entry["forms"]
 
-    def _forms_kept(self, key: str) -> dict[str, list[str]] | None:
-        """The project's forms for *key* (:meth:`_forms_in`)."""
+    def _entry_kept(self, key: str) -> dict | None:
+        """The project's entry for *key*, when it has one that holds (:meth:`_forms_in`)."""
         if self._kept_forms is None:
             return None
         try:
-            return self._forms_in(self._kept_forms[key])
+            entry = self._kept_forms[key]
+            return None if self._forms_in(entry) is None else entry
         except Exception:  # none there, or none that can be read: the originals serve
             return None
 
-    def _forms_of(self, out: str) -> dict[str, list[str]]:
+    def _forms_of(self, out: str, *, alone: bool = True) -> dict[str, list[str]]:
         """How the text that became *out* wrote its values, when that is known: what this
         object saw and what the project keeps, and nothing where the two differ (one of them
-        has seen another text with the same output)."""
+        has seen another text with the same output). A part of a name that stood alone
+        (*alone*) only when the project still has the entry, and so has seen no such text."""
         key = _digest(out, key=self._forms_key)
-        seen, kept = self._forms_in(self._forms.get(key)), self._forms_kept(key)
-        if seen is None or kept is None:
-            return seen or kept or {}
-        return seen if seen == kept else {}
+        seen, kept = self._forms_in(self._forms.get(key)), self._entry_kept(key)
+        found = {"forms": {}}
+        if seen is not None and kept is not None:
+            found = _agreed(self._forms[key], kept)
+        elif seen is not None or kept is not None:
+            found = kept or self._forms[key]
+        if alone and kept is not None:
+            return found["forms"]
+        return _without_those_alone(found)["forms"]
 
     def keep_forms_of_parts(
         self, result: Result, given: Sequence[str], parts: Sequence[str]
@@ -1628,6 +1728,7 @@ class Pseudonymiser:
         text: str,
         *,
         written: Mapping[int, tuple[str, str]] = MappingProxyType({}),
+        alone: bool = True,
     ) -> Reidentified:
         """Put the originals back in *text* (a model's answer, or the pseudonymised text
         itself). When *text* is exactly what this project recently returned (the
@@ -1636,7 +1737,8 @@ class Pseudonymiser:
         gets the stored original. *written* says it for single places, by the number of the
         surrogate among those in *text* that stand exactly as they were issued, from 0:
         ``{number: (surrogate, how it was written)}``; one that names another surrogate
-        than stands there is ignored."""
+        than stands there is ignored. Without *alone*, a surname that a text has only alone
+        gets the stored original unless *written* says otherwise."""
         # read with the line ends it was pseudonymised with, given back with its own: a date
         # or a value over two lines is the same one in both
         crlf = uses_crlf(text)
@@ -1646,7 +1748,7 @@ class Pseudonymiser:
         def with_its_line_ends(text: str) -> str:
             return text.replace("\n", "\r\n") if crlf else text
 
-        own = self._forms_of(text)
+        own = self._forms_of(text, alone=alone)
         if crlf:  # each "\n" becomes "\r\n" below
             own = _lf(own)
         # dates first: the ones in the model's text are all moved ones (or computed from
