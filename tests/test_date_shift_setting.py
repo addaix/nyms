@@ -222,7 +222,9 @@ def test_a_setting_that_allows_no_move_is_not_kept(project):
 def test_a_damaged_setting_file_raises(project, damaged):
     project().pseudonymise(TEXT)
     if damaged[2:3].isalpha() or damaged == "null":  # what it holds for the one scope
-        damaged = project.setting().read_text("utf-8").replace('["shift", 400]', damaged)
+        damaged = (
+            project.setting().read_text("utf-8").replace('["shift", 400]', damaged)
+        )
     project.setting().write_text(damaged, "utf-8")
     with pytest.raises(DeidentificationError, match="date-shift.setting.json"):
         project().pseudonymise(TEXT)
@@ -250,3 +252,100 @@ def test_each_scope_has_its_own_setting(project):
         ["shift", 400],
         ["shift_weeks", 400],
     ]
+
+
+@pytest.mark.parametrize(
+    "policy",
+    [Policy.default(), Policy.strict(), Policy.default(actions={"DATE": "month"})],
+)
+def test_a_policy_that_moves_no_date_back_says_so(project, policy):
+    out = project(WEEKS).pseudonymise(TEXT).text
+    with pytest.warns(DateSettingWarning, match="'shift_weeks' and max_shift_days=400"):
+        assert project(policy).reidentify(out).text == out
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no date in the text, so nothing to say
+        project(policy).reidentify("Svaret kom.")
+
+
+def test_a_policy_that_moves_no_date_says_nothing_where_none_was_moved(project):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        p = project(Policy.default())
+        assert p.reidentify(p.pseudonymise(TEXT).text).text == TEXT
+
+
+def test_a_damaged_setting_stops_no_policy_that_moves_no_date(project):
+    out = project().pseudonymise(TEXT).text
+    project.setting().write_text("{", "utf-8")
+    with pytest.warns(DateSettingWarning):
+        assert project(Policy.default()).reidentify(out).text == out
+
+
+@pytest.mark.parametrize("policy", [DAYS, Policy.default()])
+def test_a_scope_that_moved_nothing_says_so(project, policy):
+    out = project(quasi_scope="matter-a").pseudonymise(TEXT).text
+    with pytest.warns(DateSettingWarning, match="quasi_scope") as said:
+        project(policy, quasi_scope="matter-b").reidentify(out)
+    assert not any("matter-a" in str(w.message) for w in said)
+
+
+def test_one_object_that_goes_on_in_another_scope_keeps_its_setting(project):
+    out = project(WEEKS, quasi_scope="matter-b").pseudonymise(TEXT).text
+    p = project(DAYS, quasi_scope="matter-a")
+    p.pseudonymise(TEXT)
+    p.quasi_scope = "matter-b"
+    with pytest.raises(DeidentificationError, match="max_shift_days"):
+        p.pseudonymise(TEXT)
+    with pytest.raises(DeidentificationError, match="max_shift_days"):
+        p.reidentify(out)
+
+
+@pytest.fixture
+def full_disk(monkeypatch):
+    """No setting can be written; a fingerprint of the key can."""
+    from dol import atomic
+
+    write = atomic.atomic_write
+
+    def fails(path, *args, **kwargs):
+        if str(path).endswith("date-shift.setting.json"):
+            raise OSError(28, "No space left on device")
+        return write(path, *args, **kwargs)
+
+    with monkeypatch.context() as m:
+        m.setattr(atomic, "atomic_write", fails)
+        yield m
+
+
+def test_a_first_move_that_cannot_be_kept_leaves_nothing(project, full_disk):
+    p = project()
+    with pytest.raises(
+        DeidentificationError, match="date-shift.setting.json.*No space"
+    ):
+        p.pseudonymise(TEXT)
+    assert project.check() is None and project.setting() is None
+    full_disk.undo()
+    out = p.pseudonymise(TEXT).text
+    assert project.check() is not None
+    with pytest.raises(DeidentificationError, match="max_shift_days"):
+        project(WEEKS).reidentify(out)
+
+
+def test_a_project_of_an_earlier_version_that_cannot_be_written(old_project, full_disk):
+    project, out = old_project
+    with pytest.raises(DeidentificationError, match="date-shift.setting.json"):
+        project(WEEKS).pseudonymise(TEXT)
+    assert project.check() is not None  # it was there before
+    assert project(WEEKS).reidentify(out).text == TEXT
+
+
+def test_an_unreadable_fingerprint_is_told_as_itself(project):
+    out = project().pseudonymise(TEXT).text
+    project.check().write_bytes(b"\xff\xfe\x00")
+    for use in (
+        lambda: project().pseudonymise(TEXT),
+        lambda: project().reidentify(out),
+    ):
+        with pytest.raises(DeidentificationError, match="date-shift.check") as e:
+            use()
+        assert "setting.json" not in str(e.value)
