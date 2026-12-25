@@ -2407,7 +2407,10 @@ def _two_particle_name_validate(m: re.Match) -> bool:
     """Whether a run with two particles opens as a name does, not with a word of sentences,
     headings, trades, forms or firms."""
     first = m.group("name").split()[0].casefold().rstrip(".")
-    return first not in _OPENS_NO_NAME or _MONTH_NAME.match(m.string, m.start("name")) is not None
+    return (
+        first not in _OPENS_NO_NAME
+        or _MONTH_NAME.match(m.string, m.start("name")) is not None
+    )
 
 
 def _described_name_validate(m: re.Match):
@@ -2505,7 +2508,10 @@ _OPENS_NO_NAME = (
 #: First names that are months too: not after the day of a date, or a word before a month.
 _MONTH_FIRST_NAME = (
     r"(?<!\d[ \t\xa0])(?<!\d\.)(?<!\d\.[ \t\xa0])(?<!\d\.[ \t\xa0]{2})"
-    + "".join(rf"(?<!\b(?i:{w})\s)" for w in ("in", "since", "until", "during", "last", "next"))
+    + "".join(
+        rf"(?<!\b(?i:{w})\s)"
+        for w in ("in", "since", "until", "during", "last", "next")
+    )
     + rf"(?:{'|'.join(MONTHS_AS_NAMES)})"
 )
 #: "Zorb Dahl van der Holm", from the first word that can open a name (nyms#179) up to the surname: what follows it ("DKK", "Det") would make

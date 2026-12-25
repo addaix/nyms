@@ -305,7 +305,9 @@ def resolve_overlaps(
             ]
             if others:
                 end = min(c.start for c in others)
-                text = rest.text[: max(0, end - rest.start)].rstrip(" \t\r\n\xa0\u2009\u202f,-")
+                text = rest.text[: max(0, end - rest.start)].rstrip(
+                    " \t\r\n\xa0\u2009\u202f,-"
+                )
                 if not _WORD.search(text):
                     continue
                 rest = replace(rest, end=rest.start + len(text), text=text)
