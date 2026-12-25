@@ -890,31 +890,28 @@ class Pseudonymiser:
         return json.loads(path.read_text("utf-8")), scope
 
     def _keep_date_setting(self, action: str) -> dict:
-        """Write down how this scope moves dates, if nobody has; what is on file then."""
+        """Write down how this scope moves dates, if nobody has, and the key's fingerprint;
+        what is on file then. The setting goes first: the fingerprint alone would say that an
+        earlier version moved dates."""
         path = self._date_check.with_name(_DATE_SETTING)
         try:
             with self.mapping._lock:
                 kept, scope = self._kept_date_settings()  # another may have been first
-                is_first = not self._date_check.exists()
-                self._check_date_key()
+                if self._date_check.exists():
+                    self._check_date_key()
                 if scope not in kept["scopes"]:
                     from dol.atomic import atomic_write
 
                     kept["scopes"][scope] = [action, self.max_shift_days]
-                    try:
-                        atomic_write(path, json.dumps(kept).encode())
-                    except OSError:
-                        if (
-                            is_first
-                        ):  # alone, it would say an earlier version moved dates
-                            self._date_check.unlink(missing_ok=True)
-                            self._key_ok.discard(_DATE_KEY)
-                        raise
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    atomic_write(path, json.dumps(kept).encode())
+                self._check_date_key()
         except OSError as e:
             raise DeidentificationError(
-                f"project {self.project!r}: {path.name}, the setting its dates are moved "
-                f"with, cannot be written ({e.strerror or type(e).__name__}), so no date is "
-                "moved; free some space, or let this user write in the project's folder"
+                f"project {self.project!r}: what its dates are moved with ({path.name} and "
+                f"{self._date_check.name}) cannot be written "
+                f"({e.strerror or type(e).__name__}), so no date is moved; free some space, "
+                "or let this user write in the project's folder"
             ) from e
         return kept
 
@@ -926,7 +923,8 @@ class Pseudonymiser:
         back with another only warns: the text may be from then."""
         try:
             kept, scope = self._kept_date_settings()
-            if scope not in kept["scopes"] and not back:
+            on_file = scope in kept["scopes"] and self._date_check.exists()
+            if not back and not on_file:
                 kept = self._keep_date_setting(action)
             elif self._date_check.exists():
                 self._check_date_key()
@@ -934,8 +932,8 @@ class Pseudonymiser:
                 if kept["scopes"] and not kept["moved_before"]:
                     warnings.warn(
                         f"project {self.project!r}: no date was moved under this "
-                        "quasi_scope, only under another: a text from there gets wrong "
-                        "dates back",
+                        "quasi_scope and key, only under another: a text from there gets "
+                        "wrong dates back",
                         DateSettingWarning,
                         stacklevel=5,
                     )
@@ -1916,7 +1914,7 @@ class Pseudonymiser:
             warnings.warn(
                 f"project {self.project!r} moves dates{settings}, and this policy does not: "
                 "the dates of this text stay as they are. If they were moved, open the "
-                "project as it was then",
+                "project with a policy that moves them (nyms configure --policy narrative)",
                 DateSettingWarning,
                 stacklevel=3,
             )
@@ -1933,7 +1931,7 @@ class Pseudonymiser:
             if scope in kept["scopes"]:
                 action, max_days = kept["scopes"][scope]
                 return f" with the action {action!r} and max_shift_days={max_days!r}"
-            return " under another quasi_scope" if kept["scopes"] else ""
+            return " under another quasi_scope or key" if kept["scopes"] else ""
         except (OSError, ValueError, TypeError, KeyError):  # damaged: no matter here
             return ""
 

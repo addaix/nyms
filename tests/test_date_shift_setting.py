@@ -302,29 +302,32 @@ def test_one_object_that_goes_on_in_another_scope_keeps_its_setting(project):
 
 @pytest.fixture
 def full_disk(monkeypatch):
-    """No setting can be written; a fingerprint of the key can."""
+    """``full_disk(name)``: the file of that name cannot be written, others can."""
     from dol import atomic
 
     write = atomic.atomic_write
 
-    def fails(path, *args, **kwargs):
-        if str(path).endswith("date-shift.setting.json"):
-            raise OSError(28, "No space left on device")
-        return write(path, *args, **kwargs)
+    def fill(name):
+        def fails(path, *args, **kwargs):
+            if str(path).endswith(name):
+                raise OSError(28, "No space left on device")
+            return write(path, *args, **kwargs)
 
-    with monkeypatch.context() as m:
-        m.setattr(atomic, "atomic_write", fails)
-        yield m
+        monkeypatch.setattr(atomic, "atomic_write", fails)
+
+    fill.free = lambda: monkeypatch.setattr(atomic, "atomic_write", write)
+    return fill
 
 
 def test_a_first_move_that_cannot_be_kept_leaves_nothing(project, full_disk):
     p = project()
+    full_disk("date-shift.setting.json")
     with pytest.raises(
         DeidentificationError, match="date-shift.setting.json.*No space"
     ):
         p.pseudonymise(TEXT)
     assert project.check() is None and project.setting() is None
-    full_disk.undo()
+    full_disk.free()
     out = p.pseudonymise(TEXT).text
     assert project.check() is not None
     with pytest.raises(DeidentificationError, match="max_shift_days"):
@@ -333,6 +336,7 @@ def test_a_first_move_that_cannot_be_kept_leaves_nothing(project, full_disk):
 
 def test_a_project_of_an_earlier_version_that_cannot_be_written(old_project, full_disk):
     project, out = old_project
+    full_disk("date-shift.setting.json")
     with pytest.raises(DeidentificationError, match="date-shift.setting.json"):
         project(WEEKS).pseudonymise(TEXT)
     assert project.check() is not None  # it was there before
@@ -349,3 +353,81 @@ def test_an_unreadable_fingerprint_is_told_as_itself(project):
         with pytest.raises(DeidentificationError, match="date-shift.check") as e:
             use()
         assert "setting.json" not in str(e.value)
+
+
+def test_a_first_move_whose_fingerprint_cannot_be_written_is_made_later(
+    project, full_disk
+):
+    full_disk("date-shift.check")
+    with pytest.raises(DeidentificationError, match="date-shift.check.*No space"):
+        project().pseudonymise(TEXT)
+    full_disk.free()
+    out = project().pseudonymise(TEXT).text
+    assert project.check() is not None
+    with pytest.raises(DeidentificationError, match="another key"):
+        project(key=b"q" * 32).reidentify(out)
+    with pytest.raises(
+        DeidentificationError, match="max_shift_days"
+    ):  # none moved before
+        project(WEEKS).reidentify(out)
+
+
+def test_no_fingerprint_is_seen_before_its_setting(project, monkeypatch):
+    """One that read the fingerprint alone would keep trusting it, whatever came next."""
+    from dol import atomic
+
+    write, order = atomic.atomic_write, []
+
+    def seen(path, *args, **kwargs):
+        order.append((str(path).rsplit("-", 1)[-1], project.check() is not None))
+        return write(path, *args, **kwargs)
+
+    monkeypatch.setattr(atomic, "atomic_write", seen)
+    project().pseudonymise(TEXT)
+    dates = [o for o in order if o[0].startswith("shift")]
+    assert dates == [("shift.setting.json", False), ("shift.check", False)]
+
+
+def test_a_fingerprint_that_cannot_be_opened_is_told_as_itself(project, monkeypatch):
+    from pathlib import Path
+
+    out = project().pseudonymise(TEXT).text
+    read = Path.read_text
+
+    def refuses(path, *args, **kwargs):
+        if path.name == "date-shift.check":
+            raise PermissionError(13, "Permission denied")
+        return read(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", refuses)
+    with pytest.raises(DeidentificationError, match="date-shift.check.*fingerprint"):
+        project().reidentify(out)
+
+
+def test_a_warning_points_at_the_line_that_asked(old_project):
+    project, out = old_project
+    project(DAYS).pseudonymise(TEXT)
+    for policy, scope in ((Policy.default(), None), (WEEKS, None), (DAYS, "b")):
+        kwargs = {} if scope is None else {"quasi_scope": scope}
+        with warnings.catch_warnings(record=True) as said:
+            warnings.simplefilter("always")
+            project(policy, **kwargs).reidentify(out)
+        assert [w.filename for w in said] == [__file__] * len(said)
+        assert len(said) == (
+            scope is None
+        )  # moved before the file was made: not known where
+
+
+@pytest.mark.parametrize("damaged", ["[]", '{"scopes": 3}', '{"scopes": {}}', "null"])
+def test_any_damaged_setting_stops_no_policy_that_moves_no_date(project, damaged):
+    out = project().pseudonymise(TEXT).text
+    project.setting().write_text(damaged, "utf-8")
+    with pytest.warns(DateSettingWarning):
+        assert project(Policy.default()).reidentify(out).text == out
+
+
+def test_the_warning_about_another_scope_points_there_too(project):
+    out = project(quasi_scope="a").pseudonymise(TEXT).text
+    with pytest.warns(DateSettingWarning, match="quasi_scope and key") as said:
+        project(quasi_scope="b").reidentify(out)
+    assert [w.filename for w in said] == [__file__]
