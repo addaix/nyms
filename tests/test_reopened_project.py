@@ -590,3 +590,16 @@ def test_what_is_damaged_counts_as_a_clash(tmp_path, monkeypatch, damage, which)
     found.write_text(damage, "utf-8")
     out = _open(tmp_path).pseudonymise("Holm kom.").text
     assert _open(tmp_path).reidentify(out).text == "Mette Holm kom."
+
+
+def test_a_surname_alone_twice_is_still_one_that_stood_alone(tmp_path):
+    """So a text the project does not know of gets no short form, once the entry is gone."""
+    p = _open(tmp_path)
+    p.pseudonymise(KNOWN)
+    before = set(_entries(tmp_path))
+    out = [p.pseudonymise("Holm ringede.").text for _ in range(2)][0]
+    (entry,) = set(_entries(tmp_path)) - before
+    assert json.loads(entry.read_text("utf-8"))["alone"]
+    assert p.reidentify(out).text == "Holm ringede."
+    entry.rename(tmp_path / "gone.json")
+    assert p.reidentify(out).text == "Mette Holm ringede."
