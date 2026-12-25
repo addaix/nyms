@@ -56,7 +56,7 @@ def test_a_district_letter_goes_with_its_town():
 
 @pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
 @pytest.mark.parametrize("eol", ["\n", "\r\n"])
-@pytest.mark.parametrize("between", ["Mette Holm", "Lars Vexholt", "Navn", "Kontor", "Kære Mette"])
+@pytest.mark.parametrize("between", ["Mette Holm", "Lars Vexholt", "Navn", "Kontor", "Kære Mette", "Quill"])
 @pytest.mark.parametrize("post", [", 4300", "\n4300", ", 4300 Holbæk", "\n4300 Holbæk", " 4300"])
 def test_a_line_between_two_addresses(policy, eol, between, post):
     text = f"Vestergade 5{post}\n{between}\nSkovvej 8{post}\n".replace("\n", eol)
@@ -103,6 +103,17 @@ def test_a_phone_in_two_halves_below_a_name_is_no_address(policy, name):
     result = p.pseudonymise(text)
     assert surname not in result.text and "9946" not in result.text, result.text
     assert p.reidentify(result.text).text == text
+
+
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+@pytest.mark.parametrize("name", ["Quill", "Navn", "Butik"])
+@pytest.mark.parametrize("street", ["Skovvej 8", "Holm 8", "Lindholm 184b"])
+def test_a_long_town_takes_no_address_from_the_list(policy, name, street):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=getattr(Policy, policy)())
+    text = f"Mette Holm\n{street}\n4493 Vexby\n{name}\nVestergade 5\n7833 Aarhus C\nLars Vexholt"
+    hidden = p.pseudonymise(text).text
+    assert not re.search(r"\d|Vexby|gade", re.sub(r"\[[A-Z_]+_\d+\]", "", hidden)), hidden
+    assert p.reidentify(hidden).text == text
 
 
 @pytest.mark.parametrize("number", ["2024", "5000 kr."])

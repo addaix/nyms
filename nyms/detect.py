@@ -1001,9 +1001,13 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
         if not post:
             return s
         at = s.start + post.end()
-        if s.entity_type == "POSTCODE_CITY" and street_at(at):  # the next address
-            kept = s.text[: post.end()].rstrip()
-            return replace(s, end=s.start + len(kept), text=kept, value=None)
+        if s.entity_type == "POSTCODE_CITY":  # up to the line the next address opens
+            stop = post.end()
+            while stop:
+                if street_at(s.start + stop):
+                    kept = s.text[:stop].rstrip()
+                    return replace(s, end=s.start + len(kept), text=kept, value=None)
+                stop = s.text.find("\n", stop) + 1
         below = [
             o.start
             for o in better(at, s.end)
