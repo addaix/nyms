@@ -1048,6 +1048,7 @@ class Pseudonymiser:
         *,
         line_end: str = "\n",
         as_found: bool = False,
+        alone: bool = False,
     ) -> dict[str, list[str]]:
         """``{surrogate: [form, ...]}``: how each occurrence of a value was written
         (:meth:`_spelled`), for a surrogate whose occurrences were not all written as its
@@ -1056,7 +1057,8 @@ class Pseudonymiser:
         alone) gets that name if the text has the value itself too: else the same output may
         be another text's, with the name in full, and it gets the original. (Of two texts
         that differ only in that, the later one's forms are used once the first is no longer
-        kept.) With *as_found* each gets its own text. :meth:`reidentify` uses them only when
+        kept.) With *alone* it gets that name there too: for a project that keeps the forms
+        of its texts, and so sees when another gave the same output (nyms#194). With *as_found* each gets its own text. :meth:`reidentify` uses them only when
         the surrogate occurs as many times as it has forms, so each lines up with its own.
         A form is written with *line_end* where the value had a line break."""
         found: dict[str, list[tuple[str, bool]]] = {}
@@ -1065,7 +1067,7 @@ class Pseudonymiser:
         forms = {
             sur: [form.replace("\n", line_end) for form, _ in fs]
             for sur, fs in found.items()
-            if as_found or any(in_full for _, in_full in fs)
+            if as_found or alone or any(in_full for _, in_full in fs)
         }
 
         def may_change(sur: str) -> bool:
@@ -1095,7 +1097,10 @@ class Pseudonymiser:
             return
         # the output shows its line ends itself, unless every one was inside a value
         line_end = "\r\n" if crlf and "\n" not in out else "\n"
-        forms = self._surface_forms(spelled, line_end=line_end)
+        in_project = self._kept_forms is not None and out.strip() not in {
+            sur for sur, _, _ in spelled
+        }
+        forms = self._surface_forms(spelled, line_end=line_end, alone=in_project)
         records = {sur: self.mapping.record(sur) for sur, _, _ in spelled}
         if None in records.values():  # another process removed it since
             return
@@ -1111,7 +1116,7 @@ class Pseudonymiser:
 
         forms = with_those_of(self._forms_in(self._forms.pop(key, None)))
         # a token alone is any text's, a model's answer or a cell of a column: not the project's
-        if self._kept_forms is not None and out.strip() not in of:
+        if in_project:
             try:
                 with (
                     self.mapping._lock
@@ -1133,6 +1138,9 @@ class Pseudonymiser:
                     "a project opened again gives it the stored originals",
                     stacklevel=3,
                 )
+                # nor would a clash with another text be seen
+                full = self._surface_forms(spelled, line_end=line_end)
+                forms = {sur: fs for sur, fs in forms.items() if sur in full}
         # (re)inserted last, so eviction drops the oldest
         self._forms[key] = {"forms": forms, "of": of}
         while len(self._forms) > FORMS_KEPT:

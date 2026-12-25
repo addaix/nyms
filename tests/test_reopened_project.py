@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from nyms import Pseudonymiser
+from nyms import Policy, Pseudonymiser
 
 TEXT = "Mette Holm kom. Holm ringede.\nMette\nHolm og Holms bil.\n"
 OUT = "[PERSON_1] kom. [PERSON_1] ringede.\n[PERSON_1] og [PERSON_1]s bil.\n"
@@ -402,3 +402,44 @@ def test_a_forms_store_of_your_own_is_not_silently_plain(tmp_path):
     pytest.importorskip("cryptography")
     with pytest.raises(ValueError, match="forms_store"):
         Pseudonymiser("p", rootdir=tmp_path, encrypt=True, forms_store={}, key=b"k" * 32)
+
+
+KNOWN = "Mette Holm skrev til Jonas Bach."
+
+
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+@pytest.mark.parametrize(
+    "text",
+    ["Holm ringede. Bach svarede.", "Hr. Holms brev.\nBACH svarede.", "Kære Mette, hils Jonas."],
+)
+def test_a_text_with_a_surname_alone_comes_back_as_it_was(tmp_path, policy, text):
+    policy = getattr(Policy, policy)()
+    _open(tmp_path, policy=policy).pseudonymise(KNOWN)
+    p = _open(tmp_path, policy=policy)
+    out = p.pseudonymise(text).text
+    assert p.reidentify(out).text == text
+    assert _open(tmp_path, policy=policy).reidentify(out).text == text
+
+
+@pytest.mark.parametrize("texts", [("Mette Holm kom.", "Holm kom."), ("Holm kom.", "Mette Holm kom.")])
+def test_two_texts_with_one_output_both_get_the_stored_original(tmp_path, texts):
+    _open(tmp_path).pseudonymise(KNOWN)
+    first, second = (_open(tmp_path).pseudonymise(t).text for t in texts)
+    assert first == second
+    assert _open(tmp_path).reidentify(first).text == "Mette Holm kom."
+
+
+def test_an_answer_with_a_surname_that_stood_alone_gets_the_full_name(tmp_path):
+    p = _open(tmp_path)
+    p.pseudonymise(KNOWN)
+    out = p.pseudonymise("Holm ringede.").text
+    assert p.reidentify("Svar: " + out).text == "Svar: Mette Holm ringede."
+
+
+def test_a_batch_of_texts_with_surnames_alone(project):
+    from nyms.text import pseudonymise_texts, reidentify_text
+
+    texts = [KNOWN, "Holm ringede.", "Bach svarede Holm."]
+    outs = pseudonymise_texts(texts, project="b")
+    project()
+    assert [reidentify_text(o, project="b") for o in outs] == texts
