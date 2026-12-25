@@ -15,16 +15,9 @@ import sys
 from pathlib import Path
 
 from nyms.core import Pseudonymiser
-from nyms.policy import Policy
+from nyms.policy import POLICIES, Policy
+from nyms.settings import STRATEGIES
 from nyms.surrogates import Aliases, readable as _readable
-
-POLICIES = {
-    "default": Policy.default,
-    "identifiers": Policy.identifiers,
-    "narrative": Policy.narrative,
-    "strict": Policy.strict,
-}
-STRATEGIES = ("counter", "keyed-hash", "keyed-words", "random-words")
 
 
 def _read(text: str, path: str) -> str:
