@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c4d1762f"></script>
+    <script src="../../_static/documentation_options.js?v=60a9f236"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.94" />
+  <meta name="docsearch:version" content="0.0.95" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1191,6 +1191,7 @@ window.runMermaid = runMermaid;</script>
         <span class="c1"># Stage 2: detectors that run on the pseudonymised text (the model pass seam), in two</span>
         <span class="c1"># passes like stage 1, so a value the model reported once is replaced everywhere.</span>
         <span class="n">post_replacements</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Span</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">moved_at</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">post_detectors</span><span class="p">:</span>
             <span class="c1"># a span that runs over a token of stage 1 keeps only what is outside it, so no</span>
             <span class="c1"># token is ever stored as part of a value (it would not come back)</span>
@@ -1312,8 +1313,10 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">post_kept</span>
                 <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">detector</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"known_values"</span><span class="p">,</span> <span class="s2">"surrogates"</span><span class="p">,</span> <span class="o">*</span><span class="n">container_names</span><span class="p">)</span>
             <span class="p">]</span>
+        <span class="n">on_moved</span> <span class="o">=</span> <span class="n">_meeting</span><span class="p">([</span><span class="n">Span</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="s2">"DATE"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">moved_at</span><span class="p">],</span> <span class="n">Span</span><span class="o">.</span><span class="n">overlaps</span><span class="p">)</span>
         <span class="n">forms</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_surface_forms</span><span class="p">(</span>
             <span class="p">[</span><span class="o">*</span><span class="n">_placed</span><span class="p">(</span><span class="n">replacements</span><span class="p">,</span> <span class="n">transformed</span><span class="p">),</span> <span class="o">*</span><span class="n">post_replacements</span><span class="p">],</span>
+            <span class="n">moved</span><span class="o">=</span><span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">post_replacements</span> <span class="k">if</span> <span class="n">on_moved</span><span class="p">(</span><span class="n">s</span><span class="p">)],</span>
             <span class="c1"># the output shows its line ends itself, unless every one was inside a value</span>
             <span class="n">line_end</span><span class="o">=</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span> <span class="k">if</span> <span class="n">crlf</span> <span class="ow">and</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">out</span> <span class="k">else</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span>
         <span class="p">)</span>
@@ -1668,18 +1671,22 @@ window.runMermaid = runMermaid;</script>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">replacements</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">Span</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
         <span class="o">*</span><span class="p">,</span>
+        <span class="n">moved</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Span</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
         <span class="n">line_end</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span>
         <span class="n">as_found</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
 <span class="w">        </span><span class="sd">"""``{surrogate: [form, ...]}``: how each occurrence of a value was written, in</span>
 <span class="sd">        order, for a surrogate whose occurrences were not all written as its stored original</span>
 <span class="sd">        (``Mette Holm`` once, ``Mette\nHolm`` later: one value, one surrogate). An occurrence</span>
-<span class="sd">        that stands for the value under another name (a surname alone) gets the original,</span>
-<span class="sd">        or with *as_found* that name,</span>
-<span class="sd">        a genitive its form without the suffix. :meth:`reidentify` uses them only when the</span>
-<span class="sd">        surrogate occurs as many times as it has forms, so each lines up with its own.</span>
+<span class="sd">        that stands for the value under another name (a surname alone) gets that name if the</span>
+<span class="sd">        text has the value itself too: else the same output may be another text's, with the</span>
+<span class="sd">        name in full, and it gets the original. (Of two texts that differ only in that, the</span>
+<span class="sd">        later one's forms are used once the first is out of memory.) A genitive gets its form without the suffix.</span>
+<span class="sd">        One of *moved* holds a moved date or amount, not what the text had: it gets the</span>
+<span class="sd">        original. With *as_found* each gets its own text. :meth:`reidentify` uses them only when the surrogate occurs as many times as it has forms, so each lines up with its own.</span>
 <span class="sd">        A form is written with *line_end* where the value had a line break."""</span>
-        <span class="n">forms</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">changed</span> <span class="o">=</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">moved</span><span class="p">}</span>
         <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">replacements</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">start</span><span class="p">):</span>
             <span class="n">sur</span><span class="p">,</span> <span class="n">suffix</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_surrogate_for</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
             <span class="n">rec</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">sur</span><span class="p">)</span>
@@ -1690,9 +1697,14 @@ window.runMermaid = runMermaid;</script>
                 <span class="k">if</span> <span class="n">suffix</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">s</span><span class="o">.</span><span class="n">value</span>
                 <span class="k">else</span> <span class="n">s</span><span class="o">.</span><span class="n">text</span>
             <span class="p">)</span>
-            <span class="n">same</span> <span class="o">=</span> <span class="n">normalise</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">surface</span><span class="p">)</span> <span class="o">==</span> <span class="n">rec</span><span class="o">.</span><span class="n">normalised</span>
-            <span class="n">form</span> <span class="o">=</span> <span class="n">surface</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">same</span> <span class="ow">or</span> <span class="n">as_found</span> <span class="k">else</span> <span class="n">rec</span><span class="o">.</span><span class="n">original</span>
-            <span class="n">forms</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">sur</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">form</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">line_end</span><span class="p">))</span>
+            <span class="n">in_full</span> <span class="o">=</span> <span class="n">normalise</span><span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">entity_type</span><span class="p">,</span> <span class="n">surface</span><span class="p">)</span> <span class="o">==</span> <span class="n">rec</span><span class="o">.</span><span class="n">normalised</span>
+            <span class="n">form</span> <span class="o">=</span> <span class="n">rec</span><span class="o">.</span><span class="n">original</span> <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="ow">in</span> <span class="n">changed</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">in_full</span> <span class="k">else</span> <span class="n">surface</span>
+            <span class="n">found</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">sur</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">form</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">in_full</span><span class="p">))</span>
+        <span class="n">forms</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">sur</span><span class="p">:</span> <span class="p">[</span><span class="n">form</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">line_end</span><span class="p">)</span> <span class="k">for</span> <span class="n">form</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">fs</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">sur</span><span class="p">,</span> <span class="n">fs</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">as_found</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">in_full</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">in_full</span> <span class="ow">in</span> <span class="n">fs</span><span class="p">)</span>
+        <span class="p">}</span>
         <span class="k">return</span> <span class="p">{</span>
             <span class="n">sur</span><span class="p">:</span> <span class="n">fs</span>
             <span class="k">for</span> <span class="n">sur</span><span class="p">,</span> <span class="n">fs</span> <span class="ow">in</span> <span class="n">forms</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
@@ -1706,7 +1718,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        surrogates where that is not simply the stored original (:meth:`_surface_forms`), a</span>
 <span class="sd">        surname alone as itself; a line end is ``\\n``."""</span>
         <span class="n">placed</span> <span class="o">=</span> <span class="n">_placed</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">replacements</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">transformed</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_surface_forms</span><span class="p">([</span><span class="o">*</span><span class="n">placed</span><span class="p">,</span> <span class="o">*</span><span class="n">result</span><span class="o">.</span><span class="n">post_replacements</span><span class="p">],</span> <span class="n">as_found</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_surface_forms</span><span class="p">(</span>
+            <span class="p">[</span><span class="o">*</span><span class="n">placed</span><span class="p">,</span> <span class="o">*</span><span class="n">result</span><span class="o">.</span><span class="n">post_replacements</span><span class="p">],</span> <span class="n">as_found</span><span class="o">=</span><span class="kc">True</span>
+        <span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Pseudonymiser.as_of">
@@ -2165,8 +2179,15 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        surrogate among those in *text* that stand exactly as they were issued, from 0:</span>
 <span class="sd">        ``{number: (surrogate, how it was written)}``; one that names another surrogate</span>
 <span class="sd">        than stands there is ignored."""</span>
-        <span class="c1"># a value written over two lines comes back with the line ends of the text it goes into</span>
+        <span class="c1"># read with the line ends it was pseudonymised with, given back with its own: a date</span>
+        <span class="c1"># or a value over two lines is the same one in both</span>
         <span class="n">crlf</span> <span class="o">=</span> <span class="n">uses_crlf</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">crlf</span><span class="p">:</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">with_its_line_ends</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">crlf</span> <span class="k">else</span> <span class="n">text</span>
+
         <span class="n">own</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forms</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_digest</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)),</span> <span class="p">{})</span>
         <span class="c1"># dates first: the ones in the model's text are all moved ones (or computed from</span>
         <span class="c1"># them); a date a surrogate stands for comes back below, as it was, and stays put</span>
@@ -2175,7 +2196,7 @@ window.runMermaid = runMermaid;</script>
         <span class="n">records</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">records</span><span class="p">())</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">records</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">Reidentified</span><span class="p">(</span>
-                <span class="n">text</span><span class="p">,</span>
+                <span class="n">with_its_line_ends</span><span class="p">(</span><span class="n">text</span><span class="p">),</span>
                 <span class="mi">0</span><span class="p">,</span>
                 <span class="n">_leftover_tokens</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">token_re</span><span class="p">),</span>
                 <span class="p">[],</span>
@@ -2230,8 +2251,6 @@ window.runMermaid = runMermaid;</script>
                     <span class="n">ambiguous</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span>
                     <span class="k">return</span> <span class="n">hit</span>
                 <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
-                <span class="k">if</span> <span class="n">crlf</span><span class="p">:</span>
-                    <span class="n">original</span> <span class="o">=</span> <span class="n">original</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">)</span>
                 <span class="k">return</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="k">if</span> <span class="n">titled</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="n">original</span>
             <span class="n">loose</span> <span class="o">=</span> <span class="n">hit</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"["</span><span class="p">,</span> <span class="s2">"#"</span><span class="p">))</span>
             <span class="n">original</span> <span class="o">=</span> <span class="n">exact</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">loose</span> <span class="k">else</span> <span class="n">by_canon</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">canon</span><span class="p">(</span><span class="n">hit</span><span class="p">))</span>
@@ -2246,9 +2265,9 @@ window.runMermaid = runMermaid;</script>
             <span class="n">original</span> <span class="o">=</span> <span class="n">as_written</span><span class="p">(</span><span class="n">surrogate_of</span><span class="p">(</span><span class="n">m</span><span class="p">),</span> <span class="n">original</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">hit</span> <span class="ow">in</span> <span class="n">exact</span> <span class="ow">and</span> <span class="n">written</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="p">(</span><span class="s2">""</span><span class="p">,))[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">hit</span><span class="p">:</span>
                 <span class="n">original</span> <span class="o">=</span> <span class="n">written</span><span class="p">[</span><span class="n">number</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span>
-            <span class="k">return</span> <span class="n">original</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">if</span> <span class="n">crlf</span> <span class="k">else</span> <span class="n">original</span>
+            <span class="k">return</span> <span class="n">original</span>
 
-        <span class="n">restored</span> <span class="o">=</span> <span class="n">pattern</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">sub</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+        <span class="n">restored</span> <span class="o">=</span> <span class="n">with_its_line_ends</span><span class="p">(</span><span class="n">pattern</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">sub</span><span class="p">,</span> <span class="n">text</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">Reidentified</span><span class="p">(</span>
             <span class="n">restored</span><span class="p">,</span>
             <span class="n">count</span><span class="p">,</span>
@@ -2907,6 +2926,9 @@ window.runMermaid = runMermaid;</script>
     <span class="k">return</span> <span class="kc">None</span>
 
 
+<span class="n">_WORD_END_OR_GENITIVE</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?=[sS]?(?![\w]))"</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_tolerant_pattern</span><span class="p">(</span>
     <span class="n">surrogates</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">parts</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">:</span>
@@ -2916,7 +2938,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    any case, a genitive allowed after the closing bracket, and a word boundary required when</span>
 <span class="sd">    the bracket is missing so ``PERSON_1`` never matches inside ``PERSON_11``. Unbracketed</span>
 <span class="sd">    surrogates (``Alder Brook``, a user alias) match exactly, case included, at word</span>
-<span class="sd">    boundaries, so ordinary prose that happens to contain the words is left alone.</span>
+<span class="sd">    boundaries, so ordinary prose that happens to contain the words is left alone. A</span>
+<span class="sd">    genitive "s" may follow a token without its bracket (``PERSON_1s``) and a surrogate of</span>
+<span class="sd">    several words (``Alder Brooks`` from "Mette Holms"); it stays in the text.</span>
 
 <span class="sd">    With ``parts`` (see :func:`_name_part_index`), a single word of a person surrogate also</span>
 <span class="sd">    matches, after a title (``Mr Zodiac``, group ``titled``) or alone (group ``alone``),</span>
@@ -2934,14 +2958,16 @@ window.runMermaid = runMermaid;</script>
             <span class="n">pieces</span> <span class="o">=</span> <span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">canon</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"_"</span><span class="p">)]</span>
             <span class="n">loose</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[\s_\-]*"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pieces</span><span class="p">)</span>
             <span class="n">glued</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?!#+</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="si">}</span><span class="s2">)#</span><span class="se">{{</span><span class="s2">1,3</span><span class="se">}}</span><span class="s2">\s*(?i:</span><span class="si">{</span><span class="n">loose</span><span class="si">}</span><span class="s2">)#</span><span class="se">{{</span><span class="s2">0,2</span><span class="se">}}</span><span class="s2">"</span><span class="p">)</span>
-            <span class="n">worded</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?i:</span><span class="si">{</span><span class="n">loose</span><span class="si">}</span><span class="s2">)(?![\w])"</span><span class="p">)</span>
+            <span class="n">worded</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?i:</span><span class="si">{</span><span class="n">loose</span><span class="si">}</span><span class="s2">)</span><span class="si">{</span><span class="n">_WORD_END_OR_GENITIVE</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">s</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"["</span><span class="p">)</span> <span class="ow">and</span> <span class="n">s</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"]"</span><span class="p">):</span>
             <span class="n">pieces</span> <span class="o">=</span> <span class="p">[</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">canon</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"_"</span><span class="p">)]</span>
             <span class="n">loose</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[\s_\-]*"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pieces</span><span class="p">)</span>
             <span class="n">glued</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"\[\s*(?i:</span><span class="si">{</span><span class="n">loose</span><span class="si">}</span><span class="s2">)\s*\]"</span><span class="p">)</span>
-            <span class="n">worded</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?i:</span><span class="si">{</span><span class="n">loose</span><span class="si">}</span><span class="s2">)(?![\w])"</span><span class="p">)</span>
+            <span class="n">worded</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?i:</span><span class="si">{</span><span class="n">loose</span><span class="si">}</span><span class="s2">)</span><span class="si">{</span><span class="n">_WORD_END_OR_GENITIVE</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="n">exact</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"\s+"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">s</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"(?![\w])"</span>
+            <span class="n">words</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+            <span class="n">end</span> <span class="o">=</span> <span class="n">_WORD_END_OR_GENITIVE</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="sa">r</span><span class="s2">"(?![\w])"</span>
+            <span class="n">exact</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"\s+"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">,</span> <span class="n">words</span><span class="p">))</span> <span class="o">+</span> <span class="n">end</span>
             <span class="k">if</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span>
                 <span class="sa">r</span><span class="s2">"\w"</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span>
             <span class="p">):</span>  <span class="c1"># the form drops leading space, so must its group</span>

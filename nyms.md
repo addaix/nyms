@@ -1,4 +1,4 @@
-> built 2026-12-25 00:13 UTC from 59ebb65 (main) · nyms 0.0.94. Details: build_info.json
+> built 2026-12-25 02:48 UTC from 7f9d457 (main) · nyms 0.0.95. Details: build_info.json
 
 # index.html.md
 
@@ -3779,7 +3779,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'her', 'de', 'you', 'du', 'he', 'sit', 'ham', 'sin', 'hun', 'she', 'din'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'her', 'he', 'she', 'hun', 'din', 'du', 'you', 'sin', 'de', 'sit', 'ham'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3793,7 +3793,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'recipient', 'ingen', 'anyone', 'jeg', 'mig', 'members', 'anybody', 'nogen', 'kære', 'they', 'somebody', 'landlord', 'dit', 'department', 'brugeren', 'themselves', 'madam', 'them', 'eller', 'applicants', 'navnet', 'customers', 'medarbejdere', 'and', 'staff', 'en', 'patients', 'users', 'jer', 'ourselves', 'kunder', 'someone', 'visitor', 'navn', 'his', 'ansat', 'afsenderen', 'dem', 'nobody', 'hers', 'kollegaen', 'deres', 'himself', 'member', 'their', 'name', 'me', 'him', 'jeres', 'team', 'clients', 'everyone', 'hende', 'kunden', 'alle', 'yours', 'lederen', 'herself', 'applicant', 'kunderne', 'chefen', 'et', 'administrator', 'client', 'visitors', 'it', 'yourself', 'brugerne', 'yourselves', 'theirs', 'afsender', 'people', 'medarbejder', 'mit', 'user', 'enhver', 'managers', 'os', 'ansatte', 'customer', 'i', 'we', 'whom', 'dig', 'employees', 'bruger', 'us', 'modtager', 'employee', 'who', 'ours', 'hendes', 'colleague', 'a', 'the', 'tenant', 'medarbejderne', 'colleagues', 'admin', 'kollegaer', 'myself', 'support', 'brugere', 'kollega', 'og', 'medarbejderen', 'modtageren', 'its', 'det', 'vores', 'patient', 'your', 'our', 'manager', 'or', 'sir', 'everybody', 'kolleger'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'dit', 'jer', 'kunden', 'navnet', 'colleague', 'somebody', 'applicants', 'or', 'manager', 'team', 'afsender', 'patient', 'managers', 'kære', 'visitors', 'your', 'alle', 'clients', 'kunder', 'tenant', 'yourselves', 'nobody', 'who', 'whom', 'i', 'themselves', 'user', 'client', 'madam', 'medarbejder', 'patients', 'ingen', 'someone', 'brugere', 'jeg', 'navn', 'everyone', 'kollega', 'recipient', 'administrator', 'kollegaen', 'and', 'we', 'it', 'everybody', 'dig', 'os', 'department', 'anyone', 'our', 'support', 'medarbejderen', 'kolleger', 'hers', 'him', 'us', 'medarbejderne', 'people', 'customer', 'applicant', 'his', 'employee', 'bruger', 'eller', 'yours', 'en', 'yourself', 'their', 'customers', 'hendes', 'nogen', 'name', 'admin', 'anybody', 'members', 'ours', 'modtageren', 'the', 'visitor', 'a', 'brugeren', 'users', 'me', 'staff', 'they', 'enhver', 'landlord', 'its', 'hende', 'member', 'sir', 'ourselves', 'mit', 'det', 'employees', 'jeres', 'herself', 'ansatte', 'vores', 'et', 'dem', 'ansat', 'myself', 'afsenderen', 'kunderne', 'theirs', 'chefen', 'mig', 'modtager', 'medarbejdere', 'kollegaer', 'lederen', 'colleagues', 'deres', 'them', 'og', 'brugerne', 'himself'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4717,12 +4717,12 @@ called twice per file.
 
 ### Module Attributes
 
-| [`MANIFEST_VERSION`](_autosummary/nyms.tree.html.md#nyms.tree.MANIFEST_VERSION)   | 2 adds `mapping` ([`mapping_state()`](_autosummary/nyms.tree.html.md#nyms.tree.mapping_state)); a manifest without it (version 1) restores as before, reported as `"not recorded"`; 3 adds a file's `spelling`, where a name was written otherwise than the mapping spells it (`_spelling()`), and `targets` and `written`, the same for the link targets of a Markdown file (`_pseudonymise_links()`); 4 has `spelled` in its place, the same for every value in a text of any kind (`_spelled_in_text()`), and `relinks`, which originals the file was written under   |
-|---------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`Spelling`](_autosummary/nyms.tree.html.md#nyms.tree.Spelling)           | `(offset of the token in the new name, first word of the value, number of words, letter case, separators between them)`                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| [`Parts`](_autosummary/nyms.tree.html.md#nyms.tree.Parts)              | What a token in a link target was before `_pseudonymise_links()` put it there: words of the value (`[first, count, case, gaps, encoding]`: a [`Spelling`](_autosummary/nyms.tree.html.md#nyms.tree.Spelling), then an index of `_ENCODINGS`), each followed by the token the text pass had put in for them, if any (`[..., surrogate]`), and the characters between those.                                                                                                                                                                                          |
-| [`MAX_MANIFEST_BYTES`](_autosummary/nyms.tree.html.md#nyms.tree.MAX_MANIFEST_BYTES) | the largest manifest read on the way back; a larger one is "not recorded"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| [`MAPPING_CHECKS`](_autosummary/nyms.tree.html.md#nyms.tree.MAPPING_CHECKS)     | what [`reidentify_tree()`](_autosummary/nyms.tree.html.md#nyms.tree.reidentify_tree) reports under `mapping`, and the warning for each change                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| [`MANIFEST_VERSION`](_autosummary/nyms.tree.html.md#nyms.tree.MANIFEST_VERSION)   | 2 adds `mapping` ([`mapping_state()`](_autosummary/nyms.tree.html.md#nyms.tree.mapping_state)); a manifest without it (version 1) restores as before, reported as `"not recorded"`; 3 adds a file's `spelling`, where a name was written otherwise than the mapping spells it (`_spelling()`), and `targets` and `written`, the same for the link targets of a Markdown file (`_pseudonymise_links()`); 4 has `spelled` in its place, the same for every value in a text of any kind (`_spelled_in_text()`), and `relinks`, which originals the file was written under.   |
+|---------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`Spelling`](_autosummary/nyms.tree.html.md#nyms.tree.Spelling)           | `(offset of the token in the new name, first word of the value, number of words, letter case, separators between them)`                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [`Parts`](_autosummary/nyms.tree.html.md#nyms.tree.Parts)              | What a token in a link target was before `_pseudonymise_links()` put it there: words of the value (`[first, count, case, gaps, encoding]`: a [`Spelling`](_autosummary/nyms.tree.html.md#nyms.tree.Spelling), then an index of `_ENCODINGS`), each followed by the token the text pass had put in for them, if any (`[..., surrogate]`), and the characters between those.                                                                                                                                                                                           |
+| [`MAX_MANIFEST_BYTES`](_autosummary/nyms.tree.html.md#nyms.tree.MAX_MANIFEST_BYTES) | the largest manifest read on the way back; a larger one is "not recorded"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| [`MAPPING_CHECKS`](_autosummary/nyms.tree.html.md#nyms.tree.MAPPING_CHECKS)     | what [`reidentify_tree()`](_autosummary/nyms.tree.html.md#nyms.tree.reidentify_tree) reports under `mapping`, and the warning for each change                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 ### Functions
 
@@ -4738,7 +4738,8 @@ as before, reported as `"not recorded"`; 3 adds a file’s `spelling`, where a n
 written otherwise than the mapping spells it (`_spelling()`), and `targets` and
 `written`, the same for the link targets of a Markdown file (`_pseudonymise_links()`);
 4 has `spelled` in its place, the same for every value in a text of any kind
-(`_spelled_in_text()`), and `relinks`, which originals the file was written under
+(`_spelled_in_text()`), and `relinks`, which originals the file was written under.
+A file may also have `line_ends` (`"crlf"`), where its text has none left to show them
 
 ### nyms.tree.MAPPING_CHECKS *= mappingproxy({'unchanged': None, 'changed': 'the mapping changed since this folder was written, or it was written in another project: check what came back', 'other key': 'this folder was written under another key of the project: check what came back', 'no key': 'this folder was written under a key or a mapping this project does not have here (or cannot read): check what came back', 'not recorded': None})*
 
@@ -4867,7 +4868,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 00:13 UTC** from commit 59ebb65 on branch main, for **nyms 0.0.94** (from pyproject.toml).
+This documentation was built on **2026-12-25 02:48 UTC** from commit 7f9d457 on branch main, for **nyms 0.0.95** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4876,7 +4877,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 59ebb659aeef5162f3f247d5f53a3e7a45c0c548 |
+| Commit              | 7f9d457a7369805d9c75b2929eac144a4e13dd27 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4887,9 +4888,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51691174938                                                                   |
+| Run          | 51710799716                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 59ebb659aeef5162f3f247d5f53a3e7a45c0c548 (in the history of the built commit) |
+| Event commit | 7f9d457a7369805d9c75b2929eac144a4e13dd27 (in the history of the built commit) |
 
 ## Tools
 
@@ -4914,13 +4915,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.94, the same as the documented version.
+Latest release: 0.0.95, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 59ebb659aeef5162f3f247d5f53a3e7a45c0c548
+git checkout 7f9d457a7369805d9c75b2929eac144a4e13dd27
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=c4d1762f"></script>
+    <script src="../../_static/documentation_options.js?v=60a9f236"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.94" />
+  <meta name="docsearch:version" content="0.0.95" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -778,6 +778,7 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">bisect</span><span class="w"> </span><span class="kn">import</span> <span class="n">bisect_left</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">unicodedata</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
@@ -818,7 +819,8 @@ window.runMermaid = runMermaid;</script>
 <span class="c1">#: written otherwise than the mapping spells it (:func:`_spelling`), and ``targets`` and</span>
 <span class="c1">#: ``written``, the same for the link targets of a Markdown file (:func:`_pseudonymise_links`);</span>
 <span class="c1">#: 4 has ``spelled`` in its place, the same for every value in a text of any kind</span>
-<span class="c1">#: (:func:`_spelled_in_text`), and ``relinks``, which originals the file was written under</span>
+<span class="c1">#: (:func:`_spelled_in_text`), and ``relinks``, which originals the file was written under.</span>
+<span class="c1">#: A file may also have ``line_ends`` (``"crlf"``), where its text has none left to show them</span>
 <span class="n">MANIFEST_VERSION</span> <span class="o">=</span> <span class="mi">4</span>
 <span class="n">_NAME_SEPARATORS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[_\-.+]"</span><span class="p">)</span>
 <span class="c1">#: a date as names and paths write it, which text seldom does: ``20240305`` (a time may follow:</span>
@@ -1196,17 +1198,29 @@ window.runMermaid = runMermaid;</script>
     <span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="n">s</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="s2">"%20"</span><span class="p">),</span>
     <span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="n">quote</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">safe</span><span class="o">=</span><span class="s2">""</span><span class="p">),</span>
     <span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="n">_PERCENT</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">quote</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">safe</span><span class="o">=</span><span class="s2">""</span><span class="p">)),</span>
+    <span class="c1"># an accent apart from its letter, as macOS often writes a file's name</span>
+    <span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="n">quote</span><span class="p">(</span><span class="n">unicodedata</span><span class="o">.</span><span class="n">normalize</span><span class="p">(</span><span class="s2">"NFD"</span><span class="p">,</span> <span class="n">s</span><span class="p">),</span> <span class="n">safe</span><span class="o">=</span><span class="s2">""</span><span class="p">),</span>
+    <span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="n">_PERCENT</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span>
+        <span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">(),</span> <span class="n">quote</span><span class="p">(</span><span class="n">unicodedata</span><span class="o">.</span><span class="n">normalize</span><span class="p">(</span><span class="s2">"NFD"</span><span class="p">,</span> <span class="n">s</span><span class="p">),</span> <span class="n">safe</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
+    <span class="p">),</span>
 <span class="p">)</span>
 <span class="c1">#: in place of a :data:`Spelling`'s words: the whole value, as the mapping has it</span>
 <span class="n">_WHOLE</span> <span class="o">=</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"as is"</span><span class="p">,</span> <span class="p">[])</span>
 
 
+<span class="c1">#: a character and the marks written after it</span>
+<span class="n">_LETTER_AND_MARKS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">".[\u0300-\u036f]*"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_decoded</span><span class="p">(</span><span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""*target* without its percent escapes, and where each character of that starts in</span>
-<span class="sd">    *target* (the end last). Escapes that are not UTF-8 stay as they are.</span>
+<span class="sd">    *target* (the end last). Escapes that are not UTF-8 stay as they are, and an accent</span>
+<span class="sd">    written apart from its letter is read with it.</span>
 
 <span class="sd">    &gt;&gt;&gt; _decoded("J%C3%B8rgen")</span>
 <span class="sd">    ('Jørgen', [0, 1, 7, 8, 9, 10, 11])</span>
+<span class="sd">    &gt;&gt;&gt; _decoded("A%CC%8Ase")</span>
+<span class="sd">    ('Åse', [0, 7, 8, 9])</span>
 <span class="sd">    """</span>
     <span class="n">out</span><span class="p">,</span> <span class="n">starts</span><span class="p">,</span> <span class="n">done</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="p">[],</span> <span class="mi">0</span>
     <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_PERCENT</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">target</span><span class="p">):</span>
@@ -1221,7 +1235,19 @@ window.runMermaid = runMermaid;</script>
             <span class="n">starts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">at</span><span class="p">)</span>
             <span class="n">at</span> <span class="o">+=</span> <span class="mi">3</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span>
         <span class="n">done</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
-    <span class="k">return</span> <span class="n">out</span> <span class="o">+</span> <span class="n">target</span><span class="p">[</span><span class="n">done</span><span class="p">:],</span> <span class="p">[</span><span class="o">*</span><span class="n">starts</span><span class="p">,</span> <span class="o">*</span><span class="nb">range</span><span class="p">(</span><span class="n">done</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">target</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="n">_composed</span><span class="p">(</span><span class="n">out</span> <span class="o">+</span> <span class="n">target</span><span class="p">[</span><span class="n">done</span><span class="p">:],</span> <span class="p">[</span><span class="o">*</span><span class="n">starts</span><span class="p">,</span> <span class="o">*</span><span class="nb">range</span><span class="p">(</span><span class="n">done</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">target</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_composed</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">starts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""*text* in NFC, and *starts* (a place for each of its characters, the end last) for that."""</span>
+    <span class="k">if</span> <span class="n">unicodedata</span><span class="o">.</span><span class="n">is_normalized</span><span class="p">(</span><span class="s2">"NFC"</span><span class="p">,</span> <span class="n">text</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">text</span><span class="p">,</span> <span class="n">starts</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">places</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_LETTER_AND_MARKS</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+        <span class="n">letter</span> <span class="o">=</span> <span class="n">unicodedata</span><span class="o">.</span><span class="n">normalize</span><span class="p">(</span><span class="s2">"NFC"</span><span class="p">,</span> <span class="n">m</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+        <span class="n">out</span> <span class="o">+=</span> <span class="n">letter</span>
+        <span class="n">places</span> <span class="o">+=</span> <span class="p">[</span><span class="n">starts</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()]]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">letter</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span><span class="p">,</span> <span class="p">[</span><span class="o">*</span><span class="n">places</span><span class="p">,</span> <span class="n">starts</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_target_findings</span><span class="p">(</span>
@@ -1257,7 +1283,7 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="c1">#: what may stand between the parts of an undone token</span>
-<span class="n">_BETWEEN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:[ _\-.,+'’@]|%20){0,3}"</span><span class="p">)</span>
+<span class="n">_BETWEEN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:[ _\-.,+'’@]|%(?:20|5[Ff]|2[DdEeCcBb7]|40)){0,3}"</span><span class="p">)</span>
 
 <span class="c1">#: What a token in a link target was before :func:`_pseudonymise_links` put it there: words of</span>
 <span class="c1">#: the value (``[first, count, case, gaps, encoding]``: a :data:`Spelling`, then an index of</span>
@@ -1348,9 +1374,8 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="n">used</span> <span class="o">|=</span> <span class="n">mine</span>
         <span class="k">if</span> <span class="n">token</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">as_written</span><span class="p">:</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">_words</span><span class="p">(</span><span class="n">originals</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">token</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">""</span><span class="p">))</span> <span class="o">&lt;=</span> <span class="n">_words</span><span class="p">(</span><span class="n">original</span><span class="p">):</span>
-                <span class="k">return</span> <span class="kc">None</span>
-            <span class="k">if</span> <span class="n">token</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">originals</span><span class="p">:</span>
+            <span class="c1"># "Nordvang" of a firm, in a token of the person who has that name</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">_words</span><span class="p">(</span><span class="n">spelled</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">_words</span><span class="p">(</span><span class="n">originals</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">token</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">""</span><span class="p">)):</span>
                 <span class="k">return</span> <span class="kc">None</span>
             <span class="n">tokens</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)]</span> <span class="o">=</span> <span class="n">_ENCODINGS</span><span class="p">[</span><span class="n">number</span><span class="p">](</span><span class="n">spelled</span><span class="p">)</span>
             <span class="n">out</span> <span class="o">+=</span> <span class="n">token</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
@@ -1721,6 +1746,8 @@ window.runMermaid = runMermaid;</script>
     <span class="c1">#: how many relinks the mapping had seen when the names and the text were written, and</span>
     <span class="c1">#: when the link targets were (``None``: not said, before version 4)</span>
     <span class="n">relinks</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1">#: the text had CRLF line ends, all of them inside values, so what was written has none</span>
+    <span class="n">crlf</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_relinks</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">manifest</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
@@ -1751,7 +1778,8 @@ window.runMermaid = runMermaid;</script>
         <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">IndexError</span><span class="p">):</span>
             <span class="n">places</span><span class="p">,</span> <span class="n">written</span><span class="p">,</span> <span class="n">spelled</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">{},</span> <span class="p">{}</span>
         <span class="n">sha256</span><span class="p">,</span> <span class="n">relinks</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sha256"</span><span class="p">)),</span> <span class="n">_relinks</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">manifest</span><span class="p">)</span>
-        <span class="n">found</span><span class="p">[</span><span class="n">path</span><span class="p">]</span> <span class="o">=</span> <span class="n">_Recorded</span><span class="p">(</span><span class="n">sha256</span><span class="p">,</span> <span class="n">places</span><span class="p">,</span> <span class="n">spelled</span><span class="p">,</span> <span class="n">written</span><span class="p">,</span> <span class="n">relinks</span><span class="p">)</span>
+        <span class="n">crlf</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"line_ends"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"crlf"</span>
+        <span class="n">found</span><span class="p">[</span><span class="n">path</span><span class="p">]</span> <span class="o">=</span> <span class="n">_Recorded</span><span class="p">(</span><span class="n">sha256</span><span class="p">,</span> <span class="n">places</span><span class="p">,</span> <span class="n">spelled</span><span class="p">,</span> <span class="n">written</span><span class="p">,</span> <span class="n">relinks</span><span class="p">,</span> <span class="n">crlf</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">found</span>
 
 
@@ -1948,14 +1976,22 @@ window.runMermaid = runMermaid;</script>
 
 
 <span class="n">_PARTIAL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\.nyms-partial-[0-9a-f]</span><span class="si">{32}</span><span class="s2">"</span><span class="p">)</span>
+<span class="c1">#: a lock file that is still being taken is this young, in seconds</span>
+<span class="n">_TAKING_A_LOCK</span> <span class="o">=</span> <span class="mi">60</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_clean_partial</span><span class="p">(</span><span class="n">parent</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Remove the partial folders that a killed run left in *parent*: on the way back they</span>
 <span class="sd">    hold originals. One whose run still holds its lock stays, and so does one without a lock</span>
-<span class="sd">    (written before there was one) or one that is not this user's."""</span>
+<span class="sd">    (written before there was one) or one that is not this user's. A lock file that a run</span>
+<span class="sd">    never came to hold goes too."""</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">locks</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">parent</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">".nyms-partial-*.lock"</span><span class="p">))</span>
+        <span class="n">locks</span> <span class="o">+=</span> <span class="p">[</span>
+            <span class="n">new</span>
+            <span class="k">for</span> <span class="n">new</span> <span class="ow">in</span> <span class="n">parent</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">".nyms-partial-*.new"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">new</span><span class="o">.</span><span class="n">lstat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span> <span class="o">&gt;</span> <span class="n">_TAKING_A_LOCK</span>
+        <span class="p">]</span>
     <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
         <span class="k">return</span>
     <span class="k">for</span> <span class="n">lock</span> <span class="ow">in</span> <span class="n">locks</span><span class="p">:</span>
@@ -2099,11 +2135,15 @@ window.runMermaid = runMermaid;</script>
         <span class="n">how</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"spelling"</span><span class="p">:</span> <span class="n">spelling</span><span class="p">,</span> <span class="s2">"spelled"</span><span class="p">:</span> <span class="n">_spelled_in_text</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">read</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])}</span>
         <span class="n">planned</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"/"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">names</span><span class="p">),</span> <span class="n">how</span><span class="p">,</span> <span class="n">spans</span><span class="p">))</span>
     <span class="n">written</span><span class="p">,</span> <span class="n">relinks</span> <span class="o">=</span> <span class="p">[],</span> <span class="n">p</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">relinks</span>
-    <span class="k">for</span> <span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">how</span><span class="p">,</span> <span class="n">spans</span><span class="p">),</span> <span class="n">result</span><span class="p">,</span> <span class="n">links</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">planned</span><span class="p">,</span> <span class="n">results</span><span class="p">,</span> <span class="n">read</span><span class="p">):</span>
+    <span class="k">for</span> <span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">how</span><span class="p">,</span> <span class="n">spans</span><span class="p">),</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">text</span><span class="p">),</span> <span class="n">result</span><span class="p">,</span> <span class="n">links</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
+        <span class="n">planned</span><span class="p">,</span> <span class="n">files</span><span class="p">,</span> <span class="n">results</span><span class="p">,</span> <span class="n">read</span>
+    <span class="p">):</span>
         <span class="n">new_text</span><span class="p">,</span> <span class="n">found</span> <span class="o">=</span> <span class="n">_pseudonymise_links</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">links</span><span class="p">)</span>
         <span class="n">spans</span> <span class="o">+=</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">changes</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">changes</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"targets"</span><span class="p">,</span> <span class="p">()))</span>
         <span class="n">now</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">relinks</span>
         <span class="n">found</span><span class="p">[</span><span class="s2">"relinks"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">relinks</span><span class="p">,</span> <span class="n">now</span><span class="p">]</span> <span class="k">if</span> <span class="n">now</span> <span class="k">else</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="n">uses_crlf</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">new_text</span><span class="p">:</span>
+            <span class="n">found</span><span class="p">[</span><span class="s2">"line_ends"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"crlf"</span>
         <span class="n">how</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">{</span><span class="o">**</span><span class="n">how</span><span class="p">,</span> <span class="o">**</span><span class="n">found</span><span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span><span class="p">}</span>
         <span class="n">spans</span> <span class="o">+=</span> <span class="n">_span_count</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
         <span class="n">written</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">target</span><span class="p">,</span> <span class="n">new_text</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">spans</span><span class="p">,</span> <span class="n">how</span><span class="p">))</span>
@@ -2178,6 +2218,8 @@ window.runMermaid = runMermaid;</script>
             <span class="n">result</span> <span class="o">=</span> <span class="n">_reidentify_recorded</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">then</span><span class="p">,</span> <span class="n">linked</span><span class="o">=</span><span class="n">linked</span><span class="p">,</span> <span class="n">recorded</span><span class="o">=</span><span class="n">targets</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">result</span> <span class="o">=</span> <span class="n">then</span><span class="o">.</span><span class="n">reidentify</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">same</span> <span class="ow">and</span> <span class="n">mine</span><span class="o">.</span><span class="n">crlf</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">uses_crlf</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">text</span><span class="p">):</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">))</span>
         <span class="n">restored</span> <span class="o">+=</span> <span class="n">result</span><span class="o">.</span><span class="n">restored</span>
         <span class="n">unmatched</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">unmatched</span><span class="p">)</span>
         <span class="n">planned</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"/"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">names</span><span class="p">),</span> <span class="n">result</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">encode</span><span class="p">()))</span>

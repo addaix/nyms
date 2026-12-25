@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=c4d1762f"></script>
+    <script src="../_static/documentation_options.js?v=60a9f236"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.94" />
+  <meta name="docsearch:version" content="0.0.95" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -472,7 +472,7 @@ called twice per file.</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.tree.MANIFEST_VERSION" title="nyms.tree.MANIFEST_VERSION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MANIFEST_VERSION</span></code></a></p></td>
-<td><p>2 adds <code class="docutils literal notranslate"><span class="pre">mapping</span></code> (<a class="reference internal" href="#nyms.tree.mapping_state" title="nyms.tree.mapping_state"><code class="xref py py-func docutils literal notranslate"><span class="pre">mapping_state()</span></code></a>); a manifest without it (version 1) restores as before, reported as <code class="docutils literal notranslate"><span class="pre">&quot;not</span> <span class="pre">recorded&quot;</span></code>; 3 adds a file's <code class="docutils literal notranslate"><span class="pre">spelling</span></code>, where a name was written otherwise than the mapping spells it (<code class="xref py py-func docutils literal notranslate"><span class="pre">_spelling()</span></code>), and <code class="docutils literal notranslate"><span class="pre">targets</span></code> and <code class="docutils literal notranslate"><span class="pre">written</span></code>, the same for the link targets of a Markdown file (<code class="xref py py-func docutils literal notranslate"><span class="pre">_pseudonymise_links()</span></code>); 4 has <code class="docutils literal notranslate"><span class="pre">spelled</span></code> in its place, the same for every value in a text of any kind (<code class="xref py py-func docutils literal notranslate"><span class="pre">_spelled_in_text()</span></code>), and <code class="docutils literal notranslate"><span class="pre">relinks</span></code>, which originals the file was written under</p></td>
+<td><p>2 adds <code class="docutils literal notranslate"><span class="pre">mapping</span></code> (<a class="reference internal" href="#nyms.tree.mapping_state" title="nyms.tree.mapping_state"><code class="xref py py-func docutils literal notranslate"><span class="pre">mapping_state()</span></code></a>); a manifest without it (version 1) restores as before, reported as <code class="docutils literal notranslate"><span class="pre">&quot;not</span> <span class="pre">recorded&quot;</span></code>; 3 adds a file's <code class="docutils literal notranslate"><span class="pre">spelling</span></code>, where a name was written otherwise than the mapping spells it (<code class="xref py py-func docutils literal notranslate"><span class="pre">_spelling()</span></code>), and <code class="docutils literal notranslate"><span class="pre">targets</span></code> and <code class="docutils literal notranslate"><span class="pre">written</span></code>, the same for the link targets of a Markdown file (<code class="xref py py-func docutils literal notranslate"><span class="pre">_pseudonymise_links()</span></code>); 4 has <code class="docutils literal notranslate"><span class="pre">spelled</span></code> in its place, the same for every value in a text of any kind (<code class="xref py py-func docutils literal notranslate"><span class="pre">_spelled_in_text()</span></code>), and <code class="docutils literal notranslate"><span class="pre">relinks</span></code>, which originals the file was written under.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.tree.Spelling" title="nyms.tree.Spelling"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Spelling</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(offset</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">token</span> <span class="pre">in</span> <span class="pre">the</span> <span class="pre">new</span> <span class="pre">name,</span> <span class="pre">first</span> <span class="pre">word</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">value,</span> <span class="pre">number</span> <span class="pre">of</span> <span class="pre">words,</span> <span class="pre">letter</span> <span class="pre">case,</span> <span class="pre">separators</span> <span class="pre">between</span> <span class="pre">them)</span></code></p></td>
@@ -512,7 +512,8 @@ as before, reported as <code class="docutils literal notranslate"><span class="p
 written otherwise than the mapping spells it (<code class="xref py py-func docutils literal notranslate"><span class="pre">_spelling()</span></code>), and <code class="docutils literal notranslate"><span class="pre">targets</span></code> and
 <code class="docutils literal notranslate"><span class="pre">written</span></code>, the same for the link targets of a Markdown file (<code class="xref py py-func docutils literal notranslate"><span class="pre">_pseudonymise_links()</span></code>);
 4 has <code class="docutils literal notranslate"><span class="pre">spelled</span></code> in its place, the same for every value in a text of any kind
-(<code class="xref py py-func docutils literal notranslate"><span class="pre">_spelled_in_text()</span></code>), and <code class="docutils literal notranslate"><span class="pre">relinks</span></code>, which originals the file was written under</p>
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">_spelled_in_text()</span></code>), and <code class="docutils literal notranslate"><span class="pre">relinks</span></code>, which originals the file was written under.
+A file may also have <code class="docutils literal notranslate"><span class="pre">line_ends</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;crlf&quot;</span></code>), where its text has none left to show them</p>
 </dd></dl>
 
 <dl class="py data">
