@@ -39,6 +39,7 @@ DEFAULTS: dict = {
     "names": [],
 }
 
+#: The token strategies by name: what :func:`make_strategy` makes.
 STRATEGIES = ("counter", "keyed-hash", "keyed-words", "random-words")
 
 

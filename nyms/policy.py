@@ -246,6 +246,7 @@ class Policy:
 
 
 #: The preset policies by name: what a project's settings and the verbs offer.
+#: Add one of your own in place (``POLICIES["mine"] = ...``), so both see it.
 POLICIES = {
     "default": Policy.default,
     "identifiers": Policy.identifiers,

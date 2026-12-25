@@ -31,15 +31,23 @@ def test_each_list_is_written_once(name):
 
 def test_the_settings_do_not_import_the_verbs():
     tree = ast.parse(Path(settings.__file__).read_text("utf-8"))
-    imported = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+    imported = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom):
+            imported |= {n.module, *(f"{n.module}.{a.name}" for a in n.names)}
+        elif isinstance(n, ast.Import):
+            imported |= {a.name for a in n.names}
     assert "nyms.tools" not in imported
 
 
-@pytest.mark.parametrize("name", sorted(policy.POLICIES) if hasattr(policy, "POLICIES") else [])
+@pytest.mark.parametrize("name", ["default", "identifiers", "narrative", "strict"])
 def test_a_preset_is_the_policy_of_that_name(name):
     assert policy.POLICIES[name]().name == name
 
 
-@pytest.mark.parametrize("name", settings.STRATEGIES)
+@pytest.mark.parametrize(
+    "name", ["counter", "keyed-hash", "keyed-words", "random-words"]
+)
 def test_every_strategy_can_be_made(name):
+    assert name in settings.STRATEGIES
     assert settings.make_strategy(name, lambda: b"k" * 32)
