@@ -150,21 +150,23 @@ def test_a_store_that_fails_stops_no_text_and_the_warning_names_none():
     assert p.reidentify(out).text == SHORT
 
 
-@pytest.mark.parametrize("how", ["restored", "removed", "edited"])
+@pytest.mark.parametrize("how", ["removed", "edited", "corrected"])
 def test_forms_of_another_record_are_never_used(tmp_path, how):
-    """The mapping was put back from a backup, a record removed, or changed by hand: the
-    token stands for someone else by now."""
+    """A record was removed (the mapping put back from a backup), or changed by hand, all of
+    it or its original only: the token stands for someone else by now."""
     mapping = tmp_path / "p" / "mapping"
     _open(tmp_path).pseudonymise("Bo Vexholt kom.")
     before = {f.name for f in mapping.iterdir()}
     out = _open(tmp_path).pseudonymise("Mette Holm ringede. Holm gik.").text
     assert out == "[PERSON_2] ringede. [PERSON_2] gik."
     (new,) = [f for f in mapping.iterdir() if f.name not in before]
-    if how == "edited":
+    if how != "removed":
         record = new.read_text("utf-8")
         assert "Mette Holm" in record and "mette holm" in record
         record = record.replace("Mette Holm", "Lars Quorndahl")
-        new.write_text(record.replace("mette holm", "lars quorndahl"), "utf-8")
+        if how == "edited":
+            record = record.replace("mette holm", "lars quorndahl")
+        new.write_text(record, "utf-8")
     else:
         new.unlink()
         _open(tmp_path).pseudonymise("Lars Quorndahl er ny.")
@@ -227,6 +229,102 @@ def test_two_texts_of_a_batch_and_one_alone_with_one_output(project):
     assert reidentify_text(one, project="b") == FULL
 
 
+def test_a_batch_with_a_token_in_a_text(project):
+    from nyms.text import pseudonymise_texts, reidentify_text
+
+    texts = [SHORT, "[PERSON_1] skrev.", SHORT + " Tak."]
+    outs = pseudonymise_texts(texts, project="b")
+    project()
+    back = [reidentify_text(o, project="b") for o in outs]
+    assert back == [SHORT, "Mette Holm skrev.", SHORT + " Tak."]
+
+
+@pytest.mark.parametrize("text", ["Mette\nHolm\n", "METTE HOLM"])
+def test_a_token_alone_is_the_stored_original(project, text):
+    from nyms.text import pseudonymise_text, pseudonymise_texts, reidentify_text
+
+    (cell,) = pseudonymise_texts(["Mette Holm"], project="b", as_type="PERSON")
+    assert pseudonymise_text(text, project="b").strip() == cell
+    project()
+    assert reidentify_text(cell, project="b") == "Mette Holm"
+
+
+def test_a_dry_batch_writes_nothing(project, tmp_path):
+    from nyms.text import pseudonymise_text, pseudonymise_texts
+
+    pseudonymise_text("Mette Holm kom.", project="b")
+    before = {f: f.stat().st_mtime_ns for f in tmp_path.rglob("*") if f.is_file()}
+    pseudonymise_texts([SHORT, FULL + " Tak."], project="b", learn=False)
+    assert {f: f.stat().st_mtime_ns for f in tmp_path.rglob("*") if f.is_file()} == before
+
+
+def test_a_batch_takes_time_in_step_with_its_texts(project):
+    """Each text looks at its own values only, not at those of the whole batch."""
+    p = Pseudonymiser(store={}, key=b"k" * 32)
+    seen = []
+    spelled = p._surface_forms
+    p._surface_forms = lambda values, **kw: seen.append(len(values)) or spelled(values, **kw)
+    texts = [f"{SHORT} {i} gange." for i in range(50)]
+    result = p.pseudonymise("\n~\n".join(texts), parts_at="\n~\n")
+    p.keep_forms_of_parts(result, texts, result.text.split("\n~\n"))
+    assert seen == [2] * 50
+
+
+def test_an_entry_with_no_forms_belongs_to_its_records_too(tmp_path):
+    out = _open(tmp_path).pseudonymise(FULL).text
+    for record in (tmp_path / "p" / "mapping").iterdir():
+        record.unlink()
+    text = "Lars Quorndahl kom. Quorndahl gik."
+    assert _open(tmp_path).pseudonymise(text).text == out
+    assert _open(tmp_path).reidentify(out).text == text
+
+
+def test_a_live_object_uses_no_forms_of_another_record():
+    store = {}
+    p = Pseudonymiser(store=store, key=b"k" * 32)
+    out = p.pseudonymise(SHORT).text
+    (record,) = store.values()
+    store.clear()
+    p.pseudonymise("Lars Quorndahl er ny.")
+    assert record and p.reidentify(out).text == "Lars Quorndahl kom. Lars Quorndahl gik."
+
+
+def test_a_text_that_comes_again_is_new_again(tmp_path):
+    p = _open(tmp_path)
+    p.pseudonymise(SHORT)
+    (first,) = _entries(tmp_path)
+    os.utime(first, ns=(1, 1))
+    p.pseudonymise(SHORT)
+    assert first.stat().st_mtime_ns > 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Lars Vexholts hus er stort.",
+        "Mette Vexholt kom.\r\r\nMette\r\nVexholt gik.\r\r\n",
+    ],
+)
+def test_a_text_comes_back_after_a_later_one(tmp_path, text):
+    out = _open(tmp_path).pseudonymise(text).text
+    _open(tmp_path).pseudonymise("Lars Vexholt gik.")
+    assert _open(tmp_path).reidentify(out).text == text
+
+
+def test_the_file_names_of_an_encrypted_project_say_nothing(tmp_path):
+    pytest.importorskip("cryptography")
+    from hashlib import sha256
+
+    out = _open(tmp_path, encrypt=True).pseudonymise(SHORT).text
+    (entry,) = _entries(tmp_path)
+    assert entry.stem != sha256(out.encode()).hexdigest()
+
+
+def test_the_result_shows_no_forms():
+    result = Pseudonymiser(store={}, key=b"k" * 32).pseudonymise(SHORT)
+    assert result.spelled and "spelled" not in repr(result)
+
+
 def test_a_folder_that_was_open_to_others_is_closed(tmp_path):
     if os.name != "posix":
         pytest.skip("modes are POSIX's")
@@ -258,3 +356,21 @@ def test_a_store_of_your_own_takes_the_forms_beside_it():
     out = Pseudonymiser(**given, forms_store=forms).pseudonymise(TEXT).text
     assert Pseudonymiser(**given, forms_store=forms).reidentify(out).text == TEXT
     assert set(store) == {"[PERSON_1]"}
+
+
+def test_a_live_object_whose_mapping_was_replaced_keeps_the_new_texts_forms():
+    store = {}
+    p = Pseudonymiser(store=store, key=b"k" * 32)
+    out = p.pseudonymise(SHORT).text
+    store.clear()
+    text = "Lars Quorndahl kom. Quorndahl gik."
+    assert p.pseudonymise(text).text == out
+    assert p.reidentify(out).text == text
+
+
+def test_parts_that_do_not_line_up_are_not_noted():
+    p = Pseudonymiser(store={}, key=b"k" * 32)
+    result = p.pseudonymise(f"{SHORT}|{SHORT} Tak.", parts_at="|")
+    first, second = result.text.split("|")
+    p.keep_forms_of_parts(result, [SHORT + " Tak."], [second])
+    assert p.reidentify(second).text == FULL + " Tak."

@@ -264,7 +264,9 @@ def _run_joined(group: Sequence[str], project: str, *, learn: bool, detection):
         p, lock = _pseudonymiser(project, overrides)
         with lock:
             q, overlay = _dry(p)
-            result = q.pseudonymise(BATCH_SEPARATOR.join(group))
+            result = q.pseudonymise(
+                BATCH_SEPARATOR.join(group), parts_at=BATCH_SEPARATOR
+            )
             parts = result.text.split(BATCH_SEPARATOR)
             if len(parts) != len(group):
                 return None
