@@ -22,8 +22,10 @@ class MappingChangedWarning(UserWarning):
 
 
 class DateSettingWarning(UserWarning):
-    """Dates are moved back with another setting than the one on file, in a project where an
-    earlier version moved dates and kept no setting: check the dates that came back."""
+    """The dates of a restored text may be wrong: they were moved back with another setting
+    than the one on file, in a project where an earlier version kept none; or under a
+    ``quasi_scope`` that moved none; or not at all, by a policy that moves no dates in a
+    project that does."""
 
 
 class KeyTextError(ValueError):
