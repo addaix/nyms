@@ -243,3 +243,12 @@ class Policy:
                 "deny": self.deny | {n.casefold().strip() for n in names},
             }
         )
+
+
+#: The preset policies by name: what a project's settings and the verbs offer.
+POLICIES = {
+    "default": Policy.default,
+    "identifiers": Policy.identifiers,
+    "narrative": Policy.narrative,
+    "strict": Policy.strict,
+}

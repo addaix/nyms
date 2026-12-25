@@ -57,7 +57,7 @@ def project_settings(project: str) -> dict:
 def configure(project: str, **changes) -> dict:
     """Change some of a project's settings (``None`` values are ignored); returns them all."""
     from nyms.detection import parse_detection
-    from nyms.tools import POLICIES
+    from nyms.policy import POLICIES
 
     unknown = set(changes) - set(DEFAULTS)
     if unknown:
@@ -115,7 +115,7 @@ def pseudonymiser(project: str = "default", **overrides):
     from nyms.core import Pseudonymiser
     from nyms.detection import detection_detectors
     from nyms.keys import resolve_key
-    from nyms.tools import POLICIES
+    from nyms.policy import POLICIES
 
     store = overrides.pop("store", None)
     rootdir = overrides.pop("rootdir", None)
