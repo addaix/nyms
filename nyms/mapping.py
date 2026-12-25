@@ -40,6 +40,7 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import re
 import threading
 import time
@@ -692,6 +693,18 @@ def local_mapping_store(
         read_retry=DFLT_RETRY,
         strict_key_errors=True,  # a disk or permission error is not a missing record
     )
+    value_encoder, value_decoder = _json_through(codec)
+    return dol.wrap_kvs(
+        files,
+        key_encoder=_safe_id,
+        key_decoder=_surrogate_of_id,
+        value_encoder=value_encoder,
+        value_decoder=value_decoder,
+    )
+
+
+def _json_through(codec):
+    """``(encode, decode)`` between an object and its JSON bytes through *codec*."""
     if codec is None:
         encode, decode = (lambda b: b), (lambda b: b)
     else:
@@ -706,15 +719,76 @@ def local_mapping_store(
                     "or the record is damaged"
                 ) from e
 
-    return dol.wrap_kvs(
-        files,
-        key_encoder=_safe_id,
-        key_decoder=_surrogate_of_id,
-        value_encoder=lambda obj: encode(
-            json.dumps(obj, ensure_ascii=False).encode("utf-8")
-        ),
-        value_decoder=lambda data: json.loads(decode(data).decode("utf-8")),
+    return (
+        lambda obj: encode(json.dumps(obj, ensure_ascii=False).encode("utf-8")),
+        lambda data: json.loads(decode(data).decode("utf-8")),
     )
+
+
+class LocalFormsStore(MutableMapping[str, dict]):
+    """How each text wrote its values (:meth:`nyms.core.Pseudonymiser.reidentify`), by the
+    digest of what it became: a file each in ``written`` beside the project's ``mapping``,
+    with the same permissions and *codec*. Iterates from the oldest to the newest; the folder
+    is made by the first write. Not synced to the disk as a record is: a text whose forms are
+    lost gets the stored originals.
+    """
+
+    def __init__(
+        self, project: str = "default", *, rootdir: str | Path | None = None, codec=None
+    ):
+        self._dir = project_dir(project, rootdir=rootdir) / "written"
+        self._encode, self._decode = _json_through(codec)
+        self._made = False
+
+    def _path(self, digest: str) -> Path:
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise KeyError(digest)
+        return self._dir / f"{digest}.json"
+
+    def __getitem__(self, digest: str) -> dict:
+        try:
+            data = self._path(digest).read_bytes()
+        except FileNotFoundError:
+            raise KeyError(digest) from None
+        return self._decode(data)
+
+    def __setitem__(self, digest: str, forms: dict) -> None:
+        from dol.atomic import atomic_write
+
+        path = self._path(digest)
+        if not self._made or not self._dir.exists():
+            self._dir.mkdir(parents=True, exist_ok=True)
+            try:
+                self._dir.chmod(0o700)
+            except OSError:
+                pass
+            self._made = True
+        atomic_write(path, self._encode(forms), perms=0o600)
+
+    def __delitem__(self, digest: str) -> None:
+        try:
+            self._path(digest).unlink()
+        except FileNotFoundError:
+            raise KeyError(digest) from None
+
+    def _files(self) -> list[os.DirEntry]:
+        try:
+            with os.scandir(self._dir) as entries:
+                return [e for e in entries if e.name.endswith(".json")]
+        except FileNotFoundError:
+            return []
+
+    def __iter__(self) -> Iterator[str]:
+        aged = []
+        for e in self._files():
+            try:
+                aged.append((e.stat().st_mtime_ns, e.name))
+            except FileNotFoundError:  # another process dropped it
+                continue
+        return iter([name.removesuffix(".json") for _, name in sorted(aged)])
+
+    def __len__(self) -> int:
+        return len(self._files())
 
 
 class _Codec(tuple):

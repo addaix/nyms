@@ -18,6 +18,7 @@ post_detectors  none                                                   the model
 policy          :meth:`nyms.policy.Policy.default`                     ``Policy.strict()``, ``identifiers()``, a policy file
 strategy        :class:`nyms.surrogates.Counter` (``[PERSON_1]``)      ``KeyedWords``, ``RandomWords``, ``Aliases``
 store           ``dol`` files under ``~/.local/share/nyms/<project>/mapping``   any ``MutableMapping``; ``encrypt=True`` for Fernet at rest
+forms_store     the same, in ``written`` beside it (memory only with a ``store`` of your own)   any ``MutableMapping``, oldest first
 key             :func:`nyms.keys.resolve_key` (env var, key file)      ``keyring``, ``config2py``, a passphrase
 ==============  =====================================================  ==========================================
 
@@ -58,6 +59,7 @@ import unicodedata
 import warnings
 from collections import Counter as _Counter
 from bisect import bisect_left, bisect_right, insort
+from contextlib import suppress
 from collections.abc import (
     Callable,
     Collection,
@@ -106,8 +108,10 @@ from nyms.addresses import make_has_postcode
 from nyms.keys import private_secret, resolve_key
 from nyms.mapping import (
     MappingStore,
+    Record,
     canon,
     encrypted,
+    LocalFormsStore,
     local_mapping_store,
     normalise,
     file_lock,
@@ -158,8 +162,53 @@ from nyms.taxonomy import SURROGATE_TYPE, is_special_category, tier_of
 FORMS_KEPT = 64
 
 
-def _digest(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+#: How many of them the project keeps on disk, for a process that opens it again.
+FORMS_ON_DISK = 2000
+
+
+def _digest(text: str, *, key: bytes = b"") -> str:
+    """The key of a pseudonymised text's written forms: the line ends after it do not count,
+    since an editor or a shell adds or drops one. With *key*, nobody without it can tell
+    whether a text they hold is among them."""
+    data = text.rstrip("\r\n").encode("utf-8", "surrogatepass")
+    if key:
+        return hmac.new(key, b"nyms written forms\0" + data, "sha256").hexdigest()
+    return hashlib.sha256(data).hexdigest()
+
+
+def _is_entry(found: object) -> bool:
+    """Whether *found* is an entry :meth:`Pseudonymiser._keep_forms` wrote: ``{"forms":
+    {surrogate: [form, ...]}, "of": {surrogate: mark of its record}}``, with a mark for each
+    surrogate of the text."""
+    if not isinstance(found, dict) or found.keys() != {"forms", "of"}:
+        return False
+    forms, of = found["forms"], found["of"]
+    return (
+        isinstance(forms, dict)
+        and isinstance(of, dict)
+        and forms.keys() <= of.keys()
+        and all(isinstance(mark, str) for mark in of.values())
+        and all(
+            isinstance(fs, list) and all(isinstance(f, str) for f in fs)
+            for fs in forms.values()
+        )
+    )
+
+
+def _marks(rec: Record) -> list[str]:
+    """What says that *rec* is the record a text was written with, the newest first: when it
+    was made, and its original, or the genitive of it that the record was first made with. A
+    token issued again for someone else has another, and so has a corrected record."""
+    now = normalise(rec.entity_type, rec.original)
+    had = (
+        was
+        for _, was in sorted(rec.formerly, reverse=True)
+        if normalise(rec.entity_type, was) in {now + ending for ending in _GENITIVES}
+    )
+    return [
+        hashlib.sha256(repr((rec.created, rec.entity_type, o)).encode()).hexdigest()[:16]
+        for o in (rec.original, *had)
+    ]
 
 
 CAVEAT = (
@@ -185,6 +234,11 @@ class Result:
     #: Quasi-identifiers transformed in place (a date shifted or generalised): ``(span, new)``.
     #: Not surrogates, so not in :attr:`mapping`.
     transformed: list[tuple[Span, str]] = field(default_factory=list)
+    #: How each part of the text wrote its values (:meth:`Pseudonymiser._spelled`): one part,
+    #: unless it was given as several. Sensitive.
+    spelled: list[list[tuple[str, str, bool]]] = field(
+        default_factory=list, repr=False, compare=False
+    )
 
     @property
     def mapping(self) -> dict[str, str]:
@@ -234,6 +288,7 @@ class Pseudonymiser:
         address_locales: dict | None = None,
         amount_scale_range: tuple[float, float] = DEFAULT_AMOUNT_SCALE_RANGE,
         mask_keep: Mapping[str, int] | None = None,
+        forms_store: MutableMapping[str, dict] | None = None,
     ):
         self.project = project
         # the scope whose dates share one keyed offset (nyms.quasi): the project by default
@@ -281,9 +336,13 @@ class Pseudonymiser:
             "nobodys": NOBODYS_COMPONENTS - declared,
         }
         #: how each recently pseudonymised text wrote each value, per occurrence, keyed by
-        #: a digest of that output (in memory only; see :meth:`_surface_forms`), so a
-        #: text's own round trip gives it back exactly and no other text borrows its forms
-        self._forms: dict[str, dict[str, list[str]]] = {}
+        #: a digest of that output (see :meth:`_surface_forms`), so a text's own round trip
+        #: gives it back exactly and no other text borrows its forms
+        self._forms: dict[str, dict] = {}
+        #: the same for the project opened again: beside the default store, else the
+        #: caller's *forms_store*, else nowhere
+        self._kept_forms = forms_store
+        self._forms_key = b""
         self.detectors = list(
             default_detectors(names=self.names) if detectors is None else detectors
         )
@@ -324,6 +383,16 @@ class Pseudonymiser:
             )
             codec = encrypted(self.key) if encrypt else None
             store = local_mapping_store(project, rootdir=rootdir, codec=codec)
+            if encrypt and forms_store is not None:
+                raise ValueError(
+                    "encrypt=True covers the default stores only: leave out forms_store=, "
+                    "or encrypt that one yourself and pass a store= of your own too"
+                )
+            if forms_store is None:
+                self._forms_key = self.key if encrypt else b""
+                self._kept_forms = LocalFormsStore(
+                    project, rootdir=rootdir, codec=codec
+                )
             lock = file_lock(project_dir(project, rootdir=rootdir) / ".lock")
             generation = project_dir(project, rootdir=rootdir) / "generation"
             self._state_secret = project_dir(project, rootdir=rootdir) / "state.secret"
@@ -438,7 +507,10 @@ class Pseudonymiser:
         )
         return [part for span in found for part in split_name_above(span, text)]
 
-    def pseudonymise(self, text: str) -> Result:
+    def pseudonymise(self, text: str, *, parts_at: str = "") -> Result:
+        """Replace what the policy wants replaced in *text*. *parts_at*: what stands between
+        the texts it was joined from, when it is several
+        (:meth:`keep_forms_of_parts` takes them from there)."""
         crlf = uses_crlf(
             text
         )  # the output keeps "\r\n" line ends (spans refer to "\n")
@@ -460,6 +532,7 @@ class Pseudonymiser:
         replaced, kept, transformed, unread, replacements, out = self._stage_one(
             text, raw
         )
+        first = out
         # Stage 2: detectors that run on the pseudonymised text (the model pass seam), in two
         # passes like stage 1, so a value the model reported once is replaced everywhere.
         post_replacements: list[tuple[Span, str]] = []
@@ -588,23 +661,15 @@ class Pseudonymiser:
         on_moved = _meeting(
             [Span(a, b, "DATE", "") for a, b, _ in moved_at], Span.overlaps
         )
-        forms = self._surface_forms(
-            [*_placed(replacements, transformed), *post_replacements],
-            moved=[s for s, _ in post_replacements if on_moved(s)],
-            # the output shows its line ends itself, unless every one was inside a value
-            line_end="\r\n" if crlf and "\n" not in out else "\n",
-        )
-        key = _digest(out)
-        prev = self._forms.pop(key, None)
-        if prev is not None and prev != forms:
-            # two texts gave this output: neither's forms, the stored original; when only
-            # their line ends differ, the text's words with plain ones
-            forms = _lf(forms) if _lf(prev) == _lf(forms) else {}
-        # every output gets an entry, even with no forms, so a later text with the same
-        # output is seen to collide; (re)inserted last, so eviction drops the oldest
-        self._forms[key] = forms
-        while len(self._forms) > FORMS_KEPT:
-            del self._forms[next(iter(self._forms))]
+        # where a part ends, in the text the places of all of these refer to
+        ends = [m.start() for m in re.finditer(re.escape(parts_at), first)] if parts_at else []
+        by_part: list[list[tuple[Span, str]]] = [[] for _ in range(len(ends) + 1)]
+        for r in [*_placed(replacements, transformed), *post_replacements]:
+            by_part[bisect_right(ends, r[0].start)].append(r)
+        moved_values = {id(s) for s, _ in post_replacements if on_moved(s)}
+        spelled = [self._spelled(rs, moved=moved_values) for rs in by_part]
+        if not parts_at:
+            self._keep_forms(out, spelled[0], crlf=crlf)
         return Result(
             out.replace("\n", "\r\n") if crlf else out,
             replaced,
@@ -613,6 +678,7 @@ class Pseudonymiser:
             self._report(replaced, kept, post_replacements, transformed),
             post_replacements,
             transformed,
+            spelled,
         )
 
     def _stage_one(self, text: str, raw: list[Span]):
@@ -941,26 +1007,13 @@ class Pseudonymiser:
                 out.append((k, new))
         return out, unread, inner
 
-    def _surface_forms(
-        self,
-        replacements: list[tuple[Span, str]],
-        *,
-        moved: Iterable[Span] = (),
-        line_end: str = "\n",
-        as_found: bool = False,
-    ) -> dict[str, list[str]]:
-        """``{surrogate: [form, ...]}``: how each occurrence of a value was written, in
-        order, for a surrogate whose occurrences were not all written as its stored original
-        (``Mette Holm`` once, ``Mette\nHolm`` later: one value, one surrogate). An occurrence
-        that stands for the value under another name (a surname alone) gets that name if the
-        text has the value itself too: else the same output may be another text's, with the
-        name in full, and it gets the original. (Of two texts that differ only in that, the
-        later one's forms are used once the first is out of memory.) A genitive gets its form without the suffix.
-        One of *moved* holds a moved date or amount, not what the text had: it gets the
-        original. With *as_found* each gets its own text. :meth:`reidentify` uses them only when the surrogate occurs as many times as it has forms, so each lines up with its own.
-        A form is written with *line_end* where the value had a line break."""
-        found: dict[str, list[tuple[str, bool]]] = {}
-        changed = {id(s) for s in moved}
+    def _spelled(
+        self, replacements: list[tuple[Span, str]], *, moved: Collection[int] = ()
+    ) -> list[tuple[str, str, bool]]:
+        """``(surrogate, form, whether that is the value in full)`` for each occurrence of a
+        value, in order. A genitive gets its form without the suffix. A span whose ``id`` is
+        in *moved* holds a moved date or amount, not what the text had: it gets the original."""
+        out = []
         for s, _ in sorted(replacements, key=lambda r: r[0].start):
             sur, suffix = self._surrogate_for(s)
             rec = self.mapping.record(sur)
@@ -972,25 +1025,154 @@ class Pseudonymiser:
                 else s.text
             )
             in_full = normalise(s.entity_type, surface) == rec.normalised
-            form = rec.original if id(s) in changed and not in_full else surface
-            found.setdefault(sur, []).append((form.strip(), in_full))
+            form = rec.original if id(s) in moved and not in_full else surface
+            out.append((sur, form.strip(), in_full))
+        return out
+
+    def _surface_forms(
+        self,
+        spelled: Iterable[tuple[str, str, bool]],
+        *,
+        line_end: str = "\n",
+        as_found: bool = False,
+    ) -> dict[str, list[str]]:
+        """``{surrogate: [form, ...]}``: how each occurrence of a value was written
+        (:meth:`_spelled`), for a surrogate whose occurrences were not all written as its
+        stored original (``Mette Holm`` once, ``Mette\nHolm`` later: one value, one
+        surrogate). An occurrence that stands for the value under another name (a surname
+        alone) gets that name if the text has the value itself too: else the same output may
+        be another text's, with the name in full, and it gets the original. (Of two texts
+        that differ only in that, the later one's forms are used once the first is no longer
+        kept.) With *as_found* each gets its own text. :meth:`reidentify` uses them only when
+        the surrogate occurs as many times as it has forms, so each lines up with its own.
+        A form is written with *line_end* where the value had a line break."""
+        found: dict[str, list[tuple[str, bool]]] = {}
+        for sur, form, in_full in spelled:
+            found.setdefault(sur, []).append((form, in_full))
         forms = {
             sur: [form.replace("\n", line_end) for form, _ in fs]
             for sur, fs in found.items()
             if as_found or any(in_full for _, in_full in fs)
         }
+
+        def may_change(sur: str) -> bool:
+            # "Lars Vexholts" is stored as "Lars Vexholt" once a later text says so
+            rec = None if as_found else self.mapping.record(sur)
+            return (
+                rec is not None
+                and rec.entity_type in ("PERSON", "ORG")
+                and rec.normalised.endswith(_GENITIVES)
+            )
+
         return {
             sur: fs
             for sur, fs in forms.items()
-            if any(f != fs[0] for f in fs) or fs[0] != self.mapping.original(sur)
+            if any(f != fs[0] for f in fs)
+            or fs[0] != self.mapping.original(sur)
+            or may_change(sur)
         }
+
+    def _keep_forms(
+        self, out: str, spelled: list[tuple[str, str, bool]], *, crlf: bool
+    ) -> None:
+        """Note how the text that became *out* wrote its values (*spelled*), here and in the
+        project. An output with a value gets an entry, even with no forms, so a later text
+        with the same output is seen to collide."""
+        if not spelled:
+            return
+        # the output shows its line ends itself, unless every one was inside a value
+        line_end = "\r\n" if crlf and "\n" not in out else "\n"
+        forms = self._surface_forms(spelled, line_end=line_end)
+        records = {sur: self.mapping.record(sur) for sur, _, _ in spelled}
+        if None in records.values():  # another process removed it since
+            return
+        of = {sur: _marks(rec)[0] for sur, rec in records.items()}
+        key = _digest(out, key=self._forms_key)
+
+        def with_those_of(prev: dict[str, list[str]] | None) -> dict[str, list[str]]:
+            if prev is None or prev == forms:
+                return forms
+            # two texts gave this output: neither's forms, the stored original; when only
+            # their line ends differ, the text's words with plain ones
+            return _lf(forms) if _lf(prev) == _lf(forms) else {}
+
+        forms = with_those_of(self._forms_in(self._forms.pop(key, None)))
+        # a token alone is any text's, a model's answer or a cell of a column: not the project's
+        if self._kept_forms is not None and out.strip() not in of:
+            try:
+                with self.mapping._lock:  # no other process between the look and the write
+                    prev = self._forms_kept(key)
+                    forms = with_those_of(prev)
+                    if prev is not None:  # so it is the newest now, in a dict too
+                        with suppress(KeyError):
+                            del self._kept_forms[key]
+                    self._kept_forms[key] = {"forms": forms, "of": of}
+                    if len(self._kept_forms) > FORMS_ON_DISK:
+                        # some at once, since it reads the age of all
+                        for old in list(self._kept_forms)[: 1 + FORMS_ON_DISK // 10]:
+                            with suppress(KeyError):  # another process dropped it
+                                del self._kept_forms[old]  # not pop: it would read it
+            except Exception as e:  # whatever the store raises: the text itself is done
+                warnings.warn(
+                    f"how this text wrote its names could not be kept ({type(e).__name__}): "
+                    "a project opened again gives it the stored originals",
+                    stacklevel=3,
+                )
+        # (re)inserted last, so eviction drops the oldest
+        self._forms[key] = {"forms": forms, "of": of}
+        while len(self._forms) > FORMS_KEPT:
+            del self._forms[next(iter(self._forms))]
+
+    def _forms_in(self, entry: object) -> dict[str, list[str]] | None:
+        """The forms *entry* holds; ``None`` for no entry, a damaged one, or one written when
+        a token of it stood for another record: the mapping was put back or changed since."""
+        if not _is_entry(entry):
+            return None
+        for sur, mark in entry["of"].items():
+            rec = self.mapping.record(sur)
+            if rec is None or mark not in _marks(rec):
+                return None
+        return entry["forms"]
+
+    def _forms_kept(self, key: str) -> dict[str, list[str]] | None:
+        """The project's forms for *key* (:meth:`_forms_in`)."""
+        if self._kept_forms is None:
+            return None
+        try:
+            return self._forms_in(self._kept_forms[key])
+        except Exception:  # none there, or none that can be read: the originals serve
+            return None
+
+    def _forms_of(self, out: str) -> dict[str, list[str]]:
+        """How the text that became *out* wrote its values, when that is known: what this
+        object saw and what the project keeps, and nothing where the two differ (one of them
+        has seen another text with the same output)."""
+        key = _digest(out, key=self._forms_key)
+        seen, kept = self._forms_in(self._forms.get(key)), self._forms_kept(key)
+        if seen is None or kept is None:
+            return seen or kept or {}
+        return seen if seen == kept else {}
+
+    def keep_forms_of_parts(
+        self, result: Result, given: Sequence[str], parts: Sequence[str]
+    ) -> None:
+        """Note how each text of *given* wrote its values, when they were pseudonymised as
+        one (*result*, with ``parts_at``) and became *parts*
+        (:func:`nyms.text.pseudonymise_texts`)."""
+        if not len(result.spelled) == len(given) == len(parts):
+            return  # a separator is gone, or one more was there: nobody's forms for sure
+        for text, part, spelled in zip(given, parts, result.spelled):
+            crlf = uses_crlf(text)
+            out = part.replace("\r\n", "\n") if crlf else part
+            self._keep_forms(out, spelled, crlf=crlf)
 
     def written_forms(self, result: Result) -> dict[str, list[str]]:
         """How each occurrence of a value was written in the text *result* came from, for the
         surrogates where that is not simply the stored original (:meth:`_surface_forms`), a
         surname alone as itself; a line end is ``\\n``."""
         placed = _placed(result.replacements, result.transformed)
-        return self._surface_forms([*placed, *result.post_replacements], as_found=True)
+        spelled = self._spelled([*placed, *result.post_replacements])
+        return self._surface_forms(spelled, as_found=True)
 
     def as_of(self, relinks: int) -> Pseudonymiser:
         """This pseudonymiser with the originals its mapping had when it had seen *relinks*
@@ -1433,7 +1615,7 @@ class Pseudonymiser:
         written: Mapping[int, tuple[str, str]] = MappingProxyType({}),
     ) -> Reidentified:
         """Put the originals back in *text* (a model's answer, or the pseudonymised text
-        itself). When *text* is exactly what this pseudonymiser recently returned (the
+        itself). When *text* is exactly what this project recently returned (the
         document's own round trip), a value it wrote in more than one way (``Mette Holm``,
         then ``Mette\nHolm``) comes back as each occurrence was written; any other text
         gets the stored original. *written* says it for single places, by the number of the
@@ -1449,7 +1631,9 @@ class Pseudonymiser:
         def with_its_line_ends(text: str) -> str:
             return text.replace("\n", "\r\n") if crlf else text
 
-        own = self._forms.get(_digest(text.replace("\r\n", "\n")), {})
+        own = self._forms_of(text)
+        if crlf:  # each "\n" becomes "\r\n" below
+            own = _lf(own)
         # dates first: the ones in the model's text are all moved ones (or computed from
         # them); a date a surrogate stands for comes back below, as it was, and stays put
         text, shifted_back = self._unshift(text)

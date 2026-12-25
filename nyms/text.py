@@ -110,6 +110,7 @@ def _dry(p):
     q = copy.copy(p)
     overlay = _Overlay(p.mapping._store)
     q.mapping = MappingStore.overlay_of(p.mapping, overlay)
+    q._kept_forms = None  # nor does it note how the text wrote its names
     return q, overlay
 
 
@@ -263,9 +264,10 @@ def _run_joined(group: Sequence[str], project: str, *, learn: bool, detection):
         p, lock = _pseudonymiser(project, overrides)
         with lock:
             q, overlay = _dry(p)
-            parts = q.pseudonymise(BATCH_SEPARATOR.join(group)).text.split(
-                BATCH_SEPARATOR
+            result = q.pseudonymise(
+                BATCH_SEPARATOR.join(group), parts_at=BATCH_SEPARATOR
             )
+            parts = result.text.split(BATCH_SEPARATOR)
             if len(parts) != len(group):
                 return None
             # the joined text has mixed line ends: each part gets its own back
@@ -277,6 +279,7 @@ def _run_joined(group: Sequence[str], project: str, *, learn: bool, detection):
             ]
             if learn and overlay.new and not p.mapping.merge(overlay.new):
                 return None
+            (p if learn else q).keep_forms_of_parts(result, group, parts)
             return parts
 
     return _guard(project, call)
