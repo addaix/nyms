@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-25 08:40 UTC** from commit d04dfb7 on branch main, for **nyms 0.0.102** (from pyproject.toml).
+This documentation was built on **2026-12-25 09:01 UTC** from commit 3f26230 on branch main, for **nyms 0.0.102** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,9 +9,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | d04dfb71dcc2b6f34863a1472e3c4b60ed9914c1 |
+| Commit              | 3f26230b5caf813adfced7d3046cef6a94d702eb |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.102                                  |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/nyms           |
 
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51755191907                                                                   |
+| Run          | 51757902993                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 492d75e15271fb9dcbc90538f77ef8049e337e94 (in the history of the built commit) |
+| Event commit | 3f26230b5caf813adfced7d3046cef6a94d702eb (in the history of the built commit) |
 
 ## Tools
 
@@ -53,7 +53,7 @@ Latest release: 0.0.102, the same as the documented version.
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout d04dfb71dcc2b6f34863a1472e3c4b60ed9914c1
+git checkout 3f26230b5caf813adfced7d3046cef6a94d702eb
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

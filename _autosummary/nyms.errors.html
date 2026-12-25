@@ -428,7 +428,7 @@ store nor send it, and retry later. The message never quotes the text being proc
 <td><p>Records of the mapping could not be read and are left aside: text holding their surrogates is not restored until they are put back from a backup.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#nyms.errors.DateSettingWarning" title="nyms.errors.DateSettingWarning"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DateSettingWarning</span></code></a></p></td>
-<td><p>Dates are moved back with another setting than the one on file, in a project where an earlier version moved dates and kept no setting: check the dates that came back.</p></td>
+<td><p>The dates of a restored text may be wrong: they were moved back with another setting than the one on file, in a project where an earlier version kept none; or under a <code class="docutils literal notranslate"><span class="pre">quasi_scope</span></code> that moved none; or not at all, by a policy that moves no dates in a project that does.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#nyms.errors.DeidentificationError" title="nyms.errors.DeidentificationError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DeidentificationError</span></code></a></p></td>
 <td><p>Pseudonymisation failed as a whole; no partial result exists.</p></td>
@@ -460,8 +460,10 @@ surrogates is not restored until they are put back from a backup.</p>
 <dt class="sig sig-object py" id="nyms.errors.DateSettingWarning">
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.errors.</span></span><span class="sig-name descname"><span class="pre">DateSettingWarning</span></span><a class="reference internal" href="../_modules/nyms/errors.html#DateSettingWarning"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.errors.DateSettingWarning" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#UserWarning" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></a></p>
-<p>Dates are moved back with another setting than the one on file, in a project where an
-earlier version moved dates and kept no setting: check the dates that came back.</p>
+<p>The dates of a restored text may be wrong: they were moved back with another setting
+than the one on file, in a project where an earlier version kept none; or under a
+<code class="docutils literal notranslate"><span class="pre">quasi_scope</span></code> that moved none; or not at all, by a policy that moves no dates in a
+project that does.</p>
 </dd></dl>
 
 <dl class="py exception">

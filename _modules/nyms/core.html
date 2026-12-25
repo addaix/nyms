@@ -871,6 +871,11 @@ window.runMermaid = runMermaid;</script>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.surrogates</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span><span class="p">,</span> <span class="n">Strategy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.taxonomy</span><span class="w"> </span><span class="kn">import</span> <span class="n">SURROGATE_TYPE</span><span class="p">,</span> <span class="n">is_special_category</span><span class="p">,</span> <span class="n">tier_of</span>
 
+<span class="c1">#: The file beside the mapping that says how each scope of a project moves its dates.</span>
+<span class="n">_DATE_SETTING</span> <span class="o">=</span> <span class="s2">"date-shift.setting.json"</span>
+<span class="c1">#: What the fingerprint of the key that moves them is made of.</span>
+<span class="n">_DATE_KEY</span> <span class="o">=</span> <span class="s2">"nyms date shift check"</span>
+
 <span class="c1">#: How many recently pseudonymised texts keep their per-occurrence forms (see</span>
 <span class="c1">#: :meth:`Pseudonymiser.reidentify`).</span>
 <span class="n">FORMS_KEPT</span> <span class="o">=</span> <span class="mi">64</span>
@@ -1608,35 +1613,67 @@ window.runMermaid = runMermaid;</script>
             <span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">quasi_scope</span><span class="p">,</span> <span class="n">scale_range</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">amount_scale_range</span>
         <span class="p">)</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_kept_date_settings</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""What is on file of how this project moved dates: ``{"moved_before": whether an</span>
+<span class="sd">        earlier version, which kept no setting, did, "scopes": {scope: [action,</span>
+<span class="sd">        max_shift_days]}}``; and the scope of this object, as the file names it. *key*: the</span>
+<span class="sd">        project's, where one must not be made."""</span>
+        <span class="n">what</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"nyms date shift setting </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">quasi_scope</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">scope</span> <span class="o">=</span> <span class="n">hmac</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="n">key</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">what</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">)</span>
+        <span class="n">scope</span> <span class="o">=</span> <span class="n">scope</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="n">_DATE_SETTING</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+            <span class="k">return</span> <span class="p">{</span><span class="s2">"moved_before"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span><span class="o">.</span><span class="n">exists</span><span class="p">(),</span> <span class="s2">"scopes"</span><span class="p">:</span> <span class="p">{}},</span> <span class="n">scope</span>
+        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)),</span> <span class="n">scope</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_keep_date_setting</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">action</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Write down how this scope moves dates, if nobody has, and the key's fingerprint;</span>
+<span class="sd">        what is on file then. The setting goes first: the fingerprint alone would say that an</span>
+<span class="sd">        earlier version moved dates."""</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="n">_DATE_SETTING</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+                <span class="n">kept</span><span class="p">,</span> <span class="n">scope</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kept_date_settings</span><span class="p">()</span>  <span class="c1"># another may have been first</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_check_date_key</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">scope</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"scopes"</span><span class="p">]:</span>
+                    <span class="kn">from</span><span class="w"> </span><span class="nn">dol.atomic</span><span class="w"> </span><span class="kn">import</span> <span class="n">atomic_write</span>
+
+                    <span class="n">kept</span><span class="p">[</span><span class="s2">"scopes"</span><span class="p">][</span><span class="n">scope</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">action</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_shift_days</span><span class="p">]</span>
+                    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                    <span class="n">atomic_write</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_check_date_key</span><span class="p">()</span>
+        <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">DeidentificationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"project </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="si">!r}</span><span class="s2">: what its dates are moved with (</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> and "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">) cannot be written "</span>
+                <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">strerror</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">), so no date is moved; free some space, "</span>
+                <span class="s2">"or let this user write in the project's folder"</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+        <span class="k">return</span> <span class="n">kept</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">_is_kept_offset</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">offset</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">action</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">back</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Whether the dates of this scope are on file as moved by *offset* days. The offset</span>
 <span class="sd">        depends on *action* and ``max_shift_days`` too: a scope's first move writes both, a</span>
 <span class="sd">        move *back* writes nothing, and a setting that gives another offset raises. Where an</span>
 <span class="sd">        earlier version, which kept no setting, moved dates before the file was made, moving</span>
 <span class="sd">        back with another only warns: the text may be from then."""</span>
-        <span class="n">path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="s2">"date-shift.setting.json"</span><span class="p">)</span>
-        <span class="n">what</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"nyms date shift setting </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">quasi_scope</span><span class="si">}</span><span class="s2">"</span>
-        <span class="n">scope</span> <span class="o">=</span> <span class="n">hmac</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">what</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span>
-
-        <span class="k">def</span><span class="w"> </span><span class="nf">on_file</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-                <span class="k">return</span> <span class="p">{</span><span class="s2">"moved_before"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span><span class="o">.</span><span class="n">exists</span><span class="p">(),</span> <span class="s2">"scopes"</span><span class="p">:</span> <span class="p">{}}</span>
-            <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span>
-
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">kept</span> <span class="o">=</span> <span class="n">on_file</span><span class="p">()</span>
-            <span class="k">if</span> <span class="n">scope</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"scopes"</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">back</span><span class="p">:</span>
-                <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">mapping</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
-                    <span class="n">kept</span> <span class="o">=</span> <span class="n">on_file</span><span class="p">()</span>  <span class="c1"># another writer may have been first</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">_check_date_key</span><span class="p">()</span>
-                    <span class="k">if</span> <span class="n">scope</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"scopes"</span><span class="p">]:</span>
-                        <span class="kn">from</span><span class="w"> </span><span class="nn">dol.atomic</span><span class="w"> </span><span class="kn">import</span> <span class="n">atomic_write</span>
-
-                        <span class="n">kept</span><span class="p">[</span><span class="s2">"scopes"</span><span class="p">][</span><span class="n">scope</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">action</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_shift_days</span><span class="p">]</span>
-                        <span class="n">atomic_write</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
+            <span class="n">kept</span><span class="p">,</span> <span class="n">scope</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kept_date_settings</span><span class="p">()</span>
+            <span class="n">on_file</span> <span class="o">=</span> <span class="n">scope</span> <span class="ow">in</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"scopes"</span><span class="p">]</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">back</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">on_file</span><span class="p">:</span>
+                <span class="n">kept</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_keep_date_setting</span><span class="p">(</span><span class="n">action</span><span class="p">)</span>
             <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_check_date_key</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">scope</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"scopes"</span><span class="p">]:</span>
+                <span class="k">if</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"scopes"</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"moved_before"</span><span class="p">]:</span>
+                    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"project </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="si">!r}</span><span class="s2">: no date was moved under this "</span>
+                        <span class="s2">"quasi_scope and key, only under another: a text from there gets "</span>
+                        <span class="s2">"wrong dates back"</span><span class="p">,</span>
+                        <span class="n">DateSettingWarning</span><span class="p">,</span>
+                        <span class="n">stacklevel</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+                    <span class="p">)</span>
                 <span class="k">return</span> <span class="kc">False</span>
             <span class="n">was</span><span class="p">,</span> <span class="n">max_days</span> <span class="o">=</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"scopes"</span><span class="p">][</span><span class="n">scope</span><span class="p">]</span>
             <span class="n">moved_before</span> <span class="o">=</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"moved_before"</span><span class="p">]</span>
@@ -1646,13 +1683,15 @@ window.runMermaid = runMermaid;</script>
                 <span class="n">max_days</span><span class="o">=</span><span class="n">max_days</span><span class="p">,</span>
                 <span class="n">whole_weeks</span><span class="o">=</span><span class="n">was</span> <span class="o">==</span> <span class="s2">"shift_weeks"</span><span class="p">,</span>
             <span class="p">)</span>
-        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">DeidentificationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"project </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">, the settings its dates were moved "</span>
+                <span class="sa">f</span><span class="s2">"project </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">_DATE_SETTING</span><span class="si">}</span><span class="s2">, the settings its dates were moved "</span>
                 <span class="s2">"with, cannot be read; put it back from a backup"</span>
             <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
-        <span class="k">if</span> <span class="n">kept_offset</span> <span class="o">==</span> <span class="n">offset</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">kept_offset</span> <span class="o">==</span> <span class="n">offset</span>
+        <span class="p">):</span>  <span class="c1"># without the key's fingerprint, the next move writes it</span>
+            <span class="k">return</span> <span class="n">_DATE_KEY</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_key_ok</span>
         <span class="n">said</span> <span class="o">=</span> <span class="p">(</span>
             <span class="sa">f</span><span class="s2">"project </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="si">!r}</span><span class="s2">: its dates are moved with the action </span><span class="si">{</span><span class="n">was</span><span class="si">!r}</span><span class="s2"> and "</span>
             <span class="sa">f</span><span class="s2">"max_shift_days=</span><span class="si">{</span><span class="n">max_days</span><span class="si">!r}</span><span class="s2">, not with </span><span class="si">{</span><span class="n">action</span><span class="si">!r}</span><span class="s2"> and "</span>
@@ -1672,7 +1711,7 @@ window.runMermaid = runMermaid;</script>
         <span class="k">return</span> <span class="kc">False</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_check_date_key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_check_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span><span class="p">,</span> <span class="s2">"nyms date shift check"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span><span class="p">,</span> <span class="n">_DATE_KEY</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_check_key</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Dates move by an offset and amounts by a factor derived from the key, so what was</span>
@@ -1683,7 +1722,14 @@ window.runMermaid = runMermaid;</script>
             <span class="k">return</span>
         <span class="n">mark</span> <span class="o">=</span> <span class="n">hmac</span><span class="o">.</span><span class="n">new</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">what</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-            <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">!=</span> <span class="n">mark</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">on_file</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+            <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">UnicodeDecodeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">DeidentificationError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"project </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">, the fingerprint of the key that "</span>
+                    <span class="s2">"moved its dates or amounts, cannot be read; put it back from a backup"</span>
+                <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+            <span class="k">if</span> <span class="n">on_file</span> <span class="o">!=</span> <span class="n">mark</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="n">DeidentificationError</span><span class="p">(</span>
                     <span class="sa">f</span><span class="s2">"project </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="si">!r}</span><span class="s2">: its dates or amounts were moved under another "</span>
                     <span class="s2">"key or setting; with this one they would come back wrong"</span>
@@ -2607,7 +2653,9 @@ window.runMermaid = runMermaid;</script>
 <span class="w">        </span><span class="sd">"""Every date in *text* moved back by the offset, when the policy shifts dates: the</span>
 <span class="sd">        dates the model repeated and the ones it computed from them (a deadline)."""</span>
         <span class="n">action</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">action_for</span><span class="p">(</span><span class="s2">"DATE"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">action</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"shift"</span><span class="p">,</span> <span class="s2">"shift_weeks"</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">wants</span><span class="p">(</span><span class="s2">"DATE"</span><span class="p">):</span>
+        <span class="n">moves</span> <span class="o">=</span> <span class="n">action</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"shift"</span><span class="p">,</span> <span class="s2">"shift_weeks"</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">wants</span><span class="p">(</span><span class="s2">"DATE"</span><span class="p">)</span>
+        <span class="n">settings</span><span class="p">,</span> <span class="n">command</span> <span class="o">=</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="k">if</span> <span class="n">moves</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_how_dates_were_moved</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">settings</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">text</span><span class="p">,</span> <span class="mi">0</span>
         <span class="n">spans</span> <span class="o">=</span> <span class="p">[</span>  <span class="c1"># an allow-listed date was sent as it is</span>
             <span class="n">s</span>
@@ -2616,7 +2664,41 @@ window.runMermaid = runMermaid;</script>
         <span class="p">]</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">spans</span><span class="p">:</span>  <span class="c1"># nothing to move, whatever the setting</span>
             <span class="k">return</span> <span class="n">text</span><span class="p">,</span> <span class="mi">0</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">moves</span><span class="p">:</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"project </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="si">!r}</span><span class="s2"> moves dates</span><span class="si">{</span><span class="n">settings</span><span class="si">}</span><span class="s2">, and this policy does not: "</span>
+                <span class="s2">"the dates of this text stay as they are. If they were moved, open the "</span>
+                <span class="sa">f</span><span class="s2">"project with the policy that moved them</span><span class="si">{</span><span class="n">command</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                <span class="n">DateSettingWarning</span><span class="p">,</span>
+                <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="n">text</span><span class="p">,</span> <span class="mi">0</span>
         <span class="k">return</span> <span class="n">shift_dates</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">_date_offset</span><span class="p">(</span><span class="n">action</span><span class="p">,</span> <span class="n">back</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">spans</span><span class="o">=</span><span class="n">spans</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_how_dates_were_moved</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""For a warning: the setting this project moved dates with, as far as it is known,</span>
+<span class="sd">        ``None`` where it moved none; and the command that brings it back, if one does."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_date_check</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+            <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">""</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">existing_key</span><span class="p">()</span>  <span class="c1"># a text that is only read makes none</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span>
+            <span class="n">kept</span><span class="p">,</span> <span class="n">scope</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_kept_date_settings</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">scope</span> <span class="ow">in</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"scopes"</span><span class="p">]:</span>
+                <span class="n">action</span><span class="p">,</span> <span class="n">max_days</span> <span class="o">=</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"scopes"</span><span class="p">][</span><span class="n">scope</span><span class="p">]</span>
+                <span class="n">command</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">" (nyms configure --project </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="si">}</span><span class="s2"> --policy narrative)"</span>
+                    <span class="k">if</span> <span class="p">(</span><span class="n">action</span><span class="p">,</span> <span class="n">max_days</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="s2">"shift"</span><span class="p">,</span> <span class="n">DEFAULT_MAX_SHIFT_DAYS</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">quasi_scope</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span>  <span class="c1"># as the command line has them</span>
+                    <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_key</span> <span class="ow">is</span> <span class="kc">None</span>
+                    <span class="k">else</span> <span class="s2">""</span>
+                <span class="p">)</span>
+                <span class="n">said</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" with the action </span><span class="si">{</span><span class="n">action</span><span class="si">!r}</span><span class="s2"> and max_shift_days=</span><span class="si">{</span><span class="n">max_days</span><span class="si">!r}</span><span class="s2">"</span>
+                <span class="k">return</span> <span class="n">said</span><span class="p">,</span> <span class="n">command</span>
+            <span class="k">return</span> <span class="s2">" under another quasi_scope or key"</span> <span class="k">if</span> <span class="n">kept</span><span class="p">[</span><span class="s2">"scopes"</span><span class="p">]</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">):</span>  <span class="c1"># damaged: no matter here</span>
+            <span class="k">return</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span>
 
 <div class="viewcode-block" id="Pseudonymiser.check">
 <a class="viewcode-back" href="../../_autosummary/nyms.core.html#nyms.Pseudonymiser.check">[docs]</a>

@@ -1,4 +1,4 @@
-> built 2026-12-25 08:40 UTC from d04dfb7 (main) · nyms 0.0.102. Details: build_info.json
+> built 2026-12-25 09:01 UTC from 3f26230 (main) · nyms 0.0.102. Details: build_info.json
 
 # index.html.md
 
@@ -1634,14 +1634,14 @@ store nor send it, and retry later. The message never quotes the text being proc
 
 ### Exceptions
 
-| [`DamagedRecordWarning`](_autosummary/nyms.errors.html.md#nyms.errors.DamagedRecordWarning)   | Records of the mapping could not be read and are left aside: text holding their surrogates is not restored until they are put back from a backup.                      |
-|-------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`DateSettingWarning`](_autosummary/nyms.errors.html.md#nyms.errors.DateSettingWarning)     | Dates are moved back with another setting than the one on file, in a project where an earlier version moved dates and kept no setting: check the dates that came back. |
-| [`DeidentificationError`](_autosummary/nyms.errors.html.md#nyms.errors.DeidentificationError)  | Pseudonymisation failed as a whole; no partial result exists.                                                                                                          |
-| [`KeyTextError`](_autosummary/nyms.errors.html.md#nyms.errors.KeyTextError)           | The text of a key is neither hex nor base64.                                                                                                                           |
-| [`MappingChangedWarning`](_autosummary/nyms.errors.html.md#nyms.errors.MappingChangedWarning)  | What is being restored was written under another state of the mapping (records added or set aside since) or another key: check what came back.                         |
-| [`OtherRootKeyError`](_autosummary/nyms.errors.html.md#nyms.errors.OtherRootKeyError)      | The root key set now is another one than the project was keyed by.                                                                                                     |
-| [`WeakKeyWarning`](_autosummary/nyms.errors.html.md#nyms.errors.WeakKeyWarning)         | The key or root key in the environment may have been typed: it could be guessed from what a pseudonymised folder carries.                                              |
+| [`DamagedRecordWarning`](_autosummary/nyms.errors.html.md#nyms.errors.DamagedRecordWarning)   | Records of the mapping could not be read and are left aside: text holding their surrogates is not restored until they are put back from a backup.                                                                                                                            |
+|-------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`DateSettingWarning`](_autosummary/nyms.errors.html.md#nyms.errors.DateSettingWarning)     | The dates of a restored text may be wrong: they were moved back with another setting than the one on file, in a project where an earlier version kept none; or under a `quasi_scope` that moved none; or not at all, by a policy that moves no dates in a project that does. |
+| [`DeidentificationError`](_autosummary/nyms.errors.html.md#nyms.errors.DeidentificationError)  | Pseudonymisation failed as a whole; no partial result exists.                                                                                                                                                                                                                |
+| [`KeyTextError`](_autosummary/nyms.errors.html.md#nyms.errors.KeyTextError)           | The text of a key is neither hex nor base64.                                                                                                                                                                                                                                 |
+| [`MappingChangedWarning`](_autosummary/nyms.errors.html.md#nyms.errors.MappingChangedWarning)  | What is being restored was written under another state of the mapping (records added or set aside since) or another key: check what came back.                                                                                                                               |
+| [`OtherRootKeyError`](_autosummary/nyms.errors.html.md#nyms.errors.OtherRootKeyError)      | The root key set now is another one than the project was keyed by.                                                                                                                                                                                                           |
+| [`WeakKeyWarning`](_autosummary/nyms.errors.html.md#nyms.errors.WeakKeyWarning)         | The key or root key in the environment may have been typed: it could be guessed from what a pseudonymised folder carries.                                                                                                                                                    |
 
 ### *exception* nyms.errors.DamagedRecordWarning
 
@@ -1654,8 +1654,10 @@ surrogates is not restored until they are put back from a backup.
 
 Bases: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
 
-Dates are moved back with another setting than the one on file, in a project where an
-earlier version moved dates and kept no setting: check the dates that came back.
+The dates of a restored text may be wrong: they were moved back with another setting
+than the one on file, in a project where an earlier version kept none; or under a
+`quasi_scope` that moved none; or not at all, by a policy that moves no dates in a
+project that does.
 
 ### *exception* nyms.errors.DeidentificationError
 
@@ -3889,7 +3891,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'din', 'hun', 'he', 'you', 'sin', 'ham', 'sit', 'she', 'de', 'du', 'her'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'you', 'she', 'de', 'he', 'sit', 'din', 'du', 'her', 'ham', 'sin', 'hun'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3903,7 +3905,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'medarbejder', 'det', 'ourselves', 'colleagues', 'kunder', 'kollegaen', 'our', 'dit', 'jeg', 'vores', 'i', 'somebody', 'dig', 'nogen', 'medarbejdere', 'yours', 'ansatte', 'everybody', 'members', 'applicants', 'afsender', 'modtager', 'and', 'deres', 'chefen', 'name', 'et', 'users', 'brugeren', 'nobody', 'kollega', 'bruger', 'themselves', 'hendes', 'herself', 'the', 'me', 'someone', 'mit', 'applicant', 'user', 'navnet', 'theirs', 'patient', 'en', 'them', 'patients', 'or', 'alle', 'kollegaer', 'madam', 'customer', 'hers', 'a', 'we', 'everyone', 'they', 'administrator', 'mig', 'staff', 'people', 'him', 'kære', 'jeres', 'dem', 'modtageren', 'medarbejderen', 'medarbejderne', 'clients', 'client', 'department', 'anybody', 'brugerne', 'member', 'afsenderen', 'manager', 'recipient', 'it', 'enhver', 'landlord', 'sir', 'your', 'employee', 'its', 'tenant', 'lederen', 'myself', 'yourselves', 'os', 'jer', 'kolleger', 'ansat', 'himself', 'eller', 'his', 'og', 'team', 'us', 'their', 'ingen', 'hende', 'whom', 'yourself', 'admin', 'visitors', 'colleague', 'managers', 'navn', 'kunderne', 'customers', 'kunden', 'brugere', 'employees', 'ours', 'anyone', 'visitor', 'who', 'support'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'jeres', 'customer', 'kunden', 'lederen', 'madam', 'their', 'et', 'medarbejderne', 'employee', 'visitor', 'member', 'his', 'applicant', 'name', 'ours', 'dit', 'deres', 'anybody', 'brugeren', 'enhver', 'hendes', 'us', 'medarbejdere', 'your', 'mig', 'patients', 'colleagues', 'eller', 'applicants', 'myself', 'them', 'ingen', 'clients', 'we', 'jer', 'kollegaen', 'its', 'hers', 'herself', 'medarbejder', 'og', 'a', 'people', 'jeg', 'yours', 'yourself', 'it', 'whom', 'or', 'kære', 'i', 'visitors', 'kunder', 'navnet', 'afsenderen', 'somebody', 'admin', 'department', 'dig', 'tenant', 'chefen', 'who', 'dem', 'user', 'landlord', 'team', 'sir', 'everyone', 'support', 'ansat', 'manager', 'our', 'modtager', 'administrator', 'kunderne', 'medarbejderen', 'himself', 'ansatte', 'the', 'kollega', 'me', 'afsender', 'bruger', 'nobody', 'ourselves', 'modtageren', 'they', 'colleague', 'themselves', 'kollegaer', 'anyone', 'nogen', 'brugere', 'users', 'os', 'employees', 'customers', 'kolleger', 'det', 'client', 'brugerne', 'vores', 'members', 'theirs', 'staff', 'him', 'someone', 'mit', 'hende', 'everybody', 'navn', 'and', 'en', 'alle', 'patient', 'managers', 'yourselves', 'recipient'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -5021,7 +5023,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 08:40 UTC** from commit d04dfb7 on branch main, for **nyms 0.0.102** (from pyproject.toml).
+This documentation was built on **2026-12-25 09:01 UTC** from commit 3f26230 on branch main, for **nyms 0.0.102** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -5030,9 +5032,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | d04dfb71dcc2b6f34863a1472e3c4b60ed9914c1 |
+| Commit              | 3f26230b5caf813adfced7d3046cef6a94d702eb |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.102                                  |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/nyms           |
 
@@ -5041,9 +5043,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51755191907                                                                   |
+| Run          | 51757902993                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 492d75e15271fb9dcbc90538f77ef8049e337e94 (in the history of the built commit) |
+| Event commit | 3f26230b5caf813adfced7d3046cef6a94d702eb (in the history of the built commit) |
 
 ## Tools
 
@@ -5074,7 +5076,7 @@ Latest release: 0.0.102, the same as the documented version.
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout d04dfb71dcc2b6f34863a1472e3c4b60ed9914c1
+git checkout 3f26230b5caf813adfced7d3046cef6a94d702eb
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

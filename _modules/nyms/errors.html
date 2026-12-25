@@ -747,8 +747,10 @@ window.runMermaid = runMermaid;</script>
 <div class="viewcode-block" id="DateSettingWarning">
 <a class="viewcode-back" href="../../_autosummary/nyms.errors.html#nyms.DateSettingWarning">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">DateSettingWarning</span><span class="p">(</span><span class="ne">UserWarning</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Dates are moved back with another setting than the one on file, in a project where an</span>
-<span class="sd">    earlier version moved dates and kept no setting: check the dates that came back."""</span></div>
+<span class="w">    </span><span class="sd">"""The dates of a restored text may be wrong: they were moved back with another setting</span>
+<span class="sd">    than the one on file, in a project where an earlier version kept none; or under a</span>
+<span class="sd">    ``quasi_scope`` that moved none; or not at all, by a policy that moves no dates in a</span>
+<span class="sd">    project that does."""</span></div>
 
 
 
