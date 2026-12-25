@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=a02dbd69"></script>
+    <script src="../_static/documentation_options.js?v=33adb31a"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.100" />
+  <meta name="docsearch:version" content="0.0.102" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -461,12 +461,71 @@ a function so it can be tested and replaced.</p>
 <p class="rubric">Classes</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.spans.Span" title="nyms.spans.Span"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Span</span></code></a>(start, end, entity_type, text[, score, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.spans.Offsets" title="nyms.spans.Offsets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Offsets</span></code></a>(replacements)</p></td>
+<td><p>Where things stand before and after <em>replacements</em> (disjoint spans of a text, each with what is written there) are made: the one place that adds up what each one shifts.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#nyms.spans.Span" title="nyms.spans.Span"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Span</span></code></a>(start, end, entity_type, text[, score, ...])</p></td>
 <td><p>One detected occurrence of an entity in a text.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<dl class="py class">
+<dt class="sig sig-object py" id="nyms.spans.Offsets">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.spans.</span></span><span class="sig-name descname"><span class="pre">Offsets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">replacements</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/spans.html#Offsets"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.spans.Offsets" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>Where things stand before and after <em>replacements</em> (disjoint spans of a text, each
+with what is written there) are made: the one place that adds up what each one shifts.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">bo</span><span class="p">,</span> <span class="n">holm</span> <span class="o">=</span> <span class="n">Span</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="s1">'PERSON'</span><span class="p">,</span> <span class="s1">'Bo'</span><span class="p">),</span> <span class="n">Span</span><span class="p">(</span><span class="mi">6</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="s1">'PERSON'</span><span class="p">,</span> <span class="s1">'Holm'</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">made</span> <span class="o">=</span> <span class="n">Offsets</span><span class="p">([(</span><span class="n">holm</span><span class="p">,</span> <span class="s1">'[PERSON_2]'</span><span class="p">),</span> <span class="p">(</span><span class="n">bo</span><span class="p">,</span> <span class="s1">'[PERSON_1]'</span><span class="p">)])</span>  <span class="c1"># of "Bo og Holm kom"</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">span</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">)</span> <span class="k">for</span> <span class="n">span</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">made</span><span class="o">.</span><span class="n">written</span><span class="p">]</span>
+<span class="go">[('Bo', 0, 10), ('Holm', 14, 24)]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">made</span><span class="o">.</span><span class="n">after</span><span class="p">(</span><span class="mi">11</span><span class="p">,</span> <span class="mi">14</span><span class="p">),</span> <span class="n">made</span><span class="o">.</span><span class="n">before</span><span class="p">(</span><span class="mi">25</span><span class="p">,</span> <span class="mi">28</span><span class="p">)</span>  <span class="c1"># "kom", in the new text and back</span>
+<span class="go">((25, 28), (11, 14))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">made</span><span class="o">.</span><span class="n">before</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">16</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>  <span class="c1"># it touches what was written</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="nyms.spans.Offsets.after">
+<span class="sig-name descname"><span class="pre">after</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/spans.html#Offsets.after"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.spans.Offsets.after" title="Link to this definition">#</a></dt>
+<dd><p>Where <code class="docutils literal notranslate"><span class="pre">[start,</span> <span class="pre">end)</span></code> of the text before stands in the text after, with what an
+empty span at <em>end</em> inserts there.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="nyms.spans.Offsets.before">
+<span class="sig-name descname"><span class="pre">before</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/spans.html#Offsets.before"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.spans.Offsets.before" title="Link to this definition">#</a></dt>
+<dd><p>Where <code class="docutils literal notranslate"><span class="pre">[start,</span> <span class="pre">end)</span></code> of the text after stood in the text before; <code class="docutils literal notranslate"><span class="pre">None</span></code> when
+it touches something that was written, or a place where a text was removed.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>] | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="nyms.spans.Offsets.written">
+<span class="sig-name descname"><span class="pre">written</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#nyms.spans.Span" title="nyms.spans.Span"><span class="pre">Span</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#nyms.spans.Offsets.written" title="Link to this definition">#</a></dt>
+<dd><p><em>new</em> stands at
+<code class="docutils literal notranslate"><span class="pre">[start,</span> <span class="pre">end)</span></code> of the text once all are made.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">(span,</span> <span class="pre">new,</span> <span class="pre">start,</span> <span class="pre">end)</span></code> of each, in the order of the text</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
 <dl class="py class">
 <dt class="sig sig-object py" id="nyms.spans.Span">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">nyms.spans.</span></span><span class="sig-name descname"><span class="pre">Span</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">start</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entity_type</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">score</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">detector</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/spans.html#Span"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.spans.Span" title="Link to this definition">#</a></dt>
@@ -609,6 +668,12 @@ of a name that is only words of <em>nobodys</em> (a job: “Konsulent”) is no 
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.spans.Offsets"><code class="docutils literal notranslate"><span class="pre">Offsets</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.spans.Offsets.after"><code class="docutils literal notranslate"><span class="pre">Offsets.after()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.spans.Offsets.before"><code class="docutils literal notranslate"><span class="pre">Offsets.before()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.spans.Offsets.written"><code class="docutils literal notranslate"><span class="pre">Offsets.written</span></code></a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.spans.Span"><code class="docutils literal notranslate"><span class="pre">Span</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.spans.Span.value"><code class="docutils literal notranslate"><span class="pre">Span.value</span></code></a></li>
 </ul>

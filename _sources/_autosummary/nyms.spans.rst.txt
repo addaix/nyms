@@ -23,5 +23,6 @@ nyms.spans
 
    .. autosummary::
    
+      Offsets
       Span
    

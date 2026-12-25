@@ -33,8 +33,51 @@ a function so it can be tested and replaced.
 
 ### Classes
 
-| [`Span`](#nyms.spans.Span)(start, end, entity_type, text[, score, ...])   | One detected occurrence of an entity in a text.   |
-|------------------------------------------------------------------------------------------------------|---------------------------------------------------|
+| [`Offsets`](#nyms.spans.Offsets)(replacements)                             | Where things stand before and after *replacements* (disjoint spans of a text, each with what is written there) are made: the one place that adds up what each one shifts.   |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`Span`](#nyms.spans.Span)(start, end, entity_type, text[, score, ...]) | One detected occurrence of an entity in a text.                                                                                                                             |
+
+### *class* nyms.spans.Offsets(replacements)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Where things stand before and after *replacements* (disjoint spans of a text, each
+with what is written there) are made: the one place that adds up what each one shifts.
+
+```pycon
+>>> bo, holm = Span(0, 2, 'PERSON', 'Bo'), Span(6, 10, 'PERSON', 'Holm')
+>>> made = Offsets([(holm, '[PERSON_2]'), (bo, '[PERSON_1]')])  # of "Bo og Holm kom"
+>>> [(span.text, start, end) for span, _, start, end in made.written]
+[('Bo', 0, 10), ('Holm', 14, 24)]
+>>> made.after(11, 14), made.before(25, 28)  # "kom", in the new text and back
+((25, 28), (11, 14))
+>>> made.before(12, 16) is None  # it touches what was written
+True
+```
+
+#### after(start, end)
+
+Where `[start, end)` of the text before stands in the text after, with what an
+empty span at *end* inserts there.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+#### before(start, end)
+
+Where `[start, end)` of the text after stood in the text before; `None` when
+it touches something that was written, or a place where a text was removed.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### written *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str), [int](https://docs.python.org/3/builtins/functions.html#int), [int](https://docs.python.org/3/builtins/functions.html#int)]]*
+
+*new* stands at
+`[start, end)` of the text once all are made.
+
+* **Type:**
+  `(span, new, start, end)` of each, in the order of the text
 
 ### *class* nyms.spans.Span(start, end, entity_type, text, score=1.0, detector='', value=None)
 

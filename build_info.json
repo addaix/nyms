@@ -1,32 +1,34 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-25T08:12:58Z",
+  "built_at": "2026-12-25T08:40:23Z",
   "package": {
     "name": "nyms",
-    "version": "0.0.100",
+    "version": "0.0.102",
     "display_name": "nyms",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "a01a90c8e10f95ebb379186a9bccb14c1b429f13",
-    "short_commit": "a01a90c",
+    "commit": "d04dfb71dcc2b6f34863a1472e3c4b60ed9914c1",
+    "short_commit": "d04dfb7",
     "branch": "main",
-    "tags": [],
+    "tags": [
+      "0.0.102"
+    ],
     "dirty": false,
     "remote_url": "https://github.com/addaix/nyms",
-    "commit_url": "https://github.com/addaix/nyms/commit/a01a90c8e10f95ebb379186a9bccb14c1b429f13",
+    "commit_url": "https://github.com/addaix/nyms/commit/d04dfb71dcc2b6f34863a1472e3c4b60ed9914c1",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/nyms",
-    "sha": "a01a90c8e10f95ebb379186a9bccb14c1b429f13",
+    "sha": "492d75e15271fb9dcbc90538f77ef8049e337e94",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51751698482",
-    "run_url": "https://github.com/addaix/nyms/actions/runs/51751698482",
+    "run_id": "51755191907",
+    "run_url": "https://github.com/addaix/nyms/actions/runs/51755191907",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,15 +58,15 @@
   },
   "site": {
     "modules_documented": 28,
-    "objects_documented": 377
+    "objects_documented": 381
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.100",
+    "latest": "0.0.102",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout a01a90c8e10f95ebb379186a9bccb14c1b429f13\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/nyms && cd nyms\ngit checkout d04dfb71dcc2b6f34863a1472e3c4b60ed9914c1\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

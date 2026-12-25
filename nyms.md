@@ -1,4 +1,4 @@
-> built 2026-12-25 08:12 UTC from a01a90c (main) · nyms 0.0.100. Details: build_info.json
+> built 2026-12-25 08:40 UTC from d04dfb7 (main) · nyms 0.0.102. Details: build_info.json
 
 # index.html.md
 
@@ -3889,7 +3889,7 @@ model’s configuration), which a long address or e-mail address reaches: use
 | [`GlinerDetector`](_autosummary/nyms.span_detect.html.md#nyms.span_detect.GlinerDetector)([model, load, labels, ...])   | `text -> spans` from a GLiNER model.   |
 |-----------------------------------------------------------------------------------------------|----------------------------------------|
 
-### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'din', 'de', 'du', 'sin', 'her', 'he', 'ham', 'she', 'you', 'hun', 'sit'})})*
+### nyms.span_detect.DEFAULT_LOWER_CASE_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'din', 'hun', 'he', 'you', 'sin', 'ham', 'sit', 'she', 'de', 'du', 'her'})})*
 
 entity type -> words that count as stop words only when written in lower case (“you” is
 dropped, “You” may be a surname and is kept)
@@ -3903,7 +3903,7 @@ lower limit lowers it, and the subwords kept free on top of the label prompt’s
 
 words per window, well under what the model reads, and the words two windows share
 
-### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'someone', 'ansatte', 'administrator', 'we', 'en', 'him', 'managers', 'brugere', 'employees', 'madam', 'and', 'kære', 'kolleger', 'patients', 'os', 'recipient', 'ingen', 'brugeren', 'your', 'member', 'afsender', 'our', 'afsenderen', 'og', 'whom', 'kollega', 'yourself', 'everyone', 'colleague', 'navnet', 'nogen', 'hendes', 'medarbejderen', 'customers', 'a', 'enhver', 'det', 'ourselves', 'it', 'et', 'modtageren', 'medarbejdere', 'dem', 'somebody', 'chefen', 'its', 'dit', 'everybody', 'herself', 'alle', 'kollegaen', 'customer', 'tenant', 'landlord', 'jeg', 'people', 'his', 'users', 'applicants', 'hende', 'manager', 'theirs', 'me', 'yourselves', 'mit', 'dig', 'ansat', 'anybody', 'applicant', 'jer', 'or', 'their', 'admin', 'visitor', 'medarbejderne', 'lederen', 'patient', 'i', 'employee', 'medarbejder', 'clients', 'mig', 'department', 'myself', 'jeres', 'kunderne', 'support', 'kunden', 'colleagues', 'the', 'visitors', 'navn', 'anyone', 'yours', 'kollegaer', 'themselves', 'vores', 'client', 'name', 'team', 'them', 'himself', 'kunder', 'they', 'staff', 'eller', 'sir', 'hers', 'user', 'bruger', 'members', 'nobody', 'us', 'who', 'modtager', 'deres', 'ours', 'brugerne'})})*
+### nyms.span_detect.DEFAULT_STOP_WORDS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= mappingproxy({'PERSON': frozenset({'medarbejder', 'det', 'ourselves', 'colleagues', 'kunder', 'kollegaen', 'our', 'dit', 'jeg', 'vores', 'i', 'somebody', 'dig', 'nogen', 'medarbejdere', 'yours', 'ansatte', 'everybody', 'members', 'applicants', 'afsender', 'modtager', 'and', 'deres', 'chefen', 'name', 'et', 'users', 'brugeren', 'nobody', 'kollega', 'bruger', 'themselves', 'hendes', 'herself', 'the', 'me', 'someone', 'mit', 'applicant', 'user', 'navnet', 'theirs', 'patient', 'en', 'them', 'patients', 'or', 'alle', 'kollegaer', 'madam', 'customer', 'hers', 'a', 'we', 'everyone', 'they', 'administrator', 'mig', 'staff', 'people', 'him', 'kære', 'jeres', 'dem', 'modtageren', 'medarbejderen', 'medarbejderne', 'clients', 'client', 'department', 'anybody', 'brugerne', 'member', 'afsenderen', 'manager', 'recipient', 'it', 'enhver', 'landlord', 'sir', 'your', 'employee', 'its', 'tenant', 'lederen', 'myself', 'yourselves', 'os', 'jer', 'kolleger', 'ansat', 'himself', 'eller', 'his', 'og', 'team', 'us', 'their', 'ingen', 'hende', 'whom', 'yourself', 'admin', 'visitors', 'colleague', 'managers', 'navn', 'kunderne', 'customers', 'kunden', 'brugere', 'employees', 'ours', 'anyone', 'visitor', 'who', 'support'})})*
 
 entity type -> words a span of that type may not be made of only
 
@@ -4051,8 +4051,51 @@ a function so it can be tested and replaced.
 
 ### Classes
 
-| [`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)(start, end, entity_type, text[, score, ...])   | One detected occurrence of an entity in a text.   |
-|------------------------------------------------------------------------------------------------------|---------------------------------------------------|
+| [`Offsets`](_autosummary/nyms.spans.html.md#nyms.spans.Offsets)(replacements)                             | Where things stand before and after *replacements* (disjoint spans of a text, each with what is written there) are made: the one place that adds up what each one shifts.   |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`Span`](_autosummary/nyms.spans.html.md#nyms.spans.Span)(start, end, entity_type, text[, score, ...]) | One detected occurrence of an entity in a text.                                                                                                                             |
+
+### *class* nyms.spans.Offsets(replacements)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Where things stand before and after *replacements* (disjoint spans of a text, each
+with what is written there) are made: the one place that adds up what each one shifts.
+
+```pycon
+>>> bo, holm = Span(0, 2, 'PERSON', 'Bo'), Span(6, 10, 'PERSON', 'Holm')
+>>> made = Offsets([(holm, '[PERSON_2]'), (bo, '[PERSON_1]')])  # of "Bo og Holm kom"
+>>> [(span.text, start, end) for span, _, start, end in made.written]
+[('Bo', 0, 10), ('Holm', 14, 24)]
+>>> made.after(11, 14), made.before(25, 28)  # "kom", in the new text and back
+((25, 28), (11, 14))
+>>> made.before(12, 16) is None  # it touches what was written
+True
+```
+
+#### after(start, end)
+
+Where `[start, end)` of the text before stands in the text after, with what an
+empty span at *end* inserts there.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+#### before(start, end)
+
+Where `[start, end)` of the text after stood in the text before; `None` when
+it touches something that was written, or a place where a text was removed.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### written *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Span](_autosummary/nyms.spans.html.md#nyms.spans.Span), [str](https://docs.python.org/3/builtins/stdtypes.html#str), [int](https://docs.python.org/3/builtins/functions.html#int), [int](https://docs.python.org/3/builtins/functions.html#int)]]*
+
+*new* stands at
+`[start, end)` of the text once all are made.
+
+* **Type:**
+  `(span, new, start, end)` of each, in the order of the text
 
 ### *class* nyms.spans.Span(start, end, entity_type, text, score=1.0, detector='', value=None)
 
@@ -4978,7 +5021,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 08:12 UTC** from commit a01a90c on branch main, for **nyms 0.0.100** (from pyproject.toml).
+This documentation was built on **2026-12-25 08:40 UTC** from commit d04dfb7 on branch main, for **nyms 0.0.102** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4987,9 +5030,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | a01a90c8e10f95ebb379186a9bccb14c1b429f13 |
+| Commit              | d04dfb71dcc2b6f34863a1472e3c4b60ed9914c1 |
 | Branch              | main                                     |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.0.102                                  |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/nyms           |
 
@@ -4998,9 +5041,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51751698482                                                                   |
+| Run          | 51755191907                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | a01a90c8e10f95ebb379186a9bccb14c1b429f13 (in the history of the built commit) |
+| Event commit | 492d75e15271fb9dcbc90538f77ef8049e337e94 (in the history of the built commit) |
 
 ## Tools
 
@@ -5025,13 +5068,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.100, the same as the documented version.
+Latest release: 0.0.102, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout a01a90c8e10f95ebb379186a9bccb14c1b429f13
+git checkout d04dfb71dcc2b6f34863a1472e3c4b60ed9914c1
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
