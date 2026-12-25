@@ -87,6 +87,13 @@ def test_a_table_of_names_and_addresses(policy, post):
     assert p.reidentify(hidden).text == text
 
 
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+def test_two_addresses_on_one_line(policy):
+    p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=getattr(Policy, policy)())
+    text = "Lille Torvegade 60, 2. th Vestergade 33B, 4600 Køge\nNørregade 85A 8000 Aarhus C"
+    assert p.pseudonymise(text).text == "[ADDRESS_1] [ADDRESS_2]\n[ADDRESS_3]"
+
+
 @pytest.mark.parametrize("number", ["2024", "5000 kr."])
 def test_a_year_or_an_amount_after_a_street_is_no_postcode(number):
     p = Pseudonymiser("t", store={}, key=b"k" * 32, policy=Policy.narrative())

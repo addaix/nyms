@@ -1029,7 +1029,8 @@ def _true_postcodes(found: list[Span], text: str) -> list[Span]:
             above = out[-1] if out and out[-1].detector == s.detector else None
             inside = above and s.start < above.end
             gap = text[ran_to : s.start] if ran_to else ""
-            after = gap.isspace() and "\n" not in gap
+            wraps = "\n" in _DK_ADDRESS.match(s.text)["street"]
+            after = wraps and gap.isspace() and "\n" not in gap
             ran_to = s.end
             if "\n" in s.text and (inside or after):
                 below = address_below(s, s.text.index("\n") + 1)
