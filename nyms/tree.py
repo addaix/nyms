@@ -83,7 +83,7 @@ from nyms.errors import MappingChangedWarning, OtherRootKeyError
 from nyms.mapping import file_lock
 from nyms.markdown import SUFFIXES as MARKDOWN_SUFFIXES
 from nyms.markdown import front_matter, link_targets
-from nyms.spans import WEAK_SCORE, Span
+from nyms.spans import WEAK_SCORE, Offsets, Span
 
 TEXT_SUFFIXES = frozenset(
     {".txt", ".md", ".markdown", ".rst", ".csv", ".tsv", ".json", ".jsonl"}
@@ -675,12 +675,9 @@ def _text_pass(result, p: Pseudonymiser, text: str) -> list[tuple[int, int, str]
     the surrogate, and what stood there. Empty with a second stage, whose offsets differ."""
     if result.post_replacements:
         return []
-    found, moved = [], 0
-    for span, new in sorted(
-        [*result.replacements, *result.transformed], key=lambda r: r[0].start
-    ):
-        start = span.start + moved
-        moved += len(new) - span.length
+    found = []
+    made = Offsets([*result.replacements, *result.transformed])
+    for span, new, start, _ in made.written:
         surrogate = _any_surrogate(p).match(new)
         if span.entity_type not in ("PERSON", "ORG") or not surrogate:
             continue
