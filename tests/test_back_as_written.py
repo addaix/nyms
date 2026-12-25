@@ -220,3 +220,10 @@ def test_a_value_around_a_moved_date_or_amount_comes_back_unmoved(policy, patter
     p = _p(policy=policy, post_detectors=[model])
     back = p.reidentify(p.pseudonymise(text).text).text
     assert back.casefold() == text.casefold()
+
+
+@pytest.mark.parametrize("policy", ["default", "strict", "narrative"])
+def test_the_rest_of_a_name_whose_first_word_has_a_token_of_its_own(policy):
+    p = _p(policy=getattr(Policy, policy)(), names=["June Holm van der Vexholt"])
+    for text in ("Set 5. June 2024 Holm van der Vexholt kom", "Holm van der Vexholt kom 5. June 2024"):
+        assert p.reidentify(p.pseudonymise(text).text).text == text

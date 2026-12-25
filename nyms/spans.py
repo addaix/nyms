@@ -27,6 +27,7 @@ from nyms.lexicon import (
     BESIDE_NAMES,
     NAME_TITLES,
     NOBODYS_COMPONENTS,
+    MONTHS_AS_NAMES,
     NOT_NAMES,
     PARTICLES,
 )  # noqa: F401  (BESIDE_NAMES, NAME_TITLES: re-exported)
@@ -153,6 +154,25 @@ def _touches(piece: tuple[int, int], other: Span, span: Span) -> bool:
 _GENITIVE = re.compile(r"['\u2019]?[sS](?![^\W\d_])")
 
 
+def _beside_names(span: Span, winners: list[Span]) -> list[Span]:
+    """What the names among *winners* leave of the address *span*, where that is a street
+    or a town still, with a word and a number: "Skovvej 5" of "Lund Skovvej 5" beside "Zorb
+    Lund", or of "Skovvej 5, 4300", then "Christian Lund" on the next line. Not a number
+    alone: stored as a value, it would be hidden wherever it stands."""
+    names = [w for w in winners if w.entity_type == "PERSON"]
+    if not names:
+        return []
+    out, start = [], span.start
+    for end, after in [(n.start, n.end) for n in names] + [(span.end, span.end)]:
+        text = span.text[start - span.start : max(end, start) - span.start]
+        a = start + len(text) - len(text := text.lstrip(" \t\r\n\xa0\u2009\u202f,.-"))
+        text = text.rstrip(" \t\r\n\xa0\u2009\u202f,-")
+        if _WORD.search(text.split(",")[0]) and any(c.isdigit() for c in text):
+            out.append(replace(span, start=a, end=a + len(text), text=text, value=None))
+        start = max(start, after)
+    return out
+
+
 def _trim_loser(
     span: Span, chosen: list[Span], *, not_names: frozenset[str] = NOT_NAMES
 ) -> list[Span]:
@@ -184,6 +204,9 @@ def _trim_loser(
         a, b = a + span.start, b + span.start
         beside = any(_touches((a, b), c, span) for c in same)
         text = span.text[a - span.start : b - span.start]
+        joined = span.text[b - span.start : b - span.start + 1] == "-"  # "June-Marie"
+        if text in MONTHS_AS_NAMES and not joined:
+            continue  # "June" beside "Mette van den Berg": the month in every other text
         if not _is_name_piece(text, not_names=not_names, capitalised=beside):
             continue
         out.append(replace(span, start=a, end=b, text=text, value=None))
@@ -256,6 +279,7 @@ def resolve_overlaps(
     """
     chosen = _Disjoint()
     losers: list[Span] = []
+    addresses: list[Span] = []
     # a span of no characters replaces nothing (and its place among spans that start where
     # it stands would be arbitrary)
     for span in sorted((s for s in spans if s.end > s.start), key=priority):
@@ -263,6 +287,27 @@ def resolve_overlaps(
             chosen.add(span)
         elif span.entity_type in trim_types:
             losers.append(span)
+        elif span.entity_type == "ADDRESS":
+            addresses.append(span)
+    for span in addresses:
+        won = [c for c in chosen.overlapping(span) if priority(c) < priority(span)]
+        for rest in _beside_names(span, won):
+            # it takes in its postcode, and ends before what it only runs into ("Skovvej" of
+            # "Skovvej 2200" beside "2200 København N")
+            others = [
+                c
+                for c in chosen.overlapping(rest)
+                if not (rest.contains(c) and priority(rest) < priority(c))
+            ]
+            if others:
+                end = min(c.start for c in others)
+                text = rest.text[: max(0, end - rest.start)].rstrip(" \t\r\n\xa0\u2009\u202f,-")
+                if not _WORD.search(text):
+                    continue
+                rest = replace(rest, end=rest.start + len(text), text=text)
+            for c in chosen.overlapping(rest):
+                chosen.remove(c)
+            chosen.add(rest)
     # Second pass: what the losers leave outside the winners. It only ever adds coverage, so
     # a span that won on its own is never lost to a leftover.
     queue = [(priority(loser), n, loser, False) for n, loser in enumerate(losers)]

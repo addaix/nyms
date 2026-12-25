@@ -61,6 +61,7 @@ from nyms.lexicon import (
     SURNAME_JOB_WORDS,
     fold_apostrophes,
     name_words,
+    MONTHS_AS_NAMES,
 )
 from nyms.spans import WEAK_SCORE, Span, default_priority, resolve_overlaps
 from nyms.taxonomy import SURROGATE_TYPE
@@ -482,11 +483,14 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
     # a weak name gives way to any of them as it is, and the resolver keeps its words
     sure = [s.entity_type == "PERSON" and s.score >= WEAK_SCORE for s in found]
     names = [part for s, name in zip(found, sure) if name for part in _lines(s)]
-    if not names:
+    # weak, but it ends at its surname ("Zorb Holm van der Vexholt | Strandvejen 5")
+    weak = [s for s in found if s.detector == "two_particle_name"]
+    if not names and not weak:
         return found
     rest = [s for s, name in zip(found, sure) if not name]
     names_at = _touching(names)
     addresses_at = _touching([s for s in rest if s.entity_type == "ADDRESS"])
+    before_street = _touching([*names, *weak])
     cuts: list[
         tuple[int, int]
     ] = []  # (where a name ends at the latest, where the next starts)
@@ -503,11 +507,25 @@ def _end_names(found: list[Span], text: str) -> list[Span]:
         elif s.detector == "amount" and _ends_a_name(s, text, names_at, rest):
             cuts.append((s.start, s.start))
         elif s.detector == "dk_address":
-            if below := _street_below_names(s, text, names_at):
-                rest[i] = replace(s, start=below, text=text[below : s.end])
+            # the sure names first: a weak one may open with a word that is no name's
+            below = _street_below_names(s, text, names_at) or _street_below_names(
+                s, text, before_street
+            )
+            if below:
+                m = _DK_ADDRESS.match(text, below)
+                town = m and _TOWN.match(text, m.start("number"))
+                # "Vestergade 2200 København", not "Holm 4711" above a line of its own
+                no_house = bool(town) and "\n" not in town[0].rstrip()
+                rest[i] = _street_from(below, s, text, no_house=no_house)
                 cuts.append((below - 1, below))
-            elif (at := _street_after_particle(s, text, names_at)) is not None:
-                rest[i] = replace(s, start=at, text=text[at : s.end])
+            elif (at := _street_after_particle(s, text, before_street)) is not None:
+                m = _DK_ADDRESS.match(text, at)
+                # "Vestergade 5. June van der Holm kom": the number is no day of a name
+                named = _MONTH_OPENS_A_NAME.match(text, m.end("number"))
+                no_house = _TOWN.match(text, m.start("number")) or (
+                    _number_goes_on(m) and not named
+                )
+                rest[i] = _street_from(at, s, text, no_house=bool(no_house))
                 cuts.append((at, at))
             elif text[s.start - 1 : s.start] == "\n":  # a name above ran into it
                 cuts.append((s.start - 1, s.start))
@@ -1236,23 +1254,43 @@ def _street_after_particle(
     address: Span, text: str, names_at: Callable[[int, int], list[Span]]
 ) -> int | None:
     """Where the street of *address* starts when a name ran over the particle before it into
-    it ("Anne da Vestergade 12"); ``None`` when that may be a name ("von Lindholm 12")."""
-    if not _AFTER_PARTICLE.search(text, max(0, address.start - 5), address.start):
+    it ("Anne da Vestergade 12", "Anne von Lund Strandvejen 5"); ``None`` when that may be a
+    name ("von Lindholm 12"), or the particle opens the street's own line."""
+    line = text[max(0, address.start - 60) : address.start].rpartition("\n")[2]
+    particle = _AFTER_PARTICLE.search(line)
+    if not particle:
         return None
-    street = _DK_ADDRESS.match(text, address.start).group("street")
+    of_danes = particle[0].strip() in ("da", "af")
+    if not of_danes and not line[: particle.start()].strip():  # "de la | Cours Vej 7"
+        return None
+    m = _DK_ADDRESS.match(text, address.start)
+    street = m["street"]
     words = street.split()
     if "\n" in street or not _STREET_ONLY.search(words[-1]):
         return None
     at = address.start
     if re.fullmatch(_DK_STREET_SUFFIX, words[-1], re.IGNORECASE):
-        if (
-            len(words) != 2
-        ):  # "af Berg Baggesens Vej", "da Peter Bangs Vej": who is who?
-            return None
+        if len(words) > 2:
+            # the first is the name's: "von Lund | Nørre Allé", "af Lund | Peter Bangs Vej"; so
+            # is a second, before a street not named after a person: "Krogh Quist | Nørre Allé"
+            last = 1 if words[-2][-1] == "s" else len(words) - 2
+            at += re.match(rf"(?:\S+\s+){{{last}}}", street).end()
     else:  # a street in one word: what stands before it is the name's ("af Dahl Strandvejen")
         at += len(street) - len(words[-1])
-    ran_in = any(s.start < address.start and at < s.end for s in names_at(at, at + 1))
-    return at if ran_in else None
+    start = address.start  # the name runs over the particle, to the street or into it
+    ends = [s.end for s in names_at(start, start + 1) if s.start < start]
+    if not ends:
+        return None
+    # no word is left between the two: "van der Quist | Wrixum Vestergade 5"
+    gap = re.compile(r"\s*").match(text, max(ends))
+    return min(at, max(start, gap.end()))
+
+
+def _street_from(at: int, address: Span, text: str, *, no_house: bool) -> Span:
+    """*address* from its street at *at* on; with *no_house*, only the street: what follows is
+    no house number but the start of a postcode, a date or an amount, and stays whole."""
+    end = _DK_ADDRESS.match(text, at).end("street") if no_house else address.end
+    return replace(address, start=at, end=end, text=text[at:end])
 
 
 def _is_nobodys_line(line: str) -> bool:
@@ -1461,7 +1499,8 @@ def names_before_values(
             return s
         name = _TRAILING.sub("", " " + s.text[: min(starts) - s.start])[1:]
         name = _PARTICLE_BELOW.sub("", name)
-        if not name:  # "de la Cours Vej" beside "Cours Vej 7"
+        # "de la Cours Vej" beside "Cours Vej 7"; "June" alone is the month everywhere else
+        if not name or name in MONTHS_AS_NAMES:
             return None
         return replace(s, end=s.start + len(name), text=name, value=None)
 
@@ -1830,11 +1869,18 @@ _STREET_INITIALS = rf"(?:[{_UC}]\.{_HSPACE}?){{1,3}}"
 #: a street is a name, and in the address the model pass would never see it.
 _STREET_WORD = rf"(?!Ma?c[{_UC}]){_CAP_WORD}"
 _DK_STREET = rf"(?:{_STREET_INITIALS})?{_STREET_WORD}(?:\s{_STREET_WORD}){{0,3}}"
+_MONTHS_DA = r"(?:januar|februar|marts|april|maj|juni|juli|august|september|oktober|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|okt|nov|dec)\.?"
+_MONTHS_EN = (
+    r"(?:January|February|March|April|May|June|July|August|September|October|November|December|"
+    r"Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?"
+)
 # A floor is "st.", "kl." or "3." (the period is mandatory, or ", 16" of a postcode would be a floor),
-# never the day of a date ("Nørregade 4 3.4.2024", nyms#105); a floor and door ("2.1") stay
+# never the day of a date ("Nørregade 4 3.4.2024", nyms#105; "Nørregade 4 3. maj"); a floor and door ("2.1") stay
 # one, so a time written "12.30" right after an address is taken into it (over, not under).
 _DK_FLOOR = (
-    r"(?:,?\s(?:st|kl|\d{1,2}(?!\.\d{1,3}\.))\.(?:\d{1,3}(?![.\d]))?"
+    r"(?:,?\s(?:st|kl|\d{1,2}(?!\.\d{1,3}\.)"
+    rf"(?!\.{_HSPACE}?{_MONTHS_DA}(?![{_LC}])))"
+    r"\.(?:\d{1,3}(?![.\d]))?"
     r"(?:\s?(?:th|tv|mf|sal)\.?)?)?"
 )
 # Danish towns may end in a postal district letter, on the town's line: "København N",
@@ -2023,11 +2069,6 @@ _AMOUNT = re.compile(
     rf"(?<![\w.,]){_CUR}\s?{_NUM}{_SCALE}(?![\d])|(?<![\w.,]){_NUM}{_SCALE}\s?(?:{_CUR_SUFFIX}|,-)(?![{_LC}])"
 )
 
-_MONTHS_DA = r"(?:januar|februar|marts|april|maj|juni|juli|august|september|oktober|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|okt|nov|dec)\.?"
-_MONTHS_EN = (
-    r"(?:January|February|March|April|May|June|July|August|September|October|November|December|"
-    r"Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?"
-)
 #: What follows the day of a date: "12. maj", "12 May".
 _MONTH_AFTER_DAY = re.compile(
     rf"\.?{_HSPACE}?(?:{_MONTHS_DA}|{_MONTHS_EN})(?![{_UC}{_LC}])"
@@ -2176,15 +2217,6 @@ _TITLE_NAME = re.compile(
 #: :func:`_described_name_validate`
 _HEURISTIC_NAME = re.compile(
     rf"(?<![{_UC}{_LC}\-])(?P<name>(?P<first>{_INITIALS}|{_CAP_WORD}){_NSEP}(?P<rest>(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}(?:{_NSEP}(?:{_PARTICLE}{_NSEP})?{_CAP_WORD}){{0,2}}))(?![{_UC}{_LC}])"
-)
-
-#: "Zorb Dahl van der Holm", up to the surname: what follows it ("DKK", "Det") would make
-#: :data:`_HEURISTIC_NAME` refuse the whole run (nyms#177).
-_TWO_PARTICLE_NAME = re.compile(
-    # not from a town before it ("8000 Aarhus Zorb van der Holm", nyms#179)
-    rf"(?<![{_UC}{_LC}\-])(?:(?<=\d{{4}}\s){_LARGE_TOWN}{_HSPACE})?"
-    rf"(?P<name>(?:{_INITIALS}|{_CAP_WORD}){_NSEP}(?:{_CAP_WORD}{_NSEP})?"
-    rf"{_TWO_PARTICLES}{_NSEP}{_CAP_WORD})(?![{_UC}{_LC}])"
 )
 
 #: A trade, a title or a job joined to a surname by a hyphen ("Nurse-Holm"): as often
@@ -2375,9 +2407,7 @@ def _two_particle_name_validate(m: re.Match) -> bool:
     """Whether a run with two particles opens as a name does, not with a word of sentences,
     headings, trades, forms or firms."""
     first = m.group("name").split()[0].casefold().rstrip(".")
-    return first not in (
-        NAME_STOPWORDS | HEADING_WORDS | JOB_WORDS | FORM_WORDS | BUSINESS_WORDS
-    )
+    return first not in _OPENS_NO_NAME or _MONTH_NAME.match(m.string, m.start("name")) is not None
 
 
 def _described_name_validate(m: re.Match):
@@ -2466,6 +2496,27 @@ BUSINESS_WORDS = frozenset(
         "auto bank bageri børnehave cafe café forsikring frisør hotel kiosk klinik "
         "revision skole vvs school shop garage"
     ).split()
+)
+
+#: Words of sentences, headings, trades, forms and firms, which open no name.
+_OPENS_NO_NAME = (
+    NAME_STOPWORDS | HEADING_WORDS | JOB_WORDS | FORM_WORDS | BUSINESS_WORDS
+)
+#: First names that are months too: not after the day of a date, or a word before a month.
+_MONTH_FIRST_NAME = (
+    r"(?<!\d[ \t\xa0])(?<!\d\.)(?<!\d\.[ \t\xa0])(?<!\d\.[ \t\xa0]{2})"
+    + "".join(rf"(?<!\b(?i:{w})\s)" for w in ("in", "since", "until", "during", "last", "next"))
+    + rf"(?:{'|'.join(MONTHS_AS_NAMES)})"
+)
+#: "Zorb Dahl van der Holm", from the first word that can open a name (nyms#179) up to the surname: what follows it ("DKK", "Det") would make
+#: :data:`_HEURISTIC_NAME` refuse the whole run (nyms#177).
+_TWO_PARTICLE_NAME = re.compile(
+    # not from a town before it ("8000 Aarhus Zorb van der Holm", nyms#179)
+    rf"(?<![{_UC}{_LC}\-])(?:(?<=\d{{4}}\s){_LARGE_TOWN}{_HSPACE})?"
+    rf"(?P<name>(?:{_MONTH_FIRST_NAME}{_NSEP}(?:(?:{_CAP_WORD}|[{_UC}]\.){_NSEP}){{0,2}}"
+    rf"|(?!(?i:{'|'.join(map(re.escape, sorted(_OPENS_NO_NAME)))})(?![{_UC}{_LC}\-]|\.[{_UC}]))"
+    rf"(?:{_INITIALS}|{_CAP_WORD}){_NSEP}(?:(?:{_CAP_WORD}|[{_UC}]\.){_NSEP})?)"
+    rf"{_TWO_PARTICLES}{_NSEP}{_CAP_WORD})(?![{_UC}{_LC}])"
 )
 
 
@@ -2560,7 +2611,10 @@ def _is_addressee(
         and (after[0].isupper() or re.fullmatch(_PARTICLE, after))
     }
     words = [w.casefold() for i, w in enumerate(written) if i not in particles]
-    listed = bool(words) and words[0].split("-")[0] in bundled_first_names()
+    listed = bool(words) and (
+        words[0].split("-")[0] in bundled_first_names()
+        or _MONTH_NAME.match(text, start) is not None
+    )
     street = _DK_ADDRESS.fullmatch(text, below, end)
     before = text[text.rfind("\n", 0, start) + 1 : start].strip(" \t#*-•>")
     return not (
@@ -2624,11 +2678,16 @@ _STREET_ONLY = re.compile(
 _PARTICLES_AND_SURNAME = re.compile(
     rf"(?<!\S){_PARTICLE}\s+(?P<surname>{_CAP_WORD})(?!\S)"
 )
-_AFTER_PARTICLE = re.compile(r"(?<=\s)(?:da|af)\s$")
+#: ". June Holm van der Vexholt" after a number: her name, not a date.
+_MONTH_OPENS_A_NAME = re.compile(
+    rf"[.\s]*(?:{'|'.join(MONTHS_AS_NAMES)})\s+(?:{_CAP_WORD}\s+){{0,2}}{_TWO_PARTICLES}\s"
+)
+_AFTER_PARTICLE = re.compile(rf"(?<!\S)(?i:{_PARTICLE})\s\Z")
 #: White space and particles a name cannot end with.
 _TRAILING = re.compile(rf"(?:\s+{_PARTICLE})*\s*$")
 #: "\nVan" of "Peter de la Cour\nVan der Goes Vej 3" opens the street, once its rest is one.
 _PARTICLE_BELOW = re.compile(rf"\s*\n\s*(?i:{_PARTICLE})\Z")
+_MONTH_NAME = re.compile(rf"{_MONTH_FIRST_NAME}\s")
 #: Two particles in a row stand in a name ("Zorb van der Quist"), hardly ever in a heading.
 _HAS_TWO_PARTICLES = re.compile(rf"(?<!\S){_TWO_PARTICLES}\s")
 _ENDS_WITH_TWO_PARTICLES = re.compile(rf"(?<!\S){_TWO_PARTICLES}\s\Z")
