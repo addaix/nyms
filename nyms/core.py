@@ -951,8 +951,10 @@ class Pseudonymiser:
                 f"project {self.project!r}: {_DATE_SETTING}, the settings its dates were moved "
                 "with, cannot be read; put it back from a backup"
             ) from e
-        if kept_offset == offset:
-            return True
+        if (
+            kept_offset == offset
+        ):  # without the key's fingerprint, the next move writes it
+            return _DATE_KEY in self._key_ok
         said = (
             f"project {self.project!r}: its dates are moved with the action {was!r} and "
             f"max_shift_days={max_days!r}, not with {action!r} and "
@@ -1900,8 +1902,8 @@ class Pseudonymiser:
         dates the model repeated and the ones it computed from them (a deadline)."""
         action = self.policy.action_for("DATE")
         moves = action in ("shift", "shift_weeks") and self.policy.wants("DATE")
-        settings = None if moves else self._settings_dates_were_moved_with()
-        if not moves and settings is None:
+        settings, command = ("", "") if moves else self._how_dates_were_moved()
+        if settings is None:
             return text, 0
         spans = [  # an allow-listed date was sent as it is
             s
@@ -1914,26 +1916,32 @@ class Pseudonymiser:
             warnings.warn(
                 f"project {self.project!r} moves dates{settings}, and this policy does not: "
                 "the dates of this text stay as they are. If they were moved, open the "
-                "project with a policy that moves them (nyms configure --policy narrative)",
+                f"project with the policy that moved them{command}",
                 DateSettingWarning,
                 stacklevel=3,
             )
             return text, 0
         return shift_dates(text, -self._date_offset(action, back=True), spans=spans)
 
-    def _settings_dates_were_moved_with(self) -> str | None:
-        """For a warning: the setting this project moved dates with, as far as it is known;
-        ``None`` where it moved none."""
+    def _how_dates_were_moved(self) -> tuple[str | None, str]:
+        """For a warning: the setting this project moved dates with, as far as it is known,
+        ``None`` where it moved none; and the command that brings it back, if one does."""
         if self._date_check is None or not self._date_check.exists():
-            return None
+            return None, ""
         try:
             kept, scope = self._kept_date_settings()
             if scope in kept["scopes"]:
                 action, max_days = kept["scopes"][scope]
-                return f" with the action {action!r} and max_shift_days={max_days!r}"
-            return " under another quasi_scope or key" if kept["scopes"] else ""
+                command = (
+                    f" (nyms configure --project {self.project} --policy narrative)"
+                    if (action, max_days) == ("shift", DEFAULT_MAX_SHIFT_DAYS)
+                    else ""
+                )
+                said = f" with the action {action!r} and max_shift_days={max_days!r}"
+                return said, command
+            return " under another quasi_scope or key" if kept["scopes"] else "", ""
         except (OSError, ValueError, TypeError, KeyError):  # damaged: no matter here
-            return ""
+            return "", ""
 
     def check(self, text: str) -> list[str]:
         """Originals from the mapping that occur in *text*: what would leak if it were sent."""

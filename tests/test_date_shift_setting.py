@@ -431,3 +431,74 @@ def test_the_warning_about_another_scope_points_there_too(project):
     with pytest.warns(DateSettingWarning, match="quasi_scope and key") as said:
         project(quasi_scope="b").reidentify(out)
     assert [w.filename for w in said] == [__file__]
+
+
+def test_reading_a_setting_without_a_fingerprint_leaves_the_fingerprint_to_the_next_move(
+    project, full_disk
+):
+    full_disk("date-shift.check")
+    with pytest.raises(DeidentificationError):
+        project().pseudonymise(TEXT)
+    full_disk.free()
+    p = project()
+    p.reidentify("Fristen er 3. marts 2023.")
+    out = p.pseudonymise(TEXT).text
+    assert project.check() is not None
+    with pytest.raises(DeidentificationError, match="another key"):
+        project(key=b"q" * 32).pseudonymise(TEXT)
+    assert project().reidentify(out).text == TEXT
+
+
+def test_a_wrong_key_writes_no_setting(old_project):
+    project, _ = old_project
+    with pytest.raises(DeidentificationError, match="another key"):
+        project(key=b"q" * 32).pseudonymise(TEXT)
+    assert project.setting() is None
+
+
+def test_both_files_are_written_under_the_lock(project, monkeypatch):
+    from dol import atomic
+
+    p, held, write = project(), [], atomic.atomic_write
+    lock, inside = p.mapping._lock, []
+
+    class Lock:
+        def __enter__(self):
+            lock.__enter__()
+            inside.append(True)
+
+        def __exit__(self, *error):
+            inside.pop()
+            return lock.__exit__(*error)
+
+    def seen(path, *args, **kwargs):
+        if "date-shift" in str(path):
+            held.append(bool(inside))
+        return write(path, *args, **kwargs)
+
+    monkeypatch.setattr(p.mapping, "_lock", Lock())
+    monkeypatch.setattr(atomic, "atomic_write", seen)
+    p._date_offset("shift")
+    assert held == [True, True]
+
+
+@pytest.mark.parametrize(
+    "setting, command",
+    [
+        ({"policy": DAYS}, True),
+        ({"policy": WEEKS}, False),
+        ({"policy": DAYS, "max_shift_days": 200}, False),
+    ],
+)
+def test_the_command_that_brings_them_back_is_named_where_there_is_one(
+    project, setting, command
+):
+    out = project(project="my-case", **setting).pseudonymise(TEXT).text
+    with pytest.warns(DateSettingWarning) as said:
+        project(Policy.default(), project="my-case").reidentify(out)
+    told = "nyms configure --project my-case --policy narrative" in str(said[0].message)
+    assert told == command
+    if command:
+        assert (
+            project(Policy.narrative(), project="my-case").reidentify(out).text == TEXT
+        )
