@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=0f58e6e2"></script>
+    <script src="../../_static/documentation_options.js?v=c4d1762f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.93" />
+  <meta name="docsearch:version" content="0.0.94" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -804,6 +804,7 @@ window.runMermaid = runMermaid;</script>
     <span class="n">JOINED_NAME_DETECTOR</span><span class="p">,</span>
     <span class="n">NAME_STOPWORDS</span><span class="p">,</span>
     <span class="n">PLACED_NAME_YIELDS_TO</span><span class="p">,</span>
+    <span class="n">towns_beside_no_name</span><span class="p">,</span>
     <span class="n">known_values_detectors</span><span class="p">,</span>
     <span class="n">lone_surnames_last</span><span class="p">,</span>
     <span class="n">normalise_text</span><span class="p">,</span>
@@ -1920,6 +1921,9 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">        known people share takes the places nothing else covers; without *with_shared*, only</span>
 <span class="sd">        where something cuts it (:meth:`_with_shared`, also for *closed*, *dated* and</span>
 <span class="sd">        *days*)."""</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="n">towns_beside_no_name</span><span class="p">(</span>
+            <span class="n">raw</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">accepts</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">transforms</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+        <span class="p">)</span>
         <span class="c1"># a name read over a wide gap is the reading to give up where anything else was found:</span>
         <span class="c1"># "Anne Marie  DK 10150817" is a VAT number beside a name, "Anne  Holm &amp; Lund A/S" a firm</span>
         <span class="n">others</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">raw</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">entity_type</span> <span class="o">!=</span> <span class="s2">"PERSON"</span><span class="p">]</span>

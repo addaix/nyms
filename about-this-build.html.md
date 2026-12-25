@@ -1,17 +1,15 @@
 # About this build
 
-This documentation was built on **2026-12-24 14:28 UTC** from commit 6c7a393 on branch main, for **nyms 0.0.93** (from pyproject.toml).
+This documentation was built on **2026-12-25 00:13 UTC** from commit 59ebb65 on branch main, for **nyms 0.0.94** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.93) is behind the latest release on PyPI (0.0.94): `pip install nyms` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 6c7a393285ff63d9b222166dcf908dc5df33738f |
+| Commit              | 59ebb659aeef5162f3f247d5f53a3e7a45c0c548 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +20,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/nyms                                                                   |
-| Run          | 51603528847                                                                   |
+| Run          | 51691174938                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 6c7a393285ff63d9b222166dcf908dc5df33738f (in the history of the built commit) |
+| Event commit | 59ebb659aeef5162f3f247d5f53a3e7a45c0c548 (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +47,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.94, newer than the documented version (0.0.93).
+Latest release: 0.0.94, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/nyms && cd nyms
-git checkout 6c7a393285ff63d9b222166dcf908dc5df33738f
+git checkout 59ebb659aeef5162f3f247d5f53a3e7a45c0c548
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
