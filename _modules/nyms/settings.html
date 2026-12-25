@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=5751785c"></script>
+    <script src="../../_static/documentation_options.js?v=f329fc45"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.96" />
+  <meta name="docsearch:version" content="0.0.97" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -753,6 +753,7 @@ window.runMermaid = runMermaid;</script>
     <span class="s2">"names"</span><span class="p">:</span> <span class="p">[],</span>
 <span class="p">}</span>
 
+<span class="c1">#: The token strategies by name: what :func:`make_strategy` makes.</span>
 <span class="n">STRATEGIES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"counter"</span><span class="p">,</span> <span class="s2">"keyed-hash"</span><span class="p">,</span> <span class="s2">"keyed-words"</span><span class="p">,</span> <span class="s2">"random-words"</span><span class="p">)</span>
 
 
@@ -776,7 +777,7 @@ window.runMermaid = runMermaid;</script>
 <span class="k">def</span><span class="w"> </span><span class="nf">configure</span><span class="p">(</span><span class="n">project</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">changes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Change some of a project's settings (``None`` values are ignored); returns them all."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.detection</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_detection</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">POLICIES</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.policy</span><span class="w"> </span><span class="kn">import</span> <span class="n">POLICIES</span>
 
     <span class="n">unknown</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">changes</span><span class="p">)</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">DEFAULTS</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
@@ -840,7 +841,7 @@ window.runMermaid = runMermaid;</script>
     <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">Pseudonymiser</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.detection</span><span class="w"> </span><span class="kn">import</span> <span class="n">detection_detectors</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.keys</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_key</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">POLICIES</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">nyms.policy</span><span class="w"> </span><span class="kn">import</span> <span class="n">POLICIES</span>
 
     <span class="n">store</span> <span class="o">=</span> <span class="n">overrides</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"store"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="n">rootdir</span> <span class="o">=</span> <span class="n">overrides</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"rootdir"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>

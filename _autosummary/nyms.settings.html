@@ -44,7 +44,7 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../_static/documentation_options.js?v=5751785c"></script>
+    <script src="../_static/documentation_options.js?v=f329fc45"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -58,7 +58,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.96" />
+  <meta name="docsearch:version" content="0.0.97" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -433,6 +433,15 @@ issued, so changing it later leaves a project with two surrogate forms.</p>
 <span class="go">['claude_model', 'detection', 'encrypt']</span>
 </pre></div>
 </div>
+<p class="rubric">Module Attributes</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#nyms.settings.STRATEGIES" title="nyms.settings.STRATEGIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STRATEGIES</span></code></a></p></td>
+<td><p>what <a class="reference internal" href="#nyms.settings.make_strategy" title="nyms.settings.make_strategy"><code class="xref py py-func docutils literal notranslate"><span class="pre">make_strategy()</span></code></a> makes.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p class="rubric">Functions</p>
 <div class="pst-scrollable-table-container"><table class="autosummary longtable table">
 <tbody>
@@ -454,6 +463,17 @@ issued, so changing it later leaves a project with two surrogate forms.</p>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="nyms.settings.STRATEGIES">
+<span class="sig-prename descclassname"><span class="pre">nyms.settings.</span></span><span class="sig-name descname"><span class="pre">STRATEGIES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('counter',</span> <span class="pre">'keyed-hash',</span> <span class="pre">'keyed-words',</span> <span class="pre">'random-words')</span></span><a class="headerlink" href="#nyms.settings.STRATEGIES" title="Link to this definition">#</a></dt>
+<dd><p>what <a class="reference internal" href="#nyms.settings.make_strategy" title="nyms.settings.make_strategy"><code class="xref py py-func docutils literal notranslate"><span class="pre">make_strategy()</span></code></a> makes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The token strategies by name</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="nyms.settings.configure">
 <span class="sig-prename descclassname"><span class="pre">nyms.settings.</span></span><span class="sig-name descname"><span class="pre">configure</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">project</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">changes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/nyms/settings.html#configure"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#nyms.settings.configure" title="Link to this definition">#</a></dt>
@@ -543,6 +563,7 @@ issued, so changing it later leaves a project with two surrogate forms.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.settings.STRATEGIES"><code class="docutils literal notranslate"><span class="pre">STRATEGIES</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.settings.configure"><code class="docutils literal notranslate"><span class="pre">configure()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.settings.make_strategy"><code class="docutils literal notranslate"><span class="pre">make_strategy()</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nyms.settings.project_settings"><code class="docutils literal notranslate"><span class="pre">project_settings()</span></code></a></li>

@@ -4,6 +4,12 @@ nyms.settings
 .. automodule:: nyms.settings
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      STRATEGIES
+   
    .. rubric:: Functions
 
    .. autosummary::

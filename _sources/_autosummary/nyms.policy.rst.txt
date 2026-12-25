@@ -10,6 +10,7 @@ nyms.policy
    
       ACTIONS
       IRREVERSIBLE_ACTIONS
+      POLICIES
    
    .. rubric:: Classes
 

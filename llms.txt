@@ -35,7 +35,7 @@
 - [nyms.tools](_autosummary/nyms.tools.html.md): The SSOT of operations: plain functions, JSON-able in and out, surface-agnostic.
 - [nyms.tree](_autosummary/nyms.tree.html.md): A folder in, a pseudonymised sibling folder and a manifest out, and the way back.
 - [For AI agents](ai-agents.html.md): nyms ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-25 04:52 UTC from commit 613b6b3 on branch main, for nyms 0....
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-25 05:21 UTC from commit b6566f2 on branch main, for nyms 0....
 
 ## Optional
 

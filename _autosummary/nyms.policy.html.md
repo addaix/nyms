@@ -51,6 +51,7 @@ True
 | [`ACTIONS`](#nyms.policy.ACTIONS)              | The actions other than replacing by a surrogate, and the types each applies to.       |
 |-----------------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | [`IRREVERSIBLE_ACTIONS`](#nyms.policy.IRREVERSIBLE_ACTIONS) | The actions that cannot be undone by `Pseudonymiser.reidentify()` (reported as such). |
+| [`POLICIES`](#nyms.policy.POLICIES)             | what a project's settings and the verbs offer.                                        |
 
 ### Classes
 
@@ -64,6 +65,14 @@ The actions other than replacing by a surrogate, and the types each applies to.
 ### nyms.policy.IRREVERSIBLE_ACTIONS *= frozenset({'generalise', 'mask', 'month', 'year'})*
 
 The actions that cannot be undone by `Pseudonymiser.reidentify()` (reported as such).
+
+### nyms.policy.POLICIES *= {'default': <bound method Policy.default of <class 'nyms.policy.Policy'>>, 'identifiers': <bound method Policy.identifiers of <class 'nyms.policy.Policy'>>, 'narrative': <bound method Policy.narrative of <class 'nyms.policy.Policy'>>, 'strict': <bound method Policy.strict of <class 'nyms.policy.Policy'>>}*
+
+what a project’s settings and the verbs offer.
+Add one of your own in place (`POLICIES["mine"] = ...`), so both see it.
+
+* **Type:**
+  The preset policies by name
 
 ### *class* nyms.policy.Policy(name='default', include=None, exclude=frozenset({}), min_score=0.5, min_score_by_type=dict(), allow=frozenset({}), deny=frozenset({}), keep=None, actions=dict())
 

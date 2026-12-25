@@ -22,6 +22,11 @@ issued, so changing it later leaves a project with two surrogate forms.
 ['claude_model', 'detection', 'encrypt']
 ```
 
+### Module Attributes
+
+| [`STRATEGIES`](#nyms.settings.STRATEGIES)   | what [`make_strategy()`](#nyms.settings.make_strategy) makes.   |
+|---------------------------------------------------------------|--------------------------------------------------------------------------------|
+
 ### Functions
 
 | [`configure`](#nyms.settings.configure)(project, \*\*changes)   | Change some of a project's settings (`None` values are ignored); returns them all.                                                                |
@@ -30,6 +35,13 @@ issued, so changing it later leaves a project with two surrogate forms.
 | [`project_settings`](#nyms.settings.project_settings)(project)         | The project's settings, defaults filled in.                                                                                                       |
 | [`pseudonymiser`](#nyms.settings.pseudonymiser)([project])          | A [`nyms.Pseudonymiser`](nyms.html.md#nyms.Pseudonymiser) set up from the project's settings, *overrides* winning. |
 | `settings_path`(project)                                                           |                                                                                                                                                   |
+
+### nyms.settings.STRATEGIES *= ('counter', 'keyed-hash', 'keyed-words', 'random-words')*
+
+what [`make_strategy()`](#nyms.settings.make_strategy) makes.
+
+* **Type:**
+  The token strategies by name
 
 ### nyms.settings.configure(project, \*\*changes)
 
