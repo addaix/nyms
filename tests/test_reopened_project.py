@@ -101,13 +101,140 @@ def test_the_oldest_forms_go_first(tmp_path, monkeypatch):
     assert _open(tmp_path).reidentify(outs[-1]).text == texts[-1]
 
 
-@pytest.mark.parametrize("damage", [b"", b"{", b"[1]", b'{"[PERSON_1]": 3}', b"\xff"])
-def test_a_damaged_entry_gives_the_stored_original(tmp_path, damage):
-    out = _open(tmp_path).pseudonymise("Mette Holm kom. Holm gik.").text
-    for f in (tmp_path / "p" / "written").iterdir():
-        f.write_bytes(damage)
-    assert _open(tmp_path).reidentify(out).text == "Mette Holm kom. Mette Holm gik."
-    _open(tmp_path).pseudonymise("Mette Holm kom. Holm gik.")
+DAMAGE = [b"", b"{", b"[1]", b'{"forms": {"[PERSON_1]": 3}, "of": {}}', b"\xff", b"\0" * 40]
+FULL, SHORT = "Mette Holm kom. Mette Holm gik.", "Mette Holm kom. Holm gik."
+
+
+def _entries(tmp_path):
+    return sorted((tmp_path / "p" / "written").iterdir())
+
+
+@pytest.mark.parametrize("damage", DAMAGE)
+def test_a_damaged_entry_is_as_none_and_written_again(tmp_path, damage):
+    p = _open(tmp_path)
+    out = p.pseudonymise(SHORT).text
+    (entry,) = _entries(tmp_path)
+    whole = entry.read_bytes()
+    entry.write_bytes(damage)
+    assert _open(tmp_path).reidentify(out).text == FULL
+    assert p.reidentify(out).text == SHORT  # it knows itself
+    _open(tmp_path).pseudonymise(SHORT)
+    assert entry.read_bytes() == whole
+
+
+@pytest.mark.parametrize("damage", DAMAGE)
+def test_a_damaged_old_entry_stops_no_new_text(tmp_path, monkeypatch, damage):
+    monkeypatch.setattr("nyms.core.FORMS_ON_DISK", 3)
+    for i in range(9):
+        p = _open(tmp_path)
+        assert p.pseudonymise(f"Mette Holm kom {'igen ' * i}nu.").text
+        for entry in _entries(tmp_path):
+            entry.write_bytes(damage)
+    assert len(_entries(tmp_path)) <= 3
+
+
+class _Broken(dict):
+    """A forms store whose every use fails."""
+
+    def _fail(self, *_):
+        raise RuntimeError("Mette Holm")
+
+    __getitem__ = __setitem__ = __delitem__ = __len__ = __iter__ = _fail
+
+
+def test_a_store_that_fails_stops_no_text_and_the_warning_names_none():
+    p = Pseudonymiser(store={}, key=b"k" * 32, forms_store=_Broken())
+    with pytest.warns(UserWarning, match="could not be kept") as said:
+        out = p.pseudonymise(SHORT).text
+    assert not any("Holm" in str(w.message) for w in said)
+    assert p.reidentify(out).text == SHORT
+
+
+@pytest.mark.parametrize("how", ["restored", "removed", "edited"])
+def test_forms_of_another_record_are_never_used(tmp_path, how):
+    """The mapping was put back from a backup, a record removed, or changed by hand: the
+    token stands for someone else by now."""
+    mapping = tmp_path / "p" / "mapping"
+    _open(tmp_path).pseudonymise("Bo Vexholt kom.")
+    before = {f.name for f in mapping.iterdir()}
+    out = _open(tmp_path).pseudonymise("Mette Holm ringede. Holm gik.").text
+    assert out == "[PERSON_2] ringede. [PERSON_2] gik."
+    (new,) = [f for f in mapping.iterdir() if f.name not in before]
+    if how == "edited":
+        record = new.read_text("utf-8")
+        assert "Mette Holm" in record and "mette holm" in record
+        record = record.replace("Mette Holm", "Lars Quorndahl")
+        new.write_text(record.replace("mette holm", "lars quorndahl"), "utf-8")
+    else:
+        new.unlink()
+        _open(tmp_path).pseudonymise("Lars Quorndahl er ny.")
+    back = _open(tmp_path).reidentify(out).text
+    assert back == "Lars Quorndahl ringede. Lars Quorndahl gik."
+
+
+def test_a_name_that_lost_its_genitive_keeps_the_forms_of_earlier_texts(tmp_path):
+    text = "Lars Vexholts hus. Lars\nVexholts bil."
+    out = _open(tmp_path).pseudonymise(text).text
+    _open(tmp_path).pseudonymise("Lars Vexholt gik.")
+    assert _open(tmp_path).reidentify(out).text == text
+
+
+@pytest.mark.parametrize("first", ["dry", "kept"])
+def test_a_collision_seen_in_memory_only_counts(tmp_path, first):
+    from nyms.text import _dry
+
+    p = _open(tmp_path)
+    p.pseudonymise("Mette Holm.")
+    runs = [(_dry(p)[0], FULL), (p, SHORT)]
+    for q, text in runs if first == "dry" else runs[::-1]:
+        out = q.pseudonymise(text).text
+    assert p.reidentify(out).text == FULL
+
+
+@pytest.mark.parametrize("end", ["", "\r\n"])
+def test_a_value_over_two_lines_gets_one_line_end(tmp_path, end):
+    out = _open(tmp_path).pseudonymise("Mette\r\nHolm kom. Holm gik.").text
+    assert _open(tmp_path).reidentify(out + end).text == f"Mette\r\nHolm kom. Holm gik.{end}"
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    """A project of :mod:`nyms.text`, and what opens it as another process would."""
+    from nyms import text
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setattr(text, "_cache", {})
+    return lambda: text._cache.clear()
+
+
+def test_the_texts_of_a_batch_come_back_as_written(project):
+    from nyms.text import pseudonymise_texts, reidentify_text
+
+    texts = [SHORT, "Hej.", "Lars Vexholt\r\nog Mette\r\nHolm.\r\nVexholt gik.\r\n", FULL + " Tak."]
+    outs = pseudonymise_texts(texts, project="b")
+    project()
+    assert [reidentify_text(o, project="b") for o in outs] == texts
+
+
+def test_two_texts_of_a_batch_and_one_alone_with_one_output(project):
+    from nyms.text import pseudonymise_text, pseudonymise_texts, reidentify_text
+
+    (one, _) = pseudonymise_texts([FULL, "Tak."], project="b")
+    project()
+    assert pseudonymise_text(SHORT, project="b") == one
+    project()
+    assert reidentify_text(one, project="b") == FULL
+
+
+def test_a_folder_that_was_open_to_others_is_closed(tmp_path):
+    if os.name != "posix":
+        pytest.skip("modes are POSIX's")
+    folder = tmp_path / "p" / "written"
+    folder.mkdir(parents=True)
+    folder.chmod(0o777)
+    _open(tmp_path).pseudonymise(TEXT)
+    assert stat.S_IMODE(folder.stat().st_mode) == 0o700
 
 
 def test_a_dry_run_writes_nothing(tmp_path, monkeypatch):

@@ -28,7 +28,8 @@ def _write_text(text: str, *, out=None, err=None) -> int:
         out.write(text)
     else:
         out.flush()
-        raw.write(text.encode("utf-8"))
+        # a byte of the command line that is no UTF-8 goes out as it came in
+        raw.write(text.encode("utf-8", "surrogateescape"))
         raw.flush()
     return 0
 

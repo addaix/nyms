@@ -738,6 +738,7 @@ class LocalFormsStore(MutableMapping[str, dict]):
     ):
         self._dir = project_dir(project, rootdir=rootdir) / "written"
         self._encode, self._decode = _json_through(codec)
+        self._made = False
 
     def _path(self, digest: str) -> Path:
         if not re.fullmatch(r"[0-9a-f]{64}", digest):
@@ -755,12 +756,13 @@ class LocalFormsStore(MutableMapping[str, dict]):
         from dol.atomic import atomic_write
 
         path = self._path(digest)
-        if not self._dir.exists():
+        if not self._made or not self._dir.exists():
             self._dir.mkdir(parents=True, exist_ok=True)
             try:
                 self._dir.chmod(0o700)
             except OSError:
                 pass
+            self._made = True
         atomic_write(path, self._encode(forms), perms=0o600)
 
     def __delitem__(self, digest: str) -> None:
