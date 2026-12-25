@@ -41,7 +41,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
-    <script src="../../_static/documentation_options.js?v=f329fc45"></script>
+    <script src="../../_static/documentation_options.js?v=1b335f87"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -411,7 +411,7 @@ window.runMermaid = runMermaid;</script>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="0.0.97" />
+  <meta name="docsearch:version" content="0.0.98" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -803,6 +803,9 @@ window.runMermaid = runMermaid;</script>
 
 <span class="c1">#: What stands before a surname in small letters ("Mette von Lund"), never a name alone.</span>
 <span class="n">PARTICLES</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="s2">"von van de der den ter af la le du di da"</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+
+<span class="c1">#: Months that are first names too: a name only with a surname after them.</span>
+<span class="n">MONTHS_AS_NAMES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"April"</span><span class="p">,</span> <span class="s2">"June"</span><span class="p">,</span> <span class="s2">"Maj"</span><span class="p">)</span>
 
 <span class="c1">#: never a name, wherever it stands: what a trimmed piece loses at its ends</span>
 <span class="n">NOT_NAMES</span> <span class="o">=</span> <span class="n">BESIDE_NAMES</span> <span class="o">|</span> <span class="n">NEVER_SURNAMES</span>

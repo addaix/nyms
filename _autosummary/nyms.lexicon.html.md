@@ -24,6 +24,7 @@ on purpose: rejecting them would leave a real name in clear, which is worse.
 | [`LABEL_HEADS`](#nyms.lexicon.LABEL_HEADS)                  | ", "Mobile phone:", "Cpr-nr.:"): a name wrapped onto the next line stops before such a line, as before "Subject:" (nyms#87).                                                                                                                                                                      |
 | [`NEVER_SURNAMES`](#nyms.lexicon.NEVER_SURNAMES)               | letter labels that are never a surname, though some are given names elsewhere (not Dato or Hilsen: Dato is a Georgian given name and a Spanish surname): stripped from a trimmed piece wherever they stand                                                                                        |
 | [`PARTICLES`](#nyms.lexicon.PARTICLES)                    | What stands before a surname in small letters ("Mette von Lund"), never a name alone.                                                                                                                                                                                                             |
+| [`MONTHS_AS_NAMES`](#nyms.lexicon.MONTHS_AS_NAMES)              | a name only with a surname after them.                                                                                                                                                                                                                                                            |
 | [`NOT_NAMES`](#nyms.lexicon.NOT_NAMES)                    | what a trimmed piece loses at its ends                                                                                                                                                                                                                                                            |
 | [`PRONOUNS`](#nyms.lexicon.PRONOUNS)                     | Pronouns and indefinites, English and Danish ("I" is also the Danish plural you).                                                                                                                                                                                                                 |
 | [`ROLE_NOUNS`](#nyms.lexicon.ROLE_NOUNS)                   | Generic role nouns of forms and letters ("Customer", "IT manager", "Kunden").                                                                                                                                                                                                                     |
@@ -118,6 +119,13 @@ into prose, and a shape rule cannot tell the two apart. Never a word that is als
 ### nyms.lexicon.LISTED_SURNAME_DETECTOR *= 'listed_surname'*
 
 The detector of a common surname alone (`nyms.detect._listed_surname()`).
+
+### nyms.lexicon.MONTHS_AS_NAMES *= ('April', 'June', 'Maj')*
+
+a name only with a surname after them.
+
+* **Type:**
+  Months that are first names too
 
 ### nyms.lexicon.NEVER_SURNAMES *= frozenset({'att', 'attn', 'ceo', 'cfo', 'cto', 'emne', 'mobil', 'mvh', 'subject', 'telefon', 'tlf', 'vedr', 'vedrørende'})*
 

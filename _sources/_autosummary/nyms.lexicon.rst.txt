@@ -16,6 +16,7 @@ nyms.lexicon
       LABEL_HEADS
       NEVER_SURNAMES
       PARTICLES
+      MONTHS_AS_NAMES
       NOT_NAMES
       PRONOUNS
       ROLE_NOUNS
