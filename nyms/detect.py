@@ -2475,7 +2475,7 @@ _INITIALS_BEFORE = re.compile(rf"(?<![\w.\-'\u2019])(?:[{_UC}]\.{_HSPACE}?){{1,3
 #: The initials after a surname that a comma turned round ("Holm, M. K."), not those of the
 #: next name of a list ("Holm, M. Jensen").
 _INITIALS_AFTER = re.compile(
-    rf",{_HSPACE}[{_UC}]\.(?:{_HSPACE}?[{_UC}]\.){{0,2}}(?!{_HSPACE}?-?(?:{_PARTICLE}{_HSPACE})?[{_UC}])(?!\w)"
+    rf",{_HSPACE}[{_UC}]\.(?:{_HSPACE}?[{_UC}]\.){{0,2}}(?!{_HSPACE}?-?(?:{_PARTICLE}{_HSPACE})?(?:[dl]['\u2019])?[{_UC}])(?!\w)"
 )
 
 _FILE_SUFFIX = re.compile(r"\.\w")
