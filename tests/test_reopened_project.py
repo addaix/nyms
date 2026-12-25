@@ -522,3 +522,71 @@ def test_a_folder_comes_back_by_its_manifest(tmp_path):
     reidentify_tree(out, back, pseudonymiser=_open(tmp_path))
     assert (back / "a.txt").read_text("utf-8") == "Mette Holm kom.\n"
     assert (back / "b.txt").read_text("utf-8") == "Holm gik.\n"
+
+
+@pytest.mark.parametrize("live", [True, False])
+@pytest.mark.parametrize(
+    "texts",
+    [
+        ("Mette Holm kom. Holm ringede til Jonas Bach.", "Mette Holm kom. Holm ringede til Bach."),
+        ("METTE HOLM kom til Jonas Bach.", "METTE HOLM kom til Bach."),
+    ],
+)
+@pytest.mark.parametrize("turn", [1, -1])
+def test_a_clash_over_one_name_leaves_the_others_as_written(tmp_path, texts, turn, live):
+    p = _open(tmp_path)
+    p.pseudonymise(KNOWN)
+    outs = {(p if live else _open(tmp_path)).pseudonymise(t).text for t in texts[::turn]}
+    (out,) = outs
+    for each in (p, _open(tmp_path)):
+        assert each.reidentify(out).text == texts[0]
+
+
+def test_an_entry_without_a_name_alone_is_as_it_was(tmp_path):
+    """The release before can read it."""
+    _open(tmp_path).pseudonymise(SHORT)
+    (entry,) = _entries(tmp_path)
+    assert json.loads(entry.read_text("utf-8")).keys() == {"forms", "of"}
+
+
+@pytest.mark.parametrize("text", ["Holms", "Holms.", "HOLM'S"])
+def test_a_genitive_alone_is_a_token_and_marks_too(tmp_path, text):
+    p = _open(tmp_path)
+    p.pseudonymise(KNOWN)
+    assert p.reidentify(p.pseudonymise(text).text).text.startswith("Mette Holm")
+
+
+def _dropped_file(tmp_path):
+    (found,) = [f for f in _entries(tmp_path) if "dropped" in json.loads(f.read_text("utf-8"))]
+    return found
+
+
+def test_the_list_of_dropped_texts_stays_and_is_bounded(tmp_path, monkeypatch):
+    monkeypatch.setattr("nyms.core.FORMS_ON_DISK", 4)
+    monkeypatch.setattr("nyms.core.FORMS_DROPPED", 10)
+    p = _open(tmp_path)
+    for i in range(24):
+        p.pseudonymise(f"Jonas Bach nr. {i} kom.")
+        for f in _entries(tmp_path):
+            if "dropped" in json.loads(f.read_text("utf-8")):
+                os.utime(f, ns=(1, 1))  # as old as can be, and still not dropped itself
+    assert len(_entries(tmp_path)) <= 4
+    dropped = json.loads(_dropped_file(tmp_path).read_text("utf-8"))["dropped"]
+    assert len(dropped) == len(set(dropped)) == 10
+
+
+@pytest.mark.parametrize("damage", ["{", "{}", "null", '{"dropped": 7}'])
+@pytest.mark.parametrize("which", ["entry", "dropped"])
+def test_what_is_damaged_counts_as_a_clash(tmp_path, monkeypatch, damage, which):
+    monkeypatch.setattr("nyms.core.FORMS_ON_DISK", 4)
+    p = _open(tmp_path)
+    p.pseudonymise("Mette Holm kom.")
+    if which == "entry":
+        (found,) = _entries(tmp_path)
+    else:
+        for i in range(6):
+            p.pseudonymise(f"Jonas Bach nr. {i} kom.")
+        found = _dropped_file(tmp_path)
+    found.write_text(damage, "utf-8")
+    out = _open(tmp_path).pseudonymise("Holm kom.").text
+    assert _open(tmp_path).reidentify(out).text == "Mette Holm kom."
