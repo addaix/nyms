@@ -1,17 +1,17 @@
 # End-to-end harness: local pseudonymisation, cloud reasoning (nyms#31)
 
-`misc/eval/endtoend.py` runs synthetic documents (the two fixtures in `tests/fixtures` and the 52 comms messages in `misc/eval/data`) through pseudonymise, a cloud-model task and `reidentify`, and scores each task against the same task on the original text, with the date shift on (`Policy.narrative()`) and off (dates replaced by a token).
+`misc/eval/endtoend.py` runs synthetic documents (the two fixtures in `tests/fixtures` and the comms messages in `misc/eval/data`, 57 today) through pseudonymise, a cloud-model task and `reidentify`, and scores each task against the same task on the original text, with the date shift on (`Policy.narrative()`) and off (dates replaced by a token).
 
-**What was run here.** Only the offline path, with the built-in *fake* cloud model (a rule-based stand-in: summary = first two sentences, deadlines = the dates it reads, reply = a greeting plus a copy). `python misc/eval/endtoend.py` gave, on 54 documents:
+**The offline path**, with the built-in *fake* cloud model (a rule-based stand-in: summary = first two sentences, deadlines = the dates it reads, reply = a greeting plus a copy). `python misc/eval/endtoend.py` gave, on the 54 documents of early December:
 
 | policy | summary | deadlines | reply | kept_names | leaks | unmatched |
 |---|---|---|---|---|---|---|
 | shift | 0.992 | 0.963 | 0.982 | 0.932 | 0 | 0 |
 | token | 0.992 | 0.907 | 0.982 | 0.932 | 0 | 0 |
 
-This shows the plumbing round-trips (no detected value was in the text sent, no token was left unmatched) and that moving dates back recovers deadlines better than tokenising them, for a model that copies what it reads. It is a ceiling, not a measurement of any real model: a real model paraphrases, reorders and invents, which is what the scores are for.
+This shows the plumbing round-trips (no value nyms replaced was still in the text sent, no token was left unmatched) and that moving dates back recovers deadlines better than tokenising them, for a model that copies what it reads. It is a ceiling, not a measurement of any real model: a real model paraphrases, reorders and invents, which is what the scores are for.
 
-**The full run, with its noise floor (2026-12-27).** `python misc/eval/endtoend.py --cloud aix:claude-cli/haiku --floor`, Claude Haiku 5.5 through the Claude Code CLI on a subscription, deterministic detection, on the 54 documents the set held on 21 December (the two fixtures and 52 messages): 648 calls, 27 minutes, no failed call. The `floor` row is the model against itself: the same task asked twice on the original text.
+**The full run, with its noise floor (2026-12-27).** Claude Haiku (the `haiku` alias of the Claude Code CLI, Haiku 5.5 that day, on a subscription), deterministic detection, `--floor`, on the 54 documents the set held on 21 December (the two fixtures and 52 messages): 648 calls, 27 minutes, no failed call. The `floor` row is the model against itself: the same task asked twice on the original text.
 
 | policy | summary | deadlines | reply | kept_names | leaks | unmatched | documents |
 |---|---|---|---|---|---|---|---|
@@ -19,20 +19,24 @@ This shows the plumbing round-trips (no detected value was in the text sent, no 
 | token | 0.609 | 0.981 | 0.551 | 0.875 | 0 | 2 | 54 |
 | **floor** | **0.661** | **0.963** | **0.598** | | | | 54 |
 
-The difference to the floor, paired by document, with a 95% bootstrap interval:
+In 23 of the 54 documents nothing was replaced, so there the model got the original text and the scores hold only its own variation. The cost of pseudonymising is read on the other 31, as the difference to the floor, paired by document, with a 95% bootstrap interval:
 
-| policy | summary | deadlines | reply |
-|---|---|---|---|
-| shift | -0.041 [-0.079, -0.003] | 0.000 [-0.056, +0.056] | -0.036 [-0.072, +0.001] |
-| token | -0.051 [-0.092, -0.013] | +0.019 [-0.037, +0.074] | -0.047 [-0.079, -0.015] |
+| 31 changed documents | summary | reply |
+|---|---|---|
+| floor | 0.661 | 0.582 |
+| shift, difference | -0.075 [-0.125, -0.024] | -0.054 [-0.103, -0.004] |
+| token, difference | -0.081 [-0.139, -0.028] | -0.061 [-0.102, -0.023] |
+
+On the 23 unchanged documents every such interval contains 0, as it should.
 
 What it says:
 
-- **Pseudonymising costs little here: 4 to 5 points of word overlap.** The model agrees with itself at 0.66 on summaries and 0.60 on replies, so most of the distance from 1.0 is its own rewording. What is left for pseudonymisation is small, and for the replies under `shift` it is not told apart from zero.
-- **Deadlines: no loss was seen, and the test is weak.** Only 5 of the 54 documents hold a date the parser reads, and all three rows get those five right. The few misses are answers on texts without such a date, in the floor row too. This run cannot rank `shift` against `token`, and neither could the 20-document run below.
-- **Shift or token: no difference shown** on summaries (+0.010 [-0.027, +0.046]) or replies (+0.011 [-0.021, +0.044]).
+- **Pseudonymising has a measurable cost: 5 to 8 points of word overlap** where something was replaced. The model agrees with itself at only 0.66 on summaries and 0.58 on replies, so most of the distance from 1.0 is its own rewording. Word overlap does not say whether an answer got worse, only that it differs more.
+- **Shift or token: no difference shown** on summaries (+0.006 [-0.032, +0.047]) or replies (+0.006 [-0.034, +0.047]).
+- **Deadlines are barely tested.** Only 5 of the 54 documents hold a date the parser reads, and all three rows get those five right. The few misses are answers on texts without such a date, in the floor row too. This run cannot rank `shift` against `token`, and neither could the 20-document run below.
+- **Names: no loss shown.** `kept_names` is 1.0 by definition for the 29 documents in which no name was detected. On the other 25 a reply addresses 0.614 (shift) and 0.731 (token) of the detected names, against 0.598 for the reply to the original text.
 - **Every token the model wrote back was restored.** The two `unmatched` are blanks the model left for the writer to fill in (`[YOUR NAME]`, `[DIT NAVN]`), not tokens of nyms.
-- **`leaks` counts detected values only**: 0 means that no value the detectors found was still in the text sent. What the detectors do not find is not in this column. It is measured in [detectors-measured-2026-12-02.md](detectors-measured-2026-12-02.md), where deterministic detection alone had a recall of 0.417 on these messages, and adding a model detector raised it to between 0.854 and 0.979. More detection also means more tokens for the model to carry, so the cost above holds for this set-up only.
+- **`leaks` counts replaced values only**: 0 means that no value nyms replaced was still in the text sent. A value the policy keeps, or one the detectors miss, is not in this column, so 0 does not mean that the text holds no personal data. What detection misses is measured in [detectors-measured-2026-12-02.md](detectors-measured-2026-12-02.md): on these messages, with the code of 2 December, deterministic detection alone had a recall of 0.417, and adding a model detector raised it to between 0.854 and 0.979. More detection also means more tokens for the model to carry, so the cost above holds for this set-up only.
 
 **A first real run, 20 documents (2026-12-10).** `python misc/eval/endtoend.py --cloud aix:claude-cli/haiku --limit 20` (Claude Haiku through the Claude Code CLI on a subscription, no API key; the first 20 documents: the two fixtures and 18 comms messages; 240 calls, about 15 minutes), deterministic detection:
 
@@ -50,8 +54,8 @@ The same run with a local detection model added (`--detection deterministic+loca
 
 What it says:
 
-- **No detected value was sent and nothing was left unrestored**, in either run and under either policy: no value the detectors found was in the text the model got, and every token the model wrote back was put back by `reidentify`.
-- **The model keeps the people.** A reply drafted on the pseudonymised text still addresses about 85% of the names the original's reply addresses, against 93% for the copying fake (79% to 91% with the local detector, which masks more and so leaves the model more tokens to carry through).
+- **No replaced value was sent and nothing was left unrestored**, in either run and under either policy: no value nyms replaced was still in the text the model got, and every token the model wrote back was put back by `reidentify`.
+- **The model keeps the people.** A reply drafted on the pseudonymised text still addresses about 85% of the names detected in the document (1.0 when there is none), against 93% for the copying fake (79% to 91% with the local detector, which masks more and so leaves the model more tokens to carry through).
 - **Summary and reply scores are not a loss measure on their own.** They compare two free-text answers of a model that words the same answer differently each time; the floor was not measured in this run, so 0.64 and 0.53 are upper-bounded by that noise, not by pseudonymisation. The two policies are within noise of each other on both.
 - **Dates: tokens did as well as shifted dates here** (1.0 against 0.9). With 20 documents, a 0.1 difference is one or two documents; the fake's opposite result (shift better) holds for a model that copies, and this run does not settle it for a model that rewrites dates.
 
